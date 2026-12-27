@@ -283,6 +283,18 @@ export function touchRecent(file: string, remove = false): string[] {
   return list;
 }
 
+/** Projects pinned to the top of the start screen's recent list, in the order pinned (this computer only). */
+const PINNED = 'lvds.pinned';
+export function pinnedFiles(): string[] {
+  try { return (JSON.parse(localStorage.getItem(PINNED) ?? '[]') as string[]).filter((f) => typeof f === 'string'); } catch { return []; }
+}
+export function togglePinned(file: string): string[] {
+  const now = pinnedFiles();
+  const list = now.includes(file) ? now.filter((f) => f !== file) : [...now, file];
+  try { localStorage.setItem(PINNED, JSON.stringify(list)); } catch { /* preference only */ }
+  return list;
+}
+
 /** "5 min ago", "yesterday", "12 Sep 2026". */
 export function whenText(ms: number, now = Date.now()): string {
   const min = Math.round((now - ms) / 60000);

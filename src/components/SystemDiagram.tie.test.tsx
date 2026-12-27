@@ -14,6 +14,11 @@ const tied = (): Project => {
   p = applyDrop(p, { kind: 'tie' }, { type: 'bus', boardId: 'MDB-1' }).project;
   return p;
 };
+/** The same with an outgoing way on MDB-2, so both are drawn as panels. */
+const tiedPanels = (): Project => {
+  const p = tied(), f = p.feeders.find((x) => x.boardId === 'MDB-1' && !x.feedsBoardId) ?? p.feeders[0];
+  return { ...p, feeders: [...p.feeders, { ...f, id: 'M2-F1', boardId: 'MDB-2', feedsBoardId: undefined }] };
+};
 const coupler = (p: Project) => {
   const host = document.createElement('div');
   host.innerHTML = renderToStaticMarkup(
@@ -24,16 +29,64 @@ const coupler = (p: Project) => {
 };
 
 describe('bus coupler: normally open or closed', () => {
-  it('stands past the left panel\'s frame, its label clear of that panel\'s busbar rating', () => {
+  const n = (el: Element, a: string) => Number(el.getAttribute(a));
+  it('to a main board with no outgoing ways: stands past the left panel\'s frame, its label clear of that panel\'s busbar rating', () => {
     const { g } = coupler(tied());
     const host = g.closest('.sysdiag')!;
-    const n = (el: Element, a: string) => Number(el.getAttribute(a));
     const sym = g.querySelector('rect.sym')!, label = g.querySelector('text.b')!;
     const left = [...host.querySelectorAll('.panel-frame .frame-ln')].filter((f) => n(f, 'x') < n(sym, 'x')).sort((a, b) => n(b, 'x') - n(a, 'x'))[0];
     expect(n(left, 'x') + n(left, 'width')).toBeLessThan(n(sym, 'x'));
     const rating = [...host.querySelectorAll('.bd[data-lv-id="board:MDB-1"] .bus-t')];
     expect(rating.length).toBeGreaterThan(0);
     for (const t of rating) expect(n(t, 'x')).toBeLessThan(n(label, 'x') - textWidth(label.textContent!, 12, true) / 2);
+  });
+
+  it('is a section of its own between its two main boards, in one panel frame, the earth pits under it', () => {
+    const p = tiedPanels();
+    p.boards = p.boards.map((b) => (b.id === 'MDB-1' ? { ...b, earthing: { ...b.earthing, pits: 2 } } : b.id === 'MDB-2' ? { ...b, earthing: { ...b.earthing, pits: 3 } } : b));
+    const { g } = coupler(p);
+    const host = g.closest('.sysdiag')!;
+    const joint = host.querySelector('.panel-joint')!, frame = joint.querySelector('rect')!;
+    expect(joint.getAttribute('data-boards')).toBe('MDB-1 MDB-2');
+    for (const id of ['MDB-1', 'MDB-2']) expect(host.querySelector(`.bd[data-lv-id="board:${id}"] .panel-frame rect.frame-ln`)).toBeNull();
+    const top = n(frame, 'y'), foot = top + n(frame, 'height'), x1 = n(frame, 'x');
+    const lines = [...joint.querySelectorAll('line')];
+    expect(lines).toHaveLength(2);
+    for (const l of lines) expect([n(l, 'y1'), n(l, 'y2')]).toEqual([top, foot]);
+    const [a, b] = lines.map((l) => n(l, 'x1'));
+    // The coupler in the middle of its section, its label over it, its state under it.
+    const sym = g.querySelector('rect.sym')!;
+    expect(n(sym, 'x') + 9).toBeCloseTo((a + b) / 2, 5);
+    for (const t of g.querySelectorAll('text')) {
+      const half = textWidth(t.textContent!, 12, true) / 2;
+      expect(n(t, 'x') - half).toBeGreaterThan(a);
+      expect(n(t, 'x') + half).toBeLessThan(b);
+      expect(n(t, 'y')).toBeLessThan(foot);
+    }
+    for (const [id, left] of [['MDB-1', x1], ['MDB-2', b]] as const) {
+      const pits = host.querySelector(`.earth-pit[data-board-id="${id}"]`)!, met = pits.querySelector('.met-bar')!;
+      // The MET inside its own section, its pits and their notes under the frame, left of the board's first way.
+      expect(n(met, 'x1')).toBeGreaterThan(left);
+      expect(n(met, 'y1')).toBeLessThan(foot);
+      for (const e of pits.querySelectorAll('.earth-electrode rect, .test-link')) expect(n(e, 'y')).toBeGreaterThan(foot);
+      const head = [...pits.querySelectorAll('text')].find((t) => t.textContent!.startsWith('LV EARTH PITS'))!;
+      expect(n(head, 'y')).toBeGreaterThan(foot);
+      expect(n(head, 'x') - textWidth(head.textContent!, 8, true)).toBeGreaterThan(id === 'MDB-1' ? 0 : a);
+      expect(n(head, 'x')).toBeLessThan(Math.min(...[...pits.querySelectorAll('.earth-electrode rect')].map((e) => n(e, 'x'))));
+    }
+    expect([...host.querySelectorAll('.test-link-label')].map((t) => t.textContent)).toEqual(['TL1', 'TL2', 'TL3', 'TL4', 'TL5']);
+  });
+
+  it('leaves boards without a coupler, or not side by side, in a frame each', () => {
+    const p = tiedPanels();
+    const draw = (q: Project) => { const h = document.createElement('div'); h.innerHTML = renderToStaticMarkup(<SystemDiagram project={q} calcProject={q} results={[]} selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} onDrawing={noop} />); return h; };
+    const none = draw({ ...p, ties: [] });
+    expect(none.querySelector('.panel-joint')).toBeNull();
+    expect(none.querySelector('.bd[data-lv-id="board:MDB-1"] .panel-frame rect.frame-ln')).not.toBeNull();
+    const three = applyDrop(p, { kind: 'transformer' }, { type: 'canvas' }).project;
+    const far = draw({ ...three, ties: [{ ...p.ties![0], b: 'MDB-3' }] });
+    expect(far.querySelector('g.tie')).not.toBeNull();
+    expect(far.querySelector('.panel-joint')).toBeNull();
   });
 
   it('updateTie sets the operation and rating; open drops the flag', () => {

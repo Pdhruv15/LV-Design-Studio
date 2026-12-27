@@ -1,5 +1,5 @@
 import type { Project, SketchItem } from '../types';
-import { colourCss } from './cadColours';
+import { colourCss, colourOut } from './cadColours';
 import { customLinetypeOf, linPatternToDash, type CustomLinetype } from './cadLinetypes';
 
 /** Design CAD → Layer manager and object properties: how each layer of a drawing shows (on, locked, colour, linetype,
@@ -123,5 +123,108 @@ export function matchedProps(from: SketchItem, to: SketchItem): SketchItem {
 export function drawnLayers(items: SketchItem[], added: string[] = []): string[] {
   const out = [...new Set([...items.map((it) => it.layer), 'LV-SKETCH', 'LV-ANNO', 'LV-HATCH'])];
   for (const l of added) if (!out.some((x) => x.toLowerCase() === l.toLowerCase())) out.push(l);
+  return out;
+}
+
+/** Layer settings pseudo-shape for DXF/DWG export (`engines/cad-reader/src/doc.rs` `with_additions`). Uses layer `"0"`
+ * so older WASM builds ignore it without creating a stray layer. Only properties explicitly set in the app are present. */
+export interface LayerShapeOut {
+  layer: '0';
+  kind: 'layer';
+  pts: [];
+  name: string;
+  color?: string;
+  lt?: string;
+  ltdash?: number[];
+  lw?: number;
+  on?: boolean;
+  freeze?: boolean;
+  lock?: boolean;
+  plot?: boolean;
+}
+
+type LayerShapeIn = { layer: string; kind?: string; items?: readonly LayerShapeIn[]; atts?: readonly { layer: string }[] };
+const PSEUDO_SHAPE_KINDS = new Set(['pointstyle', 'insbase', 'group', 'layer']);
+
+/** Settings of the layers concerned by a Save / Save As or WBLOCK export, as `kind: 'layer'` pseudo-shapes. Collects
+ * layers referenced by `shapes` (including block definitions and insert attributes) and `devices`, plus `drawingLayers`
+ * (the opened drawing's layers for Save / Save As; omitted for WBLOCK). Emits only layers where the user explicitly set
+ * at least one property in `cadLayerStyle` or `cadLayerFile.archOn`. */
+export function layersOut(
+  p: Pick<Project, 'cadLayerStyle' | 'cadLayerFile' | 'cadLinetypes'>,
+  file: string | undefined,
+  opts: {
+    shapes?: readonly LayerShapeIn[];
+    devices?: readonly { layer: string }[];
+    drawingLayers?: readonly string[];
+    metresPerUnit: number;
+    ltScale?: number;
+  }
+): LayerShapeOut[] {
+  if (!file) return [];
+  const styles = layerStylesOf(p as Project, file);
+  const archOn = p.cadLayerFile?.[keyOf(file)]?.archOn;
+  if (!Object.keys(styles).length && (!archOn || !Object.keys(archOn).length)) return [];
+
+  const unitsPerMm = 0.001 / opts.metresPerUnit;
+  const kLt = opts.ltScale !== undefined && Number.isFinite(opts.ltScale) && opts.ltScale > 0 ? opts.ltScale : 1;
+  const seen = new Set<string>();
+  const names: string[] = [];
+  const add = (name: string | undefined) => {
+    const trimmed = name?.trim();
+    if (!trimmed) return;
+    const low = trimmed.toLowerCase();
+    if (seen.has(low)) return;
+    seen.add(low);
+    names.push(trimmed);
+  };
+
+  for (const n of opts.drawingLayers ?? []) add(n);
+  const visit = (list: readonly LayerShapeIn[] | undefined) => {
+    for (const sh of list ?? []) {
+      if (sh.kind === 'blockdef') { visit(sh.items); continue; }
+      if (sh.kind && PSEUDO_SHAPE_KINDS.has(sh.kind)) continue;
+      add(sh.layer);
+      for (const a of sh.atts ?? []) add(a.layer);
+    }
+  };
+  visit(opts.shapes);
+  for (const d of opts.devices ?? []) add(d.layer);
+
+  const archOnByLow = archOn ? new Map(Object.entries(archOn).map(([k, v]) => [k.toLowerCase(), v])) : undefined;
+  const out: LayerShapeOut[] = [];
+  for (const name of names) {
+    const st = styleOf(styles, name);
+    const archOnVal = archOnByLow?.get(name.toLowerCase());
+    const color = colourOut(st.color);
+    const custom = st.lt && !isBuiltinLinetype(st.lt) ? customLinetypeOf(p.cadLinetypes, st.lt) : undefined;
+    const lt = custom ? custom.name : st.lt ? st.lt.toUpperCase() : undefined;
+    const signedDash = custom
+      ? custom.pattern
+      : st.lt && isBuiltinLinetype(st.lt)
+        ? LINETYPES[st.lt].dash.map((d, i) => (i % 2 ? -d : d))
+        : [];
+    const ltdash = signedDash.length ? signedDash.map((d) => d * 100 * unitsPerMm * kLt) : undefined;
+    const lw = st.lw && st.lw > 0 ? Math.round(st.lw * 100) : undefined;
+    const on = st.hidden ? false : archOnVal;
+    const freeze = st.freeze ? true : undefined;
+    const lock = st.lock ? true : undefined;
+    const plot = st.noPrint ? false : undefined;
+    if (color === undefined && lt === undefined && lw === undefined && on === undefined && freeze === undefined && lock === undefined && plot === undefined) continue;
+    out.push({
+      layer: '0',
+      kind: 'layer',
+      pts: [],
+      name,
+      ...(color !== undefined ? { color } : {}),
+      ...(lt !== undefined ? { lt } : {}),
+      ...(ltdash ? { ltdash } : {}),
+      ...(lw !== undefined ? { lw } : {}),
+      ...(on !== undefined ? { on } : {}),
+      ...(freeze !== undefined ? { freeze } : {}),
+      ...(lock !== undefined ? { lock } : {}),
+      ...(plot !== undefined ? { plot } : {})
+    });
+  }
   return out;
 }

@@ -439,4 +439,26 @@ describe('specCheck', () => {
     // Reference beside a typed value counts as no text and does not break value checking
     expect(items.filter((x) => x.kind === 'different').map((x) => x.typed)).toEqual(['60 Hz']);
   });
+
+  it('reports blank and removed design parameters with their own messages', () => {
+    const p = richProject();
+    const d: SpecDoc = {
+      title: 'Params',
+      params: [
+        { id: 'P1', name: 'Maximum outdoor temperature', value: '', unit: '°C' },
+        { id: 'P2', name: 'Altitude above sea level', value: '500', unit: 'm' }
+      ],
+      sections: [
+        sec('S1', 'General', [
+          'Outdoor temperature {{param.P1}}, altitude {{param.P2}}, and removed {{param.P9}} or {{param.none}}.'
+        ])
+      ]
+    };
+    const missing = specCheck(d, p).filter((x) => x.kind === 'missing');
+    expect(missing.map((x) => x.found)).toEqual([
+      'Maximum outdoor temperature has no value: set it in Design parameters.',
+      'A design parameter it uses is not in this specification.',
+      'A design parameter it uses is not in this specification.'
+    ]);
+  });
 });

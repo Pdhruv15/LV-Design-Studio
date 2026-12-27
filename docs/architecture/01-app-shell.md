@@ -77,7 +77,7 @@ The 47 routes below were checked against `src/views.ts`, the workspace render an
 
 | `MainView` | Screen (component) | Owner | Ribbon tab (`TAB_VIEWS`) | ⌘K | Notes |
 |---|---|---|---|---|---|
-| projects | `ProjectsDashboard` | 28 | home | no | Start screen; ribbon hidden (`home`) |
+| projects | `ProjectsDashboard` | 28 | home | no | Start screen (`Launchpad`), full list behind All projects; ribbon hidden (`home`) |
 | help | `HelpView` | 01 | home | yes | |
 | parameters | `ParametersView` | 03 | home | yes | |
 | titleblock | `TitleBlockDesigner` | 23 | home | yes | |

@@ -1,20 +1,20 @@
 import { useState } from 'react';
-import { FolderOpen, Zap, Copy, Trash2, Plus, Search, ArrowRight, Sparkles, Archive, ArchiveRestore, Pencil, ChevronUp, ChevronDown, Undo2, ChevronRight } from 'lucide-react';
+import { ArrowLeft, FolderOpen, Copy, Trash2, Search, Archive, ArchiveRestore, Pencil, ChevronUp, ChevronDown, Undo2, ChevronRight } from 'lucide-react';
 import { PROJECT_STATUSES, type ProjectStatus } from '../types';
 import { whenText, type ProjectMeta, type TrashedProject } from '../model/projectStore';
-import { facets, filterProjects, NO_FILTERS, sortProjects, type ArchiveFilter, type ListFilters, type SortBy, type SortKey } from '../model/projectList';
+import { facets, filterProjects, launchList, NO_FILTERS, sortProjects, type ArchiveFilter, type ListFilters, type SortBy, type SortKey } from '../model/projectList';
 import { Page } from './ui';
+import Launchpad from './Launchpad';
 import QuickStudyDialog from './QuickStudyDialog';
-import type { QuickStudySpec } from '../model/quickStudy';
+import type { QuickStudyId, QuickStudySpec } from '../model/quickStudy';
 import { fmtDateTime } from '../util/format';
 
 const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const statusLabel = (s?: ProjectStatus) => PROJECT_STATUSES.find((x) => x.value === (s ?? 'design'))!.label;
 
-/** All saved projects: recent ones first as cards, then a searchable table
+/** The start screen (Launchpad) and, behind its All projects, every saved project in a searchable table
  * with where each job is (status), client, plot, revision and who saved it
  * last. Open, duplicate, delete, change status. */
-export default function ProjectsDashboard({ list, recent, currentFile, currentName, dirty, folder, desktop, onOpen, onNew, onQuickStudy, onDuplicate, onDelete, onStatus, onChooseFolder, onPick, onContinue, onSample, onCompare, onDetails, onArchive, trash, onRestore, onEmptyTrash }: {
+export default function ProjectsDashboard({ list, recent, currentFile, currentName, dirty, folder, desktop, onOpen, onNew, onQuickStudy, onDuplicate, onDelete, onStatus, onChooseFolder, onPick, onContinue, onSample, onCalcs, onCad, onDatabase, onHelp, onReleases, onDropFile, onCompare, onDetails, onArchive, trash, onRestore, onEmptyTrash }: {
   list: ProjectMeta[];
   recent: string[];
   currentFile?: string;
@@ -36,6 +36,14 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
   onContinue: () => void;
   /** Open the sample villa project to look around. */
   onSample: () => void;
+  /** The start screen's tools and links. */
+  onCalcs: () => void;
+  onCad: () => void;
+  onDatabase: () => void;
+  onHelp: () => void;
+  onReleases: () => void;
+  /** A project or a DWG / DXF plan dropped on the start screen. */
+  onDropFile: (f: File) => void;
   /** Compare a project file with another (a sync tool's conflicted copy and its original). */
   onCompare: (file: string, other: string) => void;
   /** Edit name, status, client, tags and notes without opening the project. */
@@ -50,11 +58,11 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
   const [f, setF] = useState<ListFilters>(NO_FILTERS);
   const [sort, setSort] = useState<SortBy>({ key: 'updatedAt', dir: 'desc' });
   const [showTrash, setShowTrash] = useState(false);
-  const [quick, setQuick] = useState(false);
+  const [quick, setQuick] = useState<QuickStudyId | null>(null);
+  const [all, setAll] = useState(false); // the full list, in place of the start screen
   const set = (p: Partial<ListFilters>) => setF((cur) => ({ ...cur, ...p }));
   const byFile = new Map(list.map((m) => [m.file, m]));
   const active = list.filter((m) => !m.archivedAt);
-  const recentCards = recent.map((x) => byFile.get(x)).filter((m): m is ProjectMeta => !!m && !m.archivedAt).slice(0, 6);
   const rows = sortProjects(filterProjects(list, f), sort);
   const archivedCount = list.length - active.length;
   const fx = facets(list);
@@ -65,48 +73,34 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
     <th><button className="linkish th-sort" style={{ marginLeft: 0 }} onClick={() => sortBy(k)} title="Sort by this column">{children}{sort.key === k && (sort.dir === 'asc' ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}</button></th>
   );
 
-  // Continue: the project open now, else the most recent one.
-  const last = currentFile ? byFile.get(currentFile) : recentCards[0];
+  // Continue: the project open now, else the one opened last, else the one saved last.
+  const last = currentFile ? byFile.get(currentFile) : launchList(active, recent, [], 1)[0];
   const continueName = currentFile || dirty ? currentName : last?.name;
   const continueAct = currentFile || dirty ? onContinue : last ? () => onOpen(last.file) : undefined;
 
+  if (!all) {
+    return (
+      <>
+        <Launchpad list={active} recent={recent} currentFile={currentFile} folder={folder} desktop={desktop}
+          continueName={continueName} onContinue={continueAct}
+          continueNote={!continueAct ? 'No recent project yet' : currentFile || dirty ? `Open now${dirty ? ' · unsaved changes' : ''}${!currentFile ? ' · not saved yet' : ''}` : `${last!.revision ? `Rev ${last!.revision} · ` : ''}last saved ${whenText(last!.updatedAt)}`}
+          onOpen={onOpen} onAll={() => setAll(true)} onNew={onNew} onPick={onPick} onSample={onSample} onQuick={setQuick}
+          onCalcs={onCalcs} onCad={onCad} onDatabase={onDatabase} onHelp={onHelp} onReleases={onReleases} onChooseFolder={onChooseFolder} onDropFile={onDropFile} />
+        {quick && <QuickStudyDialog initial={quick} projects={active} openName={dirty || !currentFile ? currentName : undefined} folder={folder} desktop={desktop} onCancel={() => setQuick(null)} onCreate={(spec) => { setQuick(null); onQuickStudy(spec); }} />}
+      </>
+    );
+  }
+
   return (
     <Page
-      title="Projects"
+      title="All projects"
+      actions={<button className="chip" onClick={() => setAll(false)}><ArrowLeft size={14} aria-hidden /> Start screen</button>}
       intro={<>
         {desktop
           ? <>Saved in <button className="linkish" style={{ marginLeft: 0 }} onClick={onChooseFolder} title="Choose another folder, e.g. a Google Drive or OneDrive folder">{folder || 'the projects folder'}</button>.</>
           : 'Web version: projects are saved in this browser. Use the desktop app to save them as files in a folder.'}
       </>}
     >
-      <div className="home-actions">
-        <button className="home-act primary" onClick={onNew}><Plus size={22} /><b>New project</b><span>Start from your profile's defaults</span></button>
-        <button className="home-act" onClick={() => setQuick(true)}><Zap size={22} /><b>Quick study</b><span>One study, no project setup — draw</span></button>
-        <button className="home-act" onClick={onPick}><FolderOpen size={22} /><b>Open project…</b><span>{desktop ? 'Choose a project file' : 'A project file from this computer'}</span></button>
-        <button className="home-act" onClick={onSample}><Sparkles size={22} /><b>Explore sample</b><span>A villa with an MDB, SMDBs and studies</span></button>
-        <button className="home-act" onClick={continueAct} disabled={!continueAct}>
-          <ArrowRight size={22} /><b>Continue{continueName ? ` ${continueName}` : ''}</b>
-          <span>{!continueAct ? 'No recent project yet' : currentFile || dirty ? `Open now${dirty ? ' · unsaved changes' : ''}${!currentFile ? ' · not saved yet' : ''}` : `Last opened ${whenText(last!.updatedAt)}`}</span>
-        </button>
-      </div>
-
-      {recentCards.length > 0 && (
-        <>
-          <h4 className="projects-h">Recent</h4>
-          <div className="project-cards">
-            {recentCards.map((m) => (
-              <button key={m.file} className={`project-card${m.file === currentFile ? ' on' : ''}`} onClick={() => onOpen(m.file)} title={`Open ${m.name}`}>
-                <b>{m.name}</b>
-                {m.purpose ? <span className="pstat">{m.purpose === 'voltageDrop' ? 'Voltage drop study' : m.purpose === 'motorStarting' ? 'Motor starting study' : 'Short circuit study'}</span> : <span className={`pstat s-${m.status ?? 'design'}`}>{statusLabel(m.status)}</span>}
-                <span className="m">{[m.owner, m.plotNo && `Plot ${m.plotNo}`].filter(Boolean).join(' · ') || '—'}</span>
-                <span className="m">{m.revision ? `Rev ${m.revision} · ` : ''}{whenText(m.updatedAt)}{m.updatedBy ? ` · ${m.updatedBy}` : ''}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      <h4 className="projects-h" id="all-projects">All projects</h4>
       <div className="projects-tools">
         <label className="search"><Search size={14} /><input type="search" placeholder="Search name, client, consultant, plot, tag, engineer…" value={f.text} onChange={(e) => set({ text: e.target.value })} /></label>
         <select value={f.status} onChange={(e) => set({ status: e.target.value as ListFilters['status'] })} title="Status">
@@ -186,7 +180,6 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
           )}
         </>
       )}
-      {quick && <QuickStudyDialog projects={active} openName={dirty || !currentFile ? currentName : undefined} folder={folder} desktop={desktop} onCancel={() => setQuick(false)} onCreate={(spec) => { setQuick(false); onQuickStudy(spec); }} />}
     </Page>
   );
 }

@@ -39,6 +39,8 @@ export interface SpecSection { id: string; title: string; included: boolean; cla
 export const maxLevel = (kind: SpecKind): number => (kind === 'heading' ? 1 : kind === 'table' || kind === 'image' ? 0 : 2);
 /** A detail the engineer adds to the document's information (name and value), usable in a clause as a field. */
 export interface SpecDetail { id: string; name: string; value: string }
+/** A design parameter set once for the specification (name, value and optional unit), usable in any clause as {{param.<id>}}. */
+export interface SpecParam { id: string; name: string; value: string; unit?: string }
 /** The document's own information: its number and status, the parties, and any further details. A party left
  * blank is read from the project (Project information) where the project has it, so nothing is typed twice. */
 export interface SpecInfo { number?: string; status?: string; client?: string; consultant?: string; mainContractor?: string; mepContractor?: string; details?: SpecDetail[] }
@@ -71,7 +73,7 @@ export interface SpecRevision { id: string; date: string; description: string; b
 /** How the changes of a revision show in the document. `against`: the revision the wording is compared with (none:
  * the one before the current revision). */
 export interface SpecMarks { highlight?: boolean; cloud?: boolean; triangle?: boolean; deleted?: boolean; list?: boolean; against?: string }
-export interface SpecDoc { title: string; sections: SpecSection[]; info?: SpecInfo; setup?: SpecSetup; revisions?: SpecRevision[]; marks?: SpecMarks }
+export interface SpecDoc { title: string; sections: SpecSection[]; info?: SpecInfo; setup?: SpecSetup; params?: SpecParam[]; revisions?: SpecRevision[]; marks?: SpecMarks }
 
 // ---- fields from the project
 
@@ -109,6 +111,10 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
     { key: 'project.revision', label: 'Revision', group: 'Project', value: t(currentRevision(p)?.id) },
     { key: 'project.voltage', label: 'System voltage', group: 'Project', value: n(p.voltageV, 'V') },
     { key: 'project.frequency', label: 'Frequency', group: 'Project', value: n(p.frequencyHz, 'Hz') },
+    ...(doc?.params ?? []).filter((x) => x.name.trim()).map((x) => {
+      const v = t(x.value), u = t(x.unit);
+      return { key: `param.${x.id}`, label: x.name.trim(), group: 'Design parameters', value: v !== undefined ? (u ? `${v} ${u}` : v) : undefined };
+    }),
     { key: 'main.id', label: 'Main board', group: 'Main switchboard', value: t(main?.id) },
     { key: 'main.rated', label: 'Rated current', group: 'Main switchboard', value: n(main?.ratedCurrentA, 'A') },
     { key: 'main.icw', label: 'Short-time withstand (1 s)', group: 'Main switchboard', value: n(main?.busbarIcwKa, 'kA') },
@@ -140,6 +146,7 @@ export interface SpecView { blocks: SpecBlock[]; missing: SpecMissing[]; broken:
 
 /** Fallback text printed for a missing project value or a broken clause reference. */
 export const missingText = (r: { label: string; ref?: true }): string => (r.ref ? 'REFERENCE REQUIRED' : `DATA REQUIRED: ${r.label}`);
+const unknownLabel = (key: string): string => (key.startsWith('param.') ? 'design parameter' : key);
 
 const FIELD = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
 /** The field keys a text uses, in order. */
@@ -179,7 +186,7 @@ function runsOf(text: string, fields: Map<string, SpecField>, refs: Map<string, 
     } else {
       const f = fields.get(m[1]);
       // A field the app does not know stays in the text as the engineer wrote it, marked as missing.
-      out.push({ field: m[1], label: f?.label ?? m[1], ...(f?.value !== undefined ? { value: f.value } : {}), ...styleAt(m.index!) });
+      out.push({ field: m[1], label: f?.label ?? unknownLabel(m[1]), ...(f?.value !== undefined ? { value: f.value } : {}), ...styleAt(m.index!) });
     }
     at = m.index! + m[0].length;
   }
@@ -296,7 +303,7 @@ export function slotRuns(text: string, doc: SpecDoc, p: Project): SlotRun[] {
   for (const m of text.matchAll(FIELD)) {
     say(text.slice(at, m.index));
     if (m[1] === 'page' || m[1] === 'pages') out.push({ page: m[1] });
-    else { const f = fields.get(m[1]); say(f?.value ?? `DATA REQUIRED: ${f?.label ?? m[1]}`); }
+    else { const f = fields.get(m[1]); say(f?.value ?? `DATA REQUIRED: ${f?.label ?? unknownLabel(m[1])}`); }
     at = m.index! + m[0].length;
   }
   say(text.slice(at));

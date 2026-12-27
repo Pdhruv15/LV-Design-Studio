@@ -1,6 +1,7 @@
 import { pushLibrary } from '../database/librarySync';
-import type { SpecClause, SpecDetail, SpecDoc, SpecMark, SpecSchedule, SpecSection, SpecSetup } from './specDoc';
+import type { SpecClause, SpecDetail, SpecDoc, SpecMark, SpecParam, SpecSchedule, SpecSection, SpecSetup, SpecSlots } from './specDoc';
 import { replaceRange } from './specFormat';
+import { DEAD_PARAM, nextParamId, paramKeyId, usedParamIds } from './specParams';
 import { DEAD_REF, refKey, refTarget, usedIds } from './specRefs';
 import { SCHEDULE_NAMES, withoutProjectIds } from './specSchedules';
 
@@ -22,7 +23,7 @@ export const TEMPLATE_KINDS: Record<SpecTemplateKind, string> = { clauses: 'Clau
 /** `sections`: the wording (for `clauses`, one unnamed section holding them). `details`: the engineer's own details
  * the wording uses, by name, so they can be matched or added where the template is used. `title`, `setup`: of a whole
  * specification. */
-export interface SpecTemplate { id: string; name: string; kind: SpecTemplateKind; sections: SpecSection[]; details?: Pick<SpecDetail, 'id' | 'name'>[]; title?: string; setup?: SpecSetup; updatedAt: string } // updatedAt: yyyy-mm-dd
+export interface SpecTemplate { id: string; name: string; kind: SpecTemplateKind; sections: SpecSection[]; details?: Pick<SpecDetail, 'id' | 'name'>[]; params?: Pick<SpecParam, 'id' | 'name' | 'unit'>[]; title?: string; setup?: SpecSetup; updatedAt: string } // updatedAt: yyyy-mm-dd
 
 const KINDS = new Set(['heading', 'clause', 'note', 'table', 'image']);
 const isSchedule = (s: SpecSchedule | undefined): boolean => !!s && typeof s === 'object' && Object.prototype.hasOwnProperty.call(SCHEDULE_NAMES, s.kind)
@@ -46,10 +47,15 @@ const isSection = (s: unknown): s is SpecSection => {
   const x = s as SpecSection;
   return !!x && typeof x === 'object' && typeof x.id === 'string' && !!x.id && typeof x.title === 'string' && Array.isArray(x.clauses) && x.clauses.every(isClause);
 };
+const isParam = (v: unknown): v is SpecParam => {
+  const x = v as SpecParam;
+  return !!x && typeof x === 'object' && typeof x.id === 'string' && !!x.id && typeof x.name === 'string' && typeof x.value === 'string' && (x.unit === undefined || typeof x.unit === 'string');
+};
 /** Whether a value read from a file or from storage is a specification the app can use. */
 export const isSpecDoc = (d: unknown): d is SpecDoc => {
   const x = d as SpecDoc;
-  return !!x && typeof x === 'object' && typeof x.title === 'string' && Array.isArray(x.sections) && x.sections.length > 0 && x.sections.every(isSection);
+  return !!x && typeof x === 'object' && typeof x.title === 'string' && Array.isArray(x.sections) && x.sections.length > 0 && x.sections.every(isSection)
+    && (x.params === undefined || (Array.isArray(x.params) && x.params.every(isParam)));
 };
 const isTemplate = (t: unknown): t is SpecTemplate => {
   const x = t as SpecTemplate;
@@ -81,12 +87,39 @@ const FIELD = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
 const DETAIL = /\{\{\s*detail\.([A-Za-z0-9_-]+)\s*\}\}/g;
 const DETAIL_KEY = /^detail\.([A-Za-z0-9_-]+)$/;
 const detailIds = (sections: SpecSection[]): Set<string> => new Set(sections.flatMap((s) => s.clauses.flatMap((c) => [...c.text.matchAll(DETAIL)].map((m) => m[1]))));
+const PARAM_IN_TEXT = /\{\{\s*param\.([A-Za-z0-9_-]+)\s*\}\}/g;
+const paramIds = (sections: SpecSection[], setup?: SpecSetup): Set<string> => {
+  const out = new Set<string>();
+  for (const s of sections) for (const c of s.clauses) for (const m of c.text.matchAll(PARAM_IN_TEXT)) out.add(m[1]);
+  for (const slot of [...(setup?.header ?? []), ...(setup?.footer ?? [])]) for (const m of slot.matchAll(PARAM_IN_TEXT)) out.add(m[1]);
+  return out;
+};
+const rewriteTextParams = (text: string, toId: (id: string) => string): string =>
+  text.replace(FIELD, (full, key: string) => { const pid = paramKeyId(key); return pid ? `{{param.${toId(pid)}}}` : full; });
+const rewriteSetupParams = (setup: SpecSetup | undefined, toId: (id: string) => string): SpecSetup | undefined => {
+  if (!setup || (!setup.header && !setup.footer)) return setup;
+  const header = setup.header?.map((s) => rewriteTextParams(s, toId)) as SpecSlots | undefined;
+  const footer = setup.footer?.map((s) => rewriteTextParams(s, toId)) as SpecSlots | undefined;
+  const hChanged = !!header && header.some((s, i) => s !== setup.header![i]);
+  const fChanged = !!footer && footer.some((s, i) => s !== setup.footer![i]);
+  return hChanged || fChanged ? { ...setup, ...(hChanged ? { header } : {}), ...(fChanged ? { footer } : {}) } : setup;
+};
 
-function rewriteRefs(c: SpecClause, inside: Set<string>): SpecClause {
+function rewriteClause(c: SpecClause, inside: Set<string> | undefined, knownParams: Set<string>): SpecClause {
   const matches = [...c.text.matchAll(FIELD)];
   let cur = c;
   for (let i = matches.length - 1; i >= 0; i--) {
-    const m = matches[i], rt = refTarget(m[1]);
+    const m = matches[i], key = m[1];
+    const pid = paramKeyId(key);
+    if (pid) {
+      if (!knownParams.has(pid)) {
+        const token = `{{param.${DEAD_PARAM}}}`;
+        if (token !== m[0]) cur = replaceRange(cur, m.index!, m.index! + m[0].length, token);
+      }
+      continue;
+    }
+    if (!inside) continue;
+    const rt = refTarget(key);
     if (!rt || inside.has(rt.id)) continue;
     const token = `{{${refKey(DEAD_REF, rt.noOnly)}}}`;
     if (token !== m[0]) cur = replaceRange(cur, m.index!, m.index! + m[0].length, token);
@@ -120,11 +153,15 @@ export function templateOf(doc: SpecDoc, kind: SpecTemplateKind, name: string, a
     sections = [{ id: 'T', title: '', included: true, clauses }];
   }
   const inside = kind === 'spec' ? undefined : new Set(kind === 'section' ? [sections[0].id, ...sections[0].clauses.map((c) => c.id)] : sections[0].clauses.map((c) => c.id));
-  sections = sections.map((s) => ({ ...s, clauses: s.clauses.map((c) => { const clean = withoutProjectIds(c); return inside ? rewriteRefs(clean, inside) : clean; }) }));
+  const knownParams = new Set((doc.params ?? []).filter((p) => p.name.trim()).map((p) => p.id));
+  sections = sections.map((s) => ({ ...s, clauses: s.clauses.map((c) => rewriteClause(withoutProjectIds(c), inside, knownParams)) }));
+  const setup = kind === 'spec' ? rewriteSetupParams(doc.setup, (id) => (knownParams.has(id) ? id : DEAD_PARAM)) : undefined;
   const used = detailIds(sections), details = (doc.info?.details ?? []).filter((d) => used.has(d.id) && d.name.trim()).map((d) => ({ id: d.id, name: d.name.trim() }));
+  const usedP = paramIds(sections, setup);
+  const params = (doc.params ?? []).filter((p) => usedP.has(p.id) && p.name.trim()).map((p) => ({ id: p.id, name: p.name.trim(), ...(p.unit?.trim() ? { unit: p.unit.trim() } : {}) }));
   return {
     id: newId(), name: name.trim(), kind, sections, updatedAt: when.toISOString().slice(0, 10),
-    ...(details.length ? { details } : {}), ...(kind === 'spec' ? { title: doc.title, ...(doc.setup ? { setup: doc.setup } : {}) } : {})
+    ...(details.length ? { details } : {}), ...(params.length ? { params } : {}), ...(kind === 'spec' ? { title: doc.title, ...(setup ? { setup } : {}) } : {})
   };
 }
 
@@ -156,6 +193,17 @@ export function applyTemplate(doc: SpecDoc, t: SpecTemplate, at: { sectionId?: s
     details.push({ id: `D${i}`, name: d.name, value: '' });
     map.set(d.id, `D${i}`);
   }
+  // design parameters: by name; a new id is never one already in use in this document
+  const params = [...(doc.params ?? [])], paramMap = new Map<string, string>();
+  const usedP = (t.params?.length ?? 0) > 0 ? usedParamIds(doc) : undefined;
+  for (const p of t.params ?? []) {
+    const same = params.find((x) => x.name.trim().toLowerCase() === p.name.trim().toLowerCase());
+    if (same) { paramMap.set(p.id, same.id); continue; }
+    const id = nextParamId(usedP!);
+    usedP!.add(id);
+    params.push({ id, name: p.name.trim(), value: '', ...(p.unit?.trim() ? { unit: p.unit.trim() } : {}) });
+    paramMap.set(p.id, id);
+  }
   // ids: none already in the document (a whole specification starts afresh); make every id first so forward refs remap too
   const used = t.kind === 'spec' ? new Set<string>() : usedIds(doc);
   const fresh = (prefix: string) => { let i = used.size + 1; while (used.has(`${prefix}${i}`)) i++; used.add(`${prefix}${i}`); return `${prefix}${i}`; };
@@ -166,6 +214,7 @@ export function applyTemplate(doc: SpecDoc, t: SpecTemplate, at: { sectionId?: s
     if (t.kind !== 'clauses') { const id = fresh('S'); secIds.set(s, id); idMap.set(s.id, id); }
     for (const c of s.clauses) { const id = fresh('C'); clIds.set(c, id); idMap.set(c.id, id); }
   }
+  const mapParam = (id: string) => paramMap.get(id) ?? DEAD_PARAM;
   const clause = (c: SpecClause): SpecClause => {
     let cur: SpecClause = { ...c, id: clIds.get(c)! };
     const matches = [...cur.text.matchAll(FIELD)];
@@ -176,17 +225,25 @@ export function applyTemplate(doc: SpecDoc, t: SpecTemplate, at: { sectionId?: s
         if (map.has(dm[1])) cur = replaceRange(cur, m.index!, m.index! + m[0].length, `{{detail.${map.get(dm[1])}}}`);
         continue;
       }
+      const pid = paramKeyId(key);
+      if (pid) {
+        const next = `{{param.${mapParam(pid)}}}`;
+        if (next !== m[0]) cur = replaceRange(cur, m.index!, m.index! + m[0].length, next);
+        continue;
+      }
       const rt = refTarget(key);
       if (rt) cur = replaceRange(cur, m.index!, m.index! + m[0].length, `{{${refKey(idMap.get(rt.id) ?? DEAD_REF, rt.noOnly)}}}`);
     }
     return cur;
   };
-  const base: SpecDoc = details.length !== (doc.info?.details ?? []).length ? { ...doc, info: { ...doc.info, details } } : doc;
+  let base: SpecDoc = details.length !== (doc.info?.details ?? []).length ? { ...doc, info: { ...doc.info, details } } : doc;
+  if (params.length !== (doc.params ?? []).length) base = { ...base, params };
 
   if (t.kind === 'spec') {
     const sections = t.sections.map((s) => ({ ...s, id: secIds.get(s)!, clauses: s.clauses.map(clause) }));
     const { setup: _old, ...rest } = base;
-    return { doc: { ...rest, title: t.title?.trim() || doc.title, ...(t.setup ? { setup: t.setup } : {}), sections }, added: sections.map((s) => s.id) };
+    const setup = rewriteSetupParams(t.setup, mapParam);
+    return { doc: { ...rest, title: t.title?.trim() || doc.title, ...(setup ? { setup } : {}), sections }, added: sections.map((s) => s.id) };
   }
   const si = Math.max(0, doc.sections.findIndex((s) => s.id === at.sectionId));
   if (t.kind === 'section') {

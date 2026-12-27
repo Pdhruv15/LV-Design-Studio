@@ -1,6 +1,6 @@
 import type { SketchItem } from '../types';
 import type { CadPiece, PieceDim, PieceStyle } from './cadCrop';
-import { blockDefOf, type CadBlockDef } from './cadBlocks';
+import { blockDefOf, insertedNames, type CadBlockDef } from './cadBlocks';
 import { defFromPieces } from './cadBlockLibrary';
 import type { TextJust } from './cadText';
 import { linetypeIdOf, lineweightOf } from './cadLayerStyle';
@@ -151,6 +151,39 @@ export const sameBlockItems = (a: CadBlockDef, b: CadBlockDef) => keyed(a.items)
 const flatPieces = (ps: CadPiece[]): CadPiece[] => ps.flatMap((p) => (p.kind === 'group' && !p.dim ? flatPieces(p.items) : [p]));
 const turnsTo = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 1e-3;
 
+const attdefsFromBlockInfo = (info: BlockInfo): SketchItem[] => info.attdefs.map((d, i): SketchItem => {
+  const [st] = drawnFromPieces([{ ...d.s, kind: 'point', at: [0, 0] }]);
+  const att = { ...(d.invisible ? { invisible: true as const } : {}), ...(d.constant ? { constant: true as const } : {}), ...(d.verify ? { verify: true as const } : {}), ...(d.preset ? { preset: true as const } : {}) };
+  return { id: `a${i + 1}`, kind: 'attdef', layer: st.layer, ...(st.color ? { color: st.color } : {}), pts: [[d.at[0], d.at[1]]], tag: d.tag, prompt: d.prompt, text: d.text, h: d.h,
+    ...(d.rot ? { rot: d.rot } : {}), ...(d.just ? { just: d.just } : {}), ...(Object.keys(att).length ? { att } : {}) };
+});
+
+/** Handles of one model-space insert per block used by `items` that is missing from `defs` (blocks defined only in the
+ * opened drawing, so saving can read their ATTDEFs from it). */
+export function missingBlockHandles(items: readonly SketchItem[], defs: CadBlockDef[], drawingBlocks: () => readonly { block: string; handle: string }[]): string[] {
+  const missing = insertedNames(items as SketchItem[]).filter((name) => !blockDefOf(defs, name));
+  if (!missing.length) return [];
+  const all = drawingBlocks();
+  const handles: string[] = [];
+  for (const name of missing) {
+    const hit = all.find((b) => b.block.toLowerCase() === name.toLowerCase());
+    if (hit && !handles.includes(hit.handle)) handles.push(hit.handle);
+  }
+  return handles;
+}
+
+/** `defs` with block definitions built from `infos` (opened-drawing inserts read via `blockInsertsOf`) for blocks not
+ * already in `defs`, so `shapesOut` can write their inserts' ATTRIB values and WBLOCK can include their BLOCK records. */
+export function defsWithDrawingBlocks(defs: CadBlockDef[], infos: Record<string, BlockInfo>, units?: number): CadBlockDef[] {
+  const extra: CadBlockDef[] = [];
+  for (const info of Object.values(infos)) {
+    if (!info?.name || blockDefOf(defs, info.name) || blockDefOf(extra, info.name)) continue;
+    const made = defFromPieces(info.name, info.items, [0, 0], units);
+    extra.push({ ...made, items: [...made.items, ...attdefsFromBlockInfo(info)] });
+  }
+  return extra.length ? [...defs, ...extra] : defs;
+}
+
 /** A block of the opened drawing as one app block: an insert (`dw:<handle>:0`) of a copy of the drawing's definition, so
  * it has one grip at its base point and stays a block when taken over. None (the object is taken as its pieces) when the
  * app's insert cannot show it exactly (an attribute that was moved, turned, resized, re-justified or hidden on its own is kept as the insert's `attrAt`): an anonymous or dynamic block (`*` name), a MINSERT array, a mirrored or
@@ -185,15 +218,7 @@ export function blockStandIn(handle: string, info: BlockInfo, projectDefs: CadBl
   }
   if (info.attdefs.some((d) => !d.constant && !info.attribs.some((a) => a.tag.toLowerCase() === d.tag.toLowerCase()))) return null;
   const made = defFromPieces(info.name, info.items, [0, 0], units);
-  const flag = (d: BlockInfo['attdefs'][number]) => ({ ...(d.invisible ? { invisible: true as const } : {}), ...(d.constant ? { constant: true as const } : {}), ...(d.verify ? { verify: true as const } : {}), ...(d.preset ? { preset: true as const } : {}) });
-  const def: CadBlockDef = {
-    ...made, items: [...made.items, ...info.attdefs.map((d, i): SketchItem => {
-      const [st] = drawnFromPieces([{ ...d.s, kind: 'point', at: [0, 0] }]);
-      const att = flag(d);
-      return { id: `a${i + 1}`, kind: 'attdef', layer: st.layer, ...(st.color ? { color: st.color } : {}), pts: [[d.at[0], d.at[1]]], tag: d.tag, prompt: d.prompt, text: d.text, h: d.h,
-        ...(d.rot ? { rot: d.rot } : {}), ...(d.just ? { just: d.just } : {}), ...(Object.keys(att).length ? { att } : {}) };
-    })]
-  };
+  const def: CadBlockDef = { ...made, items: [...made.items, ...attdefsFromBlockInfo(info)] };
   if (!def.items.length) return null;
   const have = blockDefOf(projectDefs, info.name);
   if (have && !sameBlockItems(have, def)) return null;

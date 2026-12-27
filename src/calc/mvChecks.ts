@@ -185,18 +185,20 @@ export function mvSwitchgearCheck(project: Project, grid: GridSource): MvSwitchg
 
 /** Highest fault level (kA) the RMUs on a grid source must withstand, and what feeds it: the grid source alone, or the worst
  * running case of its MV busbar (`mvBusCases`) with the generators, PV, wind and batteries on it. A case with no MV source
- * running is the grid alone, and a bus section B cut off by the coupler does not feed the RMUs on section A. Undefined while
- * the grid is on with no fault level entered.
+ * running is the grid alone. Undefined while the grid is on with no fault level entered.
  *
- * RMUs on section B (`section` 'B') with the coupler open take the higher of the level with the coupler closed (the grid
- * and the sources of both sections, which they see once it is closed) and that of section B's sources alone. */
+ * With the coupler open, the RMUs of either section take the higher of the level with the coupler closed (the grid and the
+ * sources of both sections, which they see once it is closed) and that of their own section (`section`) as drawn. */
 export function rmuBusFault(project: Project, grid: GridSource, section: 'A' | 'B' = 'A'): { ka: number; from: string } | undefined {
-  if (section === 'B' && grid.couplerOpen) {
+  if (grid.couplerOpen) {
     const closed = { ...grid, couplerOpen: false };
     let worst = rmuBusFault(withGrid(project, grid.id, { couplerOpen: false }), closed);
     if (!worst && !grid.off) return undefined;
-    const own = mvBusCases(project, grid).find((c) => c.bus === 'B');
-    if (own && (!worst || own.ikMaxKa > worst.ka + 1e-9)) worst = { ka: own.ikMaxKa, from: busFrom(own.sourcesIn, `${grid.name} bus B`) };
+    if (section === 'A' && !activeBusSources(project, grid).length) return worst;
+    for (const c of mvBusCases(project, grid)) {
+      if ((c.bus === 'B') !== (section === 'B') || (worst && c.ikMaxKa <= worst.ka + 1e-9)) continue;
+      worst = { ka: c.ikMaxKa, from: busFrom(c.sourcesIn, section === 'B' ? `${grid.name} bus B` : grid.name) };
+    }
     return worst;
   }
   const gridKa = gridFaultKa(grid);

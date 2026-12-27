@@ -378,6 +378,14 @@ handle('projects:takePending', () => {
   return file ? projectFiles.pickedProject(ensureProjectsFolder(), file) : null;
 });
 
+/** A file dropped on the start screen: it joins the same queues as one opened from Finder / Explorer. */
+handle('projects:openDropped', (_evt, file) => {
+  if (isPlanFile(file)) { planOpened(file); return true; }
+  if (!isProjectArg(file) && !(typeof file === 'string' && path.isAbsolute(file) && /\.json$/i.test(file))) return false;
+  projectOpened(file);
+  return true;
+});
+
 /** Delete moves the project to the trash folder (kept 30 days, restorable). */
 handle('projects:delete', (_evt, file) => {
   projectFiles.moveToTrash(ensureProjectsFolder(), path.basename(projectPath(ensureProjectsFolder(), file)));
