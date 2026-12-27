@@ -145,11 +145,11 @@ describe('SLD main earth-pit arrangement', () => {
   it('runs each transformer\'s cable from its own point on the RMU tag, none touching another', () => {
     for (const xs of [[100, 500], [100, 300, 500], [100, 420, 900], [100, 700, 900], [100, 300, 500, 900], [100, 200, 300, 400, 500]]) {
       const cx = (xs[0] + xs[xs.length - 1]) / 2;
-      const segs = mvFeedLines(xs, cx, 130, 78).map((d) => {
-        const m = /^M([\d.]+) 50(?: V([\d.]+) H([\d.]+))? V78$/.exec(d)!, a = Number(m[1]);
-        if (!m[2]) return [[a, 50, a, 78]];
+      const segs = mvFeedLines(xs, cx, 130, 102).map((d) => {
+        const m = /^M([\d.]+) 50(?: V([\d.]+) H([\d.]+))? V102$/.exec(d)!, a = Number(m[1]);
+        if (!m[2]) return [[a, 50, a, 102]];
         const y = Number(m[2]), b = Number(m[3]);
-        return [[a, 50, a, y], [Math.min(a, b), y, Math.max(a, b), y], [b, y, b, 78]];
+        return [[a, 50, a, y], [Math.min(a, b), y, Math.max(a, b), y], [b, y, b, 102]];
       });
       expect(segs.map((s) => s[s.length - 1][0])).toEqual(xs);
       expect(new Set(segs.map((s) => s[0][0])).size).toBe(xs.length);
@@ -166,8 +166,10 @@ describe('SLD main earth-pit arrangement', () => {
     host.innerHTML = renderToStaticMarkup(<SystemDiagram project={project} calcProject={project} results={[]} lvSide selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} onDrawing={noop} />);
     const ways = [...host.querySelectorAll('.mv-way')].map((w) => w.getAttribute('d')!);
     expect(ways).toHaveLength(3);
-    expect(ways[1]).toMatch(/^M[\d.]+ 50 V78$/);
-    expect(`M${host.querySelector('.mv-from text')!.getAttribute('x')} 50 V78`).toBe(ways[1]);
+    // The outer cables drop well clear of the tag before they turn.
+    for (const i of [0, 2]) expect(Number(/ V([\d.]+) H/.exec(ways[i])![1])).toBeGreaterThanOrEqual(66);
+    expect(ways[1]).toMatch(/^M[\d.]+ 50 V102$/);
+    expect(`M${host.querySelector('.mv-from text')!.getAttribute('x')} 50 V102`).toBe(ways[1]);
   });
 
   it('keeps the heading of a framed board\'s single earth pit left of the frame', () => {

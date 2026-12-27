@@ -21,7 +21,7 @@ export const RELEASES: Release[] = [
     version: '2.684', date: '2026-12-27',
     items: [
       { title: 'System diagram: main boards with a bus coupler are one panel', text: 'Main boards side by side with a bus coupler between them share one dashed frame, with the coupler and its label inside it. Their earth pits stay outside the frame.' },
-      { title: 'System diagram: clearer earth pits and RMU tag', text: 'The heading over a main board’s earth pits no longer runs into the panel’s name box. With three transformers on one RMU, its tag stands over the middle one, whose cable drops straight down.' }
+      { title: 'System diagram: clearer earth pits and RMU tag', text: 'The heading over a main board’s earth pits no longer runs into the panel’s name box. With three transformers on one RMU, its tag stands over the middle one, whose cable drops straight down, and there is more room under the tag for the cables to turn.' }
     ]
   },
   {

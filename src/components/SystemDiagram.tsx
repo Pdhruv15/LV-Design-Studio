@@ -128,13 +128,15 @@ export function plannedEarthPits(project: Project): Map<string, string[]> {
 export function mvFeedLines(xs: number[], cx: number, w: number, bottom: number): string[] {
   const n = xs.length, step = Math.min(36, (w - 24) / Math.max(1, n - 1));
   const outs = xs.map((_, i) => cx + (i - (n - 1) / 2) * step);
-  const rows = Math.ceil(n / 2), dy = Math.min(6, 12 / rows);
+  const rows = Math.ceil(n / 2), dy = Math.min(8, 18 / rows);
   return xs.map((x, i) => {
     // How far in from the outside on its own side: the first way going left turns highest, and so on rightwards.
     const left = x < outs[i], deep = left ? i : n - 1 - i;
-    return Math.abs(x - outs[i]) < 0.5 ? `M${x} 50 V${bottom}` : `M${outs[i]} 50 V${56 + deep * dy} H${x} V${bottom}`;
+    return Math.abs(x - outs[i]) < 0.5 ? `M${x} 50 V${bottom}` : `M${outs[i]} 50 V${68 + deep * dy} H${x} V${bottom}`;
   });
 }
+/** The LV tab: the main boards and their transformers stand this much lower when transformers share a tag, so its cables have room to turn. */
+const FEED_DY = 24;
 /** The width of the LV tab's "From …" tag. */
 const mvTagWidth = (text: string) => textWidth(text, 11, true) + 16;
 
@@ -155,6 +157,11 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
   else if (swbDy) rootExtraY += swbDy;
   const rootOrder = plan.order;
   let base = layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec: true, rootOrder, whole });
+  const feedDy = lvSide && mvFeedGroups(whole, base.roots).some((g) => g.roots.length > 1) ? FEED_DY : 0;
+  if (feedDy) {
+    rootExtraY += feedDy;
+    base = layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec: true, rootOrder, whole });
+  }
   // A DEWA main board with no outgoing panels has no frame head to hold its earth pits: it
   // draws the standard-style detail in its own band, so the root bus drops by that band.
   if (dewa && base.roots.some((r) => r.terminal && hasEarthPits(r.board) && lvPitCount(r.board, planned) > 0)) {
@@ -243,7 +250,7 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
     const r = layout.roots.find((x) => x.board.id === t.boardId);
     if (r) layout = { ...layout, width: Math.max(layout.width, (r.frame?.x2 ?? r.busX2) + TIE_STUB + Math.max(...t.text.map((x) => textWidth(x, 10))) + 12) };
   }
-  return { layout, earthLead, joined, mvRing, mvSwb, swbDy, tieStubs };
+  return { layout, earthLead, joined, mvRing, mvSwb, swbDy, feedDy, tieStubs };
 }
 
 /** A bus coupler from a drawn main board to one not drawn (Show): the drawn board, the side the other stands on in the
@@ -725,7 +732,7 @@ export default function SystemDiagram({
     return Object.fromEntries(faultPointResults(whole).filter((r) => !r.problem).map((r) => [r.point.id, r.ikKa]));
   }, [whole, sc, vd, ms, layers?.fault]);
   const stubTies = !!shown && !shown.overview;
-  const { layout, earthLead, joined, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, true, cableRefs, 0, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, cableRefs, earthPits, layers?.location, whole, stubTies]);
+  const { layout, earthLead, joined, mvRing, mvSwb, swbDy, feedDy, tieStubs } = useMemo(() => sldLayout(pitsProject, true, cableRefs, 0, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, cableRefs, earthPits, layers?.location, whole, stubTies]);
   const feedGroups = useMemo(() => (lvSide ? mvFeedGroups(whole, layout.roots) : []), [lvSide, whole, layout]);
   const sharedFeed = useMemo(() => new Set(feedGroups.filter((g) => g.roots.length > 1).flatMap((g) => g.roots.map((r) => r.board.id))), [feedGroups]);
   const inJoint = useMemo(() => new Set([...joined].flat()), [joined]);
@@ -744,7 +751,7 @@ export default function SystemDiagram({
   // Where the label of a coupler on a board's right begins: the board's busbar rating ends before it. In one panel it stands under the busbar.
   const tieLabelX = new Map((project.ties ?? []).flatMap((t) => { const p = tieAt(t); return p && !p.inPanel ? [[p.left.board.id, p.mx - textWidth(tieLabel(t), 12, true) / 2] as const] : []; }));
   // The ring arrangement (and MV switchboard, when drawn) draws the transformers and every main board's supply rows this much lower.
-  const mvDy = (mvRing ? MV_DY : 0) + swbDy;
+  const mvDy = (mvRing ? MV_DY : 0) + swbDy + feedDy;
   // Without it, one 11 kV line over the main boards on the 11 kV side, the utility above their middle.
   const mvRoots = layout.roots.filter((r) => onMvSide(r.board));
   const utilityX = mvRoots.length ? (mvRoots[0].x + mvRoots[mvRoots.length - 1].x) / 2 : layout.utilityX;
@@ -1784,7 +1791,7 @@ export default function SystemDiagram({
           const open = onOpenMv && screenMarks ? () => onOpenMv(first.board.id) : undefined;
           return (
             <g key={`mv-from-${first.board.id}`} className="tx">
-              {roots.length > 1 && mvFeedLines(roots.map((r) => r.x), cx, w, 78).map((d, i) => <path key={roots[i].board.id} d={d} className="ln mv mv-way" />)}
+              {roots.length > 1 && mvFeedLines(roots.map((r) => r.x), cx, w, 78 + mvDy).map((d, i) => <path key={roots[i].board.id} d={d} className="ln mv mv-way" />)}
               <g className={`mv-from${open ? ' link' : ''}`} {...(open ? {
                 role: 'button', tabIndex: 0, 'aria-label': `${text}: open on MV`,
                 onClick: (e: ReactMouseEvent) => { e.stopPropagation(); open(); }, onDoubleClick: (e: ReactMouseEvent) => e.stopPropagation(),
