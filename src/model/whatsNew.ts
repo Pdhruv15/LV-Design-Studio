@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.704', date: '2026-12-27',
+    items: [
+      { title: 'Update block attributes and save a block as new', text: 'ATTSYNC brings every placed copy of a block up to its current attribute definitions and keeps the typed values. In the block editor, BSAVEAS saves the objects as a new block and leaves the original as it was.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.702', date: '2026-12-27',
     items: [
       { title: 'System diagram: Incomer details on or off', text: 'One switch beside Values on the SLD ribbon, also in Drawings, Drawing style: ammeters, lamps, protection, check meter, power meter, voltmeter and surge device at the main panel incomers. Off leaves the breaker with its rating and setting, and the interlock, on the screen, the sheets and the PDF. The BOQ keeps counting what the panel has. Issued sheets keep the setting they were issued with.' },

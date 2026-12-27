@@ -10,7 +10,7 @@ export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedul
   | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'record' | 'stopRecord' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'oops' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
-  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow' | 'purge' | 'tableUpdate'
+  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bsaveas' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow' | 'purge' | 'tableUpdate'
   | 'color' | 'linetype' | 'lweight' | 'ltscale' | 'attdisp' | 'pickstyle';
 
 export type CadCommand = { aliases: readonly string[]; desc: string } & ({ tool: CadTool } | { action: CadAction });
@@ -46,6 +46,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['ATE', 'ATTEDIT', 'EATTEDIT', 'AE'], desc: 'Edit the attributes of a block', tool: 'attedit' },
   { aliases: ['ATTEXT'], desc: 'The attributes of every block as a table (CSV or Excel)', action: 'attExport' },
   { aliases: ['ATTDISP', 'AD'], desc: 'Block attribute visibility: Normal, ON (all shown) or OFF (none shown)', action: 'attdisp' },
+  { aliases: ['ATTSYNC'], desc: 'Update every placed insert of a block to its current attribute definitions (values kept)', tool: 'attsync' },
   { aliases: ['M', 'MOVE'], desc: 'Move', tool: 'move' },
   { aliases: ['CO', 'CP', 'COPY'], desc: 'Copy', tool: 'copy' },
   { aliases: ['CUTCLIP'], desc: 'Cut the drawn objects picked to the clipboard (Ctrl+X): copied, then erased', action: 'cutClip' },
@@ -217,6 +218,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['REFEDIT'], desc: 'Edit block in place: the block picked taken apart where it stands, the rest faded (REFCLOSE ends it)', action: 'refedit' },
   { aliases: ['REFCLOSE'], desc: 'End the edit in place: Save the objects back into the block, or Discard them', action: 'refclose' },
   { aliases: ['BSAVE', 'BS'], desc: 'Block editor: save the objects into the block (every insert of it updates)', action: 'bsave' },
+  { aliases: ['BSAVEAS'], desc: 'Block editor: save the edited objects as a new block under a new name', action: 'bsaveas' },
   { aliases: ['BCLOSE', 'BC'], desc: 'Block editor: close it (asks to save the changes)', action: 'bclose' },
   { aliases: ['B', 'BLOCK'], desc: 'Create a block from drawn objects (the dialog)', action: 'blockDialog' },
   { aliases: ['-BLOCK', '-B'], desc: 'Create a block on the command line: name, base point, objects', tool: 'block' },
