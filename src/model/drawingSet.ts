@@ -461,14 +461,21 @@ export function drawnProject(p: Project, set: DrawingSet, s: DrawingSheet): Draw
   if (isMvView(s)) return partProject(p, { kind: 'mv' });
   const base = sheetProject(p, set, s);
   if (s.kind !== 'system') return base;
-  const d: DrawnProject = { ...base, fedFrom: fromSheetLabels(p, set, s), ...(drawsOneWaySymbols(s) ? { oneWayDbs: oneWayDbs(base) } : {}) };
+  const d: DrawnProject = { ...base, feeders: fireRatedWays(p, base.feeders), fedFrom: fromSheetLabels(p, set, s), ...(drawsOneWaySymbols(s) ? { oneWayDbs: oneWayDbs(base) } : {}) };
   const riserUp = drawsRisersUp(s) ? riserBoardOf(p, set, s, d) : undefined;
-  const fireWays = (id: string) => p.feeders.filter((f) => f.boardId === id && cableTypeOf(p, f).fireRated).map((f) => f.id);
-  if (riserUp) return { ...d, riserUp, fireWays: fireWays(riserUp), elsewhere: symbolsElsewhere(p, d) };
+  if (riserUp) return { ...d, riserUp, elsewhere: symbolsElsewhere(p, d) };
   const busRows = drawsBusRows(s) ? busRowsBoardOf(p, set, s, d) : undefined;
-  if (busRows) return { ...d, busRows, fireWays: fireWays(busRows), elsewhere: symbolsElsewhere(p, d) };
+  if (busRows) return { ...d, busRows, elsewhere: symbolsElsewhere(p, d) };
   const drawing = arrangeSheet(p, set, s, d);
-  return { ...drawing, elsewhere: symbolsElsewhere(p, drawing) };
+  return { ...drawing, feeders: fireRatedWays(p, drawing.feeders), elsewhere: symbolsElsewhere(p, drawing) };
+}
+/** A way to an emergency board drawn elsewhere no longer names that board: it keeps the fire-rated cable the board calls for. */
+function fireRatedWays(p: Project, drawn: Feeder[]): Feeder[] {
+  const own = new Map(p.feeders.map((f) => [f.id, f]));
+  return drawn.map((f) => {
+    const o = f.cableType || f.feedsBoardId ? undefined : own.get(f.id), t = o?.feedsBoardId ? cableTypeOf(p, o) : undefined;
+    return t?.fireRated ? { ...f, cableType: t.value } : f;
+  });
 }
 /** A sheet issued before DBs with one way were drawn as their symbol keeps its drawing. */
 const drawsOneWaySymbols = (s: DrawingSheet) => s.issuedOneWay || !(s.issuedHash || s.history?.length);

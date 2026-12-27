@@ -118,7 +118,9 @@ export const DEWA_EXTRA_Y = 110;
 /** Mains / generator changeover: height of its two incomers with instruments, and the slots
  * kept free beside its feeders (left for the mains instruments, right for the generator incomer). */
 export const CHANGEOVER_H = 200;
-const CHANGEOVER_LEFT = 1, CHANGEOVER_RIGHT = 2;
+const CHANGEOVER_LEFT = 1;
+/** The generator incomer stands this far right of the mains incomer: room for the interlock between them. */
+const CHANGEOVER_GAP = 190;
 /** Half the busbar's reach past its outer ways, and the frame's margin past the busbar end. */
 const BUS_HALF = LEAF_W * 0.38, FRAME_OUT = 7;
 /** How far inside its slot a panel frame starts (≈ 9): neighbouring frames keep twice this between them. */
@@ -132,8 +134,8 @@ const nameBoxNeed = (b: Board) => Math.min(NAME_BOX_MAX, Math.max(NAME_BOX_MIN, 
 export const nameBoxRight = (n: { board: Board; x: number; busX1: number }) => !isInterlocked(n.board) && n.x - n.busX1 - 7 < NAME_BOX_MIN;
 /** Where a name box right of the incoming line starts: past the changeover switch and generator of a board that has them. */
 export const nameBoxDx = (project: Project, b: Board) => (b.standby && !isInterlocked(b) ? incomerReach(project, b) : 0) + NAME_BOX_GAP;
-/** Extra height between two rows of separate boards: the feed flags of the lower row. */
-const BOARD_ROW_GAP = 90;
+/** Extra height between two rows of separate boards: the feed flags of the lower row, and a clear band over them. */
+const BOARD_ROW_GAP = 150;
 /** Room between the end of a label and the frame line. */
 const FRAME_PAD = 6;
 /** Room between the end of a root's supply / earth labels and the next root's slot. */
@@ -224,7 +226,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     const leftSlot = rg
       ? !!b && !isInterlocked(b) && rg.ways.length + busSpares(boardId).length === 1
       : !!b && instrumentSlot(b);
-    const u = Math.max(1, n) + (b && isInterlocked(b) ? CHANGEOVER_LEFT + CHANGEOVER_RIGHT : 0) + (leftSlot ? 1 : 0);
+    const u = Math.max(1, n) + (b && isInterlocked(b) ? CHANGEOVER_LEFT : 0) + (leftSlot ? 1 : 0);
     unitsCache.set(boardId, u);
     return u;
   };
@@ -342,8 +344,8 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     }
     const x = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : cursor + LEAF_W / 2;
     const half = BUS_HALF;
-    // The generator incomer drops in beyond the last way, with room on its right for its instruments.
-    const genX = co ? Math.max(cursor, x + half) + LEAF_W * 0.6 : undefined;
+    // The generator incomer stands beside the mains incomer, its instruments on its right.
+    const genX = co ? x + CHANGEOVER_GAP : undefined;
     const node: BoardNode = {
       board,
       circuits: scheduled(board.id),
@@ -361,13 +363,13 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     };
     boards.push(node);
     // Its slots (more when a sub-board below took more), and with a frame, room for the frame before the next panel.
-    let right = Math.max(left + units(board.id, new Set()) * LEAF_W, cursor + (co ? CHANGEOVER_RIGHT * LEAF_W : 0), node.busX2 + LEAF_W / 2 - half);
+    let right = Math.max(left + units(board.id, new Set()) * LEAF_W, cursor, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, node.busX2 + LEAF_W / 2 - half);
     if (opts.frames && !node.terminal) {
       const x2 = Math.max(node.busX2 + FRAME_OUT, hasBusSpd(board) ? node.busX2 + spdReach(board) + FRAME_PAD : -Infinity, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD, nameBoxRight(node) ? x + nameBoxDx(whole, board) + nameBoxNeed(board) + FRAME_PAD : -Infinity);
       node.frame = { x1: node.busX1 - FRAME_OUT, x2 };
       // The busbar runs the panel's full width, as far from the frame on the right as on the left; a surge device on its
-      // end keeps room for its text. A changeover's ends at its generator incomer.
-      if (!co) node.busX2 = Math.max(node.busX2, x2 - (hasBusSpd(board) ? spdReach(board) + FRAME_PAD : FRAME_OUT));
+      // end keeps room for its text.
+      node.busX2 = Math.max(node.busX2, x2 - (hasBusSpd(board) ? spdReach(board) + FRAME_PAD : FRAME_OUT));
       right = Math.max(right, x2 + FRAME_INSET);
       frameEnd[depth] = x2;
     } else if (end) frameEnd[depth] = x + end.right;
