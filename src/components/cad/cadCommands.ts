@@ -11,7 +11,7 @@ export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedul
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
   | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow' | 'purge' | 'tableUpdate'
-  | 'color' | 'linetype' | 'lweight' | 'ltscale' | 'attdisp';
+  | 'color' | 'linetype' | 'lweight' | 'ltscale' | 'attdisp' | 'pickstyle';
 
 export type CadCommand = { aliases: readonly string[]; desc: string } & ({ tool: CadTool } | { action: CadAction });
 
@@ -220,6 +220,9 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['BCLOSE', 'BC'], desc: 'Block editor: close it (asks to save the changes)', action: 'bclose' },
   { aliases: ['B', 'BLOCK'], desc: 'Create a block from drawn objects (the dialog)', action: 'blockDialog' },
   { aliases: ['-BLOCK', '-B'], desc: 'Create a block on the command line: name, base point, objects', tool: 'block' },
+  { aliases: ['G', 'GROUP'], desc: 'Group drawn objects so picking one picks the whole group', tool: 'group' },
+  { aliases: ['UNGROUP'], desc: 'Dissolve every group touched by the picked objects', tool: 'ungroup' },
+  { aliases: ['PICKSTYLE'], desc: 'Group selection on (1) or off (0) for this session', action: 'pickstyle' },
   { aliases: ['D', 'DST', 'DIMSTY', 'DIMSTYLE'], desc: 'Dimension style (DIMSTYLE A: the dimensions picked take the current one; R and a name: new ones take it)', action: 'dimStyle' },
   { aliases: ['DIMLAYER'], desc: 'The layer new dimensions go on (DIMLAYER and a name; . for the current layer)', action: 'dimLayer' },
   { aliases: ['MLEADERLAYER'], desc: 'The layer new multileaders go on (MLEADERLAYER and a name; . for the current layer)', action: 'mleaderLayer' },
