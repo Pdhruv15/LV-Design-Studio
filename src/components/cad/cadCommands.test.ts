@@ -110,6 +110,8 @@ const ADDED: Record<string, string> = {
   LTSCALE: '!ltscale', LTS: '!ltscale',
   // DONUT, BASE and ATTDISP commands.
   DO: 'donut', DONUT: 'donut', BA: 'base', BASE: 'base', ATTDISP: '!attdisp', AD: '!attdisp',
+  // Object groups (GROUP, UNGROUP, PICKSTYLE).
+  G: 'group', GROUP: 'group', UNGROUP: 'ungroup', PICKSTYLE: '!pickstyle',
   PR: '!properties', PROPS: '!properties', PROPERTIES: '!properties', CH: '!properties', RE: '!regen', REGEN: '!regen', REA: '!regen', REGENALL: '!regen' };
 const outcome = (c: string) => { const x = cadCommand(c); return x && ('tool' in x ? x.tool : `!${x.action}`); };
 

@@ -89,6 +89,41 @@
         "defs"
       ]
     },
+    "cadGroups": {
+      "description": "Object groups of drawn items",
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "name",
+              "members"
+            ],
+            "additionalProperties": {}
+          }
+        }
+      },
+      "required": [
+        "file",
+        "groups"
+      ]
+    },
     "cadErased": {
       "description": "Handles of the architect's objects erased in the app",
       "type": "array",
