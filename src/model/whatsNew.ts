@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.690', date: '2026-12-27',
+    version: '2.693', date: '2026-12-27',
     items: [
       { title: 'RMU rating: section A counts the coupler closed', text: 'With the MV switchboard coupler open, the RMUs on section A are now checked at the fault level with the coupler closed, as those on section B are. An RMU that passed before can now show an error.' }
+    ]
+  },
+  {
+    version: '2.686', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: block attributes are saved', text: 'Save and WBLOCK now write the attribute values of inserted blocks, turned with the block.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
