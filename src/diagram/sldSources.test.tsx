@@ -99,7 +99,7 @@ describe('SLD sources, instruments and relays from the symbol library', () => {
 describe('changeover incomers from the symbol library', () => {
   const brk = { ratingA: 1600, device: 'ACB' as const, drawOut: true };
   const svg = renderToStaticMarkup(
-    <svg><ChangeoverIncomers x={100} genX={300} headY={0} busY={300} kva={500} mains={brk} generator={brk} instruments pmu={false} /></svg>
+    <svg><ChangeoverIncomers x={100} genX={300} headY={0} busY={300} kva={500} mains={brk} generator={brk} items={{ amps: true, lamps: true, volts: true, trips: true }} pmu={false} /></svg>
   );
 
   it('draws the generator, ammeters, voltmeters and lamps as library symbols', () => {

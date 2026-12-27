@@ -119,3 +119,27 @@ describe('BoardFields: transformer load loss Pk', () => {
     expect(last.sourcePkKw).toBeUndefined();
   });
 });
+
+describe('BoardFields: incomer details', () => {
+  const tick = (label: string) => [...host.querySelectorAll('label')].find((l) => l.textContent!.trim() === label)!.querySelector('input')!;
+  function Sld({ initial }: { initial: Board }) {
+    const [b, setB] = useState(initial);
+    return <BoardFields board={b} section="general" groups={['sld']} onChange={(x) => { last = x; setB(x); }} />;
+  }
+  it('ticks each item, and keeps only what differs from the default', () => {
+    act(() => root.render(<Sld initial={{ id: 'MDB', name: 'MDB' } as Board} />));
+    expect([tick('Incomer details').checked, tick('Phase lamps (R Y B)').checked, tick('Protection (OC SC EF)').checked, tick('Check meter (kWh)').checked]).toEqual([true, true, false, false]);
+    act(() => tick('Phase lamps (R Y B)').click());
+    expect(last.incomerShows).toEqual({ lamps: false });
+    act(() => tick('Phase lamps (R Y B)').click());
+    expect(last.incomerShows).toBeUndefined();
+    act(() => tick('Check meter (kWh)').click());
+    expect(last.incomerShows).toEqual({ meter: true });
+    act(() => tick('Surge protection (SPD)').click());
+    expect(last.spd).toBe('T1+2');
+    act(() => tick('Breaker setting (SET)').click());
+    expect(last.protection?.irSetting).toBe(1);
+    act(() => tick('Incomer details').click());
+    expect(last.incomerShows).toMatchObject({ show: false, meter: true });
+  });
+});

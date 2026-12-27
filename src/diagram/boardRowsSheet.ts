@@ -96,10 +96,13 @@ export function boardRowsDrawing(project: Project, boardId: string, o: BoardRows
     : inc ? { withdrawable: incomerDeviceOf(b) === 'ACB', lines: [inc.device, second(icu, ir)] } : undefined;
   const from = end;
   if (mains || shown) end = incomer(out, x, from, -1, mains, items);
+  let linesFrom = end; // the incomer lines, on to the busbar
   if (k) {
     out.push(line(genX, SRC_Y + SRC_R, genX, from), text(x - 7, F1 - 7, 'NORMAL SUPPLY', 8, true, 'end'), text(genX + 7, F1 - 7, 'EMERGENCY SUPPLY', 8, true));
     end = Math.max(end, incomer(out, genX, from, 1, { withdrawable: k.generator.drawOut, lines: [breakerLines(k.generator)[0].replace('A', ' A 4P ') + k.generator.device, second(k.generator.icuKa ? `${k.generator.icuKa} kA` : '', k.generator.irSetting)] }, items));
     const mid = (x + genX) / 2, ly = from + 42;
+    linesFrom = end;
+    end = Math.max(end, ly + 30); // the busbar clear of the interlock's text when the incomers show nothing more
     out.push(`<path class="ln" d="M${n(x + 5)} ${from + 24}L${n(x + 36)} ${ly}H${n(mid - 6)}M${n(mid + 6)} ${ly}H${n(genX - 36)}L${n(genX - 5)} ${from + 24}" fill="none" stroke="#000" stroke-width="0.9"/>`,
       symSvg('interlock', mid, ly, 1), text(mid, ly + 24, 'ELECTRO-MECHANICAL', 9, true, 'middle'), text(mid, ly + 36, 'INTERLOCK', 9, true, 'middle'));
   }
@@ -113,7 +116,7 @@ export function boardRowsDrawing(project: Project, boardId: string, o: BoardRows
   let F = F1, H = 0;
   rows.forEach((r, i) => {
     const B = Math.ceil(i ? F + 60 : Math.max(end + 24, F + 76)), foot = Math.ceil(B + Math.max(40, ...r.map((w) => w.reach)) + 6);
-    if (!i) for (const at of k ? [x, genX] : [x]) out.push(line(at, at === x ? (mains || shown ? Math.min(end, B) : from) : Math.min(end, B), at, B));
+    if (!i) for (const at of k ? [x, genX] : [x]) out.push(line(at, at === x && !mains && !shown ? from : Math.min(linesFrom, B), at, B));
     out.push(`<rect class="frame-ln" x="0.6" y="${n(F)}" width="${n(frameW)}" height="${n(foot - F)}" fill="none" stroke="#000" stroke-width="1.2" stroke-dasharray="2 4.4" data-frame="${esc(b.id)}"/>`);
     out.push(line(BUS_X, B, busEnd, B, 3.6, '', 'bus'));
     r.forEach((w, j) => w.draw(BUS_X + FIRST + step * j, foot, B));

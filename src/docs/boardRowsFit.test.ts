@@ -47,6 +47,24 @@ describe('a busbar too wide for its sheet', () => {
     expect(on(project(18), sheet({ boards: ['MDB', 'EMDB'] }))).toBeUndefined();
   });
 
+  it('keeps the busbar clear of the interlock text with the incomer details off', () => {
+    const p = { ...project(18, { standby: { kva: 500, changeover: 'ACB' } }), drawing: { incomerDetails: false } }, { svg, h } = draw(p);
+    const busY = svgToDxf(svg, h).flatMap((i) => (i.type === 'line' && i.layer === 'BUSBAR' ? [h - i.y1, i.y1] : []));
+    const y = Number(svg.match(/y="([\d.]+)"[^>]*>INTERLOCK</)![1]);
+    expect(svg).not.toContain('data-sym="ammeter"');
+    expect(Math.min(...busY.map((v) => (v > y ? v - y : Infinity)))).toBeGreaterThan(8);
+    expect(busY.some((v) => Math.abs(v - y) < 8)).toBe(false);
+    // Each incomer line goes on without a gap from its breaker to the busbar.
+    const lines = svgToDxf(svg, h).flatMap((i) => (i.type === 'line' && i.layer !== 'BUSBAR' && Math.abs(i.x1 - i.x2) < 0.01 ? [i] : []));
+    for (const x of new Set([...svg.matchAll(/data-sym="acb" data-sym-x="([-\d.]+)"/g)].map((m) => Number(m[1])))) {
+      const own = lines.filter((i) => Math.abs(i.x1 - x) < 0.01).map((i) => [Math.max(i.y1, i.y2), Math.min(i.y1, i.y2)]).sort((a, b) => b[0] - a[0]);
+      const long = own.filter(([a, b]) => a - b > 5);
+      expect(long.length).toBeGreaterThan(1);
+      const last = long.find(([, b]) => svgToDxf(svg, h).some((i) => i.type === 'line' && i.layer === 'BUSBAR' && Math.abs(i.y1 - b) < 0.5));
+      expect(last && last[0] - last[1], `incomer at ${x}`).toBeGreaterThan(45);
+    }
+  });
+
   it('has the changeover on the centre of the busbar and the generator level with the flag', () => {
     const { svg } = draw(project(18)), items = svgToDxf(svg, draw(project(18)).h);
     const bus = items.flatMap((i) => (i.type === 'line' && i.layer === 'BUSBAR' ? [i] : []));

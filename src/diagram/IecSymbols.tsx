@@ -1,3 +1,4 @@
+import { drawnIncomers, panelItems } from '../model/incomerItems';
 import type { Feeder, LoadType, Project, StarterType } from '../types';
 import { isMotor } from '../calc/motor';
 import { isScheduleCircuit } from '../calc/loadSchedule';
@@ -53,7 +54,8 @@ export function LoadSym({ x, y, type, motor, fireFighting, s = SYM_SCALE.load }:
 export interface LegendEntry { key: string; label: string; draw: (x: number, y: number) => JSX.Element; }
 
 /** The symbols the drawing uses, for its legend. */
-export function legendEntries(project: Project): LegendEntry[] {
+export function legendEntries(whole: Project): LegendEntry[] {
+  const project = drawnIncomers(whole); // incomer details switched off are not in the legend either
   const hidden = hiddenBoardIds(project);
   const riser = (project as DrawnProject).riserUp;
   // On its own sheet a busbar riser going up has one panel drawn in full: the others are symbols, with nothing of theirs shown.
@@ -120,7 +122,7 @@ export function legendEntries(project: Project): LegendEntry[] {
   ));
   if (loads.some((f) => sldDevices(f).extras.includes('UVR'))) add('uvr', 'Undervoltage relay (UVR)', (x, y) => <Sym id="uvr" x={x} y={y} s={SYM_SCALE.legend} />);
   const prot = shown.map((b) => b.protection);
-  if (drawn.some((f) => f.kwhMeter === 'CT') || shown.some((b) => b.protection?.ctRatio || b.supply?.ctRatio || ((riser || rows) && (b.pmu || (b.instruments ?? !b.upstreamId))))) add('ct', 'Current transformer', (x, y) => <Sym id="ct" x={x} y={y} s={SYM_SCALE.legend} />);
+  if (drawn.some((f) => f.kwhMeter === 'CT') || shown.some((b) => { const i = panelItems(b); return (i.meter && (b.protection?.ctRatio || b.supply?.ctRatio)) || ((riser || rows) && (b.pmu || i.amps)); })) add('ct', 'Current transformer', (x, y) => <Sym id="ct" x={x} y={y} s={SYM_SCALE.legend} />);
   const relays = [...new Set(prot.flatMap((p) => p?.relays ?? []))];
   if (relays.length) add('relay', `Protection relays: ${relays.join(', ')}`, (x, y) => (
     <g className="iec"><circle cx={x - 8} cy={y} r="4.5" className="sym-ln" /><line x1={x - 3.5} y1={y} x2={x + 6} y2={y} className="ln" style={{ strokeDasharray: '2 1.5' }} /><text x={x + 8} y={y + 3} className="iec-t s">{relays[0]}</text></g>
@@ -130,15 +132,18 @@ export function legendEntries(project: Project): LegendEntry[] {
     if (!only) add('emi', 'Electro-mechanical interlock (mains / generator)', (x, y) => (
       <g className="iec"><path d={`M${x - 14} ${y + 5} L${x - 8} ${y - 3} H${x + 8} L${x + 14} ${y + 5}`} className="ln" /><path d={`M${x - 4} ${y - 3} l4 4 l4 -4 z`} className="sym-open" /></g>
     ));
+  }
+  if (shown.some((b) => panelItems(b).trips)) {
     add('trip', 'Breaker trip functions: OC overcurrent, SC short circuit, EF earth fault', (x, y) => (
       <g className="iec"><rect x={x - 10} y={y - 6} width="20" height="12" className="sym" /><text x={x} y={y + 3} textAnchor="middle" className="iec-t s">OC</text></g>
     ));
   }
   if (shown.some((b) => b.pmu)) add('pmu', 'Power meter (PMU) with link to BMS', (x, y) => <Sym id="pmu" x={x} y={y} s={SYM_SCALE.legend} />);
   if (prot.some((p) => p?.apfc)) add('pfr', 'Power factor relay (PFR), CT from the incomer', (x, y) => <Sym id="pfrelay" x={x} y={y} s={SYM_SCALE.legend} />);
-  const main = (b: { upstreamId?: string }) => !b.upstreamId;
-  if (shown.some((b) => b.instruments ?? main(b))) {
+  if (shown.some((b) => panelItems(b).amps || panelItems(b).volts)) {
     add('am', 'Ammeter (A) / voltmeter (V), selector switch (S/S)', (x, y) => <g><Sym id="ammeter" x={x - 10} y={y} s={SYM_SCALE.legend} /><Sym id="voltmeter" x={x + 10} y={y} s={SYM_SCALE.legend} /></g>);
+  }
+  if (shown.some((b) => panelItems(b).lamps)) {
     add('lamps', 'Phase indicating lamps R, Y, B', (x, y) => <Sym id="lamp" x={x - 6} y={y} s={SYM_SCALE.legend} />);
   }
   if ((!only && (!riser || (project as DrawnProject).pitsToo)) && shown.some((b) => b.earthing?.show ?? earthPitsByDefault(b))) add('pit', 'Earth pit with inspection cover', (x, y) => (

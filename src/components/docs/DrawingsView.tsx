@@ -352,6 +352,7 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', scop
               </select>
             </label>
             <label className="row"><input type="checkbox" checked={d.abbreviations !== false} onChange={(e) => onChange({ ...project, drawing: { ...d, abbreviations: e.target.checked ? undefined : false } })} /> Abbreviations table</label>
+            <label className="row"><input type="checkbox" checked={d.incomerDetails !== false} onChange={(e) => onChange({ ...project, drawing: { ...d, incomerDetails: e.target.checked ? undefined : false } })} /> Incomer details on the main panels</label>
             <label className="row"><input type="checkbox" checked={!!set.register} onChange={(e) => save({ ...set, register: e.target.checked })} /> Drawing register as the first page of the set</label>
           </div>
         </section>
@@ -485,7 +486,7 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', scop
       )}
 
       {issuing && <IssueDialog sheets={targets} projectRev={rev?.id} onClose={() => setIssuing(false)} onIssue={async (o, pdf) => {
-        const r = issueSheets(set, targets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s), (s) => drawnArrangement(project, set, s));
+        const r = issueSheets(set, targets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s), (s) => drawnArrangement(project, set, s), project.drawing?.incomerDetails === false);
         save(r.set);
         setIssuing(false);
         setSelected(new Set());

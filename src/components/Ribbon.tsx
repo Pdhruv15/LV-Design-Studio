@@ -162,6 +162,8 @@ export interface RibbonActions {
     /** The system diagram is on screen: the result lists and Fit act on it. */
     system: boolean;
     layers: ResultLayers; onLayers: (l: ResultLayers) => void;
+    /** Meters, lamps, protection, PMU and SPD drawn at the incomers. */
+    incomers: boolean; onIncomers: () => void;
     colorBy: ColorBy; onColorBy: (c: ColorBy) => void;
     supply: SupplyMode; onSupply: (m: SupplyMode) => void; hasGenerator: boolean;
     /** Main boards whose transformer can fail with a tie to another. */
@@ -837,6 +839,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     [
       sm({ label: 'Values', icon: Tags, sub: s ? `${LAYER_LABELS.filter(([k]) => s.layers[k]).length} shown` : undefined, title: offSystem ? onSystemOnly : 'The result values shown on the drawing', onClick: () => {}, menuOnly: true, disabled: offSystem,
         menu: LAYER_LABELS.map(([k, label]) => ({ label, title: `${label} on the drawing`, checked: !!s?.layers[k], keep: true, onClick: () => s?.onLayers({ ...s.layers, [k]: !s.layers[k] }) })) }),
+      sm({ label: 'Incomer details', icon: Gauge, sub: s ? (s.incomers ? 'on' : 'off') : undefined, title: offSystem ? onSystemOnly : 'Meters, lamps, protection, PMU and surge protection at the main panel incomers: on the screen, the sheets and the PDF. The breaker with its rating and setting always stays', onClick: () => s?.onIncomers(), active: !!s?.incomers, disabled: offSystem }),
       sm({ label: 'Fault point', icon: Zap, title: offSystem ? onSystemOnly : 'Mark a fault point (F1, F2…): then click a busbar, an RMU, a transformer (its MV primary), or a cable for its far end. The short circuit report lists each one; right-click the board or circuit to move or remove it', onClick: () => s?.onArm({ kind: 'faultPoint' }, 'Fault point'), disabled: offSystem }),
       sm({ label: 'Colour by', icon: Palette, sub: COLOR_BY.find((c) => c.value === s?.colorBy)?.label, title: offSystem ? onSystemOnly : 'Colour the drawing by how close each circuit is to a limit', onClick: () => {}, menuOnly: true, disabled: offSystem,
         menu: COLOR_BY.map((c) => ({ label: c.label, title: c.legend || 'No colouring', checked: s?.colorBy === c.value, onClick: () => s?.onColorBy(c.value) })) }),

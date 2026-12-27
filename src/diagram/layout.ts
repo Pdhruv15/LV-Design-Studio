@@ -4,6 +4,7 @@ import { isScheduleCircuit } from '../calc/loadSchedule';
 import { CO_GEN_REACH, isInterlocked } from '../model/changeover';
 import { boxedBoardIds, onlyWayOf } from './panelBox';
 import { elcbUnitOf } from './sldDevices';
+import { changeoverHeight, hasInstruments } from '../model/incomerItems';
 import { busbarReach, flagGenReach, LEAF_W, onlyWayLines, hasBusSpd, incomerReach, SPD_LABEL_END, spareReach, spdReach, textWidth, wayReach } from './panelLabels';
 import { FLAG_LINE, feedFlag, flagReach, placeLines, wayPlace } from './feedFlag';
 import { boardRowsOf, fedFromOf } from './separateBoards';
@@ -117,7 +118,7 @@ export interface SystemLayout {
 export const DEWA_EXTRA_Y = 110;
 /** Mains / generator changeover: height of its two incomers with instruments, and the slots
  * kept free beside its feeders (left for the mains instruments, right for the generator incomer). */
-export const CHANGEOVER_H = 200;
+export const CHANGEOVER_H = 200; // with every row of items; less with the incomer details off (changeoverHeight)
 const CHANGEOVER_LEFT = 1;
 /** The generator incomer stands this far right of the mains incomer: room for the interlock between them. */
 const CHANGEOVER_GAP = 190;
@@ -182,7 +183,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
 
   // Ammeter / voltmeter and lamps sit inside the panel left of its incomer: a panel with a single way
   // has no room there, so it keeps a slot free on its left (as a changeover does for its mains instruments).
-  const instrumentSlot = (b: Board) => (b.instruments ?? !b.upstreamId) && !isInterlocked(b) && children(b.id).length + busSpares(b.id).length === 1;
+  const instrumentSlot = (b: Board) => hasInstruments(b) && !isInterlocked(b) && children(b.id).length + busSpares(b.id).length === 1;
 
   // A riser drawn with some of its floors keeps the rating, breaker and load of the whole riser.
   const whole = opts.whole ?? project;
@@ -425,7 +426,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
 
   const maxDepth = boards.reduce((m, b) => (b.boxed ? m : Math.max(m, b.depth)), 0);
   const level = (b: BoardNode) => (b.boxed ? b.depth - 1 : b.depth);
-  // A level with a changeover board is taller by CHANGEOVER_H; the levels below move down with it. A level with
+  // A level with a changeover board is taller by its changeoverHeight; the levels below move down with it. A level with
   // device rows (ELCB unit, kWh meter) or a busbar riser moves only the levels below it.
   const depthOf = new Map(boards.map((b) => [b.board.id, b.depth]));
   const shift: number[] = [];
@@ -454,14 +455,14 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
   for (let d = 0, sum = 0; d <= maxDepth; d++) {
     // A row of separate boards starts below the result tags of the row above, with room for its own feed flags.
     if (boardRows && d > 0) sum += BOARD_ROW_GAP + textBelow(d - 1) + flagLines(d);
-    sum += boards.some((b) => b.depth === d && isInterlocked(b.board)) ? CHANGEOVER_H : 0;
+    sum += Math.max(0, ...boards.map((b) => (b.depth === d && isInterlocked(b.board) ? changeoverHeight(b.board) : 0)));
     shift[d] = sum + rows;
     rows += rowAt(d);
   }
   if (shift.some((v) => v)) {
     for (const b of boards) {
       b.busY += shift[level(b)];
-      b.headY = b.busY - (!b.boxed && isInterlocked(b.board) ? CHANGEOVER_H : 0);
+      b.headY = b.busY - (!b.boxed && isInterlocked(b.board) ? changeoverHeight(b.board) : 0);
     }
     for (const f of feeders) f.busY += shift[depthOf.get(f.feeder.boardId) ?? 0];
     for (const r of risers) {

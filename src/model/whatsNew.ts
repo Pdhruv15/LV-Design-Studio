@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.702', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: Incomer details on or off', text: 'One switch beside Values on the SLD ribbon, also in Drawings, Drawing style: ammeters, lamps, protection, check meter, power meter, voltmeter and surge device at the main panel incomers. Off leaves the breaker with its rating and setting, and the interlock, on the screen, the sheets and the PDF. The BOQ keeps counting what the panel has. Issued sheets keep the setting they were issued with.' },
+      { title: 'Panels: choose what each incomer shows', text: 'A panel\'s On the SLD group has a tick for each item, with the CT ratio, the surge device type and the breaker setting beside theirs. The ammeters, voltmeter and lamps are now separate ticks, and the BOQ counts each on its own.' }
+    ]
+  },
+  {
     version: '2.701', date: '2026-12-27',
     items: [
       { title: 'A new start screen', text: 'Recent projects are at the left, with a pin to keep one at the top, a search, and a list or card layout. Continue, New project, Open project and the sample are in the middle. The full project list, with archive and trash, is behind All projects.' },
