@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.684', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: main boards with a bus coupler are one panel', text: 'Main boards side by side with a bus coupler between them share one dashed frame, with the coupler and its label inside it. Their earth pits stay outside the frame.' },
+      { title: 'System diagram: clearer earth pits and RMU tag', text: 'The heading over a main board’s earth pits no longer runs into the panel’s name box. With three transformers on one RMU, its tag stands over the middle one, whose cable drops straight down.' }
+    ]
+  },
+  {
     version: '2.681', date: '2026-12-27',
     items: [
       { title: 'SLD sheets: a busbar riser goes up through the floors', text: 'The sheet of a panel that feeds a busbar riser has the panel at the foot and the riser going up from it, floor by floor, with levels, fire barriers, tap-off units and floor boards. When the height is used it goes on in the next column, joined by a dashed link. About 20 floors fit on A3 and 30 on A2. The devices come from the symbol library. A sheet that also draws another board in full, and sheets issued before, keep their drawing.' },

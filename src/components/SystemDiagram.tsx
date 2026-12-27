@@ -107,7 +107,11 @@ const instrumentsOutside = (n: { board: Board; x: number; busX1: number; termina
 const INSTRUMENTS_OUT = 52;
 /** LV earth pits of a main board: its own count, else the earthing plan's, else two. */
 const lvPitCount = (b: Board, planned: Map<string, string[]>) => b.earthing?.pits ?? (planned.get(`lv:${b.id}`)?.length || 2);
-const pitColumnLead = (pits: number, instOut: boolean) => PIT_NEAR + (pits - 1) * PIT_PITCH + PIT_TAG + (instOut ? INSTRUMENTS_OUT : 0);
+const pitHeading = (pits: number) => `LV EARTH PITS (${pits} NO.)`;
+/** The room the pits take left of the frame: their own, and never less than their heading's (`shift`: clear of instruments
+ * that stand inside a joined panel's frame). */
+const pitColumnLead = (pits: number, instOut: boolean, shift = 0) =>
+  Math.ceil(Math.max(PIT_NEAR + (pits - 1) * PIT_PITCH + PIT_TAG + (instOut ? INSTRUMENTS_OUT : 0), textWidth(pitHeading(pits), 8, true) + 12 + shift));
 /** Earth pit IDs (E1, E2 …) of each earthing item key (lv:, txn:, txb: + board id) from the earthing plan. */
 export function plannedEarthPits(project: Project): Map<string, string[]> {
   const m = new Map<string, string[]>();
@@ -119,12 +123,6 @@ export function plannedEarthPits(project: Project): Map<string, string[]> {
   return m;
 }
 
-/** The SLD's layout. DEWA style: a framed main board's LV earth pits stand side by side outside
- * its frame, on the left, so the root takes that much room before it (earthLead, by board id;
- * more when its instruments sit outside the frame). Main boards stand by ring, substation and RMU
- * (mvPlan, from the whole project when only part of it is drawn); once RMUs or substations are
- * named, the ring arrangement (mvRing) is drawn above them: the transformers drop by MV_DY and the
- * main boards by that and the room for the substation frame's bottom line. */
 /** The LV tab: the cables from a tag (its box `w` wide about `cx`) to its transformers, one each, as each has its own RMU
  * way. They leave the box evenly spaced; the outer ones turn off higher, so none crosses another. */
 export function mvFeedLines(xs: number[], cx: number, w: number, bottom: number): string[] {
@@ -140,6 +138,12 @@ export function mvFeedLines(xs: number[], cx: number, w: number, bottom: number)
 /** The width of the LV tab's "From …" tag. */
 const mvTagWidth = (text: string) => textWidth(text, 11, true) + 16;
 
+/** The SLD's layout. DEWA style: a framed main board's LV earth pits stand side by side outside
+ * its frame, on the left, so the root takes that much room before it (earthLead, by board id;
+ * more when its instruments sit outside the frame). Main boards stand by ring, substation and RMU
+ * (mvPlan, from the whole project when only part of it is drawn); once RMUs or substations are
+ * named, the ring arrangement (mvRing) is drawn above them: the transformers drop by MV_DY and the
+ * main boards by that and the room for the substation frame's bottom line. */
 export function sldLayout(project: Project, dewa: boolean, cableRefs = false, rootExtraY = 0, planned = plannedEarthPits(project), showPlace = false, whole: Project = project, withTieStubs = false, lvSide = false) {
   const extraY = dewa ? DEWA_EXTRA_Y : 0;
   const plan = mvPlan(whole);
@@ -157,11 +161,17 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
     rootExtraY += EARTH_BAND_Y;
     base = layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec: true, rootOrder, whole });
   }
+  // Main boards standing side by side with a bus coupler between them are one LV panel, in one frame: right board → left.
+  const joined = new Map<string, string>();
+  for (const t of dewa ? project.ties ?? [] : []) {
+    const at = base.roots.findIndex((r) => r.board.id === t.a || r.board.id === t.b), l = base.roots[at], r = base.roots[at + 1];
+    if (l && r && [t.a, t.b].includes(r.board.id) && l.board.id !== r.board.id && l.frame && r.frame && l.busY === r.busY) joined.set(r.board.id, l.board.id);
+  }
   const earthLead = new Map<string, number>();
   if (dewa) {
     for (const r of base.roots) {
       const pits = r.frame && !r.terminal && hasEarthPits(r.board) && !isInterlocked(r.board) ? lvPitCount(r.board, planned) : 0;
-      if (pits > 0) earthLead.set(r.board.id, pitColumnLead(pits, instrumentsOutside(r)));
+      if (pits > 0) earthLead.set(r.board.id, pitColumnLead(pits, instrumentsOutside(r), joined.has(r.board.id) ? jointShift(r) : 0));
     }
   }
   // The authority supply's lines reach right of a root's incomer line further than a new panel's
@@ -195,7 +205,10 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
   // A bus coupler between two main boards stands between their frames: the board on its right starts that much later.
   for (const t of project.ties ?? []) {
     const ends = base.roots.filter((r) => r.board.id === t.a || r.board.id === t.b).sort((a, b) => a.x - b.x);
-    if (ends.length === 2) rootLead.set(ends[1].board.id, (rootLead.get(ends[1].board.id) ?? 0) + TIE_ROOM);
+    if (ends.length !== 2) continue;
+    const id = ends[1].board.id, lead = rootLead.get(id) ?? 0;
+    // Inside one panel its label stands under it, in the room between the two sections.
+    rootLead.set(id, joined.has(id) ? Math.max(lead, tieWidth(t) + jointShift(ends[1])) : lead + TIE_ROOM);
   }
   // Show (a part of the network): a bus coupler to a main board not drawn is a stub beside the busbar, on the side
   // that board stands on in the whole network, with room for its label.
@@ -230,7 +243,7 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
     const r = layout.roots.find((x) => x.board.id === t.boardId);
     if (r) layout = { ...layout, width: Math.max(layout.width, (r.frame?.x2 ?? r.busX2) + TIE_STUB + Math.max(...t.text.map((x) => textWidth(x, 10))) + 12) };
   }
-  return { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs };
+  return { layout, earthLead, joined, mvRing, mvSwb, swbDy, tieStubs };
 }
 
 /** A bus coupler from a drawn main board to one not drawn (Show): the drawn board, the side the other stands on in the
@@ -240,6 +253,13 @@ export interface TieStub { tie: NonNullable<Project['ties']>[number]; boardId: s
 const TIE_STUB = 64;
 /** Room added between two main boards for the bus coupler joining them, its symbol and label. */
 const TIE_ROOM = 32;
+const tieLabel = (t: { id: string; ratingA: number }) => `${t.id} · ${t.ratingA} A`;
+/** Room for a coupler's texts inside a joined panel: its label, or its load when closed by an outage. */
+const tieWidth = (t: { id: string; ratingA: number }) => Math.ceil(Math.max(textWidth(tieLabel(t), 12, true), textWidth(`CLOSED · ${t.ratingA} A (100%)`, 11, true)) + 16);
+/** A joined panel's frame takes in the right section's instruments that stand left of it. */
+const jointShift = (n: Parameters<typeof instrumentsOutside>[0]) => (instrumentsOutside(n) ? INSTRUMENTS_OUT : 0);
+/** A joined panel's frame passes this far over the busbar, under the right section's earth pits, which stay outside it. */
+const JOINT_TOP = 14;
 export function outsideTies(project: Project, whole: Project, order: string[]): TieStub[] {
   const drawn = new Set(project.boards.filter((b) => !b.upstreamId).map((b) => b.id));
   const at = new Map(order.map((id, i) => [id, i]));
@@ -314,6 +334,8 @@ const earthDetailWidth = (project: Project, b: Board, pits: number, lvIds?: stri
 };
 /** Lift of the root bus that gives an unframed main board's LV earth-pit detail its own band. */
 const EARTH_BAND_Y = 140;
+/** A framed panel's bottom line: this far under its busbar. */
+const PANEL_FOOT = 47;
 /** Top of a framed panel (DEWA style): the name box band above the incomer. */
 const frameTopOf = (b: Board, busY: number, rows = 4) => busY - (protectionOf(b) ? 92 : 84) - 12 - 62 - Math.max(0, rows - 4) * 11;
 /** Wraps text to lines of at most `max` characters at spaces; the last line is cut with "…". */
@@ -703,22 +725,24 @@ export default function SystemDiagram({
     return Object.fromEntries(faultPointResults(whole).filter((r) => !r.problem).map((r) => [r.point.id, r.ikKa]));
   }, [whole, sc, vd, ms, layers?.fault]);
   const stubTies = !!shown && !shown.overview;
-  const { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, true, cableRefs, 0, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, cableRefs, earthPits, layers?.location, whole, stubTies]);
+  const { layout, earthLead, joined, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, true, cableRefs, 0, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, cableRefs, earthPits, layers?.location, whole, stubTies]);
   const feedGroups = useMemo(() => (lvSide ? mvFeedGroups(whole, layout.roots) : []), [lvSide, whole, layout]);
   const sharedFeed = useMemo(() => new Set(feedGroups.filter((g) => g.roots.length > 1).flatMap((g) => g.roots.map((r) => r.board.id))), [feedGroups]);
+  const inJoint = useMemo(() => new Set([...joined].flat()), [joined]);
   /** A bus coupler between two drawn main boards: the busbar ends it joins and its symbol's centre. */
   const tieAt = (t: NonNullable<Project['ties']>[number]) => {
     const a = layout.roots.find((r) => r.board.id === t.a);
     const b = layout.roots.find((r) => r.board.id === t.b);
     if (!a || !b) return undefined;
     const [left, right] = a.x < b.x ? [a, b] : [b, a];
-    const x1 = left.busX2, x2 = right.busX1;
-    // Clear of the right board's earth pits outside its frame (DEWA style).
-    return { left, y: left.busY, x1, x2, mx: (x1 + x2 - (earthLead.has(right.board.id) ? earthLead.get(right.board.id)! + 7 : 0)) / 2 };
+    const x1 = left.busX2, x2 = right.busX1, inPanel = joined.get(right.board.id) === left.board.id;
+    // In one panel: midway between its two sections. Else clear of the right board's earth pits outside its frame (DEWA style).
+    const mx = inPanel ? (left.frame!.x2 + right.frame!.x1 - jointShift(right)) / 2
+      : (x1 + x2 - (earthLead.has(right.board.id) ? earthLead.get(right.board.id)! + 7 : 0)) / 2;
+    return { left, y: left.busY, x1, x2, mx, inPanel };
   };
-  const tieLabel = (t: NonNullable<Project['ties']>[number]) => `${t.id} · ${t.ratingA} A`;
-  // Where the label of a coupler on a board's right begins: the board's busbar rating ends before it.
-  const tieLabelX = new Map((project.ties ?? []).flatMap((t) => { const p = tieAt(t); return p ? [[p.left.board.id, p.mx - textWidth(tieLabel(t), 12, true) / 2] as const] : []; }));
+  // Where the label of a coupler on a board's right begins: the board's busbar rating ends before it. In one panel it stands under the busbar.
+  const tieLabelX = new Map((project.ties ?? []).flatMap((t) => { const p = tieAt(t); return p && !p.inPanel ? [[p.left.board.id, p.mx - textWidth(tieLabel(t), 12, true) / 2] as const] : []; }));
   // The ring arrangement (and MV switchboard, when drawn) draws the transformers and every main board's supply rows this much lower.
   const mvDy = (mvRing ? MV_DY : 0) + swbDy;
   // Without it, one 11 kV line over the main boards on the 11 kV side, the utility above their middle.
@@ -1754,7 +1778,9 @@ export default function SystemDiagram({
 
         {/* The LV tab: a tag over each transformer names what feeds it; transformers on one RMU share the tag, each on its own cable from it. */}
         {feedGroups.map(({ text, roots }) => {
-          const w = mvTagWidth(text), first = roots[0], x1 = first.x, x2 = roots[roots.length - 1].x, cx = (x1 + x2) / 2;
+          const w = mvTagWidth(text), first = roots[0], x1 = first.x, x2 = roots[roots.length - 1].x;
+          // An odd number: over the middle transformer, whose cable then drops straight down.
+          const cx = roots.length % 2 ? roots[(roots.length - 1) / 2].x : (x1 + x2) / 2;
           const open = onOpenMv && screenMarks ? () => onOpenMv(first.board.id) : undefined;
           return (
             <g key={`mv-from-${first.board.id}`} className="tx">
@@ -1845,16 +1871,17 @@ export default function SystemDiagram({
           const lvDetail = () => {
             const fx = r.frame!.x1;
             const metX = fx + 12, metTop = y1 + 27 + nb.rows.length * 11, metBot = r.busY - 55;
-            const shift = instrumentsOutside(r) ? INSTRUMENTS_OUT : 0;
+            const shift = jointShift(r), inPanel = joined.has(b.id);
             const px = (i: number) => fx - PIT_NEAR - shift - (pits - 1 - i) * PIT_PITCH;
             const ly = (i: number) => metTop + ((i + 1) * (metBot - metTop)) / (pits + 1);
-            const top = r.busY - 46, arrowY = r.busY - 8;
-            const colX = fx - earthLead.get(b.id)! + 6, colW = fx - 6 - colX;
+            // Over a joined panel's frame, which passes under them.
+            const lift = inPanel ? 12 : 0, top = r.busY - 46 - lift, arrowY = r.busY - 8 - lift;
+            const colX = fx - earthLead.get(b.id)! + 6, colW = fx - 6 - colX - (inPanel ? shift : 0);
             const chars = Math.floor(colW / 4.3);
             const notes = [...wrapText(`1C ${mm}mm² CU/PVC EACH`, chars, 2), ...wrapText(`MIN. ${el} m ELECTRODE WITH INSPECTION PIT AND COVER`, chars, 3)];
             return (
               <>
-                <text x={colX} y={y1 + 8} className="acc-t b" data-fit-width={colW} data-dxf-max-width={colW}>{`LV EARTH PITS (${pits} NO.)`}</text>
+                <text x={colX} y={y1 + 8} className="acc-t b" data-fit-width={colW} data-dxf-max-width={colW}>{pitHeading(pits)}</text>
                 {notes.map((t, i) => <text key={i} x={colX} y={y1 + 19 + i * 9} className="acc-t" style={{ fontSize: 7.5 }} data-fit-width={colW} data-dxf-max-width={colW}>{t}</text>)}
                 {pitXs.map((_, i) => {
                   const x = px(i), y = ly(i), tl = x + 17;
@@ -1932,11 +1959,28 @@ export default function SystemDiagram({
           );
         })}
 
+        {/* Main boards joined by bus couplers: one panel, one frame round its sections and the couplers between them. The
+            earth pits of a section stand outside it, in a recess over the busbar. */}
+        {layout.roots.map((first, at) => {
+          if (joined.has(first.board.id) || !layout.roots[at + 1] || joined.get(layout.roots[at + 1].board.id) !== first.board.id) return null;
+          const ns = [first];
+          for (let i = at + 1; layout.roots[i] && joined.get(layout.roots[i].board.id) === ns[ns.length - 1].board.id; i++) ns.push(layout.roots[i]);
+          const top = ns.map((n) => nameBox(n.board, { ...n, busY: n.headY }).top), foot = ns.map((n) => n.busY + PANEL_FOOT + (n.elcbRow ?? 0));
+          let d = `M${first.frame!.x1} ${top[0]}`;
+          ns.slice(1).forEach((n, i) => {
+            const y = earthLead.has(n.board.id) ? n.busY - JOINT_TOP : Math.max(top[i], top[i + 1]);
+            d += ` H${ns[i].frame!.x2} V${y} H${n.frame!.x1 - jointShift(n)} V${top[i + 1]}`;
+          });
+          d += ` H${ns[ns.length - 1].frame!.x2} V${foot[foot.length - 1]}`;
+          for (let i = ns.length - 1; i > 0; i--) d += ` H${ns[i].frame!.x1} V${foot[i - 1]}`;
+          return <path key={`joint-${first.board.id}`} d={`${d} H${first.frame!.x1} Z`} className="frame-ln panel-joint" data-boards={ns.map((n) => n.board.id).join(' ')} />;
+        })}
+
         {/* Bus couplers between main boards: normally open (closed when a transformer is out) or normally closed (transformers in parallel) */}
         {(project.ties ?? []).map((t) => {
           const at = tieAt(t);
           if (!at) return null;
-          const { y, x1, x2, mx } = at;
+          const { y, x1, x2, mx, inPanel } = at;
           const run = scenario?.outage?.tie?.id === t.id ? scenario.outage.tie : undefined;
           const shut = !!run || !!t.closed;
           return (
@@ -1946,8 +1990,8 @@ export default function SystemDiagram({
               <line x1={mx + 9} y1={y} x2={x2} y2={y} className="tie-ln" data-dxf-layer="BUSBAR" />
               <rect x={mx - 9} y={y - 9} width="18" height="18" rx="2" className="sym" />
               {shut ? <line x1={mx - 9} y1={y} x2={mx + 9} y2={y} className="ln" /> : <line x1={mx - 6} y1={y + 6} x2={mx + 6} y2={y - 6} className="ln" />}
-              <text x={mx} y={y - 16} textAnchor="middle" className="b">{sc ? t.id : tieLabel(t)}</text>
-              <text x={mx} y={y + 24} textAnchor="middle" className={run ? `res ${run.loadingPct > 100 ? 'bad' : run.loadingPct > 85 ? 'warn' : 'ok'}` : 'm'}>
+              <text x={mx} y={inPanel ? y + 22 : y - 16} textAnchor="middle" className="b">{sc ? t.id : tieLabel(t)}</text>
+              <text x={mx} y={y + (inPanel ? 35 : 24)} textAnchor="middle" className={run ? `res ${run.loadingPct > 100 ? 'bad' : run.loadingPct > 85 ? 'warn' : 'ok'}` : 'm'}>
                 {run ? `CLOSED · ${fmtFixed(run.currentA, 0)} A (${fmtFixed(run.loadingPct, 0)}%)` : t.closed ? 'N/C' : 'N/O'}
               </text>
             </g>
@@ -2521,7 +2565,7 @@ export default function SystemDiagram({
                 // Panel frame: busbar, outgoing ways and incomer; cables cross it at a gland mark.
                 // The panel's name box sits just inside the frame's top edge, clear of the incomer: name, TCL, MDL, location and
                 // the prospective fault level at the board (the breaker's own Icu is on the incomer line).
-                const { x1, x2 } = real.frame!, y2 = real.busY + 47 + (real.elcbRow ?? 0);
+                const { x1, x2 } = real.frame!, y2 = real.busY + PANEL_FOOT + (real.elcbRow ?? 0);
                 const nb = nameBox(b, n);
                 const y1 = nb.top;
                 const gland = (x: number, gy: number) => <path key={`${x}-${gy}`} d={`M${x - 5} ${gy - 4} q3 4 0 8 M${x + 5} ${gy - 4} q-3 4 0 8`} className="ln" />;
@@ -2533,7 +2577,7 @@ export default function SystemDiagram({
                 return (
                   <g className="panel-frame">
                     <title>{`${b.id}: TCL ${fmtFixed(sm.tclKw, 2)} kW × DF ${sm.df.toFixed(2)} = MDL ${fmtFixed(sm.mdlKw, 2)} kW · ${boardLocation(whole, b) || 'location not set'}`}</title>
-                    <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} className="frame-ln" />
+                    {!inJoint.has(b.id) && <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} className="frame-ln" />}
                     {gland(n.x, y1)}
                     <rect x={nb.x} y={y1 + 5} width={nb.w} height={18 + rows.length * 11} className="sum-box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
                     <text x={nb.x + 6} y={y1 + 18} className="acc-t b lod-name">{trunc(b.id, Math.floor((nb.w - 12) / 5.5))}</text>

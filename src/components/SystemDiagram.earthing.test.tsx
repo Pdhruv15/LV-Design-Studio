@@ -159,6 +159,26 @@ describe('SLD main earth-pit arrangement', () => {
     }
   });
 
+  it('LV tab: three transformers on one RMU have its tag over the middle one, whose cable drops straight', () => {
+    const boards = ['MDB-1', 'MDB-2', 'MDB-3'].map((id) => ({ ...root(id), rmu: 'RMU-3', substation: 'SS-3' }));
+    const project: Project = { ...newProject('S'), boards, feeders: [] };
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(<SystemDiagram project={project} calcProject={project} results={[]} lvSide selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} onDrawing={noop} />);
+    const ways = [...host.querySelectorAll('.mv-way')].map((w) => w.getAttribute('d')!);
+    expect(ways).toHaveLength(3);
+    expect(ways[1]).toMatch(/^M[\d.]+ 50 V78$/);
+    expect(`M${host.querySelector('.mv-from text')!.getAttribute('x')} 50 V78`).toBe(ways[1]);
+  });
+
+  it('keeps the heading of a framed board\'s single earth pit left of the frame', () => {
+    const f = sampleProject.feeders[0];
+    const project: Project = { ...newProject('S'), boards: [{ ...root('MDB-1'), earthing: { pits: 1 } }], feeders: [1, 2, 3].map((i) => ({ ...f, id: `F${i}`, boardId: 'MDB-1', feedsBoardId: undefined })) };
+    const host = draw(project);
+    const head = [...host.querySelectorAll('.earth-pit text')].find((t) => t.textContent === 'LV EARTH PITS (1 NO.)')!;
+    const frame = host.querySelector('.bd[data-lv-id="board:MDB-1"] .panel-frame rect.frame-ln')!;
+    expect(Number(head.getAttribute('x')) + textWidth(head.textContent!, 8, true)).toBeLessThan(Number(frame.getAttribute('x')));
+  });
+
   it('gives a new project\'s lone DEWA main board its earth detail in a band clear of the incomer', () => {
     const project = newProject('New');
     const host = draw(project);
