@@ -5,9 +5,10 @@ import { earthingDrawing, type EarthingSheet } from '../diagram/earthingDrawing'
 import { mvSheetKey } from '../diagram/mvArrangement';
 import { supplyMode } from '../diagram/supplyPoint';
 import { riserSheetKey } from '../diagram/riserSheet';
-import { arrangeSheet, riserBoardOf, symbolsElsewhere, wayTo, type DrawnProject } from '../diagram/separateBoards';
+import { arrangeSheet, riserBoardOf, busRowsBoardOf, symbolsElsewhere, wayTo, type DrawnProject } from '../diagram/separateBoards';
 import { oneWayDbs } from '../diagram/panelBox';
 import { partMains, partProject, supplyTree, type SldPart } from '../diagram/mvShow';
+import { cableTypeOf } from './cableTypes';
 import { txTags } from './transformers';
 import { boardEarth } from './boardEarth';
 import { sizeRiser } from '../calc/busbar';
@@ -64,6 +65,7 @@ export interface DrawingSheet {
   arrangement?: 'joined' | 'separate'; // system sheets: boards joined by their feeders, or each drawn on its own with a feed reference (blank = automatic, src/diagram/separateBoards.ts)
   issuedArrangement?: 'joined' | 'separate'; // system sheets on automatic: as drawn when first issued, kept from then on (blank = joined: issued before separate boards)
   issuedOneWay?: boolean; // system sheets: issued with one-way DBs drawn as their symbol (blank on an issued sheet = drawn in full, as it was issued)
+  issuedBusRows?: boolean; // system sheets: issued when a busbar too wide for the paper was drawn in rows (blank on an issued sheet = one busbar)
   issuedRiserUp?: boolean; // system sheets: issued with busbar risers drawn going up from the panel (blank on an issued sheet = the riser along the foot, as it was issued)
   tags?: import('../diagram/annotations').ResultLayers; // values printed (a "view": e.g. fault levels sheet)
   notes?: string[]; // notes on this sheet only
@@ -459,16 +461,28 @@ export function drawnProject(p: Project, set: DrawingSet, s: DrawingSheet): Draw
   if (isMvView(s)) return partProject(p, { kind: 'mv' });
   const base = sheetProject(p, set, s);
   if (s.kind !== 'system') return base;
-  const d: DrawnProject = { ...base, fedFrom: fromSheetLabels(p, set, s), ...(drawsOneWaySymbols(s) ? { oneWayDbs: oneWayDbs(base) } : {}) };
+  const d: DrawnProject = { ...base, feeders: fireRatedWays(p, base.feeders), fedFrom: fromSheetLabels(p, set, s), ...(drawsOneWaySymbols(s) ? { oneWayDbs: oneWayDbs(base) } : {}) };
   const riserUp = drawsRisersUp(s) ? riserBoardOf(p, set, s, d) : undefined;
   if (riserUp) return { ...d, riserUp, elsewhere: symbolsElsewhere(p, d) };
+  const busRows = drawsBusRows(s) ? busRowsBoardOf(p, set, s, d) : undefined;
+  if (busRows) return { ...d, busRows, elsewhere: symbolsElsewhere(p, d) };
   const drawing = arrangeSheet(p, set, s, d);
-  return { ...drawing, elsewhere: symbolsElsewhere(p, drawing) };
+  return { ...drawing, feeders: fireRatedWays(p, drawing.feeders), elsewhere: symbolsElsewhere(p, drawing) };
+}
+/** A way to an emergency board drawn elsewhere no longer names that board: it keeps the fire-rated cable the board calls for. */
+function fireRatedWays(p: Project, drawn: Feeder[]): Feeder[] {
+  const own = new Map(p.feeders.map((f) => [f.id, f]));
+  return drawn.map((f) => {
+    const o = f.cableType || f.feedsBoardId ? undefined : own.get(f.id), t = o?.feedsBoardId ? cableTypeOf(p, o) : undefined;
+    return t?.fireRated ? { ...f, cableType: t.value } : f;
+  });
 }
 /** A sheet issued before DBs with one way were drawn as their symbol keeps its drawing. */
 const drawsOneWaySymbols = (s: DrawingSheet) => s.issuedOneWay || !(s.issuedHash || s.history?.length);
 /** So does one issued before busbar risers were drawn going up. */
 const drawsRisersUp = (s: DrawingSheet) => s.issuedRiserUp || !(s.issuedHash || s.history?.length);
+/** And one issued before a wide busbar was drawn in rows. */
+const drawsBusRows = (s: DrawingSheet) => s.issuedBusRows || !(s.issuedHash || s.history?.length);
 /** Whether a system sheet draws its boards apart (as set, or chosen automatically). */
 export const drawnArrangement = (p: Project, set: DrawingSet, s: DrawingSheet): 'joined' | 'separate' => (drawnProject(p, set, s).boardRows ? 'separate' : 'joined');
 
@@ -599,7 +613,7 @@ export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, proje
     const cur = sheetRev(s, projectRev);
     const rev = o.bump && (s.history?.length || s.rev) ? nextRev(cur) : (cur || 'A');
     const items = itemsOf?.(s);
-    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), ...(s.kind === 'system' && drawsOneWaySymbols(s) ? { issuedOneWay: true } : {}), ...(s.kind === 'system' && drawsRisersUp(s) ? { issuedRiserUp: true } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
+    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), ...(s.kind === 'system' && drawsOneWaySymbols(s) ? { issuedOneWay: true } : {}), ...(s.kind === 'system' && drawsRisersUp(s) ? { issuedRiserUp: true } : {}), ...(s.kind === 'system' && drawsBusRows(s) ? { issuedBusRows: true } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
   });
   const issue: DrawingIssue = {
     id, date: o.date, purpose: o.purpose, description: o.description, to: o.to || undefined,
