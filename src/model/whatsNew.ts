@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.697', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: a new plan revision keeps your work', text: "Replacing a level's plan now moves your blocks, layouts, references and plan units to the new drawing.", action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.696', date: '2026-12-27',
     items: [
       { title: 'Design CAD: STRETCH and OFFSET layers', text: 'STRETCH no longer moves objects on locked or hidden layers. OFFSET with Layer = Current uses the current layer.', action: 'cad', actionLabel: 'Open Design CAD' }
