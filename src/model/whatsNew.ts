@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.714', date: '2026-12-28',
+    items: [
+      { title: 'Busbar riser drawing: busbar and cable feeders on typical floors', text: 'In a building of more than 14 floors, the floors fed by busbar and the floors fed by cable from the same panel are now counted apart, and a floor with another cable size or board rating has its own symbol. Before, the cable feeders of typical floors could be left out and their floors counted on the busbar, and board names were drawn over each other. Check Busbar riser sheets of tall buildings already issued.' },
+      { title: 'Riser drawings: a busbar to the basements', text: 'On the Busbar riser and Individual feeders drawings, a busbar that goes down, or both up and down, now joins its panel and every tap-off. The load box of a riser no longer covers a cable-fed board above it.' }
+    ]
+  },
+  {
     version: '2.713', date: '2026-12-28',
     items: [
       { title: 'Specification settings in one panel', text: 'On the Specification tab, choose a topic at the left: document, cover and contents, page, header and footer, styles or design parameters. The pages at the right show each change as you make it. Header and footer boxes now show the names of their fields, with Insert field to add more.' }
