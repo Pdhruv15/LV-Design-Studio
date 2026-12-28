@@ -160,6 +160,12 @@ describe('MV mesh: messages', () => {
     const noLevel = { ...project, gridSources: project.gridSources!.map((g) => (g.id === 'IN-2' ? { ...g, faultKa: undefined, faultKaMin: undefined } : g)) };
     expect(texts(noLevel).join(' ')).toContain('IN-2: fault level not entered, busbar held at 100 %');
   });
+  it('an RMU on a loop and on a link, and an intake with no minimum level', () => {
+    const looped: Project = { ...project, mvLoops: [{ id: 'LP-1', name: 'Loop 1', sourceId: 'IN-1' }], rmus: project.rmus!.map((r) => (r.name === 'RMU-04' ? { ...r, loopId: 'LP-1' } : r)) };
+    expect(texts(looped).join(' ')).toContain('take it off the loop before linking it');
+    const noMin = { ...project, gridSources: project.gridSources!.map((g) => (g.id === 'IN-2' ? { ...g, faultKaMin: undefined } : g)) };
+    expect(texts(noMin)).toContain('IN-2: no minimum fault level, maximum used');
+  });
   it('a load too large for the cables: a message and no currents', () => {
     const p = { ...project, feeders: project.feeders.map((f) => ({ ...f, loadKw: f.loadKw * 400 })) };
     expect(texts(p)).toContain('Load flow does not converge: check the loads and the cable data');
