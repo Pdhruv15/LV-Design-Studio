@@ -96,7 +96,7 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, onEdi
       {geom.mesh && geom.rmus.filter((g) => g.mesh).flatMap((g) => (geom.mesh!.warnings.get(g.item.name) ?? []).map((t, k, all) => <text key={`${g.item.name}-${t}`} className="res bad" x={meshNameX(g)} y={geom.frameBottom - 8 - 14 * (all.length - 1 - k)} textAnchor="middle">{t}</text>))}
       {geom.taps.filter((t) => !geom.ps.length || geom.runs.some((r) => r.segs.some(([a, b]) => t.x >= a - 1 && t.x <= b + 1))).map((t) => <line key={`tap-${t.boardId}`} x1={t.x} y1={ringY} x2={t.x} y2={Y.txTop + dy} className="ln mv" />)}
       {geom.rmus.map((g) => <Rmu key={`rmu-${g.item.name}`} g={g} s={s} dy={dy} title={rmuTitle(g.item.name)} failed={!!geom.mesh?.warnings.has(g.item.name)} onEditRmu={onEditRmu} />)}
-      {geom.rmus.flatMap((g) => (faultPoints ?? []).filter((p) => p.rmuName?.trim() === g.item.name).map((p, i) => <FaultMark key={p.id} point={p} x={g.x1 + 14 + (g.mesh ? 0 : i * 80)} y={Y.bus + dy + (g.mesh ? i * 30 : 0)} left={g.mesh} ikBelow={g.mesh} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
+      {geom.rmus.flatMap((g) => (faultPoints ?? []).filter((p) => p.rmuName?.trim() === g.item.name).map((p, i) => <FaultMark key={p.id} point={p} x={g.mesh ? g.x2 - 14 : g.x1 + 14 + i * 80} y={Y.bus + dy + (g.mesh ? i * 30 + (g.ways.some((w) => w.open && w.x + 31 > g.x2 - 14) ? 16 : 0) : 0)} ikBelow={g.mesh} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
       {geom.taps.flatMap((t) => (faultPoints ?? []).filter((p) => p.txBoardId === t.boardId).map((p) => <FaultMark key={p.id} point={p} x={t.x} y={Y.txTop + dy} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
     </g>
   );

@@ -72,9 +72,10 @@ export function mvMinNetworkText(project: Project): string {
     ? `Behind the MV mesh the minimum, where given, is the level at the RMU, the lowest of one outage, c min = ${C_MV_MIN.toFixed(1)} on the MV side, cable R at 80 °C`
     : 'Behind the MV mesh no minimum is given, so checks that need it are not checked';
   const others = project.boards.filter((b) => !b.upstreamId && b.sourceKva && !mesh.has(b.rmu?.trim() ?? ''));
-  if (!others.length) return `${text}.`;
+  // No closing full stop: the report puts this in brackets and closes the sentence after them.
+  if (!others.length) return text;
   const ids = new Set(others.map((b) => gridSourceOf(project, b)?.id));
-  return `${text}. Elsewhere: ${gridMinText(project, (project.gridSources ?? []).filter((g) => ids.has(g.id)))}`;
+  return `${text}. Elsewhere: ${gridMinText(project, (project.gridSources ?? []).filter((g) => ids.has(g.id))).replace(/\.$/, '')}`;
 }
 
 function gridMinText(project: Project, sources = project.gridSources ?? []): string {

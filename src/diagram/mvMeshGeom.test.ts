@@ -78,7 +78,58 @@ function drawing(p: Project) {
   return { segs, hops, dots, labels, frames, intakes, rmuDots };
 }
 
+type Box = { x1: number; y1: number; x2: number; y2: number };
+const meets = (a: Box, b: Box) => a.x2 > b.x1 && a.x1 < b.x2 && a.y2 > b.y1 && a.y1 < b.y2;
+
+/** The drawing with a fault point on every RMU, its level shown. */
+function marked(p: Project) {
+  const none = () => {};
+  const q: Project = { ...p, purpose: 'shortCircuit', faultPoints: p.rmus!.map((r, i) => ({ id: `F${i + 1}`, rmuName: r.name })) };
+  const html = renderToStaticMarkup(createElement(SystemDiagram, { project: q, results: runCalculations(q).results, hideLegend: true, layers: { fault: true }, faultPoints: q.faultPoints, selectedFeederId: null, selectedBoardId: null, onSelectFeeder: none, onSelectBoard: none } as never));
+  return new DOMParser().parseFromString(html, 'text/html');
+}
+
 describe('MV mesh drawing', () => {
+  it('marks what fails its rating: the South intake busbar and RMU-03, not the North intake', () => {
+    const doc = marked(sample);
+    const red = [...doc.querySelectorAll('.mvRing-mesh rect')].filter((r) => r.getAttribute('style')!.includes('var(--bad)'));
+    expect(red).toHaveLength(1);
+    const intake = (id: string) => [...doc.querySelectorAll('.mvRing-mesh .mvRing-source')].find((g) => g.textContent!.startsWith(id))!.textContent;
+    expect(intake('IN-2')).toContain('24.98 kA, rated 20 kA');
+    expect(intake('IN-1')).not.toContain('below the fault');
+    expect(doc.body.textContent).toContain('24.68 kA, rated 20 kA');
+    expect([...doc.querySelectorAll('.rmu-box')].filter((r) => r.getAttribute('style')?.includes('var(--bad)'))).toHaveLength(1);
+  });
+  it('a fault mark on an RMU crosses no frame, cable or breaker', () => {
+    const nets: [string, Project][] = [['the sample', sample], ...Array.from({ length: 40 }, (_, i): [string, Project] => [`network ${i + 1}`, network(i + 1)])];
+    for (const [name, p] of nets) {
+      const doc = marked(p), at = (e: Element, k: string) => Number(e.getAttribute(k));
+      const marks = [...doc.querySelectorAll('.mvRing g.fault-mark, .mvRing-ring g.fault-mark')];
+      expect(marks.length, name).toBeGreaterThan(0);
+      const edges: Box[] = [...doc.querySelectorAll('.ss-frame rect')].flatMap((r) => {
+        const x = at(r, 'x'), y = at(r, 'y'), w = at(r, 'width'), h = at(r, 'height');
+        return [{ x1: x, y1: y, x2: x, y2: y + h }, { x1: x + w, y1: y, x2: x + w, y2: y + h }, { x1: x, y1: y + h, x2: x + w, y2: y + h }];
+      });
+      const lines: Box[] = [...doc.querySelectorAll('.rmu-box ~ line, .rmu-box ~ g line')].map((l) => ({ x1: Math.min(at(l, 'x1'), at(l, 'x2')), x2: Math.max(at(l, 'x1'), at(l, 'x2')), y1: Math.min(at(l, 'y1'), at(l, 'y2')), y2: Math.max(at(l, 'y1'), at(l, 'y2')) }));
+      // A breaker or switch symbol: 24 long, its blade swung to the left.
+      const blades: Box[] = [...doc.querySelectorAll('.rmu-ring-sw g[data-sym]')].map((u) => ({ x1: at(u, 'data-sym-x') - 10, x2: at(u, 'data-sym-x') + 4, y1: at(u, 'data-sym-y') - 12, y2: at(u, 'data-sym-y') + 12 }));
+      // The outline round a normally open way.
+      blades.push(...[...doc.querySelectorAll('.rmu-ring-sw rect')].map((r) => ({ x1: at(r, 'x'), x2: at(r, 'x') + at(r, 'width'), y1: at(r, 'y'), y2: at(r, 'y') + at(r, 'height') })));
+      for (const m of marks) {
+        const boxes: Box[] = [...m.querySelectorAll('text')].map((t) => ({ x1: at(t, 'x'), x2: at(t, 'x') + textWidth(t.textContent!, 11, true), y1: at(t, 'y') - 8, y2: at(t, 'y') + 1 }));
+        expect(boxes.length, name).toBeGreaterThan(0);
+        expect(Math.min(lines.length, blades.length, edges.length), name).toBeGreaterThan(0);
+        const v = m.querySelector('path')!.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number);
+        const xs = v.filter((_, i) => i % 2 === 0), ys = v.filter((_, i) => i % 2 === 1);
+        boxes.push({ x1: Math.min(...xs), x2: Math.max(...xs), y1: Math.min(...ys), y2: Math.max(...ys) - 0.5 });
+        for (const b of boxes) {
+          for (const e of edges) expect(meets(b, e), `${name}: ${m.textContent} on a frame`).toBe(false);
+          for (const l of lines) if (!(l.y1 === l.y2)) expect(meets(b, l), `${name}: ${m.textContent} on a cable`).toBe(false);
+          for (const s of blades) expect(meets(b, s), `${name}: ${m.textContent} on a breaker ${JSON.stringify([b, s])}`).toBe(false);
+        }
+      }
+    }
+  }, 120000);
   it('an intake stands clear of every substation frame, its text included; joint dots on the RMU busbars', () => {
     for (const [name, p] of [['the sample', sample], ...Array.from({ length: 40 }, (_, i): [string, Project] => [`network ${i + 1}`, network(i + 1)])] as [string, Project][]) {
       const { frames, intakes, rmuDots } = drawing(p);

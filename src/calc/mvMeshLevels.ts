@@ -3,7 +3,7 @@ import { intakeOfEnd, mvLinksOf, mvLinksOver, MAX_LINKS } from '../model/mvMesh'
 import { K_THETA_MIN } from './scSketch';
 import { mvCableData } from './mvRing';
 import { mvRatedKva, mvSourceGridId, mvSourcesOf } from './mvSources';
-import { C_MV, C_MV_MIN, gridFaultMvaMin, gridImpedance, gridImpedanceMin, peakFactor, type LevelSource } from './electrical';
+import { C_MV, C_MV_MIN, gridFaultMvaMin, gridImpedance, gridImpedanceMin, parallelGroup, peakFactor, type LevelSource } from './electrical';
 import { rmuRecord, rmuWays } from './hvSupply';
 import { addBranch, invert, matrix, type Matrix, type Z } from './mvMeshNodal';
 
@@ -396,17 +396,22 @@ export function meshGroupMinZ(project: Project, boards: { rmu?: string; z: Z }[]
   const levels = meshLevels(project);
   if (!levels) return undefined;
   const { net, minStates } = levels;
-  const on = boards.flatMap((b) => { const node = net.nodes.findIndex((n) => n.rmu === b.rmu?.trim()); return node < 0 ? [] : [{ node, z: b.z }]; });
+  const group = joined(net.nodes.length, net.links.filter((l) => !l.open));
+  // Each RMU is referred from the voltage of the mesh it stands on; two meshes of different kV have no off-diagonal terms.
+  const on = boards.flatMap((b) => {
+    const node = net.nodes.findIndex((n) => n.rmu === b.rmu?.trim());
+    const kv = net.nodes.find((n, i) => n.grid && group[i] === group[node])?.grid!.kv;
+    return node < 0 || !kv ? [] : [{ node, z: b.z, k: (voltageV / (kv * 1000)) ** 2 }];
+  });
   let worst: Z | undefined;
   for (const { state, z } of minStates) {
     const here = on.filter((b) => state.pos[b.node] >= 0);
     if (!here.length) continue;
-    const kv = net.nodes.find((n) => n.grid)!.grid!.kv, k = (voltageV / (kv * 1000)) ** 2;
     const m = matrix(here.length);
     here.forEach((a, i) => here.forEach((b, j) => {
       const at = state.pos[a.node] * z.n + state.pos[b.node];
-      m.re[i * m.n + j] = z.re[at] * k + (i === j ? a.z.r : 0);
-      m.im[i * m.n + j] = z.im[at] * k + (i === j ? a.z.x : 0);
+      m.re[i * m.n + j] = z.re[at] * a.k + (i === j ? a.z.r : 0);
+      m.im[i * m.n + j] = z.im[at] * a.k + (i === j ? a.z.x : 0);
     }));
     const y = invert(m);
     if (!y) continue;
@@ -420,11 +425,28 @@ export function meshGroupMinZ(project: Project, boards: { rmu?: string; z: Z }[]
   return worst;
 }
 
-/** The mesh voltage, kV: that of the first intake a link ends on. */
-export function meshKv(project: Project): number {
+/** Whether one outage takes every one of these RMUs off supply: transformers coupled with one on an ordinary supply
+ * then leave that one alone on the busbar. */
+export function meshCutsAll(project: Project, rmus: string[]): boolean {
+  const net = meshLevels(project)?.net;
+  if (!net) return false;
+  const nodes = rmus.map((r) => net.nodes.findIndex((n) => n.rmu === r.trim())).filter((i) => i >= 0);
+  return nodes.length > 0 && meshCases(net).some((c) => { const state = meshState(net, c); return nodes.every((i) => state.pos[i] < 0); });
+}
+
+/** The voltages of the meshes, kV: those of the intakes links end on, lowest first. */
+export function meshKvs(project: Project): number[] {
   const net = meshLevels(project)?.net;
   const linked = new Set(net?.links.flatMap((l) => [l.a, l.b]));
-  return net?.nodes.find((n, i) => n.grid && linked.has(i))?.grid!.kv ?? net?.nodes.find((n) => n.grid)?.grid!.kv ?? 11;
+  const kvs = [...new Set(net?.nodes.flatMap((n, i) => (n.grid && linked.has(i) ? [n.grid.kv] : [])))].sort((a, b) => a - b);
+  return kvs.length ? kvs : [net?.nodes.find((n) => n.grid)?.grid!.kv ?? 11];
+}
+
+/** What the short circuit report says of transformers coupled on their LV side with one on the mesh. */
+export function meshCoupledNote(project: Project): string | undefined {
+  const mesh = meshRmuNames(project);
+  const coupled = mesh.size && project.boards.some((b) => mesh.has(b.rmu?.trim() ?? '') && parallelGroup(project, b.id).length > 1);
+  return coupled ? 'Transformers coupled on their LV side with one behind the MV mesh: the minimum includes the state where an outage leaves one transformer alone on the busbar, which is stricter than for loops and alternate feeders; the maximum is on the safe side.' : undefined;
 }
 
 /** One line for the LV results and the short circuit report when a level behind the mesh is missing. */

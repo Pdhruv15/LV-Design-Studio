@@ -1,5 +1,5 @@
 import { C_MV, C_MV_MIN, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped, parallelZ, transformerZ, type LevelSource } from './electrical';
-import { meshGridOf, meshGroupMinZ } from './mvMeshLevels';
+import { meshCutsAll, meshGridOf, meshGroupMinZ } from './mvMeshLevels';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
@@ -117,7 +117,11 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
     if (hit === undefined) {
       const mesh = parallelGroup(project, b.id).filter((x) => { const g = meshGridOf(project, x.rmu); return x.sourceKva && x.sourceImpedancePct && g && !g.dead && !g.noMin; });
       hit = null;
-      if (new Set(mesh.map((x) => x.rmu!.trim())).size > 1) {
+      const group = parallelGroup(project, b.id), onMesh = group.filter((x) => meshGridOf(project, x.rmu));
+      // With a board on an ordinary supply and an outage that cuts off every mesh board, the mesh gives nothing.
+      if (onMesh.length < group.length && meshCutsAll(project, onMesh.map((x) => x.rmu!))) {
+        hit = { id: `mesh:cut:${key}`, name: 'MV mesh', kv: meshGridOf(project, onMesh[0].rmu)!.kv, noMin: 'cut off by one outage' } as LevelSource;
+      } else if (new Set(mesh.map((x) => x.rmu!.trim())).size > 1) {
         const v = boardVoltageV(project, b.id);
         const zt = mesh.map((x) => ({ rmu: x.rmu, z: transformerZ(x.sourceKva!, x.sourceImpedancePct!, v, x.sourceXr, x.sourcePkKw, 'min') }));
         const total = meshGroupMinZ(project, zt, v);
@@ -131,7 +135,7 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
       together.set(key, hit);
     }
     const g = hit ? meshGridOf(project, b.rmu) : undefined;
-    return g && !g.dead && !g.noMin ? hit! : undefined;
+    return g && !g.dead && (!g.noMin || hit!.id.startsWith('mesh:cut:')) ? hit! : undefined;
   };
   const supplyOfBoard = (b: Board): GridSource | undefined => {
     if (mode === 'min') { const hit = meshTogether(b); if (hit) return hit; }

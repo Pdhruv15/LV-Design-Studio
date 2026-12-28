@@ -1,5 +1,5 @@
 import { boardVoltageV, breakerSideRatio, feederVoltageV } from './boardVoltage';
-import { meshGridOf, meshGroupMinZ, meshIntakeOf } from './mvMeshLevels';
+import { meshCutsAll, meshGridOf, meshGroupMinZ, meshIntakeOf } from './mvMeshLevels';
 import { boardDiversity, boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
 import { ambientCorrectionFactor, cables, getCable, methodOf, resolveCable } from './cableTable';
@@ -636,6 +636,9 @@ export function supplyFor(project: Project, board: Board, mode: 'max' | 'min'): 
 function joinedImpedance(project: Project, boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): Impedance {
   // Coupled transformers on several mesh RMUs share the mesh behind them: the lowest level is worked on them together.
   if (mode === 'min' && !grid) {
+    const ordinary = boards.filter((b) => !(pick(b) as LevelSource | undefined)?.id.startsWith('mesh:'));
+    const onMesh = boards.filter((b) => !ordinary.includes(b));
+    if (ordinary.length && meshCutsAll(project, onMesh.map((b) => b.rmu!))) return joinedImpedance(project, ordinary, v, mode, pick);
     const mesh = boards.filter((b) => { const g = pick(b) as LevelSource | undefined; return g?.id.startsWith('mesh:') && !g.dead && !g.noMin; });
     if (new Set(mesh.map((b) => b.rmu!.trim())).size > 1) {
       const together = meshGroupMinZ(project, mesh.map((b) => ({ rmu: b.rmu, z: transformerZ(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr, b.sourcePkKw, mode) })), v);

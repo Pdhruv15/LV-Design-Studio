@@ -256,7 +256,7 @@ describe('MV mesh: speed', () => {
 describe('MV mesh: the design report block', () => {
   it('lists the links and the RMUs as the mockup does', () => {
     const r = mvMeshReport(project)!;
-    expect(r.method[0]).toBe('MV link schedule: Mesh, 11 kV · loads: board maximum demand at power factor 0.9 · each intake behind its fault level, no-load voltage 100 % · worst of one link out, one intake supply out or one intake busbar out.');
+    expect(r.method[0]).toBe('MV link schedule: Mesh, 11 kV · MV cable R at 90 °C · loads: board maximum demand at power factor 0.9 · each intake behind its fault level, no-load voltage 100 % · worst of one link out, one intake supply out or one intake busbar out.');
     expect(r.tables[0].rows[0]).toEqual(['L01', 'IN-1 – RMU-01', '900', '240 Cu', '0.0754 / 0.087', '400', 'Closed', '88.5', '160.9', 'IN-2 supply out', '40.2']);
     expect(r.tables[1].rows[2]).toEqual(['RMU-03', 'VVVT', '99.25', '98.25', 'IN-1 supply out', '24.68', '20', '9.29', 'kA rating below the fault']);
     expect(mvMeshReport(closedRing)).toBeUndefined();

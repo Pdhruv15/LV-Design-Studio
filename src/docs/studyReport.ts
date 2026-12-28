@@ -1,6 +1,6 @@
 import { runningKw } from '../calc/circuitDuty';
 import { mvMeshReport, mvMeshFaultReport } from './mvMeshReport';
-import { meshLevelNote, meshRmuNames } from '../calc/mvMeshLevels';
+import { meshCoupledNote, meshLevelNote, meshRmuNames } from '../calc/mvMeshLevels';
 import { centreFigures } from './figureColumns';
 import { pageTitleBlock } from './sldSheet';
 import { factorsText } from '../calc/installation';
@@ -457,7 +457,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       method: [
         `Simplified IEC 60909-0 (preliminary): Ik″ max with c max = 1.05 and cable R at 20 °C; Ik min with c min = 0.95 and cable R at 80 °C (${mvMinNetworkText(p)}). KT not applied; ${contribNotes.join('; ')}.`,
         `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ (ip = κ · √2 · Ik″).`,
-        ...[scArrangementNote(p), meshLevelNote(p)].filter((x): x is string => !!x)
+        ...[scArrangementNote(p), meshLevelNote(p), meshCoupledNote(p)].filter((x): x is string => !!x)
       ],
       summary: [
         { label: 'Highest busbar fault', value: (() => { const fs = sums.map((s) => s.faultKA).filter(Number.isFinite); return fs.length ? `${fig.fault(Math.max(...fs))} kA` : '—'; })() },

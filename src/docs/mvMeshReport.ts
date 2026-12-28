@@ -1,5 +1,5 @@
 import type { Project } from '../types';
-import { meshKv } from '../calc/mvMeshLevels';
+import { meshKvs } from '../calc/mvMeshLevels';
 import type { Status } from '../calc/electrical';
 import { mvMesh, type MvMesh } from '../calc/mvMesh';
 import { rmuChecks, mvSwitchgearCheck } from '../calc/mvChecks';
@@ -18,7 +18,7 @@ const rating = (mesh: MvMesh, name: string, project: Project) => {
   if (r.maxKa === undefined) return { v: `— ${meshGap(meshGridOf(project, name), 'max') ?? ''}`.trim(), s: 'warn' as const };
   if (!r.ratedKa) return '—';
   const check = rmuChecks(project).find((c) => c.rmu === name)?.checks.find((c) => c.label === 'Short-time rating');
-  return check?.status === 'bad' ? { v: 'kA rating below the fault', s: 'bad' as const } : { v: 'OK', s: 'ok' as const };
+  return check?.status === 'bad' ? { v: 'kA rating below the fault', s: 'bad' as const } : { v: 'PASS', s: 'ok' as const };
 };
 
 /** The short circuit report's table of the mesh RMUs: fault levels only, voltages and currents are in Load flow. */
@@ -50,7 +50,7 @@ function intakeTable(project: Project, mesh: MvMesh, mark: string): Table {
       const c = intakeCheck(project, i);
       return [i.label, show(i.maxKa), show(i.minKa), i.ratedKa ? fmtUpTo(i.ratedKa, 1) : '—',
         c?.text ?? (i.ratedKa ? `not checked: ${meshIntakeGap(project, i.gridId) ?? 'no fault level'}` : 'no rating entered'),
-        c ? { v: c.status === 'ok' ? 'OK' : 'FAIL', s: c.status } : '—'];
+        c ? { v: c.status === 'ok' ? 'PASS' : 'FAIL', s: c.status } : '—'];
     })
   };
 }
@@ -64,7 +64,7 @@ export function mvMeshReport(project: Project): { method: string[]; tables: Tabl
   const on = new Set(mesh.rmus.map((r) => r.name));
   const totals = mainBoards(project).filter((b) => on.has(b.rmu?.trim() ?? '') && !b.supply).map((b) => boardTotals(project, b.id));
   const atPf = totals.length && totals.every((t) => Math.abs(t.demandKw / Math.hypot(t.demandKw, t.demandKvar) - 0.9) < 0.005);
-  const kv = meshKv(project);
+  const kvs = meshKvs(project);
   const mark = mesh.unconfirmed ? ` — ${UNCONFIRMED}` : '';
   const links = mvLinksOf(project).map((l, i) => {
     const r = mesh.links[i];
@@ -78,12 +78,12 @@ export function mvMeshReport(project: Project): { method: string[]; tables: Tabl
   });
   const rmus = mesh.rmus.map((r) => [
     r.name, rmuRecord(project, r.name)?.config?.trim().toUpperCase() ?? '—', show(r.vNormal, 2), show(r.vWorst, 2), r.vWhen ?? '—', show(r.maxKa, 2),
-    r.ratedKa ? fmtUpTo(r.ratedKa, 1) : '—', show(r.minKa, 2), r.status.severity === 'ok' ? 'OK' : r.status.text
+    r.ratedKa ? fmtUpTo(r.ratedKa, 1) : '—', show(r.minKa, 2), r.status.severity === 'ok' ? 'PASS' : r.status.text
   ]);
   const severities = [...mesh.links.map((l) => l.status.severity), ...mesh.rmus.map((r) => r.status.severity), ...mesh.messages.map((m) => (m.level === 'error' ? 'bad' : m.level === 'warn' ? 'warn' : 'note'))];
   return {
     method: [
-      `MV link schedule${mark}: Mesh, ${fmtUpTo(kv, 1)} kV · loads: board maximum demand${atPf ? ' at power factor 0.9' : ''} · each intake behind its fault level, no-load voltage 100 % · worst of one link out, one intake supply out or one intake busbar out.`,
+      `MV link schedule${mark}: Mesh, ${kvs.map((v) => fmtUpTo(v, 1)).join(' and ')} kV · MV cable R at 90 °C · loads: board maximum demand${atPf ? ' at power factor 0.9' : ''} · each intake behind its fault level, no-load voltage 100 % · worst of one link out, one intake supply out or one intake busbar out.`,
       ...mesh.messages.filter((m) => m.level !== 'note').map((m) => `${m.text}.`)
     ],
     tables: [

@@ -13,7 +13,9 @@ import { evaluateEarthingAll } from './earthing';
 import { faultPointResults } from './faultPoints';
 import { scStudyOf } from './scFromSld';
 import { mvMesh } from './mvMesh';
-import { meshLevelNote, meshLevels } from './mvMeshLevels';
+import { meshCoupledNote, meshLevelNote, meshLevels } from './mvMeshLevels';
+import { mvMeshReport } from '../docs/mvMeshReport';
+import type { MvLink } from '../types';
 import { gridKv, mvMinNetworkText, rmuLabel } from './hvSupply';
 import { mvSourceChecks, rmuChecks } from './mvChecks';
 import { mvGradingChains } from './mvGrading';
@@ -189,5 +191,57 @@ describe('S and minor items', () => {
   });
   it('the intake table of the sheet gives a reason where nothing was checked', () => {
     expect(buildMeshIntakeSheet(link(project, 'L01', { lengthM: undefined }))!.data[1].slice(-1)[0]).toMatch(/^— not checked: L01/);
+  });
+});
+
+/** The sample with a 33 kV mesh of its own listed first: one new intake and RMU, its link before or after the others. */
+const with33 = (first: boolean, p: Project = project): Project => {
+  const extra: MvLink = { ...p.mvLinks![0], name: 'H1', from: 'grid:H', to: 'RMU-H' };
+  return { ...p, gridSources: [{ ...p.gridSources![0], id: 'H', name: 'High intake', kv: 33 }, ...p.gridSources!], rmus: [...p.rmus!, { name: 'RMU-H', config: 'VT' }], mvLinks: first ? [extra, ...p.mvLinks!] : [...p.mvLinks!, extra] };
+};
+
+describe('round 2', () => {
+  it.each([true, false])('a coupled group is referred from its own mesh, 33 kV link first: %s', (first) => {
+    const p = tied(with33(first));
+    expect(minFaultAtBoardKa(p, 'MDB-01')).toBeCloseTo(37.3, 1);
+    expect(scBus(p, 'MDB-01')!.ikMinKa).toBeCloseTo(37.3, 1);
+    // And a pair on the 33 kV mesh is referred from 33 kV.
+    const high = (q: Project): Project => ({ ...q, gridSources: q.gridSources!.map((g) => ({ ...g, kv: 33 })) });
+    const other = { ...high(project), gridSources: [{ id: 'L', name: 'Low intake', kv: 11, faultKa: 20 }, ...high(project).gridSources!], rmus: [...project.rmus!, { name: 'RMU-L', config: 'VT' }] };
+    const low: MvLink = { ...project.mvLinks![0], name: 'N1', from: 'grid:L', to: 'RMU-L' };
+    const both = tied({ ...other, mvLinks: first ? [low, ...project.mvLinks!] : [...project.mvLinks!, low] });
+    expect(minFaultAtBoardKa(both, 'MDB-01')).toBeCloseTo(minFaultAtBoardKa(tied(high(project)), 'MDB-01')!, 6);
+  });
+  it.each(['one', 'two'])('a mesh board tied to an ordinary one, %s cut off by one outage: the ordinary transformer alone', (count) => {
+    // RMU-01 and RMU-03 hang on the North intake; RMU-02 is on the South grid with no link.
+    const links = count === 'one' ? ['L01'] : ['L01', 'L02'];
+    const p: Project = { ...project, mvLinks: project.mvLinks!.filter((l) => links.includes(l.name)), rmus: project.rmus!.map((r) => (r.name === 'RMU-02' ? { ...r, sourceId: 'IN-2' } : r)) };
+    const mine = count === 'one' ? ['MDB-01'] : ['MDB-01', 'MDB-03'];
+    const pair: Project = { ...p, ties: mine.map((b) => ({ id: `BC-${b}`, a: 'MDB-02', b, closed: true, ratingA: 1600 })) };
+    const alone = minFaultAtBoardKa(p, 'MDB-02')!;
+    expect(minFaultAtBoardKa(pair, 'MDB-02')).toBeCloseTo(alone, 6);
+    // Against the study's own figure for that transformer alone (a plain grid's minimum is read a little differently there).
+    expect(scBus(pair, 'MDB-01')!.ikMinKa).toBeCloseTo(scBus(p, 'MDB-02')!.ikMinKa, 3);
+    expect(scBus(pair, 'MDB-01')!.ikMaxKa).toBeGreaterThan(1.5 * alone);
+  });
+  it('two meshes of different kV: the voltage heading names no one of them', () => {
+    expect(buildMeshRmuSheet(with33(true))!.groups![1].title).toContain('VOLTAGE % of nominal');
+    expect(buildMeshRmuSheet(project)!.groups![1].title).toContain('VOLTAGE % of 11 kV');
+  });
+  it('the report wording', () => {
+    expect(mvMinNetworkText(project)).not.toMatch(/\.$/);
+    const lf = mvMeshReport(project)!;
+    expect(lf.method[0]).toContain('MV cable R at 90 °C');
+    expect(JSON.stringify([lf.tables, mvMeshFaultReport(project)!.tables])).not.toContain('"OK"');
+    expect(JSON.stringify(mvMeshFaultReport(project)!.tables)).toContain('"PASS"');
+    expect(meshCoupledNote(tied(project))).toContain('one transformer alone');
+    expect(meshCoupledNote(project)).toBeUndefined();
+  });
+  it('a fault point on a mesh RMU gives its minimum, and says which level is missing', () => {
+    const at = (p: Project) => faultPointResults({ ...p, faultPoints: [{ id: 'F1', rmuName: 'RMU-01' }] })[0];
+    expect(at(project).ikMinKa).toBeCloseTo(8.69, 2);
+    const blanked = at(grids(project, (i) => (i ? blank : {})));
+    expect(blanked.problem).toContain('IN-2: fault level not entered');
+    expect(blanked.problem).not.toContain('no MV supply fault level is entered');
   });
 });

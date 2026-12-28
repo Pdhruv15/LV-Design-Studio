@@ -1,5 +1,5 @@
 import type { MvLink, Project } from '../types';
-import { meshIntakeGap, meshKv } from '../calc/mvMeshLevels';
+import { meshIntakeGap, meshKvs } from '../calc/mvMeshLevels';
 import { mvCableOf, mvCableText, mvCableData, MV_CABLE_SIZES } from '../calc/mvRing';
 import { mvMesh, type MvMesh, type MeshSeverity } from '../calc/mvMesh';
 import { rmuRecord, rmuWays } from '../calc/hvSupply';
@@ -155,11 +155,11 @@ export function buildMeshRmuSheet(project: Project, mesh: MvMesh | undefined = m
   if (!mesh?.rmus.length) return undefined;
   const show = (v: number | undefined) => (v === undefined ? '—' : fmt(v, 2));
   const data = mesh.rmus.map((r) => [r.name, rmuRecord(project, r.name)?.config?.trim().toUpperCase() ?? '', show(r.vNormal), show(r.vWorst), r.vWhen ?? '—', show(r.maxKa), r.ratedKa ? fmtUpTo(r.ratedKa, 1) : '—', show(r.minKa), r.minWhen ?? '—', r.status.text]);
-  const kv = meshKv(project);
+  const kvs = meshKvs(project);
   const mark = mesh.unconfirmed ? ` · ${UNCONFIRMED}` : '';
   return {
     ...readOnly([{ title: 'NAME', width: 130, left: true }, { title: 'CONFIG', width: 90 }, { title: 'NORMAL', width: 90 }, { title: 'WORST', width: 90 }, { title: 'WHEN', width: 150 }, { title: 'MAX', width: 90 }, { title: 'RATED', width: 80 }, { title: 'MIN', width: 90 }, { title: 'WHEN', width: 150 }, { title: 'STATUS', width: 200, left: true }], data),
-    groups: [{ title: 'MESH RMU', colspan: 2 }, { title: `VOLTAGE % of ${fmtUpTo(kv, 1)} kV${mark}`, colspan: 3 }, { title: `FAULT kA${mark}`, colspan: 4 }, { title: '', colspan: 1 }],
+    groups: [{ title: 'MESH RMU', colspan: 2 }, { title: `VOLTAGE % of ${kvs.length > 1 ? 'nominal' : `${fmtUpTo(kvs[0], 1)} kV`}${mark}`, colspan: 3 }, { title: `FAULT kA${mark}`, colspan: 4 }, { title: '', colspan: 1 }],
     rows: mesh.rmus.map((r) => ({ name: r.name, severity: r.status.severity }))
   };
 }

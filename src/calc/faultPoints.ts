@@ -1,6 +1,7 @@
 import { busductZ } from './busduct';
 import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ, supplyFor, pickSupply } from './electrical';
-import type { FaultBranch, Impedance } from './electrical';
+import type { FaultBranch, Impedance, LevelSource } from './electrical';
+import { meshGap } from './mvMeshLevels';
 import { mvSourceIsMachine } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { rmuRecord, rmuSource } from './hvSupply';
@@ -79,7 +80,9 @@ function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResu
   const place = board ? `${txTag(project, board.id) ?? 'Transformer'} primary (MV), ${board.id}` : `${rmu} busbar (MV)`;
   const g: GridSource | undefined = board ? supplyFor(project, board, 'max') : strongestRmuSource(project, rmu!);
   const s = g && !g.off ? gridFaultMva(g) : undefined;
-  if (!g || (!s && !g.off)) return { point, place, problem: 'no MV supply fault level is entered (MV supply and RMUs)', ...NONE };
+  if (!g || (!s && !g.off)) return { point, place, problem: meshGap(g, 'max') ?? 'no MV supply fault level is entered (MV supply and RMUs)', ...NONE };
+  // The mesh's own lowest level at the RMU.
+  const low = g.id.startsWith('mesh:') ? (g as LevelSource).faultKaMin : undefined;
   const kv = g.kv, mva = baseMvaOf(project), mvBase = puBase(mva, kv);
   const xrGrid = gridXr(g);
   const mvBranches: { label: string; z: { r: number; x: number } }[] = [];
@@ -118,7 +121,7 @@ function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResu
   const ikV = (C_MV * mvBase.ika) / pu.z, ikKa = ikV + sumInv, kappa = peakFactor(pu.r, pu.x);
   const gridOnly = all.length === 1 && !!s && !invShares.length;
   const fedBy = gridOnly ? undefined : [...all.map((b) => ({ label: b.label, ka: (ikV * pu.z) / Math.hypot(b.z.r, b.z.x) })), ...invShares];
-  return { point, place, kv, pu, xr: gridOnly ? xrGrid : (pu.r > 0 ? pu.x / pu.r : Infinity), ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa - 1e-6 } : {}), ...(fedBy ? { fedBy } : {}) };
+  return { point, place, kv, pu, xr: gridOnly ? xrGrid : (pu.r > 0 ? pu.x / pu.r : Infinity), ikKa, ...(low ? { ikMinKa: low } : {}), kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa - 1e-6 } : {}), ...(fedBy ? { fedBy } : {}) };
 }
 
 const puOf = (z: { r: number; x: number }): PuValue => ({ r: z.r, x: z.x, z: Math.hypot(z.r, z.x) });
