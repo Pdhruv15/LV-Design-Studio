@@ -1123,8 +1123,11 @@ export const referredZ = (project: Pick<Project, 'voltageV' | 'boards'>, z: Impe
   return k === 1 ? z : { r: z.r * k * k, x: z.x * k * k };
 };
 
+/** A circuit's own cable or busduct, without any busway above its tap-off. */
+const ownCable = (project: Project, f: Feeder): Impedance => busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
+
 const boardCable = (project: Project, f: Feeder): Impedance => {
-  const c = busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
+  const c = ownCable(project, f), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
   return tap ? addZ(c, tap.zMax) : c; // a board on a busbar riser: the busway up to its tap-off too
 };
 
@@ -1151,9 +1154,12 @@ export function upstreamNeutralZ(project: Project, boardId: string, mode: 'max' 
 }
 
 /** The neutral return above a circuit's own cable for a fault on it: nothing for a three-phase circuit, or behind the circuit's own
- * in-line transformer (its secondary star point is the return). */
-export const circuitNeutralZ = (project: Project, f: Feeder, mode: 'max' | 'min'): Impedance =>
-  (f.cores >= 3 || f.inlineTx ? { r: 0, x: 0 } : upstreamNeutralZ(project, f.boardId, mode));
+ * in-line transformer (its secondary star point is the return). A circuit from a busbar riser: the busway up to its tap-off too. */
+export const circuitNeutralZ = (project: Project, f: Feeder, mode: 'max' | 'min'): Impedance => {
+  if (f.cores >= 3 || f.inlineTx) return { r: 0, x: 0 };
+  const z = upstreamNeutralZ(project, f.boardId, mode), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
+  return tap ? addZ(z, mode === 'min' ? tap.zMin : tap.zMax) : z;
+};
 
 /** The in-line transformer on a feeder between two boards (kVA and Z % typed), as an impedance at the secondary voltage (the fed
  * board's), the same default X/R as a main transformer. Undefined for a feeder without one. */
@@ -1420,7 +1426,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const breakerUnits = faultWithUnits(project, feeder.boardId, zBoard, vBoard), breakerFaultKA = breakerUnits.ikKa;
   // Single-phase circuits: the fault at the far end is line-to-neutral, so it flows through the phase and
   // neutral conductors of this cable (2 × cable Z) and of every incomer above it (upstreamNeutralZ).
-  const zCable = boardCable(project, feeder);
+  const zCable = ownCable(project, feeder); // zBoard already has the busway up to the tap-off
   const loop = feeder.cores >= 3 ? 1 : 2;
   const zNeutral = circuitNeutralZ(project, feeder, 'max');
   // Behind an in-line transformer the cable end is on the secondary side: that fault, referred to the breaker's side (× Vs / Vp).
