@@ -386,10 +386,29 @@ function corner(a: SketchItem, clickA: Pt, b: SketchItem, clickB: Pt,
   return { items: [withPts(a, pa), withPts(b, pb), ...m.extra], ...(note ? { note } : {}) };
 }
 
-/** Break: split a path at a point (both parts kept), or take out the part between two points. A closed shape opens. */
+/** Break: split a path or arc at a point (both parts kept), or take out the part between two points. A closed polyline
+ * opens; a circle becomes an arc with the part from the first point to the second counter-clockwise removed. */
 export function breakAt(it: SketchItem, p1: Pt, p2?: Pt): Edit {
+  const round = roundOf(it);
+  if (round && !it.hatch) {
+    if (len(sub(p1, round.c)) < EPS || (p2 && len(sub(p2, round.c)) < EPS)) return { error: 'Pick points away from the centre.' };
+    if (round.sweep >= TAU) {
+      if (!p2) return { error: 'Pick two different points to break a circle.' };
+      const t1 = turnTo(round, p1), t2 = turnTo(round, p2), gap = turn(t2 - t1);
+      if (gap < 1e-6 || gap > TAU - 1e-6) return { error: 'Pick two different points to break a circle.' };
+      return { items: [arcPiece(it, round, round.r * t2, round.r * t1)] };
+    }
+    const L = round.r * round.sweep, tol = Math.max(EPS, L * 1e-9);
+    const pos = (p: Pt) => { const t = turnTo(round, p); return round.r * (t <= round.sweep ? t : t - round.sweep < TAU - t ? round.sweep : 0); };
+    const s1 = pos(p1), s2 = p2 ? pos(p2) : s1;
+    const [lo, hi] = [Math.min(s1, s2), Math.max(s1, s2)];
+    if (lo <= tol && hi >= L - tol) return { error: 'That takes out the whole arc: Erase it instead.' };
+    const pieces = [lo > tol ? [0, lo] : null, hi < L - tol ? [hi, L] : null].filter((x): x is [number, number] => !!x);
+    if (pieces.length === 1 && hi - lo <= tol) return { error: 'Break it away from its ends.' };
+    return { items: pieces.map(([s0, s1]) => arcPiece(it, round, s0, s1)) };
+  }
   if (hasArcs(it)) return { error: ARCS };
-  if (!isPath(it)) return { error: 'Break works on lines, polylines, trays and cable routes.' };
+  if (!isPath(it)) return { error: 'Break works on lines, polylines, circles, arcs, trays and cable routes.' };
   const pts = pathOf(it), c = chain(pts), L = c[c.length - 1];
   const s1 = along(pts, c, p1).s, s2 = p2 ? along(pts, c, p2).s : s1;
   const [lo, hi] = [Math.min(s1, s2), Math.max(s1, s2)];
