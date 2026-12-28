@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.710', date: '2026-12-28',
+    items: [
+      { title: 'Revision cloud from an object, and reversed arcs', text: 'REVCLOUD can turn a drawn rectangle, closed polyline, circle or ellipse into a revision cloud (Object), and asks whether to reverse the arcs inward.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.709', date: '2026-12-28',
     items: [
       { title: 'Standby transformer on the main LV panel', text: 'Right-click a transformer on the SLD, Add, Standby transformer. It has no board of its own: it stands in the same panel with a normally open, interlocked breaker to each busbar section, and is counted in the BOQ, the RMU and the transformer schedule. Click it to change its size or remove it. Scenario, Transformer of … failed shows it feeding the section, with its load.' }

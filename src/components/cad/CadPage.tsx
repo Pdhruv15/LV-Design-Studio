@@ -59,6 +59,7 @@ import { CIRCUIT_ATTRIBUTES } from '../../model/cadLoads';
 import PlanSymbolIcon from './PlanSymbolIcon';
 import { cableLabel, cablesOf, circuitLabel, circuitTag, circuitWay, finalCircuits, LV_PALETTE, PALETTE_GROUPS, moveItem, placedOn, placeItem, placeAccessory, placeLvPoint, removeItem, rotateAccessories, rotateLvPoints, type PaletteItem, type PlacedItem } from '../../model/cadDevices';
 import { addSketch, addSketchBatch, withSketchItems, pointStyleOut, insBaseOut, blockDefsOut, arcStartCentreEnd, arcThrough, circle2P, circleThrough, dimLabel, dimMeasure, dimOf, linearDir, nextDim, ellipseOf, polygonPts, itemAt, moved, rectangle, removeSketch, rotated, segmentsOf, shapesOut, sketchOf, trayLength, TRAY_LAYER, TRAY_SERVICES, TRAY_WIDTHS, typedPoint, updateSketch, withText } from '../../model/cadSketch';
+import { canConvertToCloud, cloudSourceLabel, convertObjectToCloud, parseReverseChoice, REVCLOUD_OBJECT_PROMPT, REVCLOUD_PROMPT, REVCLOUD_REVERSE_PROMPT, reverseCloud, type CloudAsk } from '../../model/cadRevcloud';
 import { sketchSnapper } from '../../model/cadSnap';
 import { expandPickable, groupItems, groupOfItem, groupsOf, groupsOut, parsePickStyleInput, pickStylePrompt, toggleGroupSelection, ungroupItems, withCopiedGroups } from '../../model/cadGroups';
 import { routeSettings, sizeRoute, trayPlanOf } from '../../calc/cableTray';
@@ -322,7 +323,7 @@ const PROMPT: Record<CadTool, string> = {
   arcsce: 'ARC  Specify start point (then the centre, then the end, anticlockwise):',
   polygon: 'POLYGON  Specify center (type a number first for the sides), or [Inscribed/Circumscribed]:',
   ellipse: 'ELLIPSE  Specify center, or [Axis end]:',
-  revcloud: 'REVCLOUD  Specify first corner or [Arc/Polygonal] <Rectangular>:',
+  revcloud: REVCLOUD_PROMPT,
   wipeout: 'MASK  Specify first corner or [Polygonal] <Rectangular>:',
   table: 'TABLE  Rows, columns and heading in the dialog:',
   centermark: 'CENTERMARK  Select circle or arc to add centre mark:',
@@ -613,7 +614,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const [polySides, setPolySides] = useState(4);
   const [polyIn, setPolyIn] = useState(true);
   const [cloudPoly, setCloudPoly] = useState(false);
-  const [cloudAsk, setCloudAsk] = useState(false);
+  const [cloudAsk, setCloudAsk] = useState<CloudAsk>(null);
   const [cloudArc, setCloudArc] = useState<number | null>(null);
   const [ellAxis, setEllAxis] = useState(false);
   const [circleDia, setCircleDia] = useState(false);
@@ -910,7 +911,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     else if (pickedDw.length && TAKE_OVER_TOOLS.includes(tool)) { takeOverForTool(); return; }
     const pre = preset.current;
     setPoints(pointsNext.current ?? []); pointsNext.current = null; setObjectMode(false); setLuxRoom(luxNext.current); luxNext.current = null; setSockRoom(sockNext.current); sockNext.current = null; setSockSkip([]); setSockOff([]); setRoomTemplateRoom(null); setContainmentSegment(null); setLvRoutePlan(null); setLvRouteSelected(0); if (tool !== 'match') setMatchFrom(null); cad.setTextAt(null);
-    setCloudPoly(false); setCloudAsk(false); setEllAxis(false); setCircleDia(false);
+    setCloudPoly(false); setCloudAsk(null); setEllAxis(false); setCircleDia(false);
     setDonutState(tool === 'donut' && view ? { step: 'inside', inside: donutLast.inside, outside: donutLast.outside ?? donutDefaultOutside(units.factor) } : null);
     setEdStep(pre); preset.current = null; setStretchBox(null); const mp = mpNext.current; mpNext.current = null; setMpFrom(mp);
     const first = picked.some((k) => k.startsWith('sk:')) || !!cad.selected?.startsWith('sk:') || ((tool === 'mirror' || tool === 'array') && pickedDw.length > 0);
@@ -4781,6 +4782,10 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       finishMask(rectangle(last, at)); return;
     }
     if (tool === 'revcloud') {
+      if (cloudAsk?.step === 'object') { pickCloudObject(at, pixel); return; }
+      if (cloudAsk?.step === 'arc') { cad.say('REVCLOUD  Type an arc length greater than zero:'); return; }
+      // A point given at Reverse direction answers No and starts the next cloud.
+      if (cloudAsk) setCloudAsk(null);
       if (cloudPoly) {
         if (points.length >= 3 && distance(at, points[0]) <= 8 * pixel) { finishCloud(points); return; }
         setPoints((p) => [...p, at]); cad.say(`REVCLOUD  Specify next point${points.length >= 2 ? ', Enter or C to close' : ''}:`); return;
@@ -5182,8 +5187,19 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   function finishCloud(outline: Pt[]) {
     const arc = cloudArc ?? 15 * unitsPerPaperMm(anno, units.factor);
     if (outline.length < 3 || areaOf(outline).area <= 0) { cad.say('REVCLOUD  The outline has no area; pick another corner.'); return; }
-    draw({ kind: 'pline', layer: ANNO_LAYER, pts: outline, closed: true, cloud: arc }, `Revision cloud, arcs ${m(toM(arc))} long`);
-    setPoints([]); cad.say(PROMPT.revcloud);
+    const id = draw({ kind: 'pline', layer: ANNO_LAYER, pts: outline, closed: true, cloud: arc }, `Revision cloud, arcs ${m(toM(arc))} long`);
+    setPoints([]); setCloudPoly(false);
+    if (id) { setCloudAsk({ step: 'reverse', id }); cad.say(REVCLOUD_REVERSE_PROMPT); } else cad.say(PROMPT.revcloud);
+  }
+  function pickCloudObject(at: Pt, pixel: number) {
+    if (!view) return;
+    const sk = hitAt(pickable.filter(canConvertToCloud), at, pickR * pixel) ?? hitAt(pickable, at, pickR * pixel);
+    if (!sk) { cad.say(`REVCLOUD  No drawn object there. ${REVCLOUD_OBJECT_PROMPT.slice(10)}`); return; }
+    const arc = cloudArc ?? 15 * unitsPerPaperMm(anno, units.factor);
+    const res = convertObjectToCloud(sk, arc);
+    if (!res.ok) { cad.say(res.reason); return; }
+    change(updateSketch(project, view.file, res.item), `Revision cloud from ${cloudSourceLabel(sk)}, arcs ${m(toM(arc))} long · ⌘Z to undo`);
+    setCloudAsk({ step: 'reverse', id: res.item.id }); cad.say(REVCLOUD_REVERSE_PROMPT);
   }
   /** A Mask (MASK, WIPEOUT) over the outline (a rectangle, or the points clicked) on the annotation layer: the paper
    * colour over what was drawn before it; TEXTTOFRONT brings texts, dimensions and leaders back over it. */
@@ -5849,12 +5865,25 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     }
     if (DQ_TOOLS.includes(tool) && dqTyped(c)) return;
     if (ML_TOOLS.includes(tool) && mlTyped(c)) return;
-    if (tool === 'revcloud' && cloudAsk) {
-      if (!c) { setCloudAsk(false); cad.say(PROMPT.revcloud); return; }
+    if (tool === 'revcloud' && cloudAsk?.step === 'arc') {
+      if (!c) { setCloudAsk(null); cad.say(PROMPT.revcloud); return; }
       if (!isNumber(c) || !(Number(c) > 0)) { cad.say('REVCLOUD  Type an arc length greater than zero:'); return; }
-      setCloudArc(Number(c)); setCloudAsk(false);
+      setCloudArc(Number(c)); setCloudAsk(null);
       cad.say(`REVCLOUD  Arcs ${m(toM(Number(c)))} long. Specify first corner:`); return;
     }
+    if (tool === 'revcloud' && cloudAsk?.step === 'reverse') {
+      const ans = parseReverseChoice(c);
+      const point = !ans && /[,<]/.test(c);
+      if (!ans && !point) { cad.say(`REVCLOUD  Yes or No. ${REVCLOUD_REVERSE_PROMPT.slice(10)}`); return; }
+      if (ans === 'yes' && view) {
+        const cur = sketch.find((x) => x.id === cloudAsk.id);
+        if (cur) { onChange(updateSketch(project, view.file, reverseCloud(cur)), 'REVCLOUD  Direction reversed · ⌘Z to undo', true); cad.markDirty(view.file); }
+        cad.say('REVCLOUD  Direction reversed.');
+      }
+      setCloudAsk(null);
+      if (!point) { cad.say(PROMPT.revcloud); return; }
+    }
+    if (tool === 'revcloud' && cloudAsk?.step === 'object' && !c) { setCloudAsk(null); cad.say(PROMPT.revcloud); return; }
     if (!c) {
       if ((tool === 'area' || tool === 'trace') && points.length >= 3) finishArea(points);
       else if (tool === 'pline') finishPline(false);
@@ -5909,11 +5938,12 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     }
     if (tool === 'revcloud' && !points.length && (c === 'A' || c === 'ARC')) {
       const arc = cloudArc ?? 15 * unitsPerPaperMm(anno, units.factor);
-      setCloudAsk(true); cad.say(`REVCLOUD  Specify arc length in drawing units <${+arc.toFixed(6)}>:`); return;
+      setCloudAsk({ step: 'arc' }); cad.say(`REVCLOUD  Specify arc length in drawing units <${+arc.toFixed(6)}>:`); return;
     }
-    if (tool === 'revcloud' && !points.length && (c === 'P' || c === 'POLYGONAL')) { setCloudPoly(true); cad.say('REVCLOUD  Specify first point:'); return; }
-    if (tool === 'revcloud' && !points.length && (c === 'R' || c === 'RECTANGULAR')) { setCloudPoly(false); cad.say(PROMPT.revcloud); return; }
-    if (tool === 'revcloud' && !points.length && isNumber(c) && Number(c) > 0) { setCloudArc(Number(c)); cad.say(`REVCLOUD  Arcs ${m(toM(Number(c)))} long. Specify first corner:`); return; }
+    if (tool === 'revcloud' && !points.length && (c === 'O' || c === 'OBJECT')) { setCloudPoly(false); setCloudAsk({ step: 'object' }); cad.say(REVCLOUD_OBJECT_PROMPT); return; }
+    if (tool === 'revcloud' && !points.length && (c === 'P' || c === 'POLYGONAL')) { setCloudAsk(null); setCloudPoly(true); cad.say('REVCLOUD  Specify first point:'); return; }
+    if (tool === 'revcloud' && !points.length && (c === 'R' || c === 'RECTANGULAR')) { setCloudAsk(null); setCloudPoly(false); cad.say(PROMPT.revcloud); return; }
+    if (tool === 'revcloud' && !points.length && isNumber(c) && Number(c) > 0) { setCloudAsk(null); setCloudArc(Number(c)); cad.say(`REVCLOUD  Arcs ${m(toM(Number(c)))} long. Specify first corner:`); return; }
     if (tool === 'revcloud' && cloudPoly && c === 'C' && points.length >= 3) { finishCloud(points); return; }
     if (tool === 'wipeout' && !points.length && (c === 'P' || c === 'POLYGONAL')) { setCloudPoly(true); cad.say('MASK  Specify first point:'); return; }
     if (tool === 'wipeout' && !points.length && (c === 'R' || c === 'RECTANGULAR')) { setCloudPoly(false); cad.say(PROMPT.wipeout); return; }
