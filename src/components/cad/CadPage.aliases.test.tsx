@@ -436,6 +436,36 @@ describe('CAD command aliases (2026-11-14)', () => {
       await until(() => state.history.includes('OVERKILL  1 duplicate line removed, 0 overlaps cut back · ⌘Z to undo'));
       expect(items().map((x) => x.id)).toEqual(['S1', 'S3']);
     });
+    it('OVERKILL with Enter for all merges touching arcs into a circle and removes arcs on a circle', async () => {
+      const a1 = { id: 'A1', kind: 'arc' as const, layer: 'LV-SKETCH', pts: [[X + 500, 500]] as [number, number][], r: 300, a0: 0, a1: Math.PI };
+      const a2 = { id: 'A2', kind: 'arc' as const, layer: 'LV-SKETCH', pts: [[X + 500, 500]] as [number, number][], r: 300, a0: Math.PI, a1: 2 * Math.PI };
+      const c1 = { id: 'C1', kind: 'circle' as const, layer: 'LV-SKETCH', pts: [[X + 1500, 500]] as [number, number][], r: 300 };
+      const onC = { id: 'A3', kind: 'arc' as const, layer: 'LV-SKETCH', pts: [[X + 1500, 500]] as [number, number][], r: 300, a0: 0, a1: Math.PI / 2 };
+      project = { ...villa, cadSketch: [{ file: FILE, items: [a1, a2, c1, onC] }] };
+      act(() => root.render(<Host start={project} />)); await flush();
+      await command('OVERKILL');
+      await until(() => hist().includes('OVERKILL  Select objects or Enter for all drawn lines:'));
+      await command('');
+      await until(() => hist().includes('OVERKILL  Tolerance <1 mm>:'));
+      await command('');
+      await until(() => state.history.includes('OVERKILL  0 duplicate lines removed, 2 overlaps cut back · ⌘Z to undo'));
+      expect(items().map((x) => [x.id, x.kind])).toEqual([['A1', 'circle'], ['C1', 'circle']]);
+    });
+    it('OVERKILL accepts pre-selected arcs and skips directly to tolerance while leaving unselected arcs alone', async () => {
+      const a1 = { id: 'A1', kind: 'arc' as const, layer: 'LV-SKETCH', pts: [[X + 500, 500]] as [number, number][], r: 300, a0: 0, a1: Math.PI };
+      const a2 = { id: 'A2', kind: 'arc' as const, layer: 'LV-SKETCH', pts: [[X + 500, 500]] as [number, number][], r: 300, a0: 0, a1: Math.PI };
+      const a3 = { id: 'A3', kind: 'arc' as const, layer: 'LV-SKETCH', pts: [[X + 3500, 500]] as [number, number][], r: 300, a0: 0, a1: Math.PI };
+      const a4 = { id: 'A4', kind: 'arc' as const, layer: 'LV-SKETCH', pts: [[X + 3500, 500]] as [number, number][], r: 300, a0: 0, a1: Math.PI };
+      project = { ...villa, cadSketch: [{ file: FILE, items: [a1, a2, a3, a4] }] };
+      act(() => root.render(<Host start={project} />)); await flush();
+      await until(() => !!state.view?.info);
+      await dragWindow([X, 0], [X + 1000, 1000]);
+      await command('OVERKILL');
+      await until(() => hist().includes('OVERKILL  Tolerance <1 mm>:'));
+      await command('');
+      await until(() => state.history.includes('OVERKILL  1 duplicate line removed, 0 overlaps cut back · ⌘Z to undo'));
+      expect(items().map((x) => x.id)).toEqual(['A1', 'A3', 'A4']);
+    });
     it('RESCALE 200 resizes a drawn text for 1:200, says so and sets the annotation scale as one undo step', async () => {
       project = { ...villa, cadSketch: [{ file: FILE, items: [t('S1', 'Lobby', 0)] }] };
       act(() => root.render(<Host start={project} />)); await flush();

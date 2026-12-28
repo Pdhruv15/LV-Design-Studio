@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.717', date: '2026-12-28',
+    items: [
+      { title: 'OVERKILL cleans up arcs too', text: 'OVERKILL now removes duplicate arcs and arcs lying on a circle, merges overlapping or touching arcs, and handles curved polyline segments.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.711', date: '2026-12-28',
     items: [
       { title: 'Copy and reference for Rotate and Scale, Break on circles', text: 'ROTATE and SCALE now offer Copy and Reference at their prompt. BREAK also works on drawn circles and arcs.', action: 'cad', actionLabel: 'Open Design CAD' }
