@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.716', date: '2026-12-28',
+    items: [
+      { title: 'Overview in three columns, like the start screen', text: 'The design stage and its checklist are at the left, the next step, figures and To do in the middle, and the status and load charts at the right. Scope and deliverables, Project folder and More figures open from buttons under To do.' }
+    ]
+  },
+  {
     version: '2.715', date: '2026-12-28',
     items: [
       { title: 'MV mesh: cable links between any two RMUs', text: 'Enter a mesh fed from two or more intakes as a list of links (Grid & generators, MV LINKS; it appears once an RMU has a breaker way V, such as VVT). The app gives the current in every link, the worst with one link or one intake out, the voltage and the maximum and minimum fault level at every RMU, and checks RMU and intake switchboard ratings.' },

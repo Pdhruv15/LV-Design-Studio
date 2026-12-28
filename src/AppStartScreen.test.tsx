@@ -20,7 +20,7 @@ async function until(what: string, isTrue: () => boolean) {
 const drop = (f: File) => act(async () => {
   const e = new Event('drop', { bubbles: true, cancelable: true });
   Object.assign(e, { dataTransfer: { types: ['Files'], files: [f] } });
-  host.querySelector('.launch')!.dispatchEvent(e);
+  host.querySelector('.launch:not(.ov)')!.dispatchEvent(e);
 });
 const file = (name: string, text: string) => Object.assign(new File([text], name), { text: async () => text });
 
@@ -32,19 +32,19 @@ beforeEach(async () => {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => root.render(<App />));
-  await until('the start screen', () => !!host.querySelector('.launch'));
+  await until('the start screen', () => !!host.querySelector('.launch:not(.ov)'));
 });
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; vi.unstubAllGlobals(); });
 
 describe('a file dropped on the start screen', () => {
   it('opens a project', async () => {
     await drop(file('job.lvds', JSON.stringify({ name: 'Dropped job', voltageV: 415, frequencyHz: 50, ambientC: 45, vdLimitPct: 4, boards: [], feeders: [] })));
-    await until('the project', () => !host.querySelector('.launch') && !!host.querySelector('.crumb')?.textContent?.includes('Dropped job'));
+    await until('the project', () => !host.querySelector('.launch:not(.ov)') && !!host.querySelector('.crumb')?.textContent?.includes('Dropped job'));
   });
   it('says so when the file is something else, and stays', async () => {
     await drop(file('photo.png', 'x'));
     await until('the message', () => !!host.querySelector('.saved')?.textContent?.includes('photo.png was not opened'));
-    expect(host.querySelector('.launch')).toBeTruthy();
+    expect(host.querySelector('.launch:not(.ov)')).toBeTruthy();
   });
   it('Design CAD starts a blank project, never the start-up sample', async () => {
     await act(async () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Design CAD')!.click());
