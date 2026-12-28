@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.715', date: '2026-12-28',
+    items: [
+      { title: 'Overview in three columns, like the start screen', text: 'The design stage and its checklist are at the left, the next step, figures and To do in the middle, and the status and load charts at the right. Scope and deliverables, Project folder and More figures open from buttons under To do.' }
+    ]
+  },
+  {
     version: '2.710', date: '2026-12-28',
     items: [
       { title: 'Revision cloud from an object, and reversed arcs', text: 'REVCLOUD can turn a drawn rectangle, closed polyline, circle or ellipse into a revision cloud (Object), and asks whether to reverse the arcs inward.', action: 'cad', actionLabel: 'Open Design CAD' }

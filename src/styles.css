@@ -1016,8 +1016,6 @@ td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent)
 .dash-label{font-size:11px;color:var(--mut)}
 .dash-value{font-size:21px;font-weight:700;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash-sub{font-size:12px;color:var(--mut);max-width:100%}
-.dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
-@media (max-width:1000px){.dash-grid{grid-template-columns:1fr}}
 .dash-bars,.dash-meters{display:flex;flex-direction:column;gap:6px}
 .dash-bar,.dash-meter{display:grid;grid-template-columns:minmax(90px,34%) 1fr auto;gap:10px;align-items:center;font-size:var(--fs-sm);text-align:left;color:var(--tx);padding:1px 0}
 .dash-meter:hover .dash-bar-label{color:var(--acc)}
@@ -1057,35 +1055,6 @@ td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent)
 .help-progress{height:6px;border-radius:3px;background:var(--p2);overflow:hidden;margin-bottom:4px}
 .help-progress span{display:block;height:100%;background:var(--ok)}
 .help-quick td{white-space:normal;vertical-align:top}
-/* Overview (Project tab): next step, stage steps, ways to start, folded rows */
-.ov-edit{margin-left:0}
-.ov-next{display:flex;align-items:center;gap:var(--space-4);margin-bottom:var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--acc);border-radius:var(--radius-md);background:color-mix(in srgb,var(--acc) 9%,var(--panel))}
-.ov-next>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.ov-next b{font-size:16px}
-.ov-stage,.ov-start{margin-bottom:var(--space-3)}
-.ov-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space-2);margin-bottom:var(--space-3)}
-.ov-step{display:flex;gap:10px;align-items:center;text-align:left;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel);color:var(--tx);min-width:0}
-.ov-step:hover,.ov-step.current{border-color:var(--acc)}
-.ov-step[aria-pressed=true]{background:var(--p2)}
-.ov-step i{flex:none;width:24px;height:24px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;font-style:normal;font-size:12px}
-.ov-step.done i{color:var(--ok);border-color:var(--ok)}.ov-step.current i{color:var(--acc);border-color:var(--acc)}
-.ov-step>span{display:flex;flex-direction:column;min-width:0;font-size:var(--fs-sm)}
-.ov-current{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
-.ov-current p{margin:0}.ov-current .dash-actions{margin:0}
-.ov-current .dash-stage-checks{display:flex;flex-wrap:wrap;gap:2px 18px}.ov-current .linkish{margin-left:0}
-.ov-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3)}
-.ov-start .card{display:flex;flex-direction:column;align-items:flex-start}.ov-start p{margin:0 0 var(--space-2);flex:1}.ov-start .linkish{margin-left:0;padding:0}
-.dash-tiles.key{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
-.ov-side{display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
-.ov-side:empty{display:none}.dash-grid:has(>.ov-side:empty){grid-template-columns:1fr}
-.ov-todo .ov-todo-text{flex:1;min-width:0}.ov-todo li>.m{flex:none}
-.ov-todo .linkish{flex:none;color:var(--acc);text-decoration:underline}
-.ov-folds{display:grid;gap:var(--space-2);margin-top:var(--space-3)}
-.ov-fold{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel);min-width:0}
-.ov-fold>summary{cursor:pointer;padding:var(--space-2) var(--space-4);font-size:var(--fs-sm)}.ov-fold>summary .m{margin-left:10px}
-.ov-fold-body{padding:var(--space-2) var(--space-4) var(--space-4);overflow-x:auto}.ov-fold-body>.card{padding:0;border:0}
-.ov-fold-body h4{margin:0 0 var(--space-2);font-size:var(--fs-md)}.ov-right{float:right}
-
 /* Parameters, title block designer, components */
 .param-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}
 @media (max-width:1000px){.param-grid{grid-template-columns:1fr}}
@@ -2945,3 +2914,39 @@ input.cad-dlg-ali{width:64px}
 .launch-links .m{margin-left:auto;font-size:var(--fs-xs)}
 @media (max-width:1150px){.launch{grid-template-columns:minmax(240px,300px) minmax(0,1fr)}.launch-side{grid-column:1/-1;flex-direction:row}.launch-side>*{flex:1}}
 @media (max-width:760px){.launch{grid-template-columns:minmax(0,1fr)}.launch-mid{order:-1}.launch-recent>ul{flex:none;max-height:50vh}.launch-side{flex-direction:column}.launch-acts{grid-template-columns:minmax(0,1fr)}.launch-brand h1{font-size:26px}}
+
+/* Overview (Project tab): the start screen's three columns with the design stage, the project and its status */
+.ov .ov-stage{display:flex;flex-direction:column}
+.ov-stage>footer{position:sticky;bottom:0;margin-top:auto;flex-wrap:wrap;background:var(--panel);border-top:1px solid var(--line);border-radius:0 0 var(--radius-md) var(--radius-md);padding-top:var(--space-3)}
+.ov-stage>footer:empty{display:none}
+.ov .ov-steps{list-style:none;margin:0;padding:0 var(--space-2) var(--space-2);display:grid;gap:var(--space-2)}
+.ov-steps>li{border:1px solid transparent;border-radius:var(--radius-sm)}
+.ov-steps>li.on{border-color:var(--line);background:var(--p2)}
+.ov-step{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:10px var(--space-3);border-radius:var(--radius-sm);color:var(--tx)}
+.ov-step:hover{background:var(--p2)}
+.ov-step i{flex:none;width:26px;height:26px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;font-style:normal;font-size:12px}
+.ov-step.done i{color:var(--ok);border-color:var(--ok)}.ov-step.current i{color:var(--acc);border-color:var(--acc)}
+.ov-step>span{display:flex;flex-direction:column;min-width:0;font-size:var(--fs-sm)}
+.ov-current{padding:0 var(--space-3) 10px 48px;font-size:var(--fs-sm)}
+.ov .launch-mid>*{width:min(720px,100%)}
+.ov-title{text-align:center;margin-bottom:var(--space-3)}
+.ov-title h1{font-size:28px;font-weight:600;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}
+.ov-title .dash-meta{justify-content:center;align-items:center;margin-top:var(--space-2)}
+.ov .ov-next b,.ov .ov-next small{white-space:normal}
+.ov .dash-tiles{gap:10px;margin:0}
+.dash-tiles.key{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dash-tiles.key>*{grid-column:span 2}.dash-tiles.key>:nth-child(-n+2){grid-column:span 3}
+.ov .ov-body{padding:var(--space-3) var(--space-4);overflow-x:auto}
+.ov .launch-side .ov-body{padding-top:0}
+.ov-body>.card{padding:0;border:0}
+.ov-body h3{margin:0 0 var(--space-2);font-size:var(--fs-md)}.ov-body h3:not(:first-child){margin-top:var(--space-3)}.ov-body h3 .m{font-weight:400}
+.ov-body p+p,.ov-body p+.chip{margin-top:var(--space-2)}.ov-right{float:right}
+.ov .launch-acts button[aria-expanded=true]{border-color:var(--acc)}
+.ov .launch-side .dash-bar,.ov .launch-side .dash-meter{grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;width:100%}
+.launch-side .dash-bar-track,.launch-side .dash-meter-track{grid-column:1/-1;order:1}
+.ov-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--space-3)}
+.ov-start .card{display:flex;flex-direction:column;align-items:flex-start}.ov-start p{margin:0 0 var(--space-2);flex:1}.ov-start .linkish{margin-left:0;padding:0}
+.ov-todo .ov-todo-text{flex:1;min-width:0}.ov-todo li>.m{flex:none}
+.ov-todo .linkish{flex:none;color:var(--acc);text-decoration:underline}
+@media (max-width:1150px){.ov .launch-side{flex-wrap:wrap}.ov .launch-side>*{flex:1 1 240px}}
+@media (max-width:760px){.dash-tiles.key{grid-template-columns:minmax(0,1fr)}.dash-tiles.key>*,.dash-tiles.key>:nth-child(-n+2){grid-column:auto}.ov .launch-side>*{flex:none}}
