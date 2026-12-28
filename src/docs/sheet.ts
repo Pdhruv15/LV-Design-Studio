@@ -29,6 +29,8 @@ export interface SheetModel {
    * otherwise only values are refreshed. */
   shape: string;
   editable: (y: number, x: number) => boolean;
+  /** A cell's own choices where they differ from its column's (a column with `source`). */
+  choicesAt?: (y: number, x: number) => string[] | undefined;
   /** Columns kept in view while scrolling right. */
   freezeColumns?: number;
 }

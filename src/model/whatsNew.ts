@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.715', date: '2026-12-28',
+    items: [
+      { title: 'MV mesh: cable links between any two RMUs', text: 'Enter a mesh fed from two or more intakes as a list of links (Grid & generators, MV LINKS; it appears once an RMU has a breaker way V, such as VVT). The app gives the current in every link, the worst with one link or one intake out, the voltage and the maximum and minimum fault level at every RMU, and checks RMU and intake switchboard ratings.' },
+      { title: 'LV studies behind a mesh RMU', text: 'Fault levels, earth faults and breaker checks use the mesh level at that RMU, maximum and minimum. The system diagram draws the mesh, and a sample is in docs/samples/mv-networks (06-mesh).' }
+    ]
+  },
+  {
     version: '2.714', date: '2026-12-28',
     items: [
       { title: 'Busbar riser drawing: busbar and cable feeders on typical floors', text: 'In a building of more than 14 floors, the floors fed by busbar and the floors fed by cable from the same panel are now counted apart, and a floor with another cable size or board rating has its own symbol. Before, the cable feeders of typical floors could be left out and their floors counted on the busbar, and board names were drawn over each other. Check Busbar riser sheets of tall buildings already issued.' },
