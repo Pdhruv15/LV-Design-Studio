@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.719', date: '2026-12-28',
+    items: [
+      { title: 'Load assessment: LV panels', text: 'A new LV panels tab beside Substations suggests the main LV panel of each substation, its LV panels and an essential board, and places every load line on them. Change any panel, incomer or place; close the substations and boards you are not working on. Create boards on the SLD makes them with their substation, RMU, loads and standby transformer, and pressing it again updates only those boards.' }
+    ]
+  },
+  {
     version: '2.711', date: '2026-12-28',
     items: [
       { title: 'Copy and reference for Rotate and Scale, Break on circles', text: 'ROTATE and SCALE now offer Copy and Reference at their prompt. BREAK also works on drawn circles and arcs.', action: 'cad', actionLabel: 'Open Design CAD' }
