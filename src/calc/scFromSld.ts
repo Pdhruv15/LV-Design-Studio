@@ -1,4 +1,4 @@
-import { C_MV, C_MV_MIN, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped, parallelZ, transformerZ, type LevelSource } from './electrical';
+import { C_MV, OPEN_SUPPLY_Z, mvNetworkImpedance, supplyFor, C_MV_MIN, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped, parallelZ, transformerZ, type LevelSource } from './electrical';
 import { meshCutsAll, meshGridOf, meshGroupMinZ } from './mvMeshLevels';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
@@ -118,8 +118,9 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
       const mesh = parallelGroup(project, b.id).filter((x) => { const g = meshGridOf(project, x.rmu); return x.sourceKva && x.sourceImpedancePct && g && !g.dead && !g.noMin; });
       hit = null;
       const group = parallelGroup(project, b.id), onMesh = group.filter((x) => meshGridOf(project, x.rmu));
-      // With a board on an ordinary supply and an outage that cuts off every mesh board, the mesh gives nothing.
-      if (onMesh.length < group.length && meshCutsAll(project, onMesh.map((x) => x.rmu!))) {
+      // With a board on an ordinary supply that runs and an outage that cuts off every mesh board, the mesh gives nothing.
+      const runs = group.some((x) => !onMesh.includes(x) && !x.supplyOff && mvNetworkImpedance(project, supplyFor(project, x, 'min'), boardVoltageV(project, x.id), 'min') !== OPEN_SUPPLY_Z);
+      if (runs && meshCutsAll(project, onMesh.map((x) => x.rmu!))) {
         hit = { id: `mesh:cut:${key}`, name: 'MV mesh', kv: meshGridOf(project, onMesh[0].rmu)!.kv, noMin: 'cut off by one outage' } as LevelSource;
       } else if (new Set(mesh.map((x) => x.rmu!.trim())).size > 1) {
         const v = boardVoltageV(project, b.id);

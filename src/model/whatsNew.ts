@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.715', date: '2026-12-28',
+    items: [
+      { title: 'MV mesh: cable links between any two RMUs', text: 'Enter a mesh fed from two or more intakes as a list of links (Grid & generators, MV LINKS; it appears once an RMU has a breaker way V, such as VVT). The app gives the current in every link, the worst with one link or one intake out, the voltage and the maximum and minimum fault level at every RMU, and checks RMU and intake switchboard ratings.' },
+      { title: 'LV studies behind a mesh RMU', text: 'Fault levels, earth faults and breaker checks use the mesh level at that RMU, maximum and minimum. The system diagram draws the mesh, and a sample is in docs/samples/mv-networks (06-mesh).' }
+    ]
+  },
+  {
     version: '2.710', date: '2026-12-28',
     items: [
       { title: 'Revision cloud from an object, and reversed arcs', text: 'REVCLOUD can turn a drawn rectangle, closed polyline, circle or ellipse into a revision cloud (Object), and asks whether to reverse the arcs inward.', action: 'cad', actionLabel: 'Open Design CAD' }

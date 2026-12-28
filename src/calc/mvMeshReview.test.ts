@@ -224,6 +224,18 @@ describe('round 2', () => {
     expect(scBus(pair, 'MDB-01')!.ikMinKa).toBeCloseTo(scBus(p, 'MDB-02')!.ikMinKa, 3);
     expect(scBus(pair, 'MDB-01')!.ikMaxKa).toBeGreaterThan(1.5 * alone);
   });
+  it('a mesh board on one link tied to an ordinary one whose supply is off keeps its own minimum', () => {
+    const p: Project = { ...project, mvLinks: project.mvLinks!.filter((l) => l.name === 'L01'), rmus: project.rmus!.map((r) => (r.name === 'RMU-02' ? { ...r, sourceId: 'IN-2' } : r)) };
+    const pair: Project = { ...p, ties: [{ id: 'BC', a: 'MDB-02', b: 'MDB-01', closed: true, ratingA: 1600 }] };
+    const alone = minFaultAtBoardKa(p, 'MDB-01')!;
+    expect(alone).toBeGreaterThan(15);
+    const off = grids(pair, (i) => (i ? { off: true } : {}));
+    expect(minFaultAtBoardKa(off, 'MDB-01')).toBeCloseTo(alone, 3);
+    expect(scBus(off, 'MDB-01')!.ikMinKa).toBeCloseTo(alone, 1);
+    // The ordinary board itself not running: the study keeps the mesh minimum too.
+    const stopped: Project = { ...pair, boards: pair.boards.map((b) => (b.id === 'MDB-02' ? { ...b, supplyOff: true } : b)) };
+    expect(scBus(stopped, 'MDB-01')!.ikMinKa).toBeCloseTo(alone, 1);
+  });
   it('two meshes of different kV: the voltage heading names no one of them', () => {
     expect(buildMeshRmuSheet(with33(true))!.groups![1].title).toContain('VOLTAGE % of nominal');
     expect(buildMeshRmuSheet(project)!.groups![1].title).toContain('VOLTAGE % of 11 kV');

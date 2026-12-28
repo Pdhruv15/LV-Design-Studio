@@ -638,7 +638,8 @@ function joinedImpedance(project: Project, boards: Board[], v: number, mode: 'ma
   if (mode === 'min' && !grid) {
     const ordinary = boards.filter((b) => !(pick(b) as LevelSource | undefined)?.id.startsWith('mesh:'));
     const onMesh = boards.filter((b) => !ordinary.includes(b));
-    if (ordinary.length && meshCutsAll(project, onMesh.map((b) => b.rmu!))) return joinedImpedance(project, ordinary, v, mode, pick);
+    // Only with an ordinary supply that runs: else the mesh transformers are what is left.
+    if (ordinary.some((b) => mvNetworkImpedance(project, pick(b), v, mode) !== OPEN_SUPPLY_Z) && meshCutsAll(project, onMesh.map((b) => b.rmu!))) return joinedImpedance(project, ordinary, v, mode, pick);
     const mesh = boards.filter((b) => { const g = pick(b) as LevelSource | undefined; return g?.id.startsWith('mesh:') && !g.dead && !g.noMin; });
     if (new Set(mesh.map((b) => b.rmu!.trim())).size > 1) {
       const together = meshGroupMinZ(project, mesh.map((b) => ({ rmu: b.rmu, z: transformerZ(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr, b.sourcePkKw, mode) })), v);
