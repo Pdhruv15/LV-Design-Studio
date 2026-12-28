@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.711', date: '2026-12-28',
+    items: [
+      { title: 'Copy and reference for Rotate and Scale, Break on circles', text: 'ROTATE and SCALE now offer Copy and Reference at their prompt. BREAK also works on drawn circles and arcs.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.709', date: '2026-12-28',
     items: [
       { title: 'Standby transformer on the main LV panel', text: 'Right-click a transformer on the SLD, Add, Standby transformer. It has no board of its own: it stands in the same panel with a normally open, interlocked breaker to each busbar section, and is counted in the BOQ, the RMU and the transformer schedule. Click it to change its size or remove it. Scenario, Transformer of … failed shows it feeding the section, with its load.' }

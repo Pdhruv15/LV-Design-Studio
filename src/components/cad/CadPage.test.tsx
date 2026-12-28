@@ -3112,7 +3112,7 @@ describe('CAD command line', () => {
     await act(async () => { [...document.querySelectorAll('[aria-label="Edit drawn objects"] button')].find((b) => b.textContent === 'Scale')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(hist()).toBe('Command: SCALE  Specify base point:');
     await clickAt(X, 0);
-    expect(hist()).toBe('SCALE  Specify scale factor <2>:');
+    expect(hist()).toBe('SCALE  Specify scale factor or [Copy/Reference] <2>:');
     await command('0.5');
     expect(items()[0].pts).toEqual([[X, 0], [X + 2000, 0]]);
     expect(last()).toBe('SCALE  2 objects scaled × 0.5 · ⌘Z to undo');
