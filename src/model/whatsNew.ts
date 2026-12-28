@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.723', date: '2026-12-28',
+    items: [
+      { title: 'Busbar riser to basements calculated correctly', text: 'A busbar feeding floors below its panel now takes their real depth, with the run going down apart from the run going up. Voltage drop, fault level, earth loop and busbar length change for these risers: check any figures already issued.' }
+    ]
+  },
+  {
     version: '2.719', date: '2026-12-28',
     items: [
       { title: 'Fence, polygon, previous and last selection', text: 'At any Select objects prompt, type F for a fence, WP or CP for a window or crossing polygon, P for the previous selection or L for the last drawn object.', action: 'cad', actionLabel: 'Open Design CAD' }
