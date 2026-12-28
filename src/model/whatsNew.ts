@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.712', date: '2026-12-28',
+    items: [
+      { title: 'Dimensions saved as real dimensions', text: 'DWG and DXF files now carry dimensions drawn in Design CAD as dimension objects, not loose lines and text. Arc length and jogged radius stay as lines.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.711', date: '2026-12-28',
     items: [
       { title: 'Copy and reference for Rotate and Scale, Break on circles', text: 'ROTATE and SCALE now offer Copy and Reference at their prompt. BREAK also works on drawn circles and arcs.', action: 'cad', actionLabel: 'Open Design CAD' }

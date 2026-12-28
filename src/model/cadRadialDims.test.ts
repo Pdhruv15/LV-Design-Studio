@@ -43,10 +43,12 @@ describe('radius and diameter dimensions', () => {
     expect(over.text).toBe('R500 TYP');
     expect(withProp({ ...over, look: undefined }, 'override', '', 0.001)!.text).toBeUndefined();
   });
-  it('saves as lines and the text; moves, turns and mirrors with its points', () => {
+  it('saves as a dimension with its lines and text; moves, turns and mirrors with its points', () => {
     const out = shapesOut([rad([1200, 1000])], 0.001);
-    expect(out.filter((s) => s.kind === 'line').length).toBeGreaterThan(1);
-    expect(out.find((s) => s.kind === 'text')?.text).toBe('R0.50');
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: 'dim', dim: { form: 'radius' } });
+    expect(out[0].items!.filter((s) => s.kind === 'line').length).toBeGreaterThan(1);
+    expect(out[0].items!.find((s) => s.kind === 'text')?.text).toBe('R0.50');
     const t = rotated(rad([1200, 1000]), c, Math.PI / 2);
     close(t.pts[1], [1000, 1500]); expect(dimMeasure(t)).toBeCloseTo(500, 6);
     const m = mirrored(rad([1200, 1000]), [0, 0], [0, 1]);
@@ -84,8 +86,10 @@ describe('angular dimensions', () => {
     // The arc and the lines are among what is drawn and printed.
     expect(segmentsOf(ang([2300, 2300])).length).toBeGreaterThan(8);
     const out = shapesOut([ang([2300, 2300])], 0.001);
-    expect(out.map((s) => s.kind)).toContain('arc');
-    expect(out.find((s) => s.kind === 'text')?.text).toBe('90.00°');
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: 'dim', dim: { form: 'angular' } });
+    expect(out[0].items!.map((s) => s.kind)).toContain('arc');
+    expect(out[0].items!.find((s) => s.kind === 'text')?.text).toBe('90.00°');
   });
   it('keeps text reading towards the vertex off the arc: its baseline a gap and its height (its capitals) out', () => {
     const r = Math.hypot(500, 500), gap = 90 * 0.25;

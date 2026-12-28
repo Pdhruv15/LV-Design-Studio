@@ -41,6 +41,8 @@ describe('withText', () => {
     // Drawn and saved with the measure in: the canvas, the sheets and the DXF writer all read the laid-out label.
     expect(dimOf(live, 0.001).label).toBe('3000 mm');
     expect(dimOf({ ...old, text: '<> m' }, 0.001).label).toBe('3.00 m');
-    expect(shapesOut([live], 0.001).find((s) => s.kind === 'text')).toMatchObject({ text: '3000 mm' });
+    const [dimOut] = shapesOut([live], 0.001);
+    expect(dimOut).toMatchObject({ kind: 'dim', text: '<> mm' });
+    expect(dimOut.items!.find((s) => s.kind === 'text')).toMatchObject({ text: '3000 mm' });
   });
 });
