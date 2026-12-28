@@ -929,8 +929,9 @@ export interface SketchItem {
   /** An ellipse (centre in pts[0]): its major axis from the centre, and the minor axis as a fraction of it (0–1). */
   ax?: [number, number];
   ratio?: number;
-  /** A revision cloud: a closed polyline drawn as arcs bulging out of it, each about this long (drawing units). */
+  /** A revision cloud: a closed polyline drawn as arcs bulging out of it (inward when `cloudRev` is true), each about this long (drawing units). */
   cloud?: number;
+  cloudRev?: boolean;
 }
 export interface CadSketch { file: string; items: SketchItem[] }
 /** A level's plan in Design CAD: the drawing file (name only) that shows the level, and the units it says it is in
