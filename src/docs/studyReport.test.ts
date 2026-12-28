@@ -235,6 +235,24 @@ describe('MV generation in the study report', () => {
     expect(buildSection('sc', data, scope).tables.map((t) => t.title)).not.toContain('Fault levels at the MV switchboard');
   });
 
+  it('lists the cases with the coupler closed when it is open, where the switchboard rating fails', () => {
+    const at = (mvSwbKa?: number) => {
+      const p = {
+        ...mvBase,
+        gridSources: [{ ...mvBase.gridSources[0], faultMva: undefined, faultKa: 20, couplerOpen: true, mvSwbKa }],
+        mvSources: (['A', 'B'] as const).map((section) => ({ id: `DG-${section}`, name: `Gensets ${section}`, kind: 'generator' as const, kva: 10000, xdPct: 15, section }))
+      };
+      const r = runCalculations(p);
+      const d: CalcData = { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+      return buildSection('sc', d, scopeOf(p, { boards: [], downstream: true })).tables.find((t) => t.title === 'Fault levels at the MV switchboard')!;
+    };
+    const t = at(25), result = t.headers.indexOf('Result');
+    const closed = t.rows.filter((row) => String(row[2]).startsWith('Coupler closed'));
+    expect(closed.map((row) => [row[1], row[2]])).toEqual([['A + B', 'Coupler closed, grid on'], ['A + B', 'Coupler closed, island (grid off)']]);
+    expect(t.rows.filter((row) => (row[result] as { s: string }).s === 'bad')).toEqual([closed[0]]);
+    expect(at().rows.some((row) => String(row[2]).startsWith('Coupler closed'))).toBe(false); // no rating, no extra rows
+  });
+
   it('genset-only project drops unused A1 columns and includes an island row in A3', () => {
     const p = {
       ...mvBase,

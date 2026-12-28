@@ -160,11 +160,20 @@ export function mvBusCases(project: Project, grid: GridSource): MvBusCase[] {
   return cases;
 }
 
-/** Check MV switchboard short-time and peak withstand ratings against the worst bus fault case.
+/** The cases an MV switchboard's rating must cover: those as drawn (`mvBusCases`) and, while the coupler is open with a source
+ * running on section B, the ones with it closed, when the grid and the sources of both sections are on one bus. */
+export function mvSwitchgearCases(project: Project, grid: GridSource): MvBusCase[] {
+  const cases = mvBusCases(project, grid);
+  if (!grid.couplerOpen || !mvSourcesOf(project).some((s) => !s.off && mvRatedKva(s) > 0 && s.section === 'B' && mvSourceGridId(project, s) === grid.id)) return cases;
+  const closed = mvBusCases(withGrid(project, grid.id, { couplerOpen: false }), { ...grid, couplerOpen: false });
+  return [...cases, ...closed.filter((c) => c.bus === 'A + B').map((c) => ({ ...c, caseLabel: `Coupler closed, ${c.caseLabel.startsWith('Island') ? 'island (grid off)' : 'grid on'}` }))];
+}
+
+/** Check MV switchboard short-time and peak withstand ratings against the worst case of `mvSwitchgearCases`.
  * Returns undefined when `grid.mvSwbKa` is not entered or no finite fault cases exist. */
 export function mvSwitchgearCheck(project: Project, grid: GridSource): MvSwitchgearCheck | undefined {
   if (!pos(grid.mvSwbKa)) return undefined;
-  const cases = mvBusCases(project, grid);
+  const cases = mvSwitchgearCases(project, grid);
   if (!cases.length) return undefined;
   const ratedKa = grid.mvSwbKa;
   const durationS = pos(grid.mvSwbS) ? grid.mvSwbS : 1;
