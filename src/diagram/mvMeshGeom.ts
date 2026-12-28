@@ -100,6 +100,20 @@ const supplyRows = (project: Project, mesh: MvMesh, node: number): { text: strin
 };
 const rowsWidth = (rows: { text: string; cls: 'b' | 'm' }[]) => Math.max(...rows.map((r) => textWidth(r.text, r.cls === 'b' ? B : M, r.cls === 'b')));
 
+/** The clear room between an intake, its text included, and a substation frame. */
+export const MESH_CLEAR = 24;
+
+/** How far an intake's text and supply symbol reach from its busbar towards the RMUs, on the side it stands. */
+export function intakeInner(project: Project, node: number, side: -1 | 0 | 1): number {
+  const half = intakeReach(project, node) - S.supply;
+  return side ? Math.max(8, half - S.supply) : half;
+}
+
+/** The lines under the name of each RMU that fails its rating check. */
+export const meshWarnings = (project: Project): Map<string, string[]> => new Map(mvMesh(project)!.rmus.flatMap((r) =>
+  r.status.text !== 'kA rating below the fault' || r.maxKa === undefined || r.ratedKa === undefined ? []
+    : [[r.name, ['kA rating below the fault', `${fmt(r.maxKa, 2)} kA, rated ${fmtUpTo(r.ratedKa, 1)} kA`]] as const]));
+
 /** How far an intake reaches from its busbar, outwards. */
 export function intakeReach(project: Project, node: number): number {
   const mesh = mvMesh(project)!;
@@ -239,9 +253,6 @@ export function meshGeometry(project: Project, plan: MeshPlan, rmus: MeshRmuAt[]
     geom.labels.push({ x: (widest[0] + widest[1]) / 2, y: line.y - 6, text });
   });
 
-  for (const r of mesh.rmus) {
-    if (r.status.text !== 'kA rating below the fault' || r.maxKa === undefined || r.ratedKa === undefined) continue;
-    geom.warnings.set(r.name, ['kA rating below the fault', `${fmt(r.maxKa, 2)} kA, rated ${fmtUpTo(r.ratedKa, 1)} kA`]);
-  }
+  geom.warnings = meshWarnings(project);
   return geom;
 }

@@ -96,7 +96,7 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, onEdi
       {geom.mesh && geom.rmus.filter((g) => g.mesh).flatMap((g) => (geom.mesh!.warnings.get(g.item.name) ?? []).map((t, k, all) => <text key={`${g.item.name}-${t}`} className="res bad" x={meshNameX(g)} y={geom.frameBottom - 8 - 14 * (all.length - 1 - k)} textAnchor="middle">{t}</text>))}
       {geom.taps.filter((t) => !geom.ps.length || geom.runs.some((r) => r.segs.some(([a, b]) => t.x >= a - 1 && t.x <= b + 1))).map((t) => <line key={`tap-${t.boardId}`} x1={t.x} y1={ringY} x2={t.x} y2={Y.txTop + dy} className="ln mv" />)}
       {geom.rmus.map((g) => <Rmu key={`rmu-${g.item.name}`} g={g} s={s} dy={dy} title={rmuTitle(g.item.name)} failed={!!geom.mesh?.warnings.has(g.item.name)} onEditRmu={onEditRmu} />)}
-      {geom.rmus.flatMap((g) => (faultPoints ?? []).filter((p) => p.rmuName?.trim() === g.item.name).map((p, i) => <FaultMark key={p.id} point={p} x={g.x1 + 14 + i * 80} y={Y.bus + dy} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
+      {geom.rmus.flatMap((g) => (faultPoints ?? []).filter((p) => p.rmuName?.trim() === g.item.name).map((p, i) => <FaultMark key={p.id} point={p} x={g.x1 + 14 + (g.mesh ? 0 : i * 80)} y={Y.bus + dy + (g.mesh ? i * 30 : 0)} left={g.mesh} ikBelow={g.mesh} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
       {geom.taps.flatMap((t) => (faultPoints ?? []).filter((p) => p.txBoardId === t.boardId).map((p) => <FaultMark key={p.id} point={p} x={t.x} y={Y.txTop + dy} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
     </g>
   );
@@ -129,7 +129,7 @@ function Mesh({ mesh }: { mesh: MeshGeom }) {
       ))}
       {mesh.breakers.map(([x, y]) => <Sym key={`cb-${x}-${y}`} id="cb" x={x} y={y} s={SYM_SCALE.switch} />).map((el, i) => <g key={el.key} transform={`rotate(-90 ${mesh.breakers[i][0]} ${mesh.breakers[i][1]})`}>{el}</g>)}
       {mesh.leads.map((d) => <path key={d} d={d} className="ln mv" />)}
-      {mesh.dots.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2.5" className="dot" />)}
+      {mesh.dots.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2.5" className="dot sym-fill" />)}
       {mesh.stubs.map((t) => <text key={`${t.text}-${t.x}`} className="m" x={t.x} y={t.y} textAnchor={t.anchor} style={{ fontSize: 10 }}>{t.text}</text>)}
       {mesh.labels.map((t) => <text key={t.text} className="res r-cur" x={t.x} y={t.y} textAnchor="middle">{t.text}</text>)}
     </g>
@@ -181,6 +181,7 @@ function Rmu({ g, s, dy, title, failed, onEditRmu }: { g: RmuGeom; s: number; dy
       <title>{title}</title>
       <rect x={g.x1} y={Y.boxTop + dy} width={g.x2 - g.x1} height={Y.boxBottom - Y.boxTop} rx="3" className="sym rmu-box" style={failed ? { stroke: 'var(--bad)', strokeWidth: 2.4 } : undefined} />
       <line x1={g.mesh ? Math.min(...g.ways.map((w) => w.x)) : g.ways[0].x} y1={Y.bus + dy} x2={g.mesh ? Math.max(...g.ways.map((w) => w.x)) : g.outX === g.inX ? Math.max(last, g.ways[0].x) : g.outX} y2={Y.bus + dy} className="ln" style={{ strokeWidth: 2.2 }} />
+      {g.mesh && g.ways.map((w, i) => <circle key={`dot-${i}`} cx={w.x} cy={Y.bus + dy} r="2.5" className="dot sym-fill rmu-dot" />)}
       {g.ways.map((w, i) => w.kind === 'ring' && g.mesh ? (
         <g key={i} className="rmu-ring-sw">
           {w.open && <rect x={w.x - 11} y={Y.boxTop + dy + 2} width="42" height="33" rx="3" style={{ fill: 'none', stroke: 'var(--warn)', strokeWidth: 1.2 }} />}

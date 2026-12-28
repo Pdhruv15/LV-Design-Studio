@@ -1,6 +1,6 @@
 import { standbyAsBoard, standbysOn, withStandbyUnits } from '../model/standbyTx';
 import { meshRmuNames, meshWays } from '../calc/mvMeshLevels';
-import { intakeReach, meshGeometry, meshPlan, meshRoom, meshWayList, MESH_FOOT, MESH_SPACING, type MeshGeom, type MeshIntakeAt, type MeshPlan, type MeshRmuAt } from './mvMeshGeom';
+import { intakeInner, intakeReach, meshGeometry, meshWarnings, MESH_CLEAR, meshPlan, meshRoom, meshWayList, MESH_FOOT, MESH_SPACING, type MeshGeom, type MeshIntakeAt, type MeshPlan, type MeshRmuAt } from './mvMeshGeom';
 import { lvSupplied, type Board, type GridSource, type MvLoop, type Project, type Rmu } from '../types';
 import { gridLabel, rmuRecord, rmuSource, rmuWays, txRatio } from '../calc/hvSupply';
 import { mvSourcesOf } from '../calc/mvSources';
@@ -513,6 +513,33 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
     const used = meshRows.row.filter((i) => (nodes[i].rmu ? names.has(nodes[i].rmu!) : meshRows.net.links.some((l) => (l.a === i && names.has(nodes[l.b].rmu ?? '')) || (l.b === i && names.has(nodes[l.a].rmu ?? '')))));
     const placedRmus: MeshRmuAt[] = [], intakes: MeshIntakeAt[] = [];
     const parts: { left: number; right: number; txs: string[]; root?: string; spare: boolean; g?: RmuGeom }[] = [];
+    // The frame (or the name under it) of the RMUs `part`: one substation, or one RMU in none.
+    const warnings = meshWarnings(project);
+    const meshFrame = (part: typeof parts) => {
+      const item = part[0].g!.item;
+      const names_ = part.map((p) => `${p.g!.item.name}${p.g!.item.config ? ` ${p.g!.item.config}` : ''}`).join(' · ');
+      const t = item.substation === undefined ? undefined : substationTitle(project, item.substation);
+      const foot = t ? `${t.name} · ${names_}` : part.map((p) => [p.g!.item.name, p.g!.item.config].filter(Boolean).join(' · ')).join(' · ');
+      const wide = Math.max(textWidth(foot, B, true), t?.sub ? textWidth(t.sub, M) : 0, ...part.map((p) => Math.max(0, ...(warnings.get(p.g!.item.name) ?? []).map((w) => textWidth(w, M, true)))));
+      const lines = part.flatMap((p) => p.txs.map((id) => x.get(id)!));
+      const low = Math.min(...part.map((p) => p.g!.x1), ...part.flatMap((p) => p.txs.map(txLeft)));
+      const high = Math.max(...part.map((p) => p.g!.x2), ...part.flatMap((p) => p.txs.map(txRight)));
+      const x1 = low - FRAME_PAD, lead = lines.length ? Math.min(...lines) : (x1 + high) / 2;
+      // Centred under the box, else right of the lead.
+      let footX = (part[0].g!.x1 + part[part.length - 1].g!.x2) / 2;
+      if (lines.some((l) => l > footX - wide / 2 - 4 && l < footX + wide / 2 + 4)) footX = lead + wide / 2 + 6;
+      const x2 = Math.max(high, footX + wide / 2 + 6) + FRAME_PAD;
+      // What it takes up: the frame, or without one the name.
+      return { t, foot, footX, x1, x2, left: t ? x1 : Math.min(part[0].g!.x1, footX - wide / 2), right: t ? x2 : Math.max(part[part.length - 1].g!.x2, footX + wide / 2) };
+    };
+    const sameRoom = (a: RmuItem, b: RmuItem) => a.substation !== undefined && a.substation === b.substation;
+    // The right edge of the frame the last RMU placed stands in.
+    const frameRight = () => {
+      if (!parts.length) return -Infinity;
+      let s0 = parts.length - 1;
+      while (s0 > 0 && sameRoom(parts[s0 - 1].g!.item, parts[parts.length - 1].g!.item)) s0--;
+      return meshFrame(parts.slice(s0)).right;
+    };
     let edge: number | undefined;
     used.forEach((node, at) => {
       const name = nodes[node].rmu;
@@ -520,7 +547,8 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
         const side = at === 0 ? -1 : at === used.length - 1 ? 1 : 0;
         const reach = intakeReach(project, node);
         if (side < 0) return intakes.push({ node, x: NaN, side });
-        const x0 = (edge ?? Math.max(8, placed + GAP_OUT)) + MESH_SPACING.intake + (side ? 0 : reach - MESH_SPACING.supply);
+        // From the last frame's edge, not the RMU box.
+        const x0 = Math.max((edge ?? Math.max(8, placed + GAP_OUT)) + MESH_SPACING.intake + (side ? 0 : reach - MESH_SPACING.supply), frameRight() + MESH_CLEAR + intakeInner(project, node, side));
         intakes.push({ node, x: x0, side });
         edge = x0 + (side ? reach : reach - MESH_SPACING.supply);
         const last = parts[parts.length - 1];
@@ -533,15 +561,17 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       rmus.push(g);
       placedRmus.push({ name, ways: g.ways.filter((w) => w.kind === 'ring').map((w) => w.x) });
       edge = g.x2 + MESH_SPACING.beside;
-      let left = g.x1 - MESH_SPACING.beside;
-      const lead = intakes.find((i) => Number.isNaN(i.x));
-      if (lead) {
-        lead.x = g.x1 - MESH_SPACING.intake;
-        left = lead.x - intakeReach(project, lead.node);
-      }
+      const left = g.x1 - MESH_SPACING.beside;
       parts.push({ left, right: edge, txs: it.tees.filter((t): t is string => !!t && x.has(t)), spare, g });
     });
     if (!parts.length) return;
+    const lead = intakes.find((i) => Number.isNaN(i.x));
+    if (lead) {
+      let e = 1;
+      while (e < parts.length && sameRoom(parts[0].g!.item, parts[e].g!.item)) e++;
+      lead.x = Math.min(parts[0].g!.x1 - MESH_SPACING.intake, meshFrame(parts.slice(0, e)).left - MESH_CLEAR - intakeInner(project, lead.node, -1));
+      parts[0].left = lead.x - intakeReach(project, lead.node);
+    }
     parts.forEach((p, k) => { p.root = p.txs[0] ?? parts.slice(0, k).reverse().find((q) => q.txs.length)?.txs[0] ?? parts.slice(k).find((q) => q.txs.length)?.txs[0] ?? lastRoot ?? plan.order.find((id) => x.has(id)) ?? ''; });
     mesh = meshGeometry(project, meshRows, placedRmus, intakes.filter((i) => Number.isFinite(i.x)), swbDy);
     // Frames, or the names under RMUs in no substation: beside the transformer's lead, not across it.
@@ -550,18 +580,8 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       let e = k + 1;
       while (item.substation !== undefined && e < parts.length && parts[e].g!.item.substation === item.substation) e++;
       const part = parts.slice(k, e);
-      const names_ = part.map((p) => `${p.g!.item.name}${p.g!.item.config ? ` ${p.g!.item.config}` : ''}`).join(' · ');
-      const t = item.substation === undefined ? undefined : substationTitle(project, item.substation);
-      const foot = t ? `${t.name} · ${names_}` : part.map((p) => [p.g!.item.name, p.g!.item.config].filter(Boolean).join(' · ')).join(' · ');
-      const wide = Math.max(textWidth(foot, B, true), t?.sub ? textWidth(t.sub, M) : 0, ...part.map((p) => Math.max(0, ...(mesh!.warnings.get(p.g!.item.name) ?? []).map((w) => textWidth(w, M, true)))));
-      const lines = part.flatMap((p) => p.txs.map((id) => x.get(id)!));
-      const low = Math.min(...part.map((p) => p.g!.x1), ...part.flatMap((p) => p.txs.map(txLeft)));
-      const high = Math.max(...part.map((p) => p.g!.x2), ...part.flatMap((p) => p.txs.map(txRight)));
-      const x1 = low - FRAME_PAD, lead = lines.length ? Math.min(...lines) : (x1 + high) / 2;
-      // Centred under the box, else right of the lead.
-      let footX = (part[0].g!.x1 + part[part.length - 1].g!.x2) / 2;
-      if (lines.some((l) => l > footX - wide / 2 - 4 && l < footX + wide / 2 + 4)) footX = lead + wide / 2 + 6;
-      const x2 = Math.max(high, footX + wide / 2 + 6) + FRAME_PAD;
+      const { t, foot, footX, x1 } = meshFrame(part);
+      const { x2 } = meshFrame(part);
       if (t) frames.push({ name: t.name, sub: t.sub, foot, footX, x1, x2, mesh: true });
       else psNames.push({ x: footX, text: foot, mesh: true });
       const left = Math.min(part[0].left, x1), rightEnd = Math.max(part[part.length - 1].right, x2);

@@ -66,10 +66,28 @@ function drawing(p: Project) {
     const w = textWidth(t.textContent!, 10.5, true), x = Number(t.getAttribute('x')), y = Number(t.getAttribute('y'));
     return { text: t.textContent!, x1: x - w / 2, x2: x + w / 2, y1: y - 9, y2: y + 2 };
   });
-  return { segs, hops, dots, labels };
+  const frames = [...doc.querySelectorAll('.ss-frame rect')].map((r) => { const x = Number(r.getAttribute('x')); return { x1: x, x2: x + Number(r.getAttribute('width')) }; });
+  // What an intake takes up across the drawing: its circle and its lines of text.
+  const intakes = [...doc.querySelectorAll('.mvRing-mesh circle.sym')].map((c) => {
+    const cx = Number(c.getAttribute('cx'));
+    const widths = [...c.parentElement!.querySelectorAll('text')].map((t) => textWidth(t.textContent!, t.getAttribute('class') === 'b' ? 12 : 11, t.getAttribute('class') === 'b' || /bad/.test(t.getAttribute('class')!)));
+    const half = Math.max(12, ...widths.map((w) => w / 2));
+    return { x1: cx - half, x2: cx + half };
+  });
+  const rmuDots = doc.querySelectorAll('circle.rmu-dot').length;
+  return { segs, hops, dots, labels, frames, intakes, rmuDots };
 }
 
 describe('MV mesh drawing', () => {
+  it('an intake stands clear of every substation frame, its text included; joint dots on the RMU busbars', () => {
+    for (const [name, p] of [['the sample', sample], ...Array.from({ length: 40 }, (_, i): [string, Project] => [`network ${i + 1}`, network(i + 1)])] as [string, Project][]) {
+      const { frames, intakes, rmuDots } = drawing(p);
+      expect(intakes.length, name).toBeGreaterThan(1);
+      expect(frames.length, name).toBeGreaterThan(0);
+      expect(rmuDots, name).toBeGreaterThan(0);
+      for (const i of intakes) for (const f of frames) expect(Math.max(f.x1 - i.x2, i.x1 - f.x2), name).toBeGreaterThanOrEqual(24 - 0.5);
+    }
+  }, 120000);
   const nets: [string, Project][] = [['the sample', sample], ...Array.from({ length: 40 }, (_, i): [string, Project] => [`network ${i + 1}`, network(i + 1)])];
   it('runs stand 30 apart, hop every line they cross, never hop at a joint, and carry no text on a line', () => {
     let jumpers = 0, labelled = 0;
