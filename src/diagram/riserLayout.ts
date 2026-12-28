@@ -16,7 +16,12 @@ import { fmtFixed } from '../util/format';
  * and the sources (transformer, standby generator with changeover).
  * Every symbol is drawn from one unit U, so they all scale together. */
 
-export const U = 20; // symbol unit (px): DB 1.6U × 0.9U, transformer circles r 0.5U, generator r 0.6U, tap-off 0.6U
+export const U = 20; // symbol unit (px): DB 1.6U × 0.9U, tap-off 0.6U
+/** Library symbols of the sources: their scales, and how far each reaches along its line. */
+export const TX_S = 1.1, GEN_S = 0.86, ATS_S = 0.6;
+export const TX_REACH = 16 * TX_S, GEN_REACH = 14 * GEN_S, ATS_REACH = 16 * ATS_S;
+/** The generator's side of the changeover, off its line. */
+export const ATS_GEN = 18 * ATS_S;
 export const ROW_H = 3.4 * U; // one level
 export const STACK_STEP = 2.2 * U; // vertical pitch between stacked panels on one floor (D3)
 const COL_W = 7.5 * U; // one column (symbol + its text)
@@ -396,16 +401,19 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
       if (joined.length <= 24) n.sub = joined;
       else n.sub2 = extra;
     }
+    const atsX = x - 1.6 * U, txX = x - (root.standby ? 3.9 : 3.4) * U;
     if (root.sourceKva) {
-      sources.push({ kind: 'tx', x: x - 3.4 * U, y: n.y, title: txName(project, root.id) ?? `TX-${root.id}`, sub: `${root.sourceKva} kVA` });
-      links.push({ points: [[x - 2.9 * U, n.y], [x - 0.8 * U, n.y]], label: '', labelAt: [0, 0], vertical: false });
+      sources.push({ kind: 'tx', x: txX, y: n.y, title: txName(project, root.id) ?? `TX-${root.id}`, sub: `${root.sourceKva} kVA` });
+      links.push({ points: [[txX + TX_REACH, n.y], [root.standby ? atsX - ATS_REACH : x - 0.75 * U, n.y]], label: '', labelAt: [0, 0], vertical: false });
       used.add('tx');
     }
     if (root.standby) {
-      const gx = x - 1.5 * U, gy = n.y + 1.6 * U;
+      // The generator stands straight under its side of the changeover.
+      const gx = atsX - ATS_REACH, gy = n.y + 1.6 * U;
       sources.push({ kind: 'gen', x: gx, y: gy, title: 'GEN', sub: root.standby.kva ? `${root.standby.kva} kVA` : '' });
-      ats.push({ x: x - 1.5 * U, y: n.y });
-      links.push({ points: [[gx, gy - 0.6 * U], [gx, n.y + 0.25 * U]], label: '', labelAt: [0, 0], vertical: false, standby: true });
+      ats.push({ x: atsX, y: n.y });
+      links.push({ points: [[atsX + ATS_REACH, n.y], [x - 0.75 * U, n.y]], label: '', labelAt: [0, 0], vertical: false });
+      links.push({ points: [[gx, gy - GEN_REACH], [gx, n.y + ATS_GEN]], label: '', labelAt: [0, 0], vertical: false, standby: true });
       used.add('gen'); used.add('ats'); used.add('standby');
     }
     walk(n);

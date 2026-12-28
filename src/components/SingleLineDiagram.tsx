@@ -339,7 +339,7 @@ export default function SingleLineDiagram({
               const id = fed ? (project ? boardSymbolOf(project, fed) : undefined) : loadSymbolOf(loadTypeOf(f), isMotor(f), loadTypeOf(f) === 'fire-pump');
               return id ? (
                 <>
-                  <line x1={x} y1="168" x2={x} y2={SYM_Y - 14} className="ln" />
+                  <line x1={x} y1="168" x2={x} y2={SYM_Y - 14 * SYM_SCALE.load} className="ln" />
                   <Sym id={id} x={x} y={SYM_Y} s={SYM_SCALE.load} existing={!!fed?.existing} />
                   <line x1={x} y1={SYM_Y + (fed ? 12.5 : 16) * SYM_SCALE.load} x2={x} y2={CARD_Y} className="ln" />
                 </>

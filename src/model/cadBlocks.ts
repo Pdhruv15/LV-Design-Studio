@@ -134,3 +134,116 @@ export function explodeInsert(it: SketchItem, defs: CadBlockDef[]): Omit<SketchI
 }
 /** The names of the blocks used by inserts among the objects (for the DXF: a BLOCK record each). */
 export const insertedNames = (items: SketchItem[]) => [...new Set(items.filter((it) => it.kind === 'insert' && it.block).map((it) => it.block!))];
+
+/** Prompt for ATTSYNC's [Name] step, listing up to eight blocks of the drawing. */
+export const attSyncNamePrompt = (defs: CadBlockDef[]): string =>
+  `ATTSYNC  Block name${defs.length ? ` (${defs.slice(0, 8).map((d) => d.name).join(', ')}${defs.length > 8 ? ', …' : ''})` : ''}:`;
+
+/** ATTSYNC for one insert: keep typed values of tags still in `def`, add new tags with their default, drop removed tags
+ * and per-insert placement overrides (`attrAt`) so position, height, rotation, justification and visibility follow `def`.
+ * Constant attributes always come from `def` and are not kept in `attrs`. */
+export function syncInsertAttributes(ins: SketchItem, def: CadBlockDef): { item: SketchItem; changed: boolean } {
+  const attdefs = attdefsOf(def);
+  const old = ins.attrs ?? {};
+  const byLow = new Map<string, string>();
+  for (const [k, v] of Object.entries(old)) byLow.set(k.toLowerCase(), v);
+  const nextAttrs: Record<string, string> = {};
+  for (const ad of attdefs) {
+    const tag = ad.tag!;
+    if (ad.att?.constant || tag in nextAttrs) continue;
+    const prev = Object.prototype.hasOwnProperty.call(old, tag) ? old[tag] : byLow.get(tag.toLowerCase());
+    nextAttrs[tag] = prev !== undefined ? prev : ad.text ?? '';
+  }
+  const hasAttrs = Object.keys(nextAttrs).length > 0;
+  const sameAttrs = (!hasAttrs && ins.attrs === undefined) || (
+    hasAttrs && ins.attrs !== undefined
+    && Object.keys(nextAttrs).length === Object.keys(ins.attrs).length
+    && Object.entries(nextAttrs).every(([k, v]) => Object.prototype.hasOwnProperty.call(ins.attrs, k) && ins.attrs![k] === v)
+  );
+  if (sameAttrs && ins.attrAt === undefined) return { item: ins, changed: false };
+  const { attrs: _a, attrAt: _at, ...rest } = ins;
+  return { item: { ...rest, ...(hasAttrs ? { attrs: nextAttrs } : {}) } as SketchItem, changed: true };
+}
+
+export interface AttSyncResult {
+  items: SketchItem[];
+  def?: CadBlockDef;
+  matched: number;
+  updated: number;
+  changed: boolean;
+  message: string;
+}
+
+/** ATTSYNC: update every placed insert of `name` in `items` to the attribute definitions of its current definition in `defs`. */
+export function syncBlockAttributes(items: SketchItem[], defs: CadBlockDef[], name: string): AttSyncResult {
+  const want = name.trim();
+  const def = blockDefOf(defs, want);
+  if (!def) return { items, matched: 0, updated: 0, changed: false, message: `ATTSYNC  No block "${want}" in this drawing.` };
+  let matched = 0, updated = 0;
+  const next = items.map((it) => {
+    if (it.kind !== 'insert' || !it.block || !same(it.block, def.name)) return it;
+    matched += 1;
+    const r = syncInsertAttributes(it, def);
+    if (r.changed) updated += 1;
+    return r.item;
+  });
+  if (!matched) return { items, def, matched: 0, updated: 0, changed: false, message: `ATTSYNC  No placed inserts of "${def.name}" in this drawing.` };
+  if (!updated) {
+    const msg = attdefsOf(def).length
+      ? `ATTSYNC  ${matched} insert${matched === 1 ? '' : 's'} of "${def.name}" already in sync.`
+      : `ATTSYNC  "${def.name}" has no attributes.`;
+    return { items, def, matched, updated: 0, changed: false, message: msg };
+  }
+  return {
+    items: next, def, matched, updated, changed: true,
+    message: `ATTSYNC  "${def.name}": ${updated} insert${updated === 1 ? '' : 's'} updated`
+  };
+}
+
+export interface SaveBlockAsResult {
+  project: Project;
+  def?: CadBlockDef;
+  saved: boolean;
+  message: string;
+}
+
+/** BSAVEAS: save the block editor's objects as a new block under `newName` in `host`, leaving `sourceName` unchanged.
+ * Refuses invalid names, names already used in `host` (drawn or architect's) or in the editor, and self-inserts. */
+export function saveBlockAs(
+  p: Project,
+  host: string,
+  editorFile: string,
+  sourceName: string,
+  newName: string,
+  items: readonly SketchItem[],
+  archNames: string[] = []
+): SaveBlockAsResult {
+  const trimmed = newName.trim();
+  const why = blockNameError(trimmed, archNames);
+  if (why) return { project: p, saved: false, message: `BSAVEAS  ${why}` };
+  const hostDefs = blockDefsOf(p, host);
+  const src = blockDefOf(hostDefs, sourceName);
+  if (!src) return { project: p, saved: false, message: 'BSAVEAS  Not a block editor drawing: open a block with BEDIT.' };
+  if (blockDefOf(hostDefs, trimmed) || blockDefOf(blockDefsOf(p, editorFile), trimmed)) {
+    return { project: p, saved: false, message: `BSAVEAS  A block named "${trimmed}" already exists: choose another name.` };
+  }
+  const nextItems = items.filter(blockable).map((it, i) => ({ ...it, id: `b${i + 1}` }));
+  if (nextItems.some((it) => it.kind === 'insert' && it.block && same(it.block, trimmed))) {
+    return { project: p, saved: false, message: `BSAVEAS  "${trimmed}" cannot hold an insert of itself: erase it first.` };
+  }
+  const def: CadBlockDef = { ...src, name: trimmed, items: nextItems };
+  let project = withBlockDef(p, host, def);
+  const added: string[] = [];
+  for (const d of blockDefsOf(p, editorFile)) {
+    if (!blockDefOf(blockDefsOf(project, host), d.name)) {
+      project = withBlockDef(project, host, d);
+      added.push(d.name);
+    }
+  }
+  return {
+    project,
+    def,
+    saved: true,
+    message: `BSAVEAS  "${def.name}" saved in ${host}: ${nextItems.length} object${nextItems.length === 1 ? '' : 's'} ("${src.name}" unchanged)${added.length ? ` · block${added.length === 1 ? '' : 's'} ${added.map((x) => `"${x}"`).join(', ')} added to ${host}` : ''}`
+  };
+}

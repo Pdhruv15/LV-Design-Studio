@@ -259,7 +259,7 @@ describe('DB riser by level', () => {
     expect(legend).not.toContain('Bus coupler');
     expect(legend).not.toContain('Match line');
     const colours = new Set([...legend.matchAll(/#[0-9a-f]{3,6}/gi)].map((m) => m[0].toLowerCase()));
-    expect([...colours].sort()).toEqual(['#111', '#fff']);
+    for (const c of colours) expect(['#000', '#111', '#fff']).toContain(c); // the library's symbols are plain black
   });
 
   it('prints on the submission sheet with its title block, drawing number and legend (PDF and DXF)', async () => {
@@ -315,7 +315,7 @@ describe('DB riser by level', () => {
     const p = tower();
     const { svg } = dbRiserDrawing(p, B);
     const colours = new Set([...svg.matchAll(/#[0-9a-f]{3,6}/gi)].map((m) => m[0].toLowerCase()));
-    expect([...colours].sort()).toEqual(['#111', '#fff']);
+    for (const c of colours) expect(['#000', '#111', '#fff']).toContain(c); // the library's symbols are plain black
     expect(svg).not.toContain('NaN');
     const pages = buildSheetDxfPages(p, svg, 'A3', { no: 'E-RSR-001', title: 'DB riser', count: 1, index: 1 });
     expect(pages[0].data).toContain('SMDB-P');
@@ -410,7 +410,7 @@ describe('DB riser by level', () => {
     expect(svg).toContain('DB ×2 · 63 A');
     expect(svg).toContain('>40 A<');
     const colours = new Set([...svg.matchAll(/#[0-9a-f]{3,6}/gi)].map((x) => x[0].toLowerCase()));
-    expect([...colours].sort()).toEqual(['#111', '#fff']);
+    for (const c of colours) expect(['#000', '#111', '#fff']).toContain(c); // the library's symbols are plain black
     expect(svg).not.toContain('NaN');
   });
 
@@ -503,7 +503,7 @@ describe('DB riser by level', () => {
     expect(svg).toContain('54.9 m');
     expect(svg).not.toContain('NaN');
     const colours = new Set([...svg.matchAll(/#[0-9a-f]{3,6}/gi)].map((x) => x[0].toLowerCase()));
-    expect([...colours].sort()).toEqual(['#111', '#fff']);
+    for (const c of colours) expect(['#000', '#111', '#fff']).toContain(c); // the library's symbols are plain black
   });
 
   it('sheets with nothing to group keep identical drawing coordinates', () => {

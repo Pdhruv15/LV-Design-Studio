@@ -3,6 +3,7 @@ import type { Project } from '../types';
 import type { DrawingSet } from '../model/drawingSet';
 import { plainNotes, stringLegendSvg, type LegendItem } from './legendLayout';
 import { truncateScheduleText } from './riserLayout';
+import { symSvg } from './symbolLibrary';
 import { fmtFixed } from '../util/format';
 import { cablesAtGap, dbRiserLayout, entryHeight, ENTRY_H, hasSourceBand, MAIN_H, refLines, ROW_MIN_H, SOURCE_H, type DbRiserLayout, type DbRiserMain, type DbRiserRun, type KindCount, type RowEntry } from '../model/dbRiser';
 
@@ -58,8 +59,10 @@ const breakerBox = (x: number, y: number) => `<rect x="${x - 4}" y="${y}" width=
 const horizBreaker = (cx: number, cy: number) => `<rect x="${cx - 5}" y="${cy - 4}" width="10" height="8" fill="#fff" stroke="#111" stroke-width="1"/>`;
 const kidSub = (k: KindCount) => [k.ids.length > 1 ? `${k.kind} ×${k.ids.length}` : '', ampsText(k.ratings, false)].filter(Boolean).join(' · ');
 const entrySub = (e: RowEntry) => [e.ids.length > 1 ? `${e.kind} ×${e.ids.length}` : '', ampsText(e.ratings, false)].filter(Boolean).join(' · ');
-const transformer = (cx: number, cy: number) => `<circle cx="${cx}" cy="${cy - 6}" r="10" fill="none" stroke="#111" stroke-width="1.2"/><circle cx="${cx}" cy="${cy + 6}" r="10" fill="none" stroke="#111" stroke-width="1.2"/>`;
-const generator = (cx: number, cy: number) => `<circle cx="${cx}" cy="${cy}" r="11" fill="#fff" stroke="#111" stroke-width="1.2"/>${text(cx, cy + 4, 'G', 'text-anchor="middle" font-weight="bold"')}`;
+/** Sources and the changeover come from the symbol library. */
+const transformer = (cx: number, cy: number) => symSvg('tx', cx, cy, 1);
+const generator = (cx: number, cy: number) => symSvg('gen', cx, cy, 11 / 14);
+const ATS_S = 0.6;
 const dashed = (x1: number, y1: number, x2: number, y2: number) => ln(x1, y1, x2, y2, 1.4).replace('/>', ' stroke-dasharray="5 3"/>');
 const TOP = 92, MATCH_H = 34;
 
@@ -340,21 +343,22 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
         if (main.standbyKva) over.push(text(x + 15, y + 9, `${main.standbyKva} kVA`, 'font-size="8"'));
       };
       if (main.changeover === 'ATS') {
-        const boxW = 92, bx = inX - 12, by = top + 12, cx = bx + boxW / 2, mx = bx + 16, gx = bx + boxW - 16;
-        over.push(ln(cx, busY, cx, by), box(bx, by, boxW, 20, `ATS ${main.changeoverA ? `${main.changeoverA} A ` : ''}4P`));
-        if (main.sourceKva) { over.push(ln(mx, by + 20, mx, srcY - 10)); source(mx, srcY); }
-        else { lines.push(ln(mx, by + 20, mx, top + 62, 1.6)); over.push(text(mx + 4, top + 58, mainsLabel, 'font-size="8"')); }
-        over.push(dashed(gx, by + 20, genX, by + 20), dashed(genX, by + 20, genX, srcY - 11));
+        // Load side up, the mains straight under it, the generator's side on the right.
+        const at = top + 13, foot = at + 16 * ATS_S, gx = inX + 18 * ATS_S;
+        over.push(ln(inX, busY, inX, at - 16 * ATS_S), symSvg('ats', inX, at, ATS_S, true), text(inX + 34 * ATS_S, at + 3, `ATS ${main.changeoverA ? `${main.changeoverA} A ` : ''}4P`, 'font-size="8" font-weight="bold"'));
+        if (main.sourceKva) { over.push(ln(inX, foot, inX, srcY - 12)); source(inX, srcY); }
+        else { lines.push(ln(inX, foot, inX, top + 62, 1.6)); over.push(text(inX + 4, top + 58, mainsLabel, 'font-size="8"')); }
+        over.push(dashed(gx, foot, gx, foot + 4), dashed(gx, foot + 4, genX, foot + 4), dashed(genX, foot + 4, genX, srcY - 11));
         gen(genX, srcY);
       } else if (main.changeover === 'ACB') {
         const acb = main.changeoverA ? `ACB ${main.changeoverA} A` : 'ACB';
-        over.push(ln(inX, busY, inX, top + (main.sourceKva ? 34 - 10 : 62), main.sourceKva ? 1.2 : 1.6), breakerBox(inX, busY + 8), text(inX - 7, busY + 16, acb, 'font-size="7.5" text-anchor="end"'));
+        over.push(ln(inX, busY, inX, top + (main.sourceKva ? 32 : 62), main.sourceKva ? 1.2 : 1.6), breakerBox(inX, busY + 8), text(inX - 7, busY + 16, acb, 'font-size="7.5" text-anchor="end"'));
         over.push(dashed(genX, busY, genX, srcY - 11), breakerBox(genX, busY + 8), text(genX + 7, busY + 16, acb, 'font-size="7.5"'));
         over.push(ln(inX + 4, busY + 13, genX - 4, busY + 13, 1).replace('/>', ' stroke-dasharray="2 2"/>'), text((inX + genX) / 2, busY + 11, 'interlock', 'text-anchor="middle" font-size="8"'));
         if (main.sourceKva) source(inX, srcY); else over.push(text(inX + 4, top + 58, mainsLabel, 'font-size="8"'));
         gen(genX, srcY);
       } else if (main.sourceKva) {
-        over.push(ln(inX, busY, inX, srcY - 10), breakerBox(inX, busY + 8));
+        over.push(ln(inX, busY, inX, srcY - 12), breakerBox(inX, busY + 8));
         if (main.incomer) over.push(text(inX + 7, busY + 16, main.incomer, 'font-size="7.5"'));
         source(inX, srcY);
       }
@@ -528,7 +532,7 @@ const LEGEND: { key: string; label: string; draw: (x: number, y: number) => stri
   { key: 'tx', label: 'Transformer', draw: (x, y) => transformer(x, y) },
   { key: 'gen', label: 'Standby generator', draw: (x, y) => generator(x, y) },
   { key: 'standby', label: 'Generator feed', draw: (x, y) => dashed(x - 16, y, x + 16, y) },
-  { key: 'ats', label: 'Automatic transfer switch (ATS)', draw: (x, y) => `<rect x="${x - 15}" y="${y - 8}" width="30" height="16" fill="#fff" stroke="#111" stroke-width="1.2"/>${text(x, y + 3, 'ATS', 'text-anchor="middle" font-size="8" font-weight="bold"')}` },
+  { key: 'ats', label: 'Automatic transfer switch (ATS)', draw: (x, y) => symSvg('ats', x - 4, y, ATS_S, true) },
   { key: 'acb', label: 'Two ACBs, interlocked', draw: (x, y) => breakerBox(x - 14, y - 5) + breakerBox(x + 14, y - 5) + ln(x - 10, y, x + 10, y, 1).replace('/>', ' stroke-dasharray="2 2"/>') },
   { key: 'coupler', label: 'Bus coupler (N.O. open, N.C. closed)', draw: (x, y) => ln(x - 18, y, x + 18, y, 1.6) + `<rect x="${x - 11}" y="${y - 8}" width="22" height="16" fill="#fff" stroke="#111" stroke-width="1.2"/>` + ln(x - 6, y + 3, x + 6, y - 3, 1.4) }
 ];
