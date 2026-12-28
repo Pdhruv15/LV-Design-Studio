@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.721', date: '2026-12-28',
+    items: [
+      { title: 'Sheets: Check sheet', text: 'On the Electrical tab of Sheets, for a sheet linked to a DB: lists the circuits that fail or need a check, the phase imbalance and missing data. Click a line to go to its cell, or step with Next problem and Next board.', action: 'sheets', actionLabel: 'Open Sheets' }
+    ]
+  },
+  {
     version: '2.719', date: '2026-12-28',
     items: [
       { title: 'Fence, polygon, previous and last selection', text: 'At any Select objects prompt, type F for a fence, WP or CP for a window or crossing polygon, P for the previous selection or L for the last drawn object.', action: 'cad', actionLabel: 'Open Design CAD' }
