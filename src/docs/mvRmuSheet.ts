@@ -1,4 +1,5 @@
 import type { MvLoop, Project, Rmu } from '../types';
+import { meshRmuNames } from '../calc/mvMeshLevels';
 import { RMU_CONFIGS } from '../types';
 import { rmuRecord, rmuTeeOffs, rmuWays } from '../calc/hvSupply';
 import { rmuChecks, type RmuCheck } from '../calc/mvChecks';
@@ -70,7 +71,9 @@ function rmuNamesOf(project: Project): string[] {
  * `ring` holds, per RMU, the ring it is on with its RMUs in order. */
 export function rmuSections(project: Project): { sections: MvRmuSection[]; ring: Map<string, LoopSummary>; names: string[] } {
   const names = rmuNamesOf(project);
-  const known = new Set(names);
+  // The RMUs on the mesh are listed apart (mvMeshSheet).
+  const onMesh = meshRmuNames(project);
+  const known = new Set(names.filter((n) => !onMesh.has(n)));
   const sums = loopSummaries(project);
   const ring = new Map<string, LoopSummary>();
   for (const s of sums) for (const n of s.rmus) if (known.has(n)) ring.set(n, s);

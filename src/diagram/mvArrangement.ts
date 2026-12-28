@@ -1,4 +1,6 @@
 import { standbyAsBoard, standbysOn, withStandbyUnits } from '../model/standbyTx';
+import { meshRmuNames, meshWays } from '../calc/mvMeshLevels';
+import { intakeReach, meshGeometry, meshPlan, meshRoom, meshWayList, MESH_FOOT, MESH_SPACING, type MeshGeom, type MeshIntakeAt, type MeshPlan, type MeshRmuAt } from './mvMeshGeom';
 import { lvSupplied, type Board, type GridSource, type MvLoop, type Project, type Rmu } from '../types';
 import { gridLabel, rmuRecord, rmuSource, rmuWays, txRatio } from '../calc/hvSupply';
 import { mvSourcesOf } from '../calc/mvSources';
@@ -104,7 +106,7 @@ export interface RmuItem {
 /** A transformer with no RMU entered: teed straight off the ring, as before. */
 export interface TapItem { kind: 'tap'; boardId: string; substation?: string }
 export type RingItem = RmuItem | TapItem;
-export interface Ring { source?: GridSource; loop?: MvLoop; items: RingItem[] }
+export interface Ring { source?: GridSource; loop?: MvLoop; items: RingItem[]; /** The RMUs of the MV mesh (mvMeshGeom), not a ring. */ mesh?: true }
 export interface MvPlan {
   rings: Ring[];
   /** Main boards left to right: by ring, then substation, then RMU (inside a group in project order); main boards on
@@ -134,13 +136,17 @@ export function mvPlan(project: Project): MvPlan {
   // in project.mvLoops order. Without loopId on any RMU this matches the single-ring-per-source indexing exactly.
   const baseRings = Math.max(1, sources.length);
   const loopSlot = new Map(loops.map((l, i) => [l.id, baseRings + i]));
+  // After them, the RMUs on the links of the MV mesh.
+  const onMesh = meshRmuNames(project), meshSlot = baseRings + loops.length;
   const ringOfRmu = (name: string) => {
+    if (onMesh.has(name)) return meshSlot;
     const rec = rmuRecord(project, name);
     if (rec?.loopId && loopSlot.has(rec.loopId)) return loopSlot.get(rec.loopId)!;
     const s = rmuSource(project, name);
     return s ? Math.max(0, sources.indexOf(s)) : 0;
   };
-  const slotMeta = (i: number): { source?: GridSource; loop?: MvLoop } => {
+  const slotMeta = (i: number): { source?: GridSource; loop?: MvLoop; mesh?: true } => {
+    if (i === meshSlot && onMesh.size) return { mesh: true };
     if (i < baseRings) return { source: sources[i] };
     const loop = loops[i - baseRings];
     const source = (loop?.sourceId && sources.find((g) => g.id === loop.sourceId)) || sources[0];
@@ -149,7 +155,7 @@ export function mvPlan(project: Project): MvPlan {
   const rmuSs = new Map<string, string | undefined>();
   for (const b of mains) { const r = clean(b.rmu); if (r && !rmuSs.has(r)) rmuSs.set(r, clean(b.substation) ?? clean(rmuRecord(project, r)?.substation)); }
   const ssRing = new Map<string, number>();
-  for (const [r, ss] of rmuSs) if (ss && !ssRing.has(ss)) ssRing.set(ss, ringOfRmu(r));
+  for (const [r, ss] of rmuSs) if (ss && !ssRing.has(ss) && !onMesh.has(r)) ssRing.set(ss, ringOfRmu(r));
   interface Group { ss?: string; items: RingItem[] }
   const rings: { groups: Group[]; byKey: Map<string, Group> }[] = [];
   const rmus = new Map<string, RmuItem>();
@@ -232,7 +238,7 @@ export function mvPlan(project: Project): MvPlan {
 }
 
 export type WayKind = 'ring' | 'tee' | 'ring-spare';
-export interface WayGeom { x: number; kind: WayKind; /** A tee-off's main board. */ boardId?: string }
+export interface WayGeom { x: number; kind: WayKind; /** A tee-off's main board. */ boardId?: string; /** A mesh RMU's cable way: a breaker, and normally open. */ breaker?: boolean; open?: boolean }
 export interface RmuGeom {
   item: RmuItem;
   /** Box. */
@@ -255,9 +261,11 @@ export interface RmuGeom {
   /** On feeders with a changeover: the height of the switch terminals the cables land on, and the interlock between
    * the two switches of an RMU with an alternate. */
   ps?: { term: number; interlock?: { x1: number; x2: number } };
+  /** An RMU of the MV mesh: its cable ways are drawn from the box top, under the links of mvMeshGeom. */
+  mesh?: boolean;
 }
 export interface TapGeom { x: number; boardId: string }
-export interface FrameGeom { name: string; sub?: string; x1: number; x2: number; /** The title written along the bottom (feeders with a changeover run across the top). */ foot?: string; /** The centre of that title. */ footX?: number }
+export interface FrameGeom { name: string; sub?: string; x1: number; x2: number; mesh?: boolean; /** The title written along the bottom (feeders with a changeover run across the top). */ foot?: string; /** The centre of that title. */ footX?: number }
 /** One drawn stretch of a ring: from its source (or a stub from the RMU before it) to its end (or a stub to the next). */
 export interface RunGeom {
   source?: GridSource;
@@ -287,7 +295,9 @@ export interface MvGeom {
   /** Feeders with a changeover between them, drawn together. */
   ps: PsGeom[];
   /** Names under RMUs of those feeders that are in no substation. */
-  psNames: { x: number; text: string }[];
+  psNames: { x: number; text: string; mesh?: boolean }[];
+  /** The MV mesh's links and intakes. */
+  mesh?: MeshGeom;
 }
 
 export interface MvOptions {
@@ -322,7 +332,7 @@ interface Block { root: string; left: number; right: number; level: 0 | 1; frame
 
 /** Vertical shift (MV_SWB_DY or 0) for the MV switchboard on this drawing. */
 export function mvSwitchboardDy(drawn: Project, whole: Project, plan: MvPlan, ring: boolean): number {
-  const lines = ring ? psRoom(whole, plan) : 0;
+  const lines = ring ? Math.max(psRoom(whole, plan), meshRoom(meshPlanOf(whole, plan))) : 0;
   if (!mvSourcesOf(whole).length) return lines;
   if (!ring) {
     return drawn.boards.some((b) => onMvSide(b) && !!b.sourceKva) && mvSourcesForGrid(whole, whole.gridSources?.[0]).length > 0 ? MV_SWB_DY : 0;
@@ -331,7 +341,7 @@ export function mvSwitchboardDy(drawn: Project, whole: Project, plan: MvPlan, ri
   const spareOnly = (it: RingItem) => it.kind === 'rmu' && it.tees.every((t) => !t);
   const allDrawn = plan.rings.every((r) => r.items.every((it) => (it.kind === 'tap' ? ids.has(it.boardId) : it.tees.every((t) => !t || ids.has(t)))));
   for (const r of plan.rings) {
-    if (!r.items.length || !mvSourcesForGrid(whole, r.source).length) continue;
+    if (r.mesh || !r.items.length || !mvSourcesForGrid(whole, r.source).length) continue;
     const own = (it: RingItem) => (it.kind === 'tap' ? ids.has(it.boardId) : it.tees.some((t) => t && ids.has(t)));
     const first = r.items[0];
     const firstDrawn = own(first) || (spareOnly(first) && (allDrawn || (first.substation !== undefined && r.items.some((o) => o !== first && o.substation === first.substation && own(o)))));
@@ -361,10 +371,12 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
     const drawn = (it: RingItem) => own(it) || (spareOnly(it) && (allDrawn || (it.substation !== undefined && ring.items.some((o) => o !== it && o.substation === it.substation && own(o)))));
     // Stretches of consecutive drawn items: a gap (items drawn elsewhere) breaks the ring into stubs.
     const stretches: number[][] = [];
-    if (!grouped.has(ri)) ring.items.forEach((it, i) => { if (!drawn(it)) return; const last = stretches[stretches.length - 1]; if (last && last[last.length - 1] === i - 1) last.push(i); else stretches.push([i]); });
+    if (!grouped.has(ri) && !ring.mesh) ring.items.forEach((it, i) => { if (!drawn(it)) return; const last = stretches[stretches.length - 1]; if (last && last[last.length - 1] === i - 1) last.push(i); else stretches.push([i]); });
     return { ring, stretches, drawn };
   });
-  const swbDy = (ringStretches.some(({ ring, stretches }) => stretches.some((st) => st[0] === 0) && mvSourcesForGrid(project, ring.source).length > 0) ? MV_SWB_DY : 0) + psRoom(project, plan);
+  const meshRows = meshPlanOf(project, plan);
+  const swbDy = (ringStretches.some(({ ring, stretches }) => stretches.some((st) => st[0] === 0) && mvSourcesForGrid(project, ring.source).length > 0) ? MV_SWB_DY : 0) + Math.max(psRoom(project, plan), meshRoom(meshRows));
+  let mesh: MeshGeom | undefined;
   const ps: PsGeom[] = [], psNames: MvGeom['psNames'] = [];
   // Feeders with a changeover: their items in one row, frames titled along the bottom.
   const layGroup = (group: number[]) => {
@@ -490,11 +502,84 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
     placed = Math.max(placed, right);
     lastRoot = [...row].reverse().find((q) => q.txs.length)?.root ?? lastRoot;
   };
+  // The MV mesh: its RMUs over their transformers, the intakes in the row, the links above.
+  const layMesh = (ri: number) => {
+    const ring = plan.rings[ri];
+    const order = ring.items.filter(ringStretches[ri].drawn) as RmuItem[];
+    if (!meshRows || !order.length) return;
+    const names = new Set(order.map((it) => it.name));
+    const nodes = meshRows.net.nodes;
+    // The intakes that stand in the row: all, or those linked to what is drawn.
+    const used = meshRows.row.filter((i) => (nodes[i].rmu ? names.has(nodes[i].rmu!) : meshRows.net.links.some((l) => (l.a === i && names.has(nodes[l.b].rmu ?? '')) || (l.b === i && names.has(nodes[l.a].rmu ?? '')))));
+    const placedRmus: MeshRmuAt[] = [], intakes: MeshIntakeAt[] = [];
+    const parts: { left: number; right: number; txs: string[]; root?: string; spare: boolean; g?: RmuGeom }[] = [];
+    let edge: number | undefined;
+    used.forEach((node, at) => {
+      const name = nodes[node].rmu;
+      if (!name) {
+        const side = at === 0 ? -1 : at === used.length - 1 ? 1 : 0;
+        const reach = intakeReach(project, node);
+        if (side < 0) return intakes.push({ node, x: NaN, side });
+        const x0 = (edge ?? Math.max(8, placed + GAP_OUT)) + MESH_SPACING.intake + (side ? 0 : reach - MESH_SPACING.supply);
+        intakes.push({ node, x: x0, side });
+        edge = x0 + (side ? reach : reach - MESH_SPACING.supply);
+        const last = parts[parts.length - 1];
+        if (last) last.right = Math.max(last.right, edge);
+        return;
+      }
+      const it = order.find((o) => o.name === name)!;
+      const spare = !it.tees.some((t) => t && x.has(t));
+      const g = meshRmuGeom(project, meshRows, it, x, spare ? (edge ?? Math.max(8, placed + GAP_OUT)) + MESH_SPACING.intake : undefined);
+      rmus.push(g);
+      placedRmus.push({ name, ways: g.ways.filter((w) => w.kind === 'ring').map((w) => w.x) });
+      edge = g.x2 + MESH_SPACING.beside;
+      let left = g.x1 - MESH_SPACING.beside;
+      const lead = intakes.find((i) => Number.isNaN(i.x));
+      if (lead) {
+        lead.x = g.x1 - MESH_SPACING.intake;
+        left = lead.x - intakeReach(project, lead.node);
+      }
+      parts.push({ left, right: edge, txs: it.tees.filter((t): t is string => !!t && x.has(t)), spare, g });
+    });
+    if (!parts.length) return;
+    parts.forEach((p, k) => { p.root = p.txs[0] ?? parts.slice(0, k).reverse().find((q) => q.txs.length)?.txs[0] ?? parts.slice(k).find((q) => q.txs.length)?.txs[0] ?? lastRoot ?? plan.order.find((id) => x.has(id)) ?? ''; });
+    mesh = meshGeometry(project, meshRows, placedRmus, intakes.filter((i) => Number.isFinite(i.x)), swbDy);
+    // Frames, or the names under RMUs in no substation: beside the transformer's lead, not across it.
+    for (let k = 0; k < parts.length;) {
+      const item = parts[k].g!.item;
+      let e = k + 1;
+      while (item.substation !== undefined && e < parts.length && parts[e].g!.item.substation === item.substation) e++;
+      const part = parts.slice(k, e);
+      const names_ = part.map((p) => `${p.g!.item.name}${p.g!.item.config ? ` ${p.g!.item.config}` : ''}`).join(' · ');
+      const t = item.substation === undefined ? undefined : substationTitle(project, item.substation);
+      const foot = t ? `${t.name} · ${names_}` : part.map((p) => [p.g!.item.name, p.g!.item.config].filter(Boolean).join(' · ')).join(' · ');
+      const wide = Math.max(textWidth(foot, B, true), t?.sub ? textWidth(t.sub, M) : 0, ...part.map((p) => Math.max(0, ...(mesh!.warnings.get(p.g!.item.name) ?? []).map((w) => textWidth(w, M, true)))));
+      const lines = part.flatMap((p) => p.txs.map((id) => x.get(id)!));
+      const low = Math.min(...part.map((p) => p.g!.x1), ...part.flatMap((p) => p.txs.map(txLeft)));
+      const high = Math.max(...part.map((p) => p.g!.x2), ...part.flatMap((p) => p.txs.map(txRight)));
+      const x1 = low - FRAME_PAD, lead = lines.length ? Math.min(...lines) : (x1 + high) / 2;
+      // Centred under the box, else right of the lead.
+      let footX = (part[0].g!.x1 + part[part.length - 1].g!.x2) / 2;
+      if (lines.some((l) => l > footX - wide / 2 - 4 && l < footX + wide / 2 + 4)) footX = lead + wide / 2 + 6;
+      const x2 = Math.max(high, footX + wide / 2 + 6) + FRAME_PAD;
+      if (t) frames.push({ name: t.name, sub: t.sub, foot, footX, x1, x2, mesh: true });
+      else psNames.push({ x: footX, text: foot, mesh: true });
+      const left = Math.min(part[0].left, x1), rightEnd = Math.max(part[part.length - 1].right, x2);
+      const fixed = part[0].spare ? { fixed: true } : {};
+      blocks.push({ root: part[0].root!, left, right: rightEnd, level: 0, ...fixed });
+      if (t) part.forEach((p) => blocks.push({ root: p.root!, left: p.left, right: p.right, level: 1, frame: frames.length - 1, ...(p.spare ? { fixed: true } : {}) }));
+      right = Math.max(right, rightEnd);
+      k = e;
+    }
+    placed = Math.max(placed, right);
+    lastRoot = [...parts].reverse().find((q) => q.txs.length)?.root ?? lastRoot;
+  };
   // The rings and groups are laid out in the order their boards stand (`MvPlan.order`): an RMU feeding nothing yet is
   // placed after what is laid out before it.
   for (const [ri, { ring, stretches }] of ringStretches.entries()) {
     const group = plan.groups?.find((g) => g[0] === ri);
     if (group) layGroup(group);
+    if (ring.mesh) layMesh(ri);
     const hasRingSwb = mvSourcesForGrid(project, ring.source).length > 0;
     for (const st of stretches) {
       const mark = blocks.length;
@@ -619,7 +704,38 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       placed = Math.max(placed, right, ...items.map(reach));
     }
   }
-  return { frameBottom: MV_DY + swbDy + (opts.earth ? 156 : 138) + (ps.length ? PS_FOOT : 0), swbDy, switchboards, runs, rmus, taps, frames, right, ps, psNames, blocks };
+  const foot = Math.max(ps.length ? PS_FOOT : 0, mesh ? MESH_FOOT : 0);
+  return { frameBottom: MV_DY + swbDy + (opts.earth ? 156 : 138) + foot, swbDy, switchboards, runs, rmus, taps, frames, right, ps, psNames, ...(mesh ? { mesh } : {}), blocks };
+}
+
+/** The mesh's row and levels, for the RMUs as the plan orders them. */
+export const meshPlanOf = (project: Project, plan: MvPlan): MeshPlan | undefined => {
+  const ring = plan.rings.find((r) => r.mesh);
+  return ring && meshPlan(project, ring.items.flatMap((it) => (it.kind === 'rmu' ? [it.name] : [])));
+};
+
+/** One RMU of the mesh: its cable ways above the busbar (a breaker each; a load-break switch on an R way), centred over
+ * its transformer, and its tee-offs below as on a ring. */
+function meshRmuGeom(project: Project, plan: MeshPlan, it: RmuItem, x: Map<string, number>, anchor?: number): RmuGeom {
+  const rec = rmuRecord(project, it.name);
+  const list = meshWayList(plan, it.name, meshWays(rec).cable);
+  const switches = meshWays(rec).config.split('').filter((c) => c === 'R').length;
+  const drawn = it.tees.flatMap((t) => (t && x.has(t) ? [x.get(t)!] : []));
+  const half = Math.max(MESH_SPACING.halfBox, ((list.length - 1) * MESH_SPACING.way) / 2 + MESH_SPACING.boxPad);
+  const c = drawn.length ? (Math.min(...drawn) + Math.max(...drawn)) / 2 : (anchor ?? 0) + half;
+  const at = (i: number) => c + MESH_SPACING.way * (i - (list.length - 1) / 2);
+  const ways: WayGeom[] = [
+    ...list.map((w, i): WayGeom => ({ x: at(i), kind: 'ring', breaker: i < list.length - switches, open: w.open })),
+    ...it.tees.map((t, i): WayGeom => ({ x: t && x.has(t) && it.tees.length > 1 ? x.get(t)! : c + WAY * (i - (it.tees.length - 1) / 2), kind: 'tee', boardId: t }))
+  ];
+  const xs = ways.map((w) => w.x);
+  const x1 = Math.min(c - half, ...xs.map((v) => v - BOX_PAD)), x2 = Math.max(c + half, ...xs.map((v) => v + (ways.some((w) => w.open) ? 34 : BOX_PAD)));
+  const lines = it.tOff === 'vcb' ? ['50/51', '50N/51N'] : it.fuseA ? [`${it.fuseA} A`] : [];
+  const tees = ways.filter((w) => w.kind === 'tee');
+  const note = lines.length && tees.length ? { x: tees[tees.length - 1].x + 7, lines } : undefined;
+  const stubs = tees.flatMap((w) => (w.boardId && !x.has(w.boardId) ? [{ x: w.x, dir: 1 as const, text: `to ${txName(project, w.boardId) ?? 'Transformer'} · ${w.boardId}` }] : []));
+  return { item: it, x1, x2: Math.max(x2, note ? note.x + Math.max(...note.lines.map((t) => textWidth(t, S))) + 4 : x2), ways, inX: at(0), outX: at(list.length - 1), textX: c, note, stubs, mesh: true,
+    txX: new Map(it.tees.flatMap((t) => (t && x.has(t) ? [[t, x.get(t)!] as const] : []))) };
 }
 
 /** Width of the grid source's labels (left-aligned 11 left of its symbol). */
@@ -780,6 +896,7 @@ export function mvSheetKey(whole: Project, onSheet: Board[]): unknown {
     g.taps.map((t) => t.boardId),
     order.map((id) => txTag(project, id) ?? null),
     ...(hasSwbKey ? [swbKeys] : []),
+    ...(g.mesh ? [[g.mesh.links.map((l) => [l.name, l.open, l.title]), g.mesh.labels.map((l) => l.text), g.mesh.supplies.map((v) => v.rows.map((r) => r.text)), [...g.mesh.warnings]]] : []),
     ...(g.ps.length ? [g.ps.map((p) => [p.supplies.map((v) => v.rows), p.labels.map((v) => v.text), p.cables.map((c) => c.d)]), g.psNames.map((v) => v.text)] : [])
   ];
 }
