@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.706', date: '2026-12-28',
+    items: [
+      { title: 'Leaders, tables and wipeouts of opened drawings', text: 'A DWG or DXF now shows its leaders, multileaders, tables and wipeout outlines. They are shown only; saving keeps the originals as they were.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.705', date: '2026-12-27',
     items: [
       { title: 'Update block attributes and save a block as new', text: 'ATTSYNC brings every placed copy of a block up to its current attribute definitions and keeps the typed values. In the block editor, BSAVEAS saves the objects as a new block and leaves the original as it was.', action: 'cad', actionLabel: 'Open Design CAD' }
