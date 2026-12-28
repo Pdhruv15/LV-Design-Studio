@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.713', date: '2026-12-28',
+    items: [
+      { title: 'Specification settings in one panel', text: 'On the Specification tab, choose a topic at the left: document, cover and contents, page, header and footer, styles or design parameters. The pages at the right show each change as you make it. Header and footer boxes now show the names of their fields, with Insert field to add more.' }
+    ]
+  },
+  {
     version: '2.709', date: '2026-12-28',
     items: [
       { title: 'Standby transformer on the main LV panel', text: 'Right-click a transformer on the SLD, Add, Standby transformer. It has no board of its own: it stands in the same panel with a normally open, interlocked breaker to each busbar section, and is counted in the BOQ, the RMU and the transformer schedule. Click it to change its size or remove it. Scenario, Transformer of … failed shows it feeding the section, with its load.' }

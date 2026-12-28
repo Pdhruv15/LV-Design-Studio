@@ -128,7 +128,9 @@ describe('design tokens', () => {
       // The specification's page is paper: white, black text, and the shaded and red marks on project values;
       // plus the footer rule of the page, the white behind the logo preview and the grey page-break mark,
       // and the green mark of a clause reference (its ground and its dotted line).
-      'components/spec/SpecPage.tsx': 21
+      'components/spec/SpecPage.tsx': 19,
+      // Its page preview is paper too: its five colours, named once on the sheet, and the white behind the logo.
+      'components/spec/SpecSettings.tsx': 6
     };
     for (const f of walk(root).filter((p) => p.endsWith('.tsx') && !/\.test\./.test(p))) {
       const n = (readFileSync(f, 'utf8').match(/['"`(:\s]#[0-9a-f]{3,8}\b/gi) ?? []).length;

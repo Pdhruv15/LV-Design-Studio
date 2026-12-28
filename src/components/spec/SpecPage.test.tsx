@@ -559,6 +559,7 @@ describe('Specification page', () => {
     const box = (label: string) => document.querySelector<HTMLInputElement>(`.spx-setup [aria-label="${label}"]`)!;
     const type = (label: string, v: string) => act(() => { const el = box(label); el.value = v; el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
     const choose = (label: string, v: string) => act(() => { const el = document.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!; el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); });
+    const topicTo = (name: string) => act(() => [...document.querySelectorAll<HTMLButtonElement>('.spx-set-nav [role="tab"]')].find((b) => b.querySelector('.spx-set-tab-name')?.textContent === name)!.click());
 
     it('sets the number, status and a party; a blank party shows what the project has', () => {
       render({ ...sampleProject, info: { ...sampleProject.info, owner: 'Owner Co' } });
@@ -591,8 +592,10 @@ describe('Specification page', () => {
       saved.length = 0;
       render(sampleProject);
       tabTo('Specification');
+      topicTo('Page');
       choose('Paper', 'A3'); choose('Orientation', 'landscape');
       type('Margin top', '30'); type('Margin left', '500');
+      topicTo('Header and footer');
       type('Footer left', '{{doc.title}} — {{page}}/{{pages}}'); type('Watermark', 'DRAFT');
       expect(spec().setup).toMatchObject({ paper: 'A3', landscape: true, watermark: 'DRAFT' });
       expect(spec().setup!.marginsMm).toMatchObject({ top: 30, left: 60 });
@@ -609,6 +612,7 @@ describe('Specification page', () => {
       saved.length = 0;
       render(sampleProject);
       tabTo('Specification');
+      topicTo('Cover and contents');
       expect(tool('Cover page').getAttribute('aria-pressed')).toBe('true');
       const tick = (label: string) => act(() => [...document.querySelectorAll<HTMLLabelElement>('.spx-tick')].find((l) => l.textContent!.trim() === label)!.querySelector('input')!.click());
       tick('List the clause headings'); tick('Revision table'); type('Note on the cover', 'Read with the drawings.');
@@ -1732,8 +1736,8 @@ describe('Specification page — design parameters', () => {
     expect(projRows.find((r) => r[0] === 'Soil thermal resistivity')).toBeUndefined();
     expect(card.textContent).toContain('None yet. Use Add parameter');
 
-    // Esc closes the card; clicking the button opens it again
-    act(() => { card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    // Opening another topic closes the first; clicking the button opens it again
+    act(() => document.querySelector<HTMLButtonElement>('#spx-tab-document')!.click());
     expect(document.querySelector('section[aria-label="Design parameters"]')).toBeNull();
     act(() => tool('Design parameters').click());
 
@@ -1814,7 +1818,7 @@ describe('Specification page — document styles', () => {
     el.value = value;
     el.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  const sampleBox = () => document.querySelector<HTMLDivElement>('div[aria-label="Sample of the style"]')!;
+  const previewSheet = () => [...document.querySelectorAll<HTMLDivElement>('aside[aria-label="Page preview"] .spx-set-sheet')][1]!;
 
   it('opens the card, updates the document and sample for each select, resets to Standard, and uses one undo step per change', () => {
     const steps: (boolean | undefined)[] = [];
@@ -1834,25 +1838,28 @@ describe('Specification page — document styles', () => {
     expect(btn.getAttribute('aria-pressed')).toBe('false');
     expect(document.querySelector('section[aria-label="Document styles"]')).toBeNull();
 
-    // Open card; Esc closes it; reopen
+    // Open topic; switching away hides it; reopen
     act(() => btn.click());
     expect(btn.getAttribute('aria-pressed')).toBe('true');
     const card = document.querySelector<HTMLElement>('section[aria-label="Document styles"]')!;
     expect(card).not.toBeNull();
-    expect(sampleBox().textContent).toContain('4 LV switchboards');
-    expect(sampleBox().textContent).toContain('4.1.1');
-    expect(sampleBox().textContent).toContain('Frequency');
+    expect(previewSheet().textContent).toContain('4 LV switchboards');
+    expect(previewSheet().textContent).toContain('4.1.1');
+    expect(previewSheet().textContent).toContain('Frequency');
     expect(selectOf('Style').value).toBe('standard');
     expect(selectOf('Style').querySelector<HTMLOptionElement>('option[value="office"]')!.disabled).toBe(true);
     expect(selectOf('Style').querySelector<HTMLOptionElement>('option[value="custom"]')!.disabled).toBe(true);
     const stdBtn = [...card.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent === 'Standard (as today)')!;
     expect(stdBtn.disabled).toBe(true);
 
-    act(() => { card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    act(() => document.querySelector<HTMLButtonElement>('#spx-tab-document')!.click());
     expect(document.querySelector('section[aria-label="Document styles"]')).toBeNull();
     act(() => tool('Document styles').click());
 
-    // Change each select: each is one undo step (step === true) and updates both doc.setup.style and sample
+    // Change each select: each is one undo step (step === true) and updates both doc.setup.style and preview
+    const baseText = previewSheet().style.fontSize;
+    const baseHead = previewSheet().style.getPropertyValue('--p-head');
+    const baseNo = previewSheet().style.getPropertyValue('--p-no');
     steps.length = 0;
     choose('Text size', '11');
     choose('Line spacing', '1.4');
@@ -1863,13 +1870,12 @@ describe('Specification page — document styles', () => {
     expect(steps).toEqual([true, true, true, true, true, true]);
     expect(spec().setup?.style).toEqual({ textPt: 11, line: 1.4, title: 'capitals-line', headPt: 12, noMm: 16, tableHead: 'grey' });
     expect(selectOf('Style').value).toBe('custom');
-    expect(sampleBox().classList.contains('spx-sty-cap')).toBe(true);
-    expect(sampleBox().classList.contains('spx-sty-th')).toBe(true);
-    expect(sampleBox().querySelector('h5.spx-sty-sn')).not.toBeNull();
-    expect(sampleBox().style.getPropertyValue('--spx-line')).toBe('1.4');
-    expect(sampleBox().style.getPropertyValue('--spx-text')).toBe('13.6px');
-    expect(sampleBox().style.getPropertyValue('--spx-head')).toBe('14.9px');
-    expect(sampleBox().style.getPropertyValue('--spx-no')).toBe('68.4px');
+    expect(previewSheet().querySelector('.spx-set-p-cap')).not.toBeNull();
+    expect(previewSheet().querySelector('.spx-set-p-tb.spx-set-p-th-grey')).not.toBeNull();
+    expect(previewSheet().style.lineHeight).toBe('1.4');
+    expect(parseFloat(previewSheet().style.fontSize)).toBeGreaterThan(parseFloat(baseText));
+    expect(parseFloat(previewSheet().style.getPropertyValue('--p-head'))).toBeGreaterThan(parseFloat(baseHead));
+    expect(parseFloat(previewSheet().style.getPropertyValue('--p-no'))).toBeGreaterThan(parseFloat(baseNo));
 
     // Main page on Home follows the style too
     tabTo('Home');
@@ -1885,8 +1891,9 @@ describe('Specification page — document styles', () => {
     act(() => resetBtn.click());
     expect(spec().setup).toBeUndefined();
     expect(selectOf('Style').value).toBe('standard');
-    expect(sampleBox().style.length).toBe(0);
-    expect(sampleBox().classList.contains('spx-sty-cap')).toBe(false);
+    expect(previewSheet().style.lineHeight).toBe('1.5');
+    expect(previewSheet().querySelector('.spx-set-p-cap')).toBeNull();
+    expect(previewSheet().querySelector('.spx-set-p-tb.spx-set-p-th-grey')).toBeNull();
   });
 
   it('saves as office style and applies it in another specification', () => {
