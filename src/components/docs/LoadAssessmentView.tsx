@@ -10,7 +10,8 @@ import {
 } from '../../calc/loadAssessment';
 import { catalog } from '../../database/catalog';
 import { laLink } from '../../calc/loadAssessmentLink';
-import { createMdbFromAssessment, LA_MDB, mdbStep } from '../../calc/loadAssessmentMdb';
+import { createMdbFromAssessment, LA_LV, LA_MDB, mdbStep } from '../../calc/loadAssessmentMdb';
+import { createLaBoards, laBoardsStep } from '../../model/laBoards';
 import type { LaGroup } from '../../calc/loadGroups';
 import { workbookBytes } from '../../docs/formWorkbook';
 import { loadGroupWorkbook } from '../../docs/loadGroupWorkbook';
@@ -69,6 +70,8 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
   const r = useMemo(() => (a ? assess(a) : undefined), [a]);
   const link = useMemo(() => (a ? laLink(project, a, spaces) : undefined), [project, a, spaces]);
   const step = useMemo(() => (a ? mdbStep(project, a) : undefined), [project, a]);
+  const lvBoards = project.boards.some((b) => b.generated?.startsWith(LA_LV));
+  const lvStep = useMemo(() => (a && lvBoards ? laBoardsStep(project, a) : undefined), [project, a, lvBoards]);
 
   const setLib = (next: LaLibrary, msg: string) => { setLibState(next); onStatus(saveLaLibrary(next) ? msg : 'Could not store your library on this computer'); };
   const set = (next: LoadAssessment) => onChange({ ...project, loadAssessment: next });
@@ -108,8 +111,29 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
   const mains = project.boards.filter((b) => !b.upstreamId);
   const laMdbs = mains.filter((b) => b.generated === LA_MDB).map((b) => b.id);
   const picked = mains.some((b) => b.id === target && !laMdbs.includes(b.id)) ? target : '';
+  /** The LV panels tab on the SLD: substations, main boards, panels, their loads and the standby transformers. */
+  const createBoards = async () => {
+    if (!a) return;
+    const res = createLaBoards(project, a);
+    if (!res) { onStatus('Nothing to make yet: enter the load, then pick the transformers and the number of substations'); return; }
+    const old = project.feeders.filter((f) => f.fromRoom?.startsWith('la:') && !f.fromRoom.startsWith('la:p:')).length;
+    if (lvBoards ? !(await ask('Bring the boards made from the LV panels up to date? Only those boards, their incomers and their load feeders change; your own boards and feeders are kept. You can undo.'))
+      : old > 0 && !(await ask(`Make the boards of the LV panels? The ${old} feeders made earlier with “Create MDB + feeders” are replaced, and their main boards are used for the first sections. Your own feeders are kept. You can undo.`))) return;
+    onChange(res.project);
+    const n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
+    onStatus([
+      [res.created.length ? `Created ${n(res.created.length, 'board')}` : '', res.updated.length ? `updated ${n(res.updated.length, 'board')}` : ''].filter(Boolean).join(', ') + ` with ${n(res.loads, 'load feeder')} on the SLD — check the cable lengths`,
+      res.standbys.length ? `Standby ${res.standbys.join(', ')}` : '',
+      res.removed.length ? `Removed ${res.removed.join(', ')}` : '',
+      res.left.length ? `${res.left.join(', ')} no longer in the panels but still ${res.left.length === 1 ? 'feeds' : 'feed'} something of yours: move it, then delete the board` : '',
+      res.openKva >= 0.05 ? `${res.openKva.toLocaleString('en-US', { maximumFractionDigits: 1 })} kVA is not on a panel yet and was left out` : '',
+      res.spacePlan === 'filled' ? 'The space plan has the same transformers and panels' : 'The space plan has your own work and was left as it is'
+    ].filter(Boolean).join('. '));
+  };
+
   const createMdb = async () => {
     if (!a) return;
+    if (lvBoards && !picked) { await createBoards(); return; }
     const to = picked || undefined;
     const on = to ? [to] : laMdbs;
     const earlier = project.feeders.filter((f) => on.includes(f.boardId) && f.fromRoom?.startsWith('la:')).length;
@@ -148,7 +172,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
   }
 
   const g = a.gfaM2;
-  const mdbLabel = picked ? `Add feeders to ${picked}` : laMdbs.length ? 'Update MDB feeders' : r.tx && r.tx.duty > 1 ? `Create ${r.tx.duty} MDBs + feeders` : 'Create MDB + feeders';
+  const mdbLabel = picked ? `Add feeders to ${picked}` : lvBoards ? 'Update boards on the SLD' : laMdbs.length ? 'Update MDB feeders' : r.tx && r.tx.duty > 1 ? `Create ${r.tx.duty} MDBs + feeders` : 'Create MDB + feeders';
   const showB = !!link && link.buildingRows.length > 0;
   const electrical = a.acBasis === 'electrical';
   const coolFactor = a.factors.cool[a.services.cool] ?? 0;
@@ -264,7 +288,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
       {tab === 'groups' && (grouped ? (
             <section className="card la-sec">
               <h4><span className="la-n">2</span>Load groups <span className="m">step 1 — the load; supply comes later</span></h4>
-              <LoadGroupsSheet a={a} r={r} onChange={set} onExportGroup={(g, letter) => void exportGroup(g, letter)} />
+              <LoadGroupsSheet a={a} r={r} onChange={set} onExportGroup={(g, letter) => void exportGroup(g, letter)} onCreateBoards={() => void createBoards()} />
             </section>
           ) : (<>
           <section className="card la-sec">
@@ -439,7 +463,8 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
             <ConceptToDesignTable project={project} here heading={<div className="m" style={{ margin: '10px 0 4px' }}><b>Concept to design</b></div>} />
 
             {project.boards.some((b) => b.generated?.startsWith('sp:')) && <div className="la-flag">The supply is planned in Space plan ({project.boards.filter((b) => b.generated?.startsWith('sp:tx:')).map((b) => b.id).join(', ')}). Creating MDBs here would add a second supply beside it: use Space plan → Create / Update supply.</div>}
-            {step && !step.inStep && <div className="la-flag warn">The feeders made from this assessment on {step.boards.join(' and ')} are out of step: they add up to {f0(step.feedersDemandKw)} kW demand and should now add up to {f0(step.expectedDemandKw)} kW{step.assessmentDemandKw - step.expectedDemandKw > 0.5 ? ` (the assessment's ${f0(step.assessmentDemandKw)} kW less what is already designed)` : ''}. {step.boards.every((b) => laMdbs.includes(b)) ? <>Press <b>Update MDB feeders</b></> : <>Pick the board below and press <b>Add feeders</b></>} to bring them in step.</div>}
+            {lvStep && !lvStep.inStep && <div className="la-flag warn">The boards made from the LV panels ({lvStep.boards.join(', ')}) are out of step with the assessment: they carry {f0(lvStep.boardsKw)} kW demand and should now carry {f0(lvStep.assessmentKw)} kW, or a panel has changed. Press <b>Update boards on the SLD</b>.</div>}
+            {step && !lvStep && !step.inStep && <div className="la-flag warn">The feeders made from this assessment on {step.boards.join(' and ')} are out of step: they add up to {f0(step.feedersDemandKw)} kW demand and should now add up to {f0(step.expectedDemandKw)} kW{step.assessmentDemandKw - step.expectedDemandKw > 0.5 ? ` (the assessment's ${f0(step.assessmentDemandKw)} kW less what is already designed)` : ''}. {step.boards.every((b) => laMdbs.includes(b)) ? <>Press <b>Update MDB feeders</b></> : <>Pick the board below and press <b>Add feeders</b></>} to bring them in step.</div>}
             <div className="bi-actions">
               <select className="bi-sel" value={picked} onChange={(e) => setTarget(e.target.value)} title="Board the feeders go on">
                 <option value="">{laMdbs.length ? `Assessment MDBs (${laMdbs.join(', ')})` : r.tx && r.tx.duty > 1 ? `New MDBs (${r.tx.duty} × ${txt.plain(r.tx.kva)} kVA transformers)` : `New MDB${r.tx ? ` (${txt.plain(r.tx.kva)} kVA transformer)` : ''}`}</option>
