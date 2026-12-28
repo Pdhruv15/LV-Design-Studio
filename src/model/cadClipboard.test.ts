@@ -46,6 +46,14 @@ describe('Design CAD clipboard', () => {
     expect('error' in parseClip(JSON.stringify({ ...good, items: [{ ...tagged, dtag: { key: 'lv:P1', show: 'nope' } }] }))).toBe(true);
   });
 
+  it('keeps a reversed revision cloud\'s direction through copy and paste', () => {
+    const cloud: Omit<SketchItem, 'id'> = { kind: 'pline', layer: 'LV-ANNO', pts: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], closed: true, cloud: 250, cloudRev: true };
+    const { p, items } = drawn([cloud]);
+    const good = clipPayload(p, 'GF.dwg', items, [0, 0], MM);
+    expect(roundTrip(clipText(good)).items[0]).toEqual(cloud);
+    expect('error' in parseClip(JSON.stringify({ ...good, items: [{ ...cloud, cloudRev: 'yes' }] }))).toBe(true);
+  });
+
   it('keeps a switch control line\'s link through copy and paste, and refuses a damaged one', () => {
     const link = { id: 'L1', kind: 'pline' as const, layer: 'LV-ANNO', pts: [[0, 0], [1000, 0]] as [number, number][], lt: 'dashed' as const, swlink: { sw: 'acc:A1', lights: ['lv:P1', 'lv:P2'] } };
     const { p, items } = drawn([link]);

@@ -161,8 +161,8 @@ export function ellipsePoints(it: Pick<SketchItem, 'pts' | 'ax' | 'ratio'>, n = 
 /** The bulge of a revision cloud's arcs: the tangent of a quarter of their angle (0.5: about 106°). */
 export const CLOUD_BULGE = 0.5;
 /** A revision cloud's arcs: each side of its outline split into pieces about `cloud` long; each piece an arc bulging out
- * of the outline. The points in order (closed) and the bulge after each (positive: anticlockwise). */
-export function cloudLobes(it: Pick<SketchItem, 'pts' | 'cloud'>): { pts: Pt[]; bulge: number } {
+ * of the outline (inward when `cloudRev` is true). The points in order (closed) and the bulge after each (positive: anticlockwise). */
+export function cloudLobes(it: Pick<SketchItem, 'pts' | 'cloud' | 'cloudRev'>): { pts: Pt[]; bulge: number } {
   const o = it.pts, n = o.length, step = Math.max(it.cloud ?? 0, 1e-9);
   const area = o.reduce((t, q, i) => { const r = o[(i + 1) % n]; return t + q[0] * r[1] - r[0] * q[1]; }, 0);
   const pts: Pt[] = [];
@@ -171,7 +171,8 @@ export function cloudLobes(it: Pick<SketchItem, 'pts' | 'cloud'>): { pts: Pt[]; 
     for (let j = 0; j < k; j += 1) pts.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
   }
   // Anticlockwise outline: out is to the right of each side, which a positive bulge bulges to.
-  return { pts, bulge: area >= 0 ? CLOUD_BULGE : -CLOUD_BULGE };
+  const out = area >= 0 ? CLOUD_BULGE : -CLOUD_BULGE;
+  return { pts, bulge: it.cloudRev ? -out : out };
 }
 /** The arc from a to b of a bulge: centre, radius and its angles anticlockwise. */
 export function bulgeArc(a: Pt, b: Pt, bulge: number): { c: Pt; r: number; a0: number; a1: number } {
