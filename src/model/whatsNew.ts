@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.720', date: '2026-12-28',
+    items: [
+      { title: 'Cleaner demand factors in the space plan', text: 'A demand factor taken from the load assessment now shows as 0.7, not 0.6999999999999998.' }
+    ]
+  },
+  {
     version: '2.719', date: '2026-12-28',
     items: [
       { title: 'Fence, polygon, previous and last selection', text: 'At any Select objects prompt, type F for a fence, WP or CP for a window or crossing polygon, P for the previous selection or L for the last drawn object.', action: 'cad', actionLabel: 'Open Design CAD' }
