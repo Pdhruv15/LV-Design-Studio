@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateFeeder, upstreamNeutralZ } from './electrical';
+import { circuitNeutralZ, evaluateFeeder, upstreamNeutralZ } from './electrical';
+import { scFaultPointResult } from './scFromSld';
 import { faultPointResult } from './faultPoints';
 import { phaseNeutralFault } from './phaseNeutral';
 import type { Board, Feeder, Project } from '../types';
@@ -58,5 +59,46 @@ describe('neutral return above a 2-core circuit', () => {
     expect(evaluateFeeder(p, c).endFaultKA).toBeCloseTo(ln.maxKa, 9);
     expect(mark.ikKa).toBeCloseTo(ln.maxKa, 9);
     expect(mark.ikMinKa).toBeCloseTo(ln.minKa!, 9);
+  });
+});
+
+describe('2-core circuits in the short circuit study with an in-line transformer', () => {
+  const c = feeder({}), F1 = { id: 'F1', feederId: 'C1' };
+  const study = (over: Partial<Project> = {}, fs: Feeder[] = [incomer, c]): Project => ({ ...project(fs), purpose: 'shortCircuit', motorContribution: false, faultPoints: [F1], ...over });
+  const tx = { ...incomer, inlineTx: { sourceKva: 400, sourceImpedancePct: 4 } };
+
+  it('a mark at the cable end is line-to-neutral: hand calculation', () => {
+    // 1000 kVA 5 % and 400 kVA 4 %, X/R 5, at 400 V: R = 0.0015689 + 0.0031379 Ω, X = 0.0078446 + 0.0156893 Ω
+    // Cables, phase + neutral: R = 2 × 0.0193 + 2 × 0.1482 = 0.335 Ω, X = 2 × 0.0075 + 2 × 0.002 = 0.019 Ω
+    // Maximum: |0.339707 + j0.042534| = 0.342359 Ω → 1.05 × 230.94 / 0.342359 = 0.7083 kA
+    // Minimum: R = 0.0047068 + 1.24 × 0.335 = 0.420107 Ω → |Z| = 0.422255 Ω → 0.95 × 230.94 / 0.422255 = 0.5196 kA
+    const p = study({}, [tx, c]), r = faultPointResult(p, F1);
+    expect(r.ikKa).toBeCloseTo(0.7083, 4);
+    expect(r.ikMinKa).toBeCloseTo(0.5196, 4);
+    expect(r.ikKa).toBeCloseTo(phaseNeutralFault(p, 'DB', c)!.maxKa, 6);
+    expect(r.ikKa).toBeCloseTo(evaluateFeeder(p, c).endFaultKA, 6);
+  });
+
+  it('gives the board-by-board figures on a network without one, at any distance', () => {
+    for (const distanceM of [0, 5, 12.5, 20]) {
+      const at = { ...F1, distanceM }, p = study({ faultPoints: [at] });
+      const solver = scFaultPointResult(p, at), boards = faultPointResult(p, at);
+      expect(solver.ikKa, `${distanceM} m`).toBeCloseTo(boards.ikKa, 6);
+      expect(solver.ikMinKa, `${distanceM} m`).toBeCloseTo(boards.ikMinKa!, 6);
+      expect(solver.ipKa, `${distanceM} m`).toBeCloseTo(boards.ipKa, 6);
+    }
+  });
+
+  it('leaves a three-phase circuit as it was', () => {
+    const three = feeder({ cores: 4 }), p = study({}, [incomer, three]);
+    expect(scFaultPointResult(p, F1).ikKa).toBeCloseTo(evaluateFeeder(p, three).endFaultKA, 6);
+  });
+
+  it('a 2-core feeder with its own transformer returns to that transformer, not above it', () => {
+    const boards: Board[] = [mdb, { id: 'DB', name: 'D', upstreamId: 'MDB' }, { id: 'SUB', name: 'S', upstreamId: 'DB' }];
+    const own = feeder({ id: 'C1', feedsBoardId: 'SUB', inlineTx: { sourceKva: 50, sourceImpedancePct: 4 } });
+    const p = study({ boards }, [incomer, own]);
+    expect(circuitNeutralZ(p, own, 'max')).toEqual({ r: 0, x: 0 });
+    expect(faultPointResult(p, F1).ikKa).toBeCloseTo(phaseNeutralFault(p, 'SUB')!.maxKa, 6);
   });
 });

@@ -1150,6 +1150,11 @@ export function upstreamNeutralZ(project: Project, boardId: string, mode: 'max' 
   });
 }
 
+/** The neutral return above a circuit's own cable for a fault on it: nothing for a three-phase circuit, or behind the circuit's own
+ * in-line transformer (its secondary star point is the return). */
+export const circuitNeutralZ = (project: Project, f: Feeder, mode: 'max' | 'min'): Impedance =>
+  (f.cores >= 3 || f.inlineTx ? { r: 0, x: 0 } : upstreamNeutralZ(project, f.boardId, mode));
+
 /** The in-line transformer on a feeder between two boards (kVA and Z % typed), as an impedance at the secondary voltage (the fed
  * board's), the same default X/R as a main transformer. Undefined for a feeder without one. */
 export function inlineTxImpedance(project: Pick<Project, 'voltageV' | 'boards'>, feeder: Feeder | undefined, boardId: string, mode: 'max' | 'min' = 'max'): Impedance | undefined {
@@ -1417,7 +1422,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   // neutral conductors of this cable (2 × cable Z) and of every incomer above it (upstreamNeutralZ).
   const zCable = boardCable(project, feeder);
   const loop = feeder.cores >= 3 ? 1 : 2;
-  const zNeutral = feeder.cores >= 3 ? { r: 0, x: 0 } : upstreamNeutralZ(project, feeder.boardId, 'max');
+  const zNeutral = circuitNeutralZ(project, feeder, 'max');
   // Behind an in-line transformer the cable end is on the secondary side: that fault, referred to the breaker's side (× Vs / Vp).
   const endFaultKA = breakerRatio !== 1 && feeder.feedsBoardId
     ? faultCurrentKA(addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)) * breakerRatio

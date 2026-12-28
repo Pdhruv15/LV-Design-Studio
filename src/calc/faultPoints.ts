@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { addZ, C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ, supplyFor, pickSupply, upstreamNeutralZ } from './electrical';
+import { addZ, C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ, supplyFor, pickSupply, circuitNeutralZ } from './electrical';
 import type { FaultBranch, Impedance, LevelSource } from './electrical';
 import { meshGap } from './mvMeshLevels';
 import { mvSourceIsMachine } from './mvSources';
@@ -153,7 +153,7 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
       const far = { r: sides.far.r + zc.r * (1 - fraction), x: sides.far.x + zc.x * (1 - fraction) };
       split = { near, far, nearZ: sides.near, farZ: sides.far, farBranches: sides.farBranches ?? [] };
       z = parallelZ([near, far]);
-    } else z = f.cores >= 3 ? near : addZ(near, upstreamNeutralZ(project, board.id, 'max')); // line-to-neutral: back through the incomers' neutrals too
+    } else z = addZ(near, circuitNeutralZ(project, f, 'max')); // line-to-neutral: back through the incomers' neutrals too
   }
   const base = lvBaseAt(project, board.id), pu = toPu(z, base);
   // The voltage sources (supply, sets, motors) as before; the PV / battery / wind converter units are current sources added on top
@@ -169,7 +169,7 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   if (inIsland(project, board)) ikMinKa = inverterShares(project, board, z).reduce((s, x) => s + x.ka, 0) || undefined; // an island: the inverters alone, k · I_rated
   else if (!minPath.missing) {
     const zc = f ? minCableImpedance(project, f) : { r: 0, x: 0 }, loop = f ? (f.cores >= 3 ? 1 : 2) * fraction : 0;
-    const zn = f && f.cores < 3 ? upstreamNeutralZ(project, board.id, 'min') : { r: 0, x: 0 };
+    const zn = f ? circuitNeutralZ(project, f, 'min') : { r: 0, x: 0 };
     const zMin = addZ({ r: minPath.z.r + (tap?.zMin.r ?? 0) + zc.r * loop, x: minPath.z.x + (tap?.zMin.x ?? 0) + zc.x * loop }, zn);
     const mvInv = mvInverterShares(project, board, zMin, 'min').reduce((s, x) => s + x.ka, 0);
     ikMinKa = minFaultKa(zMin, boardVoltageV(project, board.id)) + mvInv;
