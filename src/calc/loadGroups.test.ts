@@ -119,7 +119,7 @@ describe('the assessment on group sheets', () => {
   it('Create MDB + feeders reads the groups: feeders carry the connected kW and the demand factor', () => {
     const a = withGroups(newAssessment(types[0], { gfaM2: 10000, floors: 6 }));
     const feeders = assessmentFeeders(a);
-    expect(feeders.length).toBeGreaterThan(3);
+    expect(feeders.length).toBeGreaterThan(1);
     // Fire and life safety runs on the generator only: its feeders are not in the normal demand.
     const demand = feeders.filter((f) => !f.life).reduce((x, f) => x + f.kw * f.demandFactor, 0);
     expect(demand).toBeCloseTo(assess(a).sumDemandKw, 1);
@@ -149,15 +149,16 @@ describe('group sheets in the design basis and the MDB', () => {
     expect(b.mdKva).toBeCloseTo(r.mdKva, 9);
     expect(b.categories.every((c) => !c.label.includes('(custom)'))).toBe(true);
   });
-  it('Create MDB + feeders gives each feeder its category\'s own power factor', async () => {
+  it('Create MDB + feeders gives a feeder per unit type, with the power factor and demand factor of its loads', async () => {
     const { createMdbFromAssessment } = await import('./loadAssessmentMdb');
     const { sampleProject } = await import('../data/sampleProject');
     const a = grouped();
     const res = createMdbFromAssessment({ ...sampleProject, loadAssessment: a }, a);
     const fire = res.project.feeders.find((f) => f.fromRoom?.startsWith('la:') && f.name.includes('Fire pump'));
     expect(fire?.powerFactor).toBeCloseTo(0.8, 6);
-    const lighting = res.project.feeders.find((f) => f.fromRoom?.startsWith('la:') && f.name.includes('Lighting'));
-    expect(lighting?.powerFactor).toBeLessThan(0.9 + 1e-9);
-    expect(res.added).toBeGreaterThan(3);
+    // By hand, one 3-bed: normal 2.45 + 3.2 + 6 = 11.65 kW, 14.22 kVA, demand 6.02 kW; essential 1.5 + 1.05 = 2.55 kW, demand 1.28 kW.
+    const beds = res.project.feeders.filter((f) => f.name.includes('3-bed')).map((f) => [f.loadKw, f.powerFactor, +f.demandFactor.toFixed(2), !!f.essential]);
+    expect(beds).toEqual([[46.6, 0.819, 0.52, false], [10.2, 0.9, 0.5, true]]);
+    expect(res.added).toBe(4); // 3-bed, 3-bed (essential), 2-bed and the fire pump
   });
 });

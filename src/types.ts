@@ -789,6 +789,9 @@ export interface Board {
   substation?: string;
   /** Demand factor of this transformer on the summary form (else the project's). */
   mdDemandFactor?: number;
+  /** Diversity between the units and services on a main board made from the load assessment: aggregate MD = MD × this.
+   * The demand it passes to its incomer and transformer is the aggregate MD (see boardDiversity). */
+  aggregateFactor?: number;
   /** Transformer reference on the summary form, e.g. "SS1-LV-MDB-01" (else the board id). */
   txRef?: string;
   /** Typed on the summary form while nothing is drawn below this board. */

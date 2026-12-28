@@ -54,6 +54,9 @@ export interface LaBoardsResult {
   spacePlan: 'filled' | 'own'; // 'own': the space plan holds your own work and was left as it is
 }
 
+/** Diversity between units at the main board, undefined when there is none. */
+const diversityOf = (a: LoadAssessment): number | undefined => (a.supply.coincidence > 0 && a.supply.coincidence < 1 ? a.supply.coincidence : undefined);
+
 const subName = (s: LvSubstation) => (s.name ? `${s.ref} ${s.name}` : s.ref);
 
 export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsResult | undefined {
@@ -95,7 +98,9 @@ export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsRes
         return {
           name: m.name, kind: 'MDB', upstreamId: undefined, substation, rmu, txRef: m.tx, sourceKva: t.sourceKva,
           sourceImpedancePct: b?.sourceKva === x.txKva ? b.sourceImpedancePct : t.sourceImpedancePct, ratedCurrentA: m.incomer ?? t.ratedCurrentA,
-          ...(b?.mdDemandFactor === undefined && (a.supply.coincidence || 1) < 1 ? { mdDemandFactor: a.supply.coincidence } : {})
+          aggregateFactor: diversityOf(a),
+          // An earlier version kept the diversity as the panel's demand factor, on the connected load.
+          ...(b?.generated === tags[i] && b.aggregateFactor === undefined && b.mdDemandFactor === a.supply.coincidence ? { mdDemandFactor: undefined } : {})
         };
       }, spare);
       if (created.includes(id) || spare) newMains.add(id);
@@ -234,7 +239,7 @@ export function laBoardsStep(project: Project, a: LoadAssessment): { boards: str
   const inStep = !!x && want.length === have.length
     && want.every((l) => { const f = byTag.get(l.tag); return !!f && Math.abs(f.loadKw - l.kw) < 0.01 && Math.abs(f.demandFactor - l.demandFactor) < 1e-3 && f.boardId === byBoard.get(`${LA_LV}${l.panel}`)?.id; })
     && boards.length === x.mains.length + x.panels.length
-    && x.mains.every((m) => byBoard.get(`${LA_LV}${m.id}`)?.sourceKva === x.txKva)
+    && x.mains.every((m) => byBoard.get(`${LA_LV}${m.id}`)?.sourceKva === x.txKva && byBoard.get(`${LA_LV}${m.id}`)?.aggregateFactor === diversityOf(a))
     && x.panels.every((q) => byBoard.get(`${LA_LV}${q.id}`)?.upstreamId === byBoard.get(`${LA_LV}${q.main}`)?.id);
   return { boards: boards.filter((b) => !b.upstreamId).map((b) => b.id), inStep, boardsKw: kw(have.map((f) => ({ kw: f.loadKw, demandFactor: f.demandFactor, life: !!f.fireOnly }))), assessmentKw: kw(want) };
 }

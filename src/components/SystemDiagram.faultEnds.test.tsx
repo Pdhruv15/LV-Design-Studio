@@ -41,10 +41,10 @@ describe('fault marks and labels at end boards', () => {
     expect(draw({ ...island, faultPoints: [] }).querySelectorAll('g.fault-mark')).toHaveLength(0);
   });
 
-  it('keeps the TCL / MDL label of each end board within its column', () => {
+  it('keeps the TCL / MD label of each end board within its column', () => {
     const slot = LEAF_W - 6;
-    expect(demandLines('25.30', '22.77', slot)).toEqual(['TCL 25.30 kW', 'MDL 22.77 kW']);
-    expect(demandLines('1', '1', 200)).toEqual(['TCL 1 · MDL 1 kW']); // one line only where it fits
+    expect(demandLines('25.30', '22.77', slot)).toEqual(['TCL 25.30 kW', 'MD 22.77 kW']);
+    expect(demandLines('1', '1', 200)).toEqual(['TCL 1 · MD 1 kW']); // one line only where it fits
     const long = demandLines('12,345.67', '11,111.11', slot);
     expect(long).toHaveLength(2);
     expect(long.every((t) => textWidth(t, 11) <= slot)).toBe(true);
@@ -52,8 +52,8 @@ describe('fault marks and labels at end boards', () => {
       const g = host.querySelector(`[data-lv-id="feeder:${feeder}"]`)!;
       const t = texts(g);
       expect(t.some((s) => /^TCL [\d,]+\.\d\d kW$/.test(s))).toBe(true);
-      expect(t.some((s) => /^MDL [\d,]+\.\d\d kW$/.test(s))).toBe(true);
-      expect(t.some((s) => /TCL.*MDL/.test(s))).toBe(false);
+      expect(t.some((s) => /^MD [\d,]+\.\d\d kW$/.test(s))).toBe(true);
+      expect(t.some((s) => /TCL.*MD/.test(s))).toBe(false);
     }
   });
 });

@@ -37,10 +37,10 @@ describe('Short circuit tab drawing', () => {
   });
   it('draws no load, voltage, ΔV, loading or earthing details, whatever layers are on, and keeps Ik″', () => {
     const full = textOf(undefined, true);
-    for (const re of [/TCL/, /MDL/, /LOC :/, /ΔV \d/, /\d+ A$/m, /% loaded/, /PF \d/]) expect(full.text, String(re)).toMatch(re);
+    for (const re of [/TCL/, /\bMD\b/, /LOC :/, /ΔV \d/, /\d+ A$/m, /% loaded/, /PF \d/]) expect(full.text, String(re)).toMatch(re);
     expect(full.host.querySelectorAll('.status-dot').length).toBeGreaterThan(0);
     const sc = textOf('shortCircuit', true);
-    for (const re of [/TCL/, /MDL/, /LOC :/, /ΔV \d/, /\d+ A$/m, /% loaded/, /% of In/, /PF \d/, /\d V · \d/]) expect(sc.text, String(re)).not.toMatch(re);
+    for (const re of [/TCL/, /\bMD\b/, /LOC :/, /ΔV \d/, /\d+ A$/m, /% loaded/, /% of In/, /PF \d/, /\d V · \d/]) expect(sc.text, String(re)).not.toMatch(re);
     expect(sc.host.querySelectorAll('.status-dot')).toHaveLength(0);
     expect(sc.text).toMatch(/Ik″ \d+\.\d kA/);
     expect(sc.text).toMatch(/Isc = \d/);

@@ -133,7 +133,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
 
   const createMdb = async () => {
     if (!a) return;
-    if (lvBoards && !picked) { await createBoards(); return; }
+    if ((lvBoards || a.groups?.length) && !picked) { await createBoards(); return; }
     const to = picked || undefined;
     const on = to ? [to] : laMdbs;
     const earlier = project.feeders.filter((f) => on.includes(f.boardId) && f.fromRoom?.startsWith('la:')).length;
@@ -172,7 +172,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
   }
 
   const g = a.gfaM2;
-  const mdbLabel = picked ? `Add feeders to ${picked}` : lvBoards ? 'Update boards on the SLD' : laMdbs.length ? 'Update MDB feeders' : r.tx && r.tx.duty > 1 ? `Create ${r.tx.duty} MDBs + feeders` : 'Create MDB + feeders';
+  const mdbLabel = picked ? `Add feeders to ${picked}` : lvBoards ? 'Update boards on the SLD' : a.groups?.length ? 'Create boards on the SLD' : laMdbs.length ? 'Update MDB feeders' : r.tx && r.tx.duty > 1 ? `Create ${r.tx.duty} MDBs + feeders` : 'Create MDB + feeders';
   const showB = !!link && link.buildingRows.length > 0;
   const electrical = a.acBasis === 'electrical';
   const coolFactor = a.factors.cool[a.services.cool] ?? 0;

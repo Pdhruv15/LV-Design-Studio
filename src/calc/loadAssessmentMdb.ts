@@ -3,6 +3,8 @@ import { applyTransformers, mainBoards, planTransformers, withTransformer } from
 import { applyRecommendation, boardDemandKva, recommend } from './sizing';
 import { assess, type LoadAssessment } from './loadAssessment';
 import { expectedLumps, reconcileLumps } from './loadAssessmentLumps';
+import { LA_LV } from './laTags';
+import { groupCategories, rowFigures, type LaGroup, type LaUnitType } from './loadGroups';
 
 /** Load assessment → an MDB with one feeder per load category and per
  * custom load: connected kW and diversity as loadKw / demandFactor, the
@@ -33,7 +35,11 @@ const round = (x: number) => Math.round(x * 100) / 100;
 
 export function assessmentFeeders(a: LoadAssessment): LaFeederItem[] {
   const out: LaFeederItem[] = [];
+  const units = (a.groups ?? []).filter((g) => g.kind === 'units');
+  const inUnits = new Set(units.flatMap((g) => groupCategories([g]).map((c) => c.key)));
+  for (const g of units) for (const t of g.types) out.push(...unitFeeders(t, g, (a.groups?.length ?? 0) > 1));
   for (const c of assess(a).categories) {
+    if (inUnits.has(c.key)) continue;
     if (c.key === 'life') {
       const f = a.factors;
       out.push({ key: 'fire', label: 'Fire pump (electric)', kw: f.firePumpKw, demandFactor: 1, loadType: 'fire-pump', essential: true });
@@ -57,10 +63,28 @@ export function assessmentFeeders(a: LoadAssessment): LaFeederItem[] {
   return out.filter((x) => x.kw > 0);
 }
 
+/** A unit type of a group sheet (all its villas, flats…) as one feeder, not one per load inside it: the part on the
+ * generator apart, and so its fire-only loads. */
+function unitFeeders(t: LaUnitType, g: LaGroup, several: boolean): LaFeederItem[] {
+  const sums = { n: [0, 0, 0], e: [0, 0, 0], g: [0, 0, 0] }, q = Math.max(0, t.qty || 0);
+  const put = (k: keyof typeof sums, kw: number, pf: number, demand: number) => { const x = sums[k]; x[0] += kw * q; x[1] += (kw / pf) * q; x[2] += demand * q; };
+  for (const r of t.rows) {
+    const f = rowFigures(r, g), share = Math.min(1, Math.max(0, (r.essentialPct ?? 0) / 100));
+    if (!f.df) { put('g', f.kw * f.uf * share, f.pf, f.kw * f.uf * share); continue; }
+    put('n', f.kw * (1 - share), f.pf, f.demandKw * (1 - share));
+    put('e', f.kw * share, f.pf, f.demandKw * share);
+  }
+  const label = !t.label ? g.name : several ? `${g.name}: ${t.label}` : t.label;
+  const item = (k: keyof typeof sums, extra: Partial<LaFeederItem>, name = label): LaFeederItem => {
+    const [kw, kva, demand] = sums[k];
+    return { key: `c-${g.id}-${t.id}${k === 'n' ? '' : `-${k}`}`, label: name, kw: round(kw), demandFactor: kw > 0 ? Math.round((demand / kw) * 10000) / 10000 : 0, loadType: 'general', ...(kva > 0 ? { powerFactor: Math.round((kw / kva) * 1000) / 1000 } : {}), ...extra };
+  };
+  return [item('n', {}), item('e', { essential: true }, sums.n[0] > 0 ? `${label} (essential)` : label), item('g', { essential: true, life: true })];
+}
+
 /** Board.generated of the MDBs this command makes. */
 export const LA_MDB = 'la:mdb';
-/** Board.generated of the boards made from the LV panels tab: this and their reference there (src/model/laBoards.ts). */
-export const LA_LV = 'la:lv:';
+export { LA_LV };
 /** A board the load assessment made. */
 export const isLaBoard = (b: { generated?: string }): boolean => b.generated === LA_MDB || !!b.generated?.startsWith(LA_LV);
 
@@ -134,8 +158,9 @@ export function createMdbFromAssessment(project: Project, a: LoadAssessment, boa
   const spread = spreadFeeders(assessmentFeeders(a), ids.length);
   ids.forEach((id, bi) => {
     for (const it of spread[bi]) {
-      let fid = `${id}-LA-${it.key.toUpperCase()}`;
-      for (let n = 2; p.feeders.some((f) => f.id === fid); n++) fid = `${id}-LA-${it.key.toUpperCase()}-${n}`;
+      const base = a.groups?.length ? `${id}-F` : `${id}-LA-${it.key.toUpperCase()}`, used = (x: string) => p.feeders.some((f) => f.id === x) || p.boards.some((b) => b.id === x);
+      let fid = a.groups?.length ? `${base}1` : base;
+      for (let n = 2; used(fid); n++) fid = a.groups?.length ? `${base}${n}` : `${base}-${n}`;
       const motor = it.loadType === 'motor' || it.loadType === 'fire-pump';
       const f: Feeder = {
         id: fid, boardId: id, name: it.label, loadKw: it.kw, demandFactor: it.demandFactor,

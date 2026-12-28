@@ -37,7 +37,7 @@ import { isMotor, starterInfo, starterOf } from '../calc/motor';
 import { sldDevices } from '../diagram/sldDevices';
 import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, flagReach, placeLines, wayPlace, type FeedFlag } from '../diagram/feedFlag';
 import { elsewhereOf, type DrawnProject } from '../diagram/separateBoards';
-import { ATS_GEN_DX, ATS_GEN_GAP, breakerText, GEN_NAME, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, busbarReach, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
+import { ATS_GEN_DX, ATS_GEN_GAP, breakerText, GEN_NAME, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, busbarReach, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, aggregateLines, aggregateText, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { drawnIncomers, hasInstruments, panelItems } from '../model/incomerItems';
 import { cloudPath } from '../diagram/cloudPath';
@@ -710,7 +710,7 @@ export default function SystemDiagram({
     [ghostSet, project.boards],
   );
   // The Short circuit tab draws what a fault study needs: no currents, voltages, ΔV, PF or loading, whatever layers are on;
-  // no earth pits, load demand (TCL, MDL, kW of a load), location or sizing status dots. Nothing is taken out of the project.
+  // no earth pits, load demand (TCL, MD, kW of a load), location or sizing status dots. Nothing is taken out of the project.
   const scTab = study === 'shortCircuit';
   const layers = scTab && layersIn ? { ...layersIn, current: false, voltage: false, vd: false, pf: false, loading: false, location: false } : layersIn;
   /** The "len?" mark of an incomer moved to another source (screen only, the Panels tree's mark): one more row under
@@ -862,15 +862,17 @@ export default function SystemDiagram({
   };
   const ownBox = (b: Board, n: { board: Board; x: number; busX1: number; busX2: number; busY: number; frame?: { x2: number } }) => {
     const right = nameBoxRight(n), x = right ? n.x + nameBoxDx(whole, b) : n.busX1 - 2, ats = b.standby && !isInterlocked(b);
-    const w = Math.max(NAME_BOX_MIN, Math.min(NAME_BOX_MAX, right ? (n.frame?.x2 ?? n.busX2) - 6 - x : n.x - n.busX1 - (ats ? 18 : 7)));
+    const sm = panelSummary(whole, b);
+    // Wider for the aggregate MD of a main panel, where there is room.
+    const widest = sm.aggregateKw === undefined ? NAME_BOX_MAX : Math.max(NAME_BOX_MAX, textWidth(aggregateText(sm.aggregateKw), 11) + 13);
+    const w = Math.max(NAME_BOX_MIN, Math.min(widest, right ? (n.frame?.x2 ?? n.busX2) - 6 - x : n.x - n.busX1 - (ats ? 18 : 7)));
     const end = right && !!b.upstreamId && !whole.boards.some((c) => c.upstreamId === b.id) && !whole.feeders.some((f) => f.boardId === b.id && f.feedsBoardId);
     const max = Math.floor((w - 12) / 5);
-    const sm = panelSummary(whole, b);
     const iscRaw = faultWithUnits(whole, b.id, impedanceToBoard(whole, b.id)).ikKa;
     const isc = Number.isFinite(iscRaw) ? iscRaw : undefined;
     const loc = wrapText(`LOC : ${boardLocation(whole, b) || '—'}`, right ? max - 3 : max, 2);
     const rows = [
-      ...(scTab || end ? [] : [`TCL = ${fmtFixed(sm.tclKw, 2)} kW`, `MDL = ${fmtFixed(sm.mdlKw, 2)} kW`]),
+      ...(scTab || end ? [] : [`TCL = ${fmtFixed(sm.tclKw, 2)} kW`, `MD = ${fmtFixed(sm.mdlKw, 2)} kW`, ...(sm.aggregateKw === undefined ? [] : aggregateLines(sm.aggregateKw, w - 12))]),
       ...(scTab || (end && !showPlace) ? [] : loc.map((t, i) => (i ? `      ${t}` : t))),
       ...(isc !== undefined ? [`Isc = ${isc.toFixed(1)} kA`] : []),
       // Existing board: its tag and recorded maximum demand.
@@ -2405,7 +2407,7 @@ export default function SystemDiagram({
                 const panel = n.panelBoardId ? project.boards.find((b) => b.id === n.panelBoardId) : undefined;
                 const sym = panel && panelSymbolOf(whole, panel);
                 const panelPlace = showPlace && panel ? placeOf(panel, 26) : undefined;
-                // TCL and MDL on one line when it fits the slot, else one per line (a neighbouring end board's text must not run into it).
+                // TCL and MD on one line when it fits the slot, else one per line (a neighbouring end board's text must not run into it).
                 const dem = panel && !scTab ? (() => { const p = panelSummary(whole, panel); return demandLines(fmtFixed(p.tclKw, 2), fmtFixed(p.mdlKw, 2), LEAF_W - 6); })() : undefined;
                 // A way to a panel on another sheet: the panel, and the sheet's number on a line of its own under the load.
                 const away = panel ? undefined : elsewhereOf(project)?.[f.id];
@@ -2759,7 +2761,7 @@ export default function SystemDiagram({
               )}
               {!n.terminal && (() => {
                 // Panel frame: busbar, outgoing ways and incomer; cables cross it at a gland mark.
-                // The panel's name box sits just inside the frame's top edge, clear of the incomer: name, TCL, MDL, location and
+                // The panel's name box sits just inside the frame's top edge, clear of the incomer: name, TCL, MD, location and
                 // the prospective fault level at the board (the breaker's own Icu is on the incomer line).
                 const { x1, x2 } = real.frame!, y2 = real.busY + PANEL_FOOT + (real.elcbRow ?? 0);
                 const nb = nameBox(b, n);
@@ -2772,7 +2774,7 @@ export default function SystemDiagram({
                 const { sm, rows } = nb;
                 return (
                   <g className="panel-frame">
-                    <title>{`${b.id}: TCL ${fmtFixed(sm.tclKw, 2)} kW × DF ${sm.df.toFixed(2)} = MDL ${fmtFixed(sm.mdlKw, 2)} kW · ${boardLocation(whole, b) || 'location not set'}`}</title>
+                    <title>{`${b.id}: TCL ${fmtFixed(sm.tclKw, 2)} kW × DF ${sm.df.toFixed(2)} = MD ${fmtFixed(sm.mdlKw, 2)} kW${sm.aggregateKw === undefined ? '' : `, aggregate MD ${fmtFixed(sm.aggregateKw, 2)} kW`} · ${boardLocation(whole, b) || 'location not set'}`}</title>
                     {!joint && <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} className="frame-ln" />}
                     {gland(n.x, joint?.top ?? y1)}
                     <rect x={nb.x} y={y1 + 5} width={nb.w} height={18 + rows.length * 11} className="sum-box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
@@ -3100,7 +3102,7 @@ export default function SystemDiagram({
                 <dt>Fault level Ik″</dt><dd>{txt.fault(a?.faultKA ?? sm.faultKA)} kA</dd>
                 <dt>Demand</dt><dd>{txt.power(sm.demandKw)} kW · {txt.current(sm.currentA)} A</dd>
                 <dt>Loading</dt><dd className={sm.loadingStatus ?? ''}>{sm.loadingPct === undefined ? 'no rating' : `${txt.loading(sm.loadingPct)} %`}</dd>
-                <dt>TCL × DF = MDL</dt><dd>{(() => { const p = panelSummary(calcProject ?? project, b); return `${txt.power(p.tclKw)} × ${p.df.toFixed(2)} = ${txt.power(p.mdlKw)} kW`; })()}</dd>
+                <dt>TCL × DF = MD</dt><dd>{(() => { const p = panelSummary(calcProject ?? project, b); return `${txt.power(p.tclKw)} × ${p.df.toFixed(2)} = ${txt.power(p.mdlKw)} kW`; })()}</dd>
               </dl>
             </div>
           );

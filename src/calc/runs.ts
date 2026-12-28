@@ -32,7 +32,7 @@ type BoardField = keyof Board;
 // Network shape: which board feeds which, and the sources.
 const TOPOLOGY_F: FeederField[] = ['id', 'boardId', 'feedsBoardId'];
 // The supply (its fault level) and an existing board's recorded / kept load also set the results.
-const TOPOLOGY_B: BoardField[] = ['id', 'upstreamId', 'sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePkKw', 'supply', 'existing'];
+const TOPOLOGY_B: BoardField[] = ['id', 'upstreamId', 'sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePkKw', 'supply', 'existing', 'aggregateFactor'];
 const LOAD_F: FeederField[] = ['loadKw', 'demandFactor', 'standbyUnit', 'fireOnly', 'powerFactor', 'phase', 'cores', 'kvar', 'generation'];
 const CABLE_F: FeederField[] = ['lengthM', 'cableCsaMm2', 'parallel', 'cores'];
 const BREAKER_F: FeederField[] = ['breakerRatingA', 'breakerType', 'breakerImMultiple', 'breakerIcuKa'];

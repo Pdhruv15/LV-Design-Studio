@@ -155,7 +155,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   };
   const noW = 34, all = plans.flatMap((p) => p.g.tapOffs);
   const symX = RX + TAP_W + 8 + Math.max(noW + Math.max(...all.map((t) => textWidth(tapText(t), 9))), (refs ? 16 : 0) + Math.max(...all.map((t) => textWidth(cableText(project, t.feeder, refs), 9)))) + 12;
-  const loadsOf = (t: RiserTapOffItem) => { const s = panelSummary(project, t.board); return [`TCL ${fmtFixed(s.tclKw, 2)} · MDL ${fmtFixed(s.mdlKw, 2)} kW`, ...(o.valuesOf?.(t.feeder) ?? [])].join(' · '); };
+  const loadsOf = (t: RiserTapOffItem) => { const s = panelSummary(project, t.board); return [`TCL ${fmtFixed(s.tclKw, 2)} · MD ${fmtFixed(s.mdlKw, 2)} kW`, ...(o.valuesOf?.(t.feeder) ?? [])].join(' · '); };
   const nameX = symX + 42, colNeed = Math.max(COL_MIN, nameX + Math.max(...all.map((t) => Math.max(textWidth(t.board.id, 11, true), textWidth(loadsOf(t), 9)))) + 6);
   const need = Math.max(count * colNeed + (count - 1) * GAP, waysAt + list.reduce((a, w) => a + w.w, 0));
   const W = Math.max(o.width, Math.ceil(need)), cw = (W - (count - 1) * GAP) / count;
@@ -216,7 +216,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
     foots.push(rx);
     out.push(text(rx + 16, Y0 + 24, `BUSBAR RISER ${name}`.toUpperCase().replace('BUSBAR RISER BUSBAR RISER', 'BUSBAR RISER'), 11, true));
     out.push(text(rx + 16, Y0 + 37, cut(`${g.buswayText}${g.icwKa !== undefined ? ` · Icw ${g.icwKa} kA` : ''} · ${g.lengthM.toFixed(1)} m`, maxW, 9), 9));
-    out.push(text(rx + 16, Y0 + 49, cut(`TCL ${fmtFixed(g.tclKw, 2)} kW · MDL ${fmtFixed(g.result.demandKw, 2)} kW · Ib ${g.designA.toFixed(0)} A · diversity ${g.result.diversity.toFixed(2)} · ${g.tapOffCount} tap-off${g.tapOffCount === 1 ? '' : 's'}`, maxW, 9), 9));
+    out.push(text(rx + 16, Y0 + 49, cut(`TCL ${fmtFixed(g.tclKw, 2)} kW · MD ${fmtFixed(g.result.demandKw, 2)} kW · Ib ${g.designA.toFixed(0)} A · diversity ${g.result.diversity.toFixed(2)} · ${g.tapOffCount} tap-off${g.tapOffCount === 1 ? '' : 's'}`, maxW, 9), 9));
     over.push(symSvg('flange', rx, F0 - 17.6, 1), text(rx + 16, F0 - 14, 'FLANGED END', 8.5));
     out.push(line(rx, F0 - 11.2, rx, B - 38), symSvg(g.breakerDevice === 'ACB' ? 'acb' : 'cb', rx, B - 26, SYM_SCALE.switch, true), line(rx, B - 14, rx, B));
     out.push(text(rx + 12, B - 30, `${g.breakerRatingA !== undefined ? `${g.breakerRatingA} A ` : ''}TP ${g.breakerDevice}`, 10, true), text(rx + 12, B - 18, `${g.faultKa !== undefined ? `${g.faultKa} kA · ` : ''}WAY ${no}`, 9));
@@ -228,7 +228,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   out.push(`<rect class="frame-ln" x="0.6" y="${n(F0)}" width="${n(W - 1.2)}" height="${n(frameH)}" fill="none" stroke="#000" stroke-width="1.2" stroke-dasharray="2 4.4" data-frame="${esc(b.id)}"/>`);
   const idW = textWidth(b.id, 14, true) + 10;
   out.push(text(tx, F0 + 20, b.id, 14, true), text(tx + idW, F0 + 20, cut([bus && `${bus[0]} ${bus[1].replace('BUSBAR', 'busbar')}`, Number.isFinite(isc) && `Isc ${isc.toFixed(1)} kA`].filter(Boolean).join(' · '), tw - idW, 9), 9));
-  out.push(text(tx, F0 + 33, cut([`TCL ${fmtFixed(sm.tclKw, 2)} kW`, `MDL ${fmtFixed(sm.mdlKw, 2)} kW`, boardLocation(project, b)].filter(Boolean).join(' · '), tw, 9), 9));
+  out.push(text(tx, F0 + 33, cut([`TCL ${fmtFixed(sm.tclKw, 2)} kW`, `MD ${fmtFixed(sm.mdlKw, 2)} kW`, ...(sm.aggregateKw === undefined ? [] : [`Aggregate MD ${fmtFixed(sm.aggregateKw, 2)} kW`]), boardLocation(project, b)].filter(Boolean).join(' · '), tw, 9), 9));
   out.push(line(24, B, W - 24, B, 3.6, '', 'bus'));
   anchors.set(b.id, { x: 0, y: F0, w: W, h: frameH });
 

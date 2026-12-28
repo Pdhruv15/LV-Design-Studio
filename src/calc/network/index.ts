@@ -143,8 +143,15 @@ export function feedersOn(project: Project, boardId: string): readonly Feeder[] 
  * the project-wide or derived fallbacks of panelDf are not used, so no board is reduced twice.
  * What multiplies what: board demand = (sum of its feeders' loadKw x per-feeder demandFactor, plus the
  * already-reduced demand of boards it feeds) x this factor. The per-feeder factor is the circuit's own;
- * this one is the panel's, applied once at the board's total. Off or unset: 1. */
+ * this one is the panel's, applied once at the board's total. Off or unset: 1.
+ * A main board made from the load assessment also has its aggregateFactor, whatever the option. */
 export function boardDiversity(project: Project, board: Board | undefined): number {
   const df = board?.mdDemandFactor;
-  return project.panelDiversityInIb && df !== undefined && Number.isFinite(df) && df > 0 ? df : 1;
+  return (project.panelDiversityInIb && df !== undefined && Number.isFinite(df) && df > 0 ? df : 1) * aggregateFactorOf(board);
+}
+
+/** Aggregate MD ÷ MD of a board: its diversity between units, 1 when it has none. */
+export function aggregateFactorOf(board: Board | undefined): number {
+  const k = board?.aggregateFactor;
+  return k !== undefined && Number.isFinite(k) && k > 0 && k <= 1 ? k : 1;
 }
