@@ -4,7 +4,7 @@ import { placedOn, placeLvPoint } from './cadDevices';
 import { elvPlacedOn } from '../components/elv/elvCadDevices';
 import { placeDevices } from '../elv/placed';
 import {
-  alongLine, arranged, circuitAfter, copyDevices, countBy, deleteDevices, editsFor, inWindow, matchDevice, moveDevices, onBoard,
+  alongLine, arranged, circuitAfter, copyDevices, copyRotateDevices, countBy, deleteDevices, editsFor, inWindow, matchDevice, moveDevices, onBoard,
   placeAlong, renameBoard, replaceDevices, replacements, rotateDevices, toCircuit, typeOf
 } from './deviceEdit';
 import type { Project } from '../types';
@@ -144,6 +144,22 @@ describe('Edit devices — Rotate with other objects', () => {
     expect([elv(cam.id).rotationDeg, elv(spk.id).rotationDeg, elv(smoke.id).rotationDeg]).toEqual([80, 90, undefined]);
     expect(next.lvPoints!.find((d) => d.id === light.id)!.rot).toBe(p.lvPoints!.find((d) => d.id === light.id)!.rot);
     expect(pts(next)).toEqual(pts(p)); // counts unchanged
+  });
+
+  it('copyRotateDevices keeps originals, rotates copies, turns cameras and speakers, and updates LV circuit counts', () => {
+    let { p } = corridor();
+    p = placeDevices(p, 'V', 'GF', [{ type: 'camera', x: 4, y: 2, rotationDeg: 350 }]).project;
+    const all = [...placedOn(p, gf), ...elvPlacedOn(p, gf)];
+    const light = all.find((d) => d.label === 'Light' && d.x === 2.2)!;
+    const cam = all.find((d) => d.what === 'elv' && d.x === 4)!;
+    const r = copyRotateDevices(p, [light, cam], [2, 2], Math.PI / 2, gf);
+    expect(r.copied).toBe(2);
+    expect(pts(r.project).ltg).toBe(pts(p).ltg! + 1);
+    expect(r.project.lvPoints!.find((d) => d.id === light.id)!.x).toBeCloseTo(2.2, 6); // original untouched
+    const newLight = r.project.lvPoints!.find((d) => !p.lvPoints!.some((o) => o.id === d.id))!;
+    expect([+newLight.x.toFixed(3), +newLight.y.toFixed(3)]).toEqual([-1.6, 2.2]);
+    const newCam = r.project.elvDevices!.find((d) => !p.elvDevices!.some((o) => o.id === d.id))!;
+    expect([+newCam.x.toFixed(3), +newCam.y.toFixed(3), newCam.rotationDeg]).toEqual([2, 4, 80]);
   });
 });
 
