@@ -224,6 +224,13 @@ describe('cable tray runs', () => {
     expect(out).toMatchObject({ kind: 'pline', closed: true, layer: 'LV-ANNO' });
     expect(out.bulges).toEqual(Array(14).fill(0.5));
     expect(snapPoints([ccw]).filter((q) => q.kind === 2)).toEqual([]); // no middles of its outline
+    // Reversed (`cloudRev`): arcs bulge inward, whichever way the outline runs, and save with negated bulges.
+    const revCcw = { ...ccw, cloudRev: true }, revCw = { ...ccw, pts: [...ccw.pts].reverse(), cloudRev: true };
+    expect(cloudLobes(revCcw).bulge).toBe(-0.5);
+    expect(cloudLobes(revCw).bulge).toBe(0.5);
+    expect(Math.min(...segmentsOf(revCcw).flat().map((q) => q[1]))).toBeGreaterThanOrEqual(-1e-9);
+    expect(Math.min(...segmentsOf(revCw).flat().map((q) => q[1]))).toBeGreaterThanOrEqual(-1e-9);
+    expect(shapesOut([revCcw], 0.001)[0].bulges).toEqual(Array(14).fill(-0.5));
   });
 
   it('a semicircle bulge (1) has its centre on the chord', () => {
