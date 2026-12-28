@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.711', date: '2026-12-28',
+    items: [
+      { title: 'Copy and reference for Rotate and Scale, Break on circles', text: 'ROTATE and SCALE now offer Copy and Reference at their prompt. BREAK also works on drawn circles and arcs.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.710', date: '2026-12-28',
     items: [
       { title: 'Revision cloud from an object, and reversed arcs', text: 'REVCLOUD can turn a drawn rectangle, closed polyline, circle or ellipse into a revision cloud (Object), and asks whether to reverse the arcs inward.', action: 'cad', actionLabel: 'Open Design CAD' }

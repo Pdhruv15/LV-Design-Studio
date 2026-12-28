@@ -223,7 +223,7 @@ describe('Move, Copy, Rotate, Mirror, Scale and Stretch show the result before t
     await dragWindow([X - 500, -2500], [X + 8500, 3500]);
     await command('ROTATE');
     await command(`${X},0`);
-    await until(() => hist().includes('ROTATE  Specify rotation angle (degrees) or a point:'));
+    await until(() => hist().includes('ROTATE  Specify rotation angle (degrees) or [Copy/Reference]:'));
     await hover(X, 5000); // 90° from the base point
     await until(() => seen.last.preview?.length === 2);
     expect(near(seen.last.preview![0].pts, [[X, 0], [X, 8000]])).toBe(true);
@@ -261,7 +261,7 @@ describe('Move, Copy, Rotate, Mirror, Scale and Stretch show the result before t
     await dragWindow([X - 500, -500], [X + 8500, 500]); // S1 only (S2 crosses the window)
     await command('SCALE');
     await clickAt(X, 0);
-    await until(() => hist().includes('SCALE  Specify scale factor <2>:'));
+    await until(() => hist().includes('SCALE  Specify scale factor or [Copy/Reference] <2>:'));
     await hover(X + 3000, 3000);
     await until(() => seen.last.preview?.length === 1);
     expect(near(seen.last.preview![0].pts, [[X, 0], [X + 16000, 0]], 100)).toBe(true);
@@ -309,7 +309,7 @@ describe('Move, Copy, Rotate, Mirror, Scale and Stretch show the result before t
     await dragWindow([X - 500, -500], [X + 8500, 500]);
     await command('SCALE');
     await command(`${X},0`);
-    await until(() => hist().includes('SCALE  Specify scale factor <2>:'));
+    await until(() => hist().includes('SCALE  Specify scale factor or [Copy/Reference] <2>:'));
     await command('2');
     await until(() => said().includes('scaled × 2'));
     expect(r0(item('S1').pts)).toEqual([[X, 0], [X + 16000, 0]]);
