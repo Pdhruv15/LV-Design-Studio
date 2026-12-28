@@ -1,4 +1,6 @@
 import { runningKw } from '../calc/circuitDuty';
+import { mvMeshReport } from './mvMeshReport';
+import { meshRmuNames } from '../calc/mvMeshLevels';
 import { centreFigures } from './figureColumns';
 import { pageTitleBlock } from './sldSheet';
 import { factorsText } from '../calc/installation';
@@ -523,6 +525,8 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       ...sums.map((s) => s.loadingStatus).filter((x): x is Status => !!x),
       ...(showRise && cases!.riseOk === false ? ['bad' as const] : [])
     ];
+    const mesh = scope.all || scope.boards.some((b) => meshRmuNames(p).has(b.rmu?.trim() ?? '')) ? mvMeshReport(p) : undefined;
+    statuses.push(...(mesh?.statuses ?? []));
     const hasInlineTx = allCircuits.some((f) => !!f.inlineTx) || p.feeders.some((f) => !!f.inlineTx);
     const multiV = systemVoltagesV(p).length > 1;
     const vPcts = sums.map((s) => s.voltagePct).filter(Number.isFinite);
@@ -539,7 +543,8 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
           : 'Transformer regulation is not included (busbar voltages are measured from the main LV busbar).',
         ...(p.boards.some((b) => !b.upstreamId && b.sourceKva && b.sourceImpedancePct && tapBoostPct(b)) ? ['Transformer tap: the no-load secondary voltage on the set tap is counted at the main board (tap −2.5 % gives +2.56 %).'] : []),
         ...(showRise ? [`Generation circuits (${genFeeders.map((f) => f.id).join(', ')}) are excluded from load voltage drop and assessed separately for voltage rise at light load (${fmtUpTo(cases!.rise.loadPct, 1)} % of full) with full export.`] : []),
-        `Motors: drop while starting = upstream drop + cable drop × the starter's starting-current multiple; limit ${motorStartVdLimit()} %.`
+        `Motors: drop while starting = upstream drop + cable drop × the starter's starting-current multiple; limit ${motorStartVdLimit()} %.`,
+        ...(mesh?.method ?? [])
       ],
       summary: [
         { label: 'Total demand of the scope', value: `${fig.power(scope.roots.reduce((a, b) => a + boardSummary(p, b).demandKw, 0))} kW · ${fig.power(scope.roots.reduce((a, b) => a + boardSummary(p, b).demandKva, 0))} kVA` },
@@ -549,6 +554,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       tables: [
         { title: 'Busbars', headers: ['Board', 'Demand (kVA)', 'PF', 'Current (A)', 'Rating (A)', 'Loading (%)', 'Voltage (V)', '% of nominal'],
           rows: sums.map((s) => [s.board.id, fig.power(s.demandKva), fig.ratio(s.powerFactor), fig.current(s.currentA), boardRatedA(s.board) ?? '—', s.loadingPct === undefined ? '—' : { v: String(fig.loading(s.loadingPct)), s: s.loadingStatus ?? 'ok' }, fig.volts(s.voltageV), fig.pct(s.voltagePct)]) },
+        ...(mesh?.tables ?? []),
         ...(rs.length > 40 && badRs.length ? [{ title: 'Non-passing feeders', headers: feederHeaders, rows: badRs.map(feederRow) }] : []),
         { title: 'Feeders', headers: feederHeaders, rows: rs.filter((r) => !finalIds.has(r.feeder.id)).map(feederRow) },
         ...(finalIds.size ? [{ title: 'Final circuits — voltage drop', appendix: true as const, headers: feederHeaders, rows: rs.filter((r) => finalIds.has(r.feeder.id)).map(feederRow) }] : []),

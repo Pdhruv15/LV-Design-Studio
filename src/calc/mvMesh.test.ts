@@ -16,6 +16,7 @@ import { supplyFor } from './electrical';
 import { rmuWays } from './hvSupply';
 import { boardTotals } from './summary';
 import { buildBom } from './bom';
+import { mvMeshReport } from '../docs/mvMeshReport';
 
 const samples = mvSamples();
 const project = samples.find((s) => s.file === '06-mesh.lvds')!.project;
@@ -92,6 +93,17 @@ describe('MV mesh: LV studies', () => {
     expect(supplyFor(project, b, 'max')!.faultKa).toBeCloseTo(24.68, 2);
     const { mvLinks: _l, mvLinksParallel: _p, ...without } = project;
     expect(supplyFor(without, b, 'max')!.faultKa).toBe(16);
+  });
+  it('an RMU on no link keeps the level it had', () => {
+    const extra: Project = { ...project, rmus: [...project.rmus!, { name: 'RMU-90', config: 'RRT' }], boards: [...project.boards, { ...project.boards[0], id: 'MDB-90', rmu: 'RMU-90' }] };
+    const b = extra.boards.find((x) => x.id === 'MDB-90')!;
+    const { mvLinks: _l, mvLinksParallel: _p, ...without } = extra;
+    for (const mode of ['max', 'min'] as const) expect(supplyFor(extra, b, mode)).toEqual(supplyFor(without, b, mode));
+  });
+  it('generators on a mesh intake: said, and no fault levels', () => {
+    const p: Project = { ...project, mvSources: [{ id: 'MVS-1', name: 'Sets', kind: 'generator', gridSourceId: 'IN-1', kva: 1000 }] };
+    expect(texts(p)).toContain('IN-1: MV generators, PV, wind or batteries are not calculated on a mesh, so its fault levels are not given');
+    expect(rmu(p, 'RMU-01').maxKa).toBeUndefined();
   });
   it('a project with no links has no mesh', () => {
     for (const s of samples.filter((x) => x.project !== project)) {
@@ -232,5 +244,16 @@ describe('MV mesh: speed', () => {
     // Generous: CI machines run about 4x slower than a desktop.
     expect(ms).toBeLessThan(1500);
     console.log(`30 RMU mesh: ${ms.toFixed(0)} ms`);
+  });
+});
+
+describe('MV mesh: the design report block', () => {
+  it('lists the links and the RMUs as the mockup does', () => {
+    const r = mvMeshReport(project)!;
+    expect(r.method[0]).toBe('MV link schedule: Mesh, 11 kV · loads: board maximum demand at power factor 0.9 · each intake behind its fault level, no-load voltage 100 % · worst of one link out, one intake supply out or one intake busbar out.');
+    expect(r.tables[0].rows[0]).toEqual(['L01', 'IN-1 – RMU-01', '900', '240 Cu', '0.0754 / 0.087', '400', 'Closed', '88.5', '160.9', 'IN-2 supply out', '40.2']);
+    expect(r.tables[1].rows[2]).toEqual(['RMU-03', 'VVVT', '99.25', '98.25', 'IN-1 supply out', '24.68', '20', '9.29', 'kA rating below the fault']);
+    expect(mvMeshReport(closedRing)).toBeUndefined();
+    expect(mvMeshReport(setMvLinksParallel(project, false))!.tables[0].title).toContain('parallel running not confirmed');
   });
 });
