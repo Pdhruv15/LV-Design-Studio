@@ -401,7 +401,7 @@ describe('CAD view', () => {
     expect(last()).toMatchObject({ kind: 'ellipse', pts: [[X + 2000, 18000]], ax: [2000, 0], ratio: 0.5 });
     // Revision clouds on the annotation layer: Arc makes their length adjustable; P draws round picked points.
     esc(); await command('REVCLOUD');
-    expect(document.querySelector('.cad-hist')?.textContent).toContain('[Arc/Polygonal]');
+    expect(document.querySelector('.cad-hist')?.textContent).toContain('[Arc/Polygonal/Object]');
     await command('A');
     expect(document.querySelector('.cad-hist')?.textContent).toContain('Specify arc length in drawing units');
     await command('500'); await at(X, 21000); await at(X + 3000, 23000);
