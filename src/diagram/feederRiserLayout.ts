@@ -8,7 +8,7 @@ import { deviceKind, devicePoles } from './deviceText';
 import { sizeRiser, type BusRiser } from '../calc/busbar';
 import { boardSymbolOf } from './panelBox';
 import type { SymbolId } from './symbolLibrary';
-import { U } from './riserLayout';
+import { ATS_GEN, ATS_REACH, GEN_REACH, TX_REACH, U } from './riserLayout';
 import { fmtFixed } from '../util/format';
 
 /** Riser schematic with individual feeders: every panel that feeds other
@@ -135,7 +135,7 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
     const e = f.elevationM;
     return { label: f.name.includes('(') ? f.tag : f.name, sub: `${e === 0 ? '±' : e > 0 ? '+' : '−'}${Math.abs(e).toFixed(2)}`, yTop: yTop[i], yLine: yTop[i] + rowH[i] };
   });
-  const height = y + SOURCE_BAND;
+  const height = y + SOURCE_BAND + (roots.some((r) => r.standby) ? 1.6 * U : 0); // room for a changeover over the sources
 
   // Panels.
   const panels = new Map<string, FRPanel>();
@@ -226,6 +226,11 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
   // Sources under the main boards.
   const sources: FRSource[] = [], wires: FeederRiserLayout['wires'] = [], ats: { x: number; y: number }[] = [];
   const srcY = height - SOURCE_BAND / 2 - 0.4 * U;
+  // The mains cable, in two parts where a changeover stands in it.
+  const main = (x: number, yIn: number, r: Board) => {
+    const end = srcY - TX_REACH, ay = yIn + 1.1 * U;
+    if (r.standby) wires.push({ points: [[x, ay + ATS_REACH], [x, end]] }); else wires.push({ points: [[x, yIn], [x, end]] });
+  };
   for (const r of roots) {
     const p = panels.get(r.id);
     const x = p ? p.incomerX : xOf(r);
@@ -233,20 +238,22 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
     if (p) feeders.push({ x, yBus: p.busY, brk: [p.busY + 0.2 * U, p.busY + 0.95 * U], yTo: p.y2, device: [r.incomerDevice === 'ACB' || (r.ratedCurrentA ?? 0) > 1600 ? 'ACB' : 'MCCB'], cable: '', incomer: true });
     if (r.sourceKva) {
       sources.push({ kind: 'tx', x, y: srcY, title: txName(project, r.id) ?? `TX-${r.id}`, sub: `${r.sourceKva} kVA` });
-      wires.push({ points: [[x, yIn], [x, srcY - 0.82 * U]] });
+      main(x, yIn, r);
       used.add('tx');
     } else if (r.supply) {
       // Any first board with a supply draws its source: "From <name>", or "Source" when no name is typed.
       const from = r.supply.fedFrom?.trim();
       sources.push({ kind: 'tx', x, y: srcY, title: from ? `From ${from}` : 'Source', sub: r.supply.ratingA ? `${r.supply.ratingA} A` : '' });
-      wires.push({ points: [[x, yIn], [x, srcY - 0.82 * U]] });
+      main(x, yIn, r);
       used.add('tx');
     }
     if (r.standby) {
       const gx = x + 0.5 * COL, ay = yIn + 1.1 * U;
       sources.push({ kind: 'gen', x: gx, y: srcY, title: 'GEN', sub: r.standby.kva ? `${r.standby.kva} kVA` : '' });
       ats.push({ x, y: ay });
-      wires.push({ points: [[gx, srcY - 0.6 * U], [gx, ay], [x + 0.35 * U, ay]], standby: true });
+      wires.push({ points: [[x, yIn], [x, ay - ATS_REACH]] });
+      const turn = ay + ATS_REACH + 0.35 * U;
+      wires.push({ points: [[gx, srcY - GEN_REACH], [gx, turn], [x + ATS_GEN, turn], [x + ATS_GEN, ay + ATS_REACH]], standby: true });
       used.add('gen'); used.add('ats'); used.add('standby');
     }
   }

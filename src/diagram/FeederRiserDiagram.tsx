@@ -10,9 +10,9 @@ import { COL, feederRiserLayout, type FeederRiserLayout } from './feederRiserLay
 const breaker = (x: number, y1: number, y2: number) => <path d={`M${x} ${y1}Q${x + 0.55 * U} ${(y1 + y2) / 2} ${x} ${y2}`} className="ln" fill="none" />;
 
 export const FEEDER_RISER_LEGEND: { key: string; label: string; draw: (x: number, y: number) => JSX.Element }[] = [
-  { key: 'tx', label: 'Transformer / incoming supply', draw: (x, y) => RiserSym.tx(x, y) },
-  { key: 'gen', label: 'Standby generator', draw: (x, y) => RiserSym.gen(x, y) },
-  { key: 'ats', label: 'Changeover (ATS)', draw: (x, y) => RiserSym.ats(x, y) },
+  { key: 'tx', label: 'Transformer / incoming supply', draw: (x, y) => <Sym id="tx" x={x} y={y} s={SYM_SCALE.legend} /> },
+  { key: 'gen', label: 'Standby generator', draw: (x, y) => <Sym id="gen" x={x} y={y} s={SYM_SCALE.legend} /> },
+  { key: 'ats', label: 'Changeover (ATS)', draw: (x, y) => RiserSym.ats(x - 4, y) },
   { key: 'panel', label: 'Panel with busbar (MDB, EMDB, SMDB)', draw: (x, y) => <g><rect x={x - 0.8 * U} y={y - 0.45 * U} width={1.6 * U} height={0.9 * U} className="fr-panel" /><line x1={x - 0.65 * U} y1={y + 0.2 * U} x2={x + 0.65 * U} y2={y + 0.2 * U} className="fr-busbar" /></g> },
   ...PANEL_SYMBOL_IDS.map((id) => ({ key: id, label: SYMBOLS[id].label, draw: (x: number, y: number) => <Sym id={id} x={x} y={y} s={SYM_SCALE.legend} /> })),
   { key: 'bus', label: 'Busbar trunking riser', draw: (x, y) => <g className="riser-bus"><line x1={x - 0.7 * U} y1={y - 0.18 * U} x2={x + 0.7 * U} y2={y - 0.18 * U} /><line x1={x - 0.7 * U} y1={y + 0.18 * U} x2={x + 0.7 * U} y2={y + 0.18 * U} /></g> },
@@ -109,8 +109,8 @@ export default function FeederRiserDiagram({ project, buildingId, layout: given 
         {L.sources.map((s, i) => (
           <g key={i}>
             {s.kind === 'tx' ? RiserSym.tx(s.x, s.y) : RiserSym.gen(s.x, s.y)}
-            <text x={s.x} y={s.y + 1.35 * U} textAnchor="middle" className="b">{s.title}</text>
-            <text x={s.x} y={s.y + 2 * U} textAnchor="middle" className="m">{s.sub}</text>
+            <text x={s.x} y={s.y + 1.5 * U} textAnchor="middle" className="b">{s.title}</text>
+            <text x={s.x} y={s.y + 2.1 * U} textAnchor="middle" className="m">{s.sub}</text>
           </g>
         ))}
         {L.leaves.map((n) => (

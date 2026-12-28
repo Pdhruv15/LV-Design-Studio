@@ -119,6 +119,8 @@ import { autoRunDelayMs, runCalculations, staleStudies, STUDY_LABEL, type CalcRu
 import { StaleBanner } from './components/ui';
 import { generatorScenario, transformerOutage, type SupplyMode } from './calc/scenario';
 import { removeTie, TIE_OPERATION, tieRatings, updateTie } from './model/sldEdit';
+import { typicalImpedancePct } from './calc/txGen';
+import { removeStandby, standbyBreakerA, standbyFor, standbyRatings, updateStandby } from './model/standbyTx';
 import type { ColorBy } from './diagram/heatmap';
 import { buildQuickStudy, type QuickStudySpec } from './model/quickStudy';
 import { isMotorStarting, isShortCircuit, isStudyProject, isVoltageDrop, motorStartingDrawing, shortCircuitDrawing, voltageDropDrawing, SC_FALLBACK_VIEW, studyTabs, studyViewOk } from './model/shortCircuitMode';
@@ -805,8 +807,8 @@ export default function App() {
   // generators (built-in engine only).
   const hasGenerator = project.boards.some((b) => b.standby);
   const onGenerator = supply === 'generator' && hasGenerator;
-  // Transformer outage: a main board with a bus tie to another.
-  const tiedRoots = [...new Set((project.ties ?? []).flatMap((t) => [t.a, t.b]))]
+  // Transformer outage: a main board with a bus tie to another, or with a standby transformer.
+  const tiedRoots = [...new Set([...(project.ties ?? []).flatMap((t) => [t.a, t.b]), ...(project.standbyTxs ?? []).flatMap((s) => s.boards)])]
     .filter((id) => project.boards.some((b) => b.id === id && !b.upstreamId && b.sourceKva));
   const outageId = supply.startsWith('outage:') && tiedRoots.includes(supply.slice(7)) ? supply.slice(7) : undefined;
   const genScenario = useMemo(
@@ -831,7 +833,7 @@ export default function App() {
 
   const resultsNote = (() => {
     if (onGenerator) return { text: 'Generator supply — built-in results; fault levels from the generators’ X″d (15 %)', cls: 'warn' };
-    if (outageId) return { text: `Transformer of ${outageId} out — built-in results with the bus tie closed`, cls: 'warn' };
+    if (outageId) return { text: `Transformer of ${outageId} out — built-in results with ${standbyFor(project, outageId) ? `standby transformer ${standbyFor(project, outageId)!.id} feeding it` : 'the bus tie closed'}`, cls: 'warn' };
     const name = EXTERNAL_ENGINES.find((e) => e.id === resultSource)?.name;
     if (resultSource === 'builtin') return { text: 'Built-in estimate — bus voltages from the main busbar' };
     if (simRunning) return { text: `Running ${name}…` };
@@ -2154,6 +2156,31 @@ export default function App() {
           if (!r) return;
           if (r.op === TIE_OPERATION.remove) { await confirmRemoveTie(id); return; }
           applyTie(id, { closed: r.op === TIE_OPERATION.closed, ratingA: parseInt(r.rating, 10) || t.ratingA });
+        }}
+        onEditStandby={async (id) => {
+          const s = project.standbyTxs?.find((x) => x.id === id);
+          if (!s) return;
+          const keep = 'Normally open, interlocked', remove = 'Remove this transformer';
+          const r = await askForm({
+            title: `Standby transformer ${id}`, message: `Feeds ${s.boards.join(' or ')} when its transformer is out`, confirmLabel: 'Apply',
+            fields: [
+              { key: 'op', label: 'Operation', required: true, options: [keep, remove], initial: keep },
+              { key: 'kva', label: 'Transformer', required: true, options: standbyRatings(s.sourceKva), initial: `${s.sourceKva} kVA` },
+              { key: 'rating', label: 'Breakers', required: true, options: tieRatings(s.ratingA), initial: `${s.ratingA} A`, hint: 'One to each busbar section' }
+            ]
+          });
+          if (!r) return;
+          if (r.op === remove) {
+            setProject((p) => removeStandby(p, id), { step: true });
+            setStatus(`Removed standby transformer ${id} (undo with ⌘Z)`);
+            return;
+          }
+          const sourceKva = parseInt(r.kva, 10) || s.sourceKva, picked = parseInt(r.rating, 10) || s.ratingA;
+          // A new size brings its own breakers and impedance, unless a breaker was picked too.
+          const ratingA = sourceKva !== s.sourceKva && picked === s.ratingA ? standbyBreakerA(sourceKva, project.voltageV) : picked;
+          if (sourceKva === s.sourceKva && ratingA === s.ratingA) return;
+          setProject((p) => updateStandby(p, id, { sourceKva, ratingA, ...(sourceKva !== s.sourceKva ? { sourceImpedancePct: typicalImpedancePct(sourceKva) } : {}) }), { step: true });
+          setStatus(`${id}: ${sourceKva} kVA, ${s.boards.length} × ${ratingA} A (undo with ⌘Z)`);
         }}
         onDropItem={dropItem}
         onMoveItem={moveItem}

@@ -4,7 +4,7 @@ import { isMotor } from '../calc/motor';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { cableTypeDef, cableTypeOf, labelCode } from '../model/cableTypes';
 import { DEFAULT_CABLE_TYPE, incomerDeviceOf } from '../types';
-import { PANEL_SYMBOL_IDS, Sym, SYM_SCALE, SYMBOLS, type SymbolId } from './symbolLibrary';
+import { PANEL_SYMBOL_IDS, Sym, SYM_SCALE, SYMBOLS, SymStretch, type SymbolId } from './symbolLibrary';
 import { elcbUnitOf, feederSwitchOf, rcdInSwitch, sldDevices, switchKindOf, type SwitchKind, type SwitchSymbol } from './sldDevices';
 import { earthPitsByDefault } from './supplyPoint';
 import { elsewhereOf, type DrawnProject } from './separateBoards';
@@ -86,6 +86,13 @@ export function legendEntries(whole: Project): LegendEntry[] {
     ));
     add('riserlink', 'Riser goes on in the next column: the same busway, no added length', (x, y) => (
       <g><line x1={x - 13} y1={y} x2={x + 13} y2={y} className="ln" style={{ strokeDasharray: '6 4' }} /><path d={`M${x + 5} ${y}l-8 -3.2v6.4z`} className="sym-fill" /></g>
+    ));
+  }
+  // A riser drawn level on the joined SLD, with its tap-offs under it.
+  if (!riser && !only && shown.some((b) => project.busRisers?.some((r) => r.sourceBoardId === b.id) && groupBoardWays(project, b.id).risers.length)) {
+    add('busduct', SYMBOLS.busduct.label, (x, y) => <SymStretch id="busduct" x={x - 12} y1={y} y2={y + 24} level />);
+    add('tapoff', SYMBOLS.tapoff.label, (x, y) => (
+      <g transform={`rotate(90 ${x} ${y})`}><Sym id="tapoff" x={x} y={y} s={0.75} flip /><g transform={`rotate(-90 ${x} ${y})`}><Sym id="cb" x={x} y={y} s={0.33} /></g></g>
     ));
   }
   if (rowsLink) add('buslink', 'Busbar goes on in the next row: one busbar', (x, y) => (

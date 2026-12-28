@@ -1,5 +1,6 @@
 import { changeRows, deletedBySection, marksOf, specChanges } from '../model/specRevisions';
-import { captionText, lineText, missingText, slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, SPEC_PARTIES, type SpecDoc, type SpecLine, type SpecPage, type SpecRun, type SpecView } from '../model/specDoc';
+import { captionText, lineText, missingText, slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, SPEC_PARTIES, type SpecDoc, type SpecLine, type SpecPage, type SpecRun, type SpecStyle, type SpecView } from '../model/specDoc';
+import { cleanStyle, headingPt, specStyle } from '../model/specStyle';
 import type { Project } from '../types';
 import { cssImage, cssStr } from './printDoc';
 import { destMarker } from './outline';
@@ -54,15 +55,51 @@ const CSS = `
   .wm { position: fixed; top: 0; bottom: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: center; z-index: -1; }
   .wm span { transform: rotate(-40deg); font-size: 84pt; font-weight: 700; letter-spacing: .08em; white-space: nowrap; opacity: 0.1; }`;
 
+const cssNum = (v: number): string => String(Number(v.toFixed(3)));
+
+/** Extra CSS rules for the document's chosen style; empty string when no style is set. */
+export function styleCss(s: SpecStyle): string {
+  const c = cleanStyle(s);
+  if (!Object.keys(c).length) return '';
+  const out: string[] = [];
+  const body: string[] = [];
+  if (c.font) body.push(`font-family: "${c.font}", Arial, sans-serif;`);
+  if (c.textPt !== undefined) body.push(`font-size: ${cssNum(c.textPt)}pt;`);
+  if (c.line !== undefined) body.push(`line-height: ${cssNum(c.line)};`);
+  if (body.length) out.push(`body { ${body.join(' ')} }`);
+  if (c.textPt !== undefined) {
+    out.push(`figure.blk figcaption, table.tb:not(.wide) { font-size: ${cssNum(c.textPt - 1.5)}pt; }`);
+    out.push(`ol.contents li.l2, table.info { font-size: ${cssNum(c.textPt - 1)}pt; }`);
+    out.push(`h2 { font-size: ${cssNum(c.textPt + 2.5)}pt; }`);
+  }
+  const head = headingPt(c);
+  if (head !== undefined) out.push(`.cl.h { font-size: ${cssNum(head)}pt; }`, `.cl.h.l1 { font-size: ${cssNum(head - 0.5)}pt; }`);
+  if (c.title === 'capitals-line') {
+    out.push('h2 { text-transform: uppercase; letter-spacing: .03em; margin-bottom: 3mm; }');
+    out.push('h2:not(.cld) { border-bottom: 0.75pt solid #000; padding-bottom: 2mm; }');
+    out.push(`h2.sn { display: grid; grid-template-columns: ${c.noMm !== undefined ? `${cssNum(c.noMm)}mm` : '46px'} 1fr; gap: 4px; }`);
+  }
+  if (c.noMm !== undefined) {
+    const w = `${cssNum(c.noMm)}mm`;
+    out.push(`.cl, .cl.h.l1 { grid-template-columns: ${w} 1fr; }`);
+    out.push(`.cl.l1 { margin-left: ${w}; }`);
+    out.push(`.cl.l2 { margin-left: calc(${w} + 28px); }`);
+    out.push(`figure.blk { margin-left: calc(${w} + 4px); }`); // 4px: the gap before the clause text, so a table starts in line with it
+  }
+  if (c.tableHead === 'grey') out.push('table.tb th, table.rev th { background: #d9d9d9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }');
+  return `\n  ${out.join('\n  ')}`;
+}
+
 /** The @page rule: paper, margins, and the three header and three footer boxes (text, page numbers or the logo). */
-function pageCss(doc: SpecDoc, project: Project, s: SpecPage): string {
+function pageCss(doc: SpecDoc, project: Project, s: SpecPage, font?: string): string {
   const logo = cssImage(s.logo);
+  const boxFont = font ? `"${font}", Arial, sans-serif` : 'Arial, sans-serif';
   const box = (where: 'top' | 'bottom', i: number, text: string) => {
     const side = ['left', 'center', 'right'][i], edge = where === 'top' ? 'header' : 'footer';
     const line = where === 'top' ? 'vertical-align: bottom; padding-bottom: 2mm; border-bottom: 0.4pt solid #000;' : 'vertical-align: top; padding-top: 2mm; border-top: 0.4pt solid #000;';
     if (logo && s.logoPlace === `${edge}-${side}`) return `@${where}-${side} { content: ""; width: 45mm; background: url("${logo}") no-repeat ${side} ${where === 'top' ? 'bottom 2mm' : 'top 2mm'} / auto 9mm; ${line} }`;
     const content = slotRuns(text, doc, project).map((r) => ('text' in r ? cssStr(r.text) : `counter(${r.page})`)).join(' ') || '""';
-    return `@${where}-${side} { content: ${content}; font: 8pt Arial, sans-serif; color: #000; ${line} }`;
+    return `@${where}-${side} { content: ${content}; font: 8pt ${boxFont}; color: #000; ${line} }`;
   };
   const m = s.marginsMm;
   return `@page { size: ${s.paper} ${s.landscape ? 'landscape' : 'portrait'}; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm;
@@ -110,7 +147,7 @@ function blockHtml(l: SpecLine, mark = { cls: '', tri: '' }): string {
 
 /** `pages`: the page each contents entry landed on, from a first print (see specPdfPage); none: no numbers yet. */
 export function buildSpecHtml(project: Project, doc: SpecDoc, pages: Record<string, number> = {}): string {
-  const v = specView(doc, project), missing = missingList(v), setup = specSetup(doc, project);
+  const v = specView(doc, project), missing = missingList(v), setup = specSetup(doc, project), st = specStyle(doc);
   const fields = new Map(specFields(project, doc).map((f) => [f.key, f.value]));
   const infoTable = (rows: [string, string][]) => (rows.length ? `<table class="info">${rows.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(x)}</td></tr>`).join('')}</table>` : '');
   const stamp = esc(specStamp(doc, project));
@@ -146,7 +183,10 @@ ${c.note ? `<div class="cnote">${esc(c.note)}</div>` : ''}</section>`;
   const struck = (sectionId: string, after: string) => (gone.get(sectionId)?.get(after) ?? []).map((l) => `<div class="cl del${l.level ? ` l${l.level}` : ''}"><span>${tri}</span><span><s>${esc(l.text.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_, k: string) => fields.get(k) ?? k) || (l.kind === 'table' ? 'Table' : 'Picture'))}</s></span></div>`).join('');
   const sections = v.blocks.map((b) => {
     const fresh = ch.newSections.has(b.id), head = marked(fresh || ch.titles.has(b.id));
-    return `<section id="${specAnchor(b.id)}">${destMarker(specAnchor(b.id), b.heading)}<h2${head.cls ? ` class="${head.cls.trim()}"` : ''}>${head.tri}${esc(b.heading)}</h2>${struck(b.id, '')}${b.lines.map((l) => {
+    const h2 = st.title === 'capitals-line' && !b.appendix
+      ? `<h2 class="sn${head.cls}"><span>${head.tri}${esc(b.no)}</span><span>${esc(b.title)}</span></h2>`
+      : `<h2${head.cls ? ` class="${head.cls.trim()}"` : ''}>${head.tri}${esc(b.heading)}</h2>`;
+    return `<section id="${specAnchor(b.id)}">${destMarker(specAnchor(b.id), b.heading)}${h2}${struck(b.id, '')}${b.lines.map((l) => {
       const m = marked(!fresh && ch.lines.has(l.id));
       if (l.table || l.image) return blockHtml(l, m) + struck(b.id, l.id);
       const id = specAnchor(b.id, l.id), anchored = l.kind === 'heading' && setup.contents.on && setup.contents.headings;
@@ -155,7 +195,7 @@ ${c.note ? `<div class="cnote">${esc(c.note)}</div>` : ''}</section>`;
   }).join('');
   const rows = on && mk.list ? changeRows(doc, v, ch, project) : [];
   const list = on && mk.list ? `<section><h2>Changes in revision ${esc(ch.rev)}${ch.issued ? '' : ' (draft)'}</h2><div class="meta">Compared with revision ${esc(ch.base!)}.</div>${rows.length ? `<table class="rev"><tr><th>Clause</th><th>Change</th><th>Text</th></tr>${rows.map((r) => `<tr><td>${esc(r.ref)}</td><td>${esc(r.what)}</td><td>${esc(r.text)}</td></tr>`).join('')}</table>` : '<p>No changes.</p>'}</section>` : '';
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(doc.title)}</title><style>${pageCss(doc, project, setup)}${CSS}</style></head><body>${mark}${front}${list}${sections}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(doc.title)}</title><style>${pageCss(doc, project, setup, st.font)}${CSS}${styleCss(st)}</style></head><body>${mark}${front}${list}${sections}</body></html>`;
 }
 
 /** The specification as plain text lines (number, tab, text), for a quick copy or a check. */

@@ -30,6 +30,7 @@ import { atsOf, changeoverBreakers, incomersOf } from '../model/changeover';
 import { luminaireSchedule } from '../model/luminaireSchedule';
 import { sizePv } from './solar';
 import { loadTypeOf } from './summary';
+import { standbyAsBoard, withStandbyUnits } from '../model/standbyTx';
 
 /** Bill of materials: every item the design already knows about, rolled up
  * into tender BOQ sections. Each item has a stable key, so a price list
@@ -251,11 +252,12 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
   // device and insulation follow its record (Panels → Transformers); with no configuration entered, the SLD's: two
   // ring switches and a tee-off per main board on it. The standard unit keeps the key rmu:<kV>kV, and its item number.
   const rmus = new Map<string, { txs: string[]; tees: number; kv: string; named: boolean }>();
-  for (const b of mainBoards(p).filter((x) => x.sourceKva || (x.rmu?.trim() && !x.supply))) {
-    const name = b.rmu?.trim() || `RMU (${txTag(p, b.id)})`;
+  const onMv = withStandbyUnits(p), tagOf = (b: Board) => txTag(p, b.id) ?? b.id; // a standby transformer goes by its own name
+  for (const b of mainBoards(onMv).filter((x) => x.sourceKva || (x.rmu?.trim() && !x.supply))) {
+    const name = b.rmu?.trim() || `RMU (${tagOf(b)})`;
     const key = `${b.substation?.trim() || ''}|${name}`;
     const r = rmus.get(key) ?? { txs: [], tees: 0, kv: gridKv(p, b), named: !!b.rmu?.trim() };
-    rmus.set(key, { ...r, txs: b.sourceKva && !b.existing ? [...r.txs, txTag(p, b.id) ?? b.id] : r.txs, tees: r.tees + 1 });
+    rmus.set(key, { ...r, txs: b.sourceKva && !b.existing ? [...r.txs, tagOf(b)] : r.txs, tees: r.tees + 1 });
   }
   const addRmu = (kv: string, rec: Rmu | undefined, tees: number, who: string) => {
     const config = rec?.config?.trim();
@@ -280,6 +282,13 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
   for (const t of p.ties ?? []) {
     const dev = t.ratingA > 630 ? 'ACB' : 'MCCB';
     add('B', `tie:${dev}:${t.ratingA}${t.closed ? ':nc' : ''}`, `Bus coupler ${dev} ${t.ratingA} A 4P, ${t.closed ? 'normally closed, transformers in parallel' : 'normally open, interlocked with the incomers'}${brandRef(dev, 3, t.ratingA)}`, 'no', 1, `${t.a} – ${t.b}`);
+  }
+
+  // Standby transformers, each with its normally open breakers on the panel
+  for (const s of p.standbyTxs ?? []) {
+    const asBoard = standbyAsBoard(s), kv = txKv(p, asBoard), dev = s.ratingA > 630 ? 'ACB' : 'MCCB';
+    add('D', `tx:${s.sourceKva}:${s.sourceImpedancePct ?? '-'}${kv === '11' ? '' : `:${kv}kV`}`, `Distribution transformer ${s.sourceKva} kVA, ${txRatio(p, asBoard, '/')}, ${s.vectorGroup ?? 'Dyn11'}${s.sourceImpedancePct ? `, Z ${s.sourceImpedancePct} %` : ''}`, 'no', 1, s.id);
+    add('B', `tie:${dev}:${s.ratingA}:standby`, `Standby transformer incomer ${dev} ${s.ratingA} A 4P, normally open, interlocked with the section incomers${brandRef(dev, 3, s.ratingA)}`, 'no', s.boards.length, `${s.id} – ${s.boards.join(', ')}`);
   }
 
   // Spare ways: their breakers (a space has no device); an existing board's spares are already there

@@ -684,7 +684,33 @@ export function trayLine(it: SketchItem, h: number): { pieces: Pt[][]; textAt: P
 /** Length of a tray run along its centreline (drawing units). */
 export const trayLength = (it: SketchItem) => it.pts.slice(1).reduce((t, p, i) => t + dist(it.pts[i], p), 0);
 
-/** Points the cursor snaps to on drawn items: endpoint (1), midpoint (2), centre (4), insertion (16), quadrant (64). */
+const TAU = 2 * Math.PI;
+const normAngle = (a: number): number => {
+  const t = a % TAU;
+  const u = t < 0 ? t + TAU : t;
+  return u > TAU - 1e-12 ? 0 : u;
+};
+/** Anticlockwise sweep from `a0` to `a1` in (0, 2π]. */
+export function sweepOf(a0: number, a1: number): number {
+  const s = normAngle(a1 - a0);
+  return s === 0 ? TAU : s;
+}
+/** True when `theta` lies on the anticlockwise arc from `a0` spanning `sweep` radians. */
+export function angleOnArc(theta: number, a0: number, sweep: number, eps = 1e-9): boolean {
+  if (sweep >= TAU - eps) return true;
+  const rel = normAngle(theta - a0);
+  return rel <= sweep + eps || rel >= TAU - eps;
+}
+const CARDINALS: readonly [number, number, number][] = [[0, 1, 0], [Math.PI / 2, 0, 1], [Math.PI, -1, 0], [(3 * Math.PI) / 2, 0, -1]];
+/** Quadrant points (0°, 90°, 180°, 270°) of a circle or arc that lie on its sweep. */
+export function arcQuadrants(c: Pt, r: number, a0: number, sweep: number): Pt[] {
+  if (!(r > 1e-12)) return [];
+  const out: Pt[] = [];
+  for (const [ang, ux, uy] of CARDINALS) if (angleOnArc(ang, a0, sweep)) out.push([c[0] + r * ux, c[1] + r * uy]);
+  return out;
+}
+
+/** Points the cursor snaps to on drawn items: endpoint (1), midpoint (2), centre (4), insertion (16), node (32), quadrant (64). */
 export function snapPoints(items: SketchItem[], defs: CadBlockDef[] = []): { x: number; y: number; kind: number }[] {
   const out: { x: number; y: number; kind: number }[] = [];
   for (const it of items) {
@@ -697,18 +723,29 @@ export function snapPoints(items: SketchItem[], defs: CadBlockDef[] = []): { x: 
       // A cloud's sides are arcs: no middles of its outline.
       if (!it.cloud) for (let i = 0; i + 1 < n + (it.closed ? 1 : 0); i += 1) {
         const a = it.pts[i], b = it.pts[(i + 1) % n], k = it.kind === 'pline' ? it.bulges?.[i] ?? 0 : 0;
-        // An arc segment: its middle on the arc, and its centre.
-        if (Math.abs(k) > 1e-12) { const m = arcMid(a, b, k), c = bulgeArc(a, b, k).c; out.push({ x: m[0], y: m[1], kind: 2 }, { x: c[0], y: c[1], kind: 4 }); }
-        else out.push({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, kind: 2 });
+        // An arc segment: its middle on the arc, its centre, and any quadrants on its sweep.
+        if (Math.abs(k) > 1e-12) {
+          const q = bulgeArc(a, b, k), sw = 4 * Math.atan(Math.abs(k)), m = arcMid(a, b, k);
+          out.push({ x: m[0], y: m[1], kind: 2 }, { x: q.c[0], y: q.c[1], kind: 4 });
+          for (const p of arcQuadrants(q.c, q.r, q.a0, sw)) out.push({ x: p[0], y: p[1], kind: 64 });
+        } else out.push({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, kind: 2 });
       }
-    } else if (it.kind === 'circle') out.push({ x: it.pts[0][0], y: it.pts[0][1], kind: 4 });
-    else if (it.kind === 'ellipse') {
+    } else if (it.kind === 'circle') {
+      const c = it.pts[0], r = it.r ?? 0;
+      out.push({ x: c[0], y: c[1], kind: 4 });
+      for (const q of arcQuadrants(c, r, 0, TAU)) out.push({ x: q[0], y: q[1], kind: 64 });
+    } else if (it.kind === 'ellipse') {
       const c = it.pts[0], [ux, uy] = it.ax ?? [0, 0], k = it.ratio ?? 1;
       out.push({ x: c[0], y: c[1], kind: 4 }, ...[[ux, uy], [-ux, -uy], [-uy * k, ux * k], [uy * k, -ux * k]].map(([dx, dy]) => ({ x: c[0] + dx, y: c[1] + dy, kind: 64 })));
-    }
-    else if (it.kind === 'arc') {
-      const c = it.pts[0], r = it.r ?? 0;
-      out.push({ x: c[0], y: c[1], kind: 4 }, { x: c[0] + r * Math.cos(it.a0 ?? 0), y: c[1] + r * Math.sin(it.a0 ?? 0), kind: 1 }, { x: c[0] + r * Math.cos(it.a1 ?? 0), y: c[1] + r * Math.sin(it.a1 ?? 0), kind: 1 });
+    } else if (it.kind === 'arc') {
+      const c = it.pts[0], r = it.r ?? 0, a0 = it.a0 ?? 0, a1 = it.a1 ?? 0, sw = sweepOf(a0, a1), am = a0 + sw / 2;
+      out.push(
+        { x: c[0], y: c[1], kind: 4 },
+        { x: c[0] + r * Math.cos(a0), y: c[1] + r * Math.sin(a0), kind: 1 },
+        { x: c[0] + r * Math.cos(a1), y: c[1] + r * Math.sin(a1), kind: 1 },
+        { x: c[0] + r * Math.cos(am), y: c[1] + r * Math.sin(am), kind: 2 }
+      );
+      for (const q of arcQuadrants(c, r, a0, sw)) out.push({ x: q[0], y: q[1], kind: 64 });
     } else if (it.kind === 'text') out.push({ x: it.pts[0][0], y: it.pts[0][1], kind: 16 });
     else if (it.kind === 'point') out.push({ x: it.pts[0][0], y: it.pts[0][1], kind: 32 }); // node
     else if (it.kind === 'attdef') out.push({ x: it.pts[0][0], y: it.pts[0][1], kind: 16 });

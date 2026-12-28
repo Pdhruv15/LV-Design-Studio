@@ -1,5 +1,5 @@
 import { INSTALL_METHODS } from '../calc/cableTable';
-import { LOAD_TYPES, CABLE_TYPES, SOURCE_KINDS, type Board, type BusTie, type CircuitLoadItem, type Feeder, type Project, type SpareWay, type StudySettings, type TrayCable, type TrayPlan, type TrayRoute } from '../types';
+import { LOAD_TYPES, CABLE_TYPES, SOURCE_KINDS, type Board, type BusTie, type CircuitLoadItem, type Feeder, type Project, type SpareWay, type StandbyTx, type StudySettings, type TrayCable, type TrayPlan, type TrayRoute } from '../types';
 
 /** Export anonymized sample: a copy of a project that keeps the electrical model (panels, circuits, cables,
  * breakers, loads and the settings the calculations use) and nothing that names a client, a site or a person.
@@ -25,7 +25,7 @@ export interface AnonymizeResult {
 /** Project fields kept as they are (numbers, flags and enums the calculations use). */
 const KEEP_PROJECT = ['schemaVersion', 'voltageV', 'frequencyHz', 'ambientC', 'vdLimitPct', 'strictFinalDisconnection', 'panelDiversityInIb', 'sensitivityMargin', 'strictCableData', 'cableDataByType', 'cableRows', 'baseMva', 'motorContribution', 'purpose', 'vdTempC', 'groundTempC', 'soilResistivityKmW', 'vdFinalCircuits', 'pointTemplate', 'motorStartTerminalLimitPct', 'motorStartBusbarLimitPct', 'vdRiseLightLoadPct', 'tapOffCableWarnM', 'earthRiserAllowanceM'] as const;
 /** Project fields rebuilt below (with ids rewritten or text removed). Everything else is dropped and listed. */
-const REBUILT_PROJECT = new Set<string>(['name', 'boards', 'feeders', 'ties', 'vdSelection', 'studySettings', 'calc', 'info', 'trays', 'updatedAt', 'id']);
+const REBUILT_PROJECT = new Set<string>(['name', 'boards', 'feeders', 'ties', 'standbyTxs', 'vdSelection', 'studySettings', 'calc', 'info', 'trays', 'updatedAt', 'id']);
 
 const BOARD_KEEP = ['voltageV', 'sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePkKw', 'sourcePrimaryKv', 'sourceTapPct', 'kind', 'ratedCurrentA', 'busbarMaterial', 'busbarIcwKa', 'sections', 'incomerDevice', 'incomerBreaker', 'incomerToChoose', 'instruments', 'incomerShows', 'upsKva', 'spd', 'mdDemandFactor', 'pointWatts', 'elcbGroupSize', 'elcbKeepApart', 'rcboEveryCircuit', 'elcbs', 'elcbRatingA', 'elcbSensitivityMa', 'rcdType', 'summaryLoad', 'summaryMeters', 'riseLimitPct'] as const;
 const BOARD_REBUILT = new Set<string>(['id', 'name', 'upstreamId', 'vectorGroup', 'ipRating', 'standby', 'protection', 'earthing', 'supply', 'spareWays']);
@@ -135,6 +135,9 @@ export function anonymizeProject(source: Project): AnonymizeResult {
   });
 
   const ties: BusTie[] | undefined = p.ties?.filter((t) => bid(t.a) && bid(t.b)).map((t, i) => ({ id: `T${i + 1}`, a: bid(t.a)!, b: bid(t.b)!, ratingA: t.ratingA }));
+  const standbyTxs: StandbyTx[] | undefined = p.standbyTxs?.map((s, i) => ({
+    id: `TX-S${i + 1}`, boards: s.boards.flatMap((b) => bid(b) ?? []), sourceKva: s.sourceKva, sourceImpedancePct: s.sourceImpedancePct, vectorGroup: s.vectorGroup, sourcePrimaryKv: s.sourcePrimaryKv, ratingA: s.ratingA
+  })).filter((s) => s.boards.length);
   const vdSelection = p.vdSelection?.map((id) => feederIds[id]).filter(Boolean);
   const study = p.studySettings ? prune(Object.fromEntries(Object.entries(p.studySettings).map(([k, v]) => [k, num(v)]))) as StudySettings : undefined;
   const trays = p.trays ? anonymizeTrays(p.trays, routeNames, feederIds, note) : undefined;
@@ -147,6 +150,7 @@ export function anonymizeProject(source: Project): AnonymizeResult {
     boards: outBoards,
     feeders: outFeeders,
     ties: ties?.length ? ties : undefined,
+    standbyTxs: standbyTxs?.length ? standbyTxs : undefined,
     vdSelection: vdSelection?.length ? vdSelection : undefined,
     studySettings: study && Object.keys(study).length ? study : undefined,
     calc: p.calc?.autoRun !== undefined ? { autoRun: !!p.calc.autoRun } : undefined,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Board, BuildingInfo, Feeder, Project } from '../types';
 import { sampleProject } from '../data/sampleProject';
 import { feederRiserLayout } from './feederRiserLayout';
-import { U } from './riserLayout';
+import { ATS_GEN, ATS_REACH, TX_REACH, U } from './riserLayout';
 import { addRiserSheet } from '../model/drawingSet';
 import { sheetsByCount } from '../model/drawingSet';
 
@@ -60,6 +60,10 @@ describe('riser schematic with individual feeders', () => {
     expect(L.rows.map((r) => r.label)).toEqual(['GF', 'L01', 'L02']);
     expect(L.sources.map((s) => s.kind).sort()).toEqual(['gen', 'tx']);
     expect(L.ats).toHaveLength(1);
+    // The changeover stands clear above the transformer, and both supplies end on its own contacts.
+    const tx = L.sources.find((s) => s.kind === 'tx')!, a = L.ats[0];
+    expect(a.y + ATS_REACH).toBeLessThan(tx.y - TX_REACH);
+    expect(L.wires.some((w) => w.standby && w.points.some(([x, y]) => x === a.x + ATS_GEN && y === a.y + ATS_REACH))).toBe(true);
     expect(L.height).toBeGreaterThan(L.rows[0].yLine + 3 * U);
     expect([...L.used].sort()).toEqual(['ats', 'breaker', 'cable', 'fr', 'gen', 'p-db', 'p-edb', 'p-emcc', 'p-mcc', 'panel', 'standby', 'tx']);
     // End boards as their IEC panel symbol; panels feeding ways keep their enclosure with a busbar.

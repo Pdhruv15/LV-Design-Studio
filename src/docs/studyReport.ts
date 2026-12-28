@@ -54,11 +54,12 @@ import { cableSchedule } from './schedules';
 import { fmtUpTo } from '../util/format';
 import { mvMinNetworkText, mvNetworkText, rmuSource } from '../calc/hvSupply';
 import { onMvSide } from '../diagram/mvArrangement';
-import { mvBusCases, mvSourceChecks, mvSwitchgearCheck } from '../calc/mvChecks';
+import { mvBusCases, mvSourceChecks, mvSwitchgearCases, mvSwitchgearCheck } from '../calc/mvChecks';
 import { mvGradingChains, type MvGradingChain } from '../calc/mvGrading';
 import { gradingChartSvg, mvGradingChart } from '../calc/mvGradingChart';
 import { mvFirmKva, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from '../calc/mvSources';
 import { groupBy } from '../util/sets';
+import { standbysOn } from '../model/standbyTx';
 
 /** Submission reports for chosen studies on a chosen part of the network:
  * e.g. only the short circuit study, only for MDB-3 and what it feeds.
@@ -150,7 +151,7 @@ export function scopeOf(project: Project, setup: Pick<StudyReportSetup, 'boards'
  * their circuits. Top boards keep their upstream reference, so the drawing
  * shows what feeds them. */
 export function drawingProject(project: Project, scope: Scope): Project {
-  return { ...project, boards: project.boards.filter((b) => scope.ids.has(b.id)), feeders: project.feeders.filter((f) => scope.ids.has(f.boardId)), ties: (project.ties ?? []).filter((t) => scope.ids.has(t.a) && scope.ids.has(t.b)) };
+  return { ...project, boards: project.boards.filter((b) => scope.ids.has(b.id)), feeders: project.feeders.filter((f) => scope.ids.has(f.boardId)), ties: (project.ties ?? []).filter((t) => scope.ids.has(t.a) && scope.ids.has(t.b)), standbyTxs: standbysOn(project, scope.ids) };
 }
 
 export function scopeText(project: Project, scope: Scope): string {
@@ -317,9 +318,9 @@ function mvFaultsTable(p: Project, grids: GridSource[]): Table | undefined {
   const anySwb = grids.some((g) => typeof g.mvSwbKa === 'number' && Number.isFinite(g.mvSwbKa) && g.mvSwbKa > 0);
   const rows: Cell[][] = [];
   for (const g of grids) {
-    const cases = mvBusCases(p, g);
-    if (!cases.length) continue;
     const swg = mvSwitchgearCheck(p, g);
+    const cases = swg ? mvSwitchgearCases(p, g) : mvBusCases(p, g);
+    if (!cases.length) continue;
     const gLabel = `${g.name} · ${+g.kv.toFixed(3)} kV`;
     for (const c of cases) {
       rows.push([
@@ -807,7 +808,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const par = parallelOperation(p).filter((g) => g.boards.some((id) => scope.ids.has(id)));
     // Extension of an existing installation (and a shared supply): only the boards and RMUs of this scope.
     const ex = p.boards.some((b) => b.existing) ? existingChecks(p, data.results).filter((c) => c.kind === 'rmu' ? p.boards.some((b) => b.rmu?.trim() === c.id && scope.ids.has(b.id)) : c.kind === 'feeder' ? scope.ids.has(p.feeders.find((f) => f.id === c.id)?.boardId ?? '') : scope.ids.has(c.id.split(':')[0])) : [];
-    const txStatus = (r: TxRow): Status => (r.adequate === false ? 'bad' : (r.outage && !r.outage.ok) || (r.fire && !r.fire.ok) ? 'warn' : r.checks && (r.checks.icuOk === false || r.checks.busbarOk === false) ? 'warn' : 'ok');
+    const txStatus = (r: TxRow): Status => (r.adequate === false ? 'bad' : (r.outage && !r.outage.ok) || (r.standby && !r.standby.ok) || (r.fire && !r.fire.ok) ? 'warn' : r.checks && (r.checks.icuOk === false || r.checks.busbarOk === false) ? 'warn' : 'ok');
     // A generator demand above the largest standard set is a failure, never left out.
     const genNeeded = gen.demandKw > 0 || gen.recommendedKva !== undefined;
     const genTooBig = genNeeded && gen.recommendedKva === undefined;
@@ -855,6 +856,8 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
           rows: ex.map((c) => [c.item, c.value, c.limit, c.result, S(c.status)]) }] : []),
         ...(tx.some((r) => r.outage) ? [{ title: 'Bus coupler — one transformer out', headers: ['Transformer', 'Also carries', 'Load (kVA)', 'Of its rating (%)', 'Result'],
           rows: tx.filter((r) => r.outage).map((r) => [r.board.id, r.outage!.with, fig.power(r.outage!.kva), r.outage!.pctOfRecommended !== undefined ? fig.loading(r.outage!.pctOfRecommended) : '—', S(r.outage!.ok ? 'ok' : 'warn')]) }] : []),
+        ...(tx.some((r) => r.standby) ? [{ title: 'Standby transformer — one transformer out', headers: ['Main board', 'Standby transformer', 'Load (kVA)', 'Of its rating (%)', 'Result'],
+          rows: tx.filter((r) => r.standby).map((r) => [r.board.id, `${r.standby!.id}, ${r.standby!.kva} kVA`, fig.power(r.standby!.demandKva), fig.loading(r.standby!.pct), S(r.standby!.ok ? 'ok' : 'warn')]) }] : []),
         ...(tx.some((r) => r.fire) ? [{ title: 'Supply in a fire', headers: ['Transformer', 'Fire loads (kW)', 'Load (kVA)', 'Of its rating (%)', 'Result'],
           rows: tx.filter((r) => r.fire).map((r) => [r.board.id, fig.power(r.fire!.fireKw), fig.power(r.fire!.kva), r.fire!.pct !== undefined ? fig.loading(r.fire!.pct) : '—', S(r.fire!.ok ? 'ok' : 'warn')]) }] : []),
         ...(mvSrcTable ? [mvSrcTable] : []),

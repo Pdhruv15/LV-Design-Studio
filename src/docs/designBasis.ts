@@ -163,7 +163,8 @@ export function buildDesignBasis(project: Project, studies: { key: StudyReportKi
   const distribution = [
     `${project.voltageV} V, 3-phase + N, ${project.frequencyHz} Hz, TN-S (the earthing arrangement the calculations assume).`,
     ...arrangement,
-    ...(project.ties ?? []).map((t) => `Bus coupler ${t.id}: ${t.a} ↔ ${t.b}, ${t.ratingA} A, ${t.closed ? 'normally closed — transformers in parallel' : 'normally open'}.`)
+    ...(project.ties ?? []).map((t) => `Bus coupler ${t.id}: ${t.a} ↔ ${t.b}, ${t.ratingA} A, ${t.closed ? 'normally closed — transformers in parallel' : 'normally open'}.`),
+    ...(project.standbyTxs ?? []).map((s) => `Standby transformer ${s.id}: ${s.sourceKva} kVA for ${s.boards.join(', ')}, ${s.boards.length} × ${s.ratingA} A breaker${s.boards.length > 1 ? 's' : ''}, normally open, interlocked with the section incomers.`)
   ];
   const emergency = [
     ...project.boards.filter((b) => b.standby).map((b) => `${b.id}: standby generator ${b.standby!.kva} kVA through ${b.standby!.changeover ?? 'ATS'}; everything on and below ${b.id} is essential load.`),
