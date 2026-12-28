@@ -1,4 +1,5 @@
 import type { BuildingInfo, BuildingLevel, BuildingPart, LevelKind, ProjectBuilding, RoomType } from '../types';
+import { catalog } from '../database/catalog';
 import { DEFAULT_ROOM_TYPES, LEVEL_KINDS, roomTypesOf } from './building';
 
 /** Building type presets and validation: each type carries the parts shown
@@ -13,6 +14,8 @@ export interface BuildingType {
   /** Default levels, bottom to top. */
   levels: { name: string; kind: LevelKind; heightM: number; count?: number }[];
   roomTypes: string[];
+  /** Room types made with this type (your own types only). A W/m² or demand factor of 0 is not set yet. */
+  ownRooms?: RoomType[];
   /** Id of the matching load assessment building type. */
   laTypeId?: string;
 }
@@ -137,14 +140,15 @@ export const BUILDING_TYPES: BuildingType[] = [
   }
 ];
 
+const cloneRoomType = (t: RoomType): RoomType => (t.rules ? { ...t, rules: { ...t.rules } } : { ...t });
+
 const cloneBuildingType = (t: BuildingType): BuildingType => ({
   ...t,
   parts: [...t.parts],
   levels: t.levels.map((l) => ({ ...l })),
-  roomTypes: [...t.roomTypes]
+  roomTypes: [...t.roomTypes],
+  ...(t.ownRooms ? { ownRooms: t.ownRooms.map(cloneRoomType) } : {})
 });
-
-const cloneRoomType = (t: RoomType): RoomType => (t.rules ? { ...t, rules: { ...t.rules } } : { ...t });
 
 /** Built-in building types merged with the user's own: matching ids replace in
  * place; new user types are placed just before "other". */
@@ -172,18 +176,19 @@ export function findBuildingType(id: string | undefined, own?: BuildingType[]): 
   return buildingTypesOf(own).find((t) => t.id === id);
 }
 
-function hasPartData(b: ProjectBuilding, part: BuildingPart): boolean {
+/** Whether the building already holds data of this part: it is then always shown. */
+export function partHasData(b: ProjectBuilding, part: BuildingPart): boolean {
   if (part === 'units') return b.levels.some((l) => (l.units?.length ?? 0) > 0);
   if (part === 'riser') return b.riser !== undefined && Object.values(b.riser).some((v) => v !== undefined);
   return false;
 }
 
-/** Whether a building part is shown: user override first, then existing data,
- * then the building type's parts, then the legacy defaults (units & riser on,
- * equipment off) when no known type is set. */
+/** Whether a building part is shown: always when it holds data, then the user's
+ * choice, then the building type's parts, then the legacy defaults (units & riser
+ * on, equipment off) when no known type is set. */
 export function partShown(b: ProjectBuilding, part: BuildingPart, own?: BuildingType[]): boolean {
+  if (partHasData(b, part)) return true;
   if (b.parts?.[part] !== undefined) return b.parts[part]!;
-  if (hasPartData(b, part)) return true;
   const type = findBuildingType(b.typeId, own);
   if (type) return type.parts.includes(part);
   return part === 'units' || part === 'riser';
@@ -204,15 +209,15 @@ export function newBuildingOfType(id: string, name: string, type: BuildingType):
 }
 
 /** Adds any room types needed by `type` that are missing from the project's
- * list (looked up in the project's list, then DEFAULT_ROOM_TYPES, then
- * EXTRA_ROOM_TYPES). Returns the same `info` object when nothing is missing. */
+ * list (looked up in the project's list, then the type's own, then
+ * DEFAULT_ROOM_TYPES, then EXTRA_ROOM_TYPES). Returns the same `info` object when nothing is missing. */
 export function withRoomTypesFor(info: BuildingInfo, type: BuildingType): BuildingInfo {
   const current = roomTypesOf(info);
   const have = new Set(current.map((t) => t.id));
   const added: RoomType[] = [];
   for (const id of type.roomTypes) {
     if (have.has(id)) continue;
-    const found = DEFAULT_ROOM_TYPES.find((t) => t.id === id) ?? EXTRA_ROOM_TYPES.find((t) => t.id === id);
+    const found = type.ownRooms?.find((t) => t.id === id) ?? DEFAULT_ROOM_TYPES.find((t) => t.id === id) ?? EXTRA_ROOM_TYPES.find((t) => t.id === id);
     if (!found) continue;
     have.add(id);
     added.push(cloneRoomType(found));
@@ -221,7 +226,7 @@ export function withRoomTypesFor(info: BuildingInfo, type: BuildingType): Buildi
   return { ...info, roomTypes: [...current.map(cloneRoomType), ...added] };
 }
 
-function slugFromLabel(label: string): string {
+export function slugFromLabel(label: string): string {
   const slug = label
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
@@ -229,7 +234,7 @@ function slugFromLabel(label: string): string {
   return slug || 'type';
 }
 
-function uniqueId(base: string, taken: Set<string>): string {
+export function uniqueId(base: string, taken: Set<string>): string {
   if (!taken.has(base)) return base;
   let n = 2;
   while (taken.has(`${base}-${n}`)) n++;
@@ -345,4 +350,72 @@ export function validateBuildingType(t: unknown, taken?: string[]): { type?: Bui
   if (unitsLabel !== undefined) built.unitsLabel = unitsLabel;
   if (laTypeId !== undefined) built.laTypeId = laTypeId;
   return { type: built, errors: [] };
+}
+
+// ---- Your own types: BuildingTypes.xlsx (database), or this computer in the browser
+
+const KEY = 'lvds.buildingTypes';
+const LEVEL_ROW = 'Level', ROOM_ROW = 'Room type';
+type Row = Record<string, unknown>;
+
+export function loadLocalBuildingTypes(): BuildingType[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    return Array.isArray(v) ? v.flatMap((x) => { const t = validateBuildingType(x).type; return t ? [{ ...t, ...(Array.isArray(x.ownRooms) ? { ownRooms: x.ownRooms } : {}) }] : []; }) : [];
+  } catch { return []; }
+}
+export function saveLocalBuildingTypes(t: BuildingType[]): boolean {
+  try { localStorage.setItem(KEY, JSON.stringify(t)); return true; } catch { return false; }
+}
+export const ownBuildingTypes = (): BuildingType[] => (catalog().buildingTypes.length ? catalog().buildingTypes : loadLocalBuildingTypes());
+
+/** BuildingTypes.xlsx: one row per starting level (bottom to top) and one per room type. */
+export function buildingTypesToRows(types: BuildingType[]): Record<string, string | number>[] {
+  const known = [...DEFAULT_ROOM_TYPES, ...EXTRA_ROOM_TYPES];
+  return types.flatMap((t) => {
+    const yes = (p: BuildingPart) => (t.parts.includes(p) ? 'Yes' : 'No');
+    const head = { type: t.label, units: yes('units'), riser: yes('riser'), equipment: yes('equipment'), laType: t.laTypeId ?? '' };
+    return [
+      ...t.levels.map((l) => ({ ...head, row: LEVEL_ROW, name: l.name, kind: LEVEL_KINDS.find((k) => k.value === l.kind)!.label, count: l.count ?? 1, heightM: l.heightM })),
+      ...t.roomTypes.map((id) => {
+        const own = t.ownRooms?.find((r) => r.id === id);
+        return { ...head, row: ROOM_ROW, name: own?.label ?? known.find((r) => r.id === id)?.label ?? id, roomId: id, wPerM2: own?.wPerM2 || '', demandFactor: own?.demandFactor || '', lux: own?.lux ?? '' };
+      })
+    ];
+  });
+}
+
+/** Rows with the same Building type make one type. A room type whose Id the app or your library knows keeps those values; any other is the type's own. */
+export function buildingTypesFromRows(rows: Row[], library: RoomType[], bad: (row: unknown, why: string) => void): BuildingType[] {
+  const text = (v: unknown) => String(v ?? '').trim();
+  const yes = (v: unknown) => text(v).toLowerCase() === 'yes';
+  const number = (v: unknown) => (text(v) === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
+  const known = new Set([...library, ...DEFAULT_ROOM_TYPES, ...EXTRA_ROOM_TYPES].map((t) => t.id));
+  const groups = new Map<string, { first: Row; levels: unknown[]; rooms: string[]; own: RoomType[] }>();
+  for (const r of rows) {
+    const label = text(r.type), name = text(r.name), what = text(r.row).toLowerCase();
+    if (!label || !name) { bad(r._row, 'Building type and Name are needed'); continue; }
+    if (what !== LEVEL_ROW.toLowerCase() && what !== ROOM_ROW.toLowerCase()) { bad(r._row, `Row must be ${LEVEL_ROW} or ${ROOM_ROW}`); continue; }
+    const g = groups.get(label.toLowerCase()) ?? { first: r, levels: [], rooms: [], own: [] };
+    groups.set(label.toLowerCase(), g);
+    if (what === LEVEL_ROW.toLowerCase()) {
+      const kind = LEVEL_KINDS.find((k) => k.label.toLowerCase() === text(r.kind).toLowerCase())?.value ?? text(r.kind);
+      g.levels.push({ name, kind, heightM: number(r.heightM), count: number(r.count) });
+    } else {
+      const id = text(r.roomId).toLowerCase() || slugFromLabel(name);
+      if (g.rooms.includes(id)) { bad(r._row, `${name} is listed twice in ${label}`); continue; }
+      g.rooms.push(id);
+      if (!known.has(id)) g.own.push({ id, label: name, wPerM2: Math.max(0, number(r.wPerM2) ?? 0), demandFactor: Math.max(0, number(r.demandFactor) ?? 0), lux: number(r.lux) });
+    }
+  }
+  const out: BuildingType[] = [];
+  for (const g of groups.values()) {
+    const parts = (['units', 'riser', 'equipment'] as const).filter((p) => yes(g.first[p]));
+    // An own type named as a built-in one stands in for it.
+    const same = BUILDING_TYPES.find((t) => t.label.toLowerCase() === text(g.first.type).toLowerCase());
+    const { type, errors } = validateBuildingType({ id: same?.id, label: text(g.first.type), parts, levels: g.levels, roomTypes: g.rooms, laTypeId: text(g.first.laType) || undefined }, [...BUILDING_TYPES, ...out].map((t) => t.id));
+    if (!type) { bad(g.first._row, `${text(g.first.type)}: ${errors.join(' ')}`); continue; }
+    out.push({ ...type, ...(g.own.length ? { ownRooms: g.own } : {}) });
+  }
+  return out;
 }

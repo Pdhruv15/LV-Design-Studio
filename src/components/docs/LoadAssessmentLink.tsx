@@ -136,14 +136,14 @@ export function LinkStrip({ project, a, spaces, onChange, onStatus, onOpenBuildi
 }
 
 /** One line on the Building information page: the load assessment those buildings feed. */
-export function AssessmentLine({ project, use, onChange, onStatus, onOpen }: { project: Project; use?: string; onChange: (p: Project) => void; onStatus: (msg: string) => void; onOpen?: () => void }) {
+export function AssessmentLine({ project, use, laTypeId, onChange, onStatus, onOpen }: { project: Project; use?: string; /** The assessment type of the building's type, before a match by name. */ laTypeId?: string; onChange: (p: Project) => void; onStatus: (msg: string) => void; onOpen?: () => void }) {
   const a = project.loadAssessment;
   const spaces = standardOf(a?.standard, laStandards()).spaces; // not memoised: the catalogue changes outside React state
   const link = useMemo(() => (a ? laLink(project, a, spaces) : undefined), [project, a, spaces]);
   const [open, setOpen] = useState(false);
   if (!a || !link) {
     const start = () => {
-      const t = use?.trim() ? laTypes().find((x) => { const u = use.trim().toLowerCase(), l = x.label.toLowerCase(); return u.includes(l) || l.includes(u); }) : undefined;
+      const t = (laTypeId && laTypes().find((x) => x.id === laTypeId)) || (use?.trim() ? laTypes().find((x) => { const u = use.trim().toLowerCase(), l = x.label.toLowerCase(); return u.includes(l) || l.includes(u); }) : undefined);
       if (t) {
         const fig = buildingFigures(project);
         onChange({ ...project, loadAssessment: withGroups(newAssessment(t, { ...(fig.gfaM2 ? { gfaM2: fig.gfaM2 } : {}), ...(fig.floors ? { floors: fig.floors } : {}), parkingM2: fig.parkingM2 ?? (fig.gfaM2 ? 0 : 8000) })) });
