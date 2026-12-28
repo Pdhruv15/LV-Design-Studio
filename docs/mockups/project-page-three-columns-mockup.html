@@ -1,0 +1,238 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Project page matched to the start screen - mockup</title><style>/*
+ * LV Design Studio — design tokens (single source of truth for UI colour, spacing and size).
+ *
+ * Mirrored in Figma: "LV Design Suite — Design System", variable collections
+ * Theme/Graphite Dark, Theme/Graphite Light, Theme/Blueprint Dark,
+ * Theme/Blueprint Light and Dimension. Every Figma variable carries the CSS
+ * name below as its code syntax, so the two can be diffed name for name.
+ * See docs/DESIGN-SYSTEM.md and docs/FIGMA-INTEGRATION.md.
+ *
+ * Themes (since v2.032): two palettes × two modes. Graphite dark is the default
+ * (no attribute). <html data-theme="light"> switches the mode and
+ * <html data-palette="blueprint"> the palette; src/theme/theme.ts writes both,
+ * and resolves the "Match system" preference to dark or light, so this file
+ * only ever sees those attribute values. The navy-and-amber palette up to
+ * v2.031 (docs/brand) was replaced by these two pairs.
+ *
+ * Block order matters. The light block carries what both light palettes share
+ * (status, result, phase, chart and shadow colours) plus the Graphite light
+ * surfaces. The Blueprint blocks override surfaces and accents only, and the
+ * combined block re-states every token of the Blueprint dark block because it
+ * ties with the light block on specificity and comes later.
+ *
+ * Exports never read these: drawings, PDFs and DXF are printed black-on-white
+ * from the default Graphite dark palette whatever theme is on screen
+ * (src/diagram/exportSvg.ts, withPrintTheme).
+ */
+
+:root {
+  /* ---- Colour: Graphite dark (default) — neutral charcoal, no blue cast, brand amber ---- */
+  --bg: #15171A;          /* canvas behind panels; diagram background */
+  --panel: #1D2024;       /* header, sidebar, cards, dialogs */
+  --p2: #26292E;          /* raised: inputs, chips, hover rows */
+  --line: #353A41;        /* dividers, card edges */
+  --line-strong: #4A5058; /* hover edges */
+  --tx: #E6E8EB;          /* body text */
+  --mut: #A3ABB5;         /* labels, captions, table headers */
+  --acc: #F5B301;         /* primary action, selection, focus */
+  --on-acc: #1D2024;      /* text on --acc */
+  --bus: #ffb347;         /* SLD busbars */
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  /* Form control edges: at least 3:1 against the panel and the field fill (WCAG non-text contrast) */
+  --field-line: #6C7580;
+  --field-line-hover: #8A939E;
+
+  /* Diagram result labels and phase colours */
+  --res-cur: #7fd1ff;
+  --sel: #4aa8ff;         /* picked objects and grips in Design CAD */
+  --elv-dev: #ff5fa2;     /* ELV devices on the plan: apart from LV yellow and the selection blue */
+  --res-fault: #ff9f43;
+  --res-pf: #b784ff;
+  --ph-r: #ff6b6b;
+  --ph-y: #f5c04a;
+  --ph-b: #4aa8ff;
+  --ph-ryb: #b784ff;
+
+  /* Drawing surfaces: the SLD, riser, earthing, lux plan and Design CAD share one canvas and grid */
+  --canvas-bg: var(--bg);
+  --canvas-ink: var(--tx);         /* lines and text in the drawing's default colour */
+  --canvas-grid: #272a2f;          /* minor grid: --line at 55 % over --bg */
+  --canvas-grid-major: var(--line);
+  /* Earth pit test status on the earthing drawing and its key */
+  --pit-pass: color-mix(in srgb, var(--ok) 70%, var(--bg));
+  --pit-fail: color-mix(in srgb, var(--bad) 70%, var(--bg));
+  --pit-untested: color-mix(in srgb, var(--mut) 35%, var(--bg));
+
+  /* Overlays and elevation */
+  --backdrop: rgba(2, 6, 14, .6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);    /* menus, popovers, hover cards */
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-palette: 0 18px 48px rgba(0, 0, 0, .5);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35); /* white drawing sheets */
+  --shadow-drawer: 0 -6px 18px rgba(0, 0, 0, .25); /* bottom drawers, cast upward */
+  --shadow-side: -8px 0 24px rgba(0, 0, 0, .2);    /* right-hand panels, cast left */
+  --row-sub: rgba(255, 255, 255, .015);         /* indented sub-rows in tables */
+
+  /* Aliases: names some screens used without them ever being defined, which made
+     those screens fall back to a second, light-theme palette. Kept as aliases so
+     every screen resolves to the same tokens. Prefer the short names in new CSS. */
+  --border: var(--line);
+  --accent: var(--acc);
+  --fg: var(--tx);
+  --muted: var(--mut);
+
+  /* ---- Spacing, size, radius, type (theme independent) ---- */
+  /* 4px spacing grid, control sizes and radii shared by every component */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --gutter: var(--space-4);
+
+  color-scheme: dark;
+  /* Chart series (protection curves): one colour per curve, ≥3:1 on the chart background. */
+  --curve-1: #4aa8ff;
+  --curve-2: #b784ff;
+  --curve-3: #37d6c6;
+  --curve-4: #ff8fb1;
+  --curve-5: #9fd356;
+  --curve-6: #f5c04a;
+  --curve-7: #ff9f43;
+  --curve-8: #7fd1ff;
+}
+
+/* ---- Mode: light — shared by both palettes (status, result, phase, chart and shadow colours)
+   plus the Graphite light surfaces: warm drafting paper, bronze accent, no pure black text.
+   All text pairs >= 4.5:1, control edges >= 3:1; see DESIGN-SYSTEM.md */
+:root[data-theme="light"] {
+  --bg: #F5F3EF;
+  --panel: #ffffff;
+  --p2: #EFECE5;
+  --line: #DCD7CC;
+  --line-strong: #C2BBAC;
+  --tx: #272420;
+  --mut: #5D574C;
+  --acc: #875800;
+  --on-acc: #ffffff;
+  --bus: #a64b07;
+  --ok: #177336;
+  --warn: #8a5d00;
+  --bad: #cf222e;
+  --field-line: #857E70;
+  --field-line-hover: #6B6557;
+  --res-cur: #0369a1;
+  --sel: #1D5FBF;         /* picked objects and grips in Design CAD */
+  --elv-dev: #c0267a;     /* ELV devices on the plan: apart from LV yellow and the selection blue */
+  --res-fault: #c2410c;
+  --res-pf: #7e22ce;
+  --ph-r: #c81e1e;
+  --ph-y: #8a5d00;
+  --ph-b: #1f69c9;
+  --ph-ryb: #7e22ce;
+  --canvas-grid: #e7e4dc;
+  --backdrop: rgba(20, 32, 53, .35);
+  --shadow-pop: 0 8px 24px rgba(20, 32, 53, .16);
+  --shadow-modal: 0 12px 32px rgba(20, 32, 53, .18);
+  --shadow-palette: 0 18px 48px rgba(20, 32, 53, .22);
+  --shadow-paper: 0 2px 10px rgba(20, 32, 53, .18);
+  --shadow-drawer: 0 -6px 18px rgba(20, 32, 53, .12);
+  --shadow-side: -8px 0 24px rgba(20, 32, 53, .12);
+  --row-sub: rgba(20, 32, 53, .025);
+  color-scheme: light;
+  --curve-1: #1f69c9;
+  --curve-2: #7c3aed;
+  --curve-3: #0f7f74;
+  --curve-4: #c2185b;
+  --curve-5: #4d7c0f;
+  --curve-6: #a16207;
+  --curve-7: #c2410c;
+  --curve-8: #0369a1;
+}
+
+/* ---- Palette: Blueprint dark — deep ink blue, cyan accent. Surfaces and accents only;
+   status, result, phase and chart colours come from :root. ---- */
+:root[data-palette="blueprint"] {
+  --bg: #0C1526;
+  --panel: #122036;
+  --p2: #172843;
+  --line: #2A4062;
+  --line-strong: #3D587F;
+  --tx: #DEE8F5;
+  --mut: #9BAFCB;
+  --acc: #53B4FF;
+  --on-acc: #0A1B2E;
+  --field-line: #5E84AE;
+  --field-line-hover: #7EA2C8;
+  --canvas-grid: #1d2d47;
+}
+
+/* ---- Palette: Blueprint light — blueprint paper, engineering-blue accent. Re-states every
+   token of the Blueprint dark block (same names, see tokens.test.ts). ---- */
+:root[data-palette="blueprint"][data-theme="light"] {
+  --bg: #EDF3FA;
+  --panel: #ffffff;
+  --p2: #E4EDF6;
+  --line: #C9D8E8;
+  --line-strong: #A7BED6;
+  --tx: #142D4A;
+  --mut: #4A647F;
+  --acc: #1D5FBF;
+  --on-acc: #ffffff;
+  --field-line: #74879B;
+  --field-line-hover: #5C7288;
+  --canvas-grid: #d9e4f0;
+}
+
+@page{size:1908px 2010px;margin:0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+h1,h2,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}.m{color:var(--mut)}.ok{color:var(--ok)}.warn{color:var(--warn)}.a{color:var(--acc)}
+.cap{padding:16px;font-size:15px;font-weight:600}.cap .m{font-weight:400;font-size:13px}
+.launch{display:grid;grid-template-columns:330px minmax(0,1fr) 310px;gap:16px;padding:8px 12px 12px 6px;min-height:849px;border-block:1px solid var(--line)}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0}.pan h2{font-size:14px;font-weight:600;padding:12px 16px 8px}
+.left{display:flex;flex-direction:column}.left footer{margin-top:auto;border-top:1px solid var(--line);padding:12px 16px}
+.st{padding:0 8px}.st>li{border-radius:6px;padding:10px 12px;display:grid;grid-template-columns:28px 1fr;gap:0 10px;margin-bottom:8px}.st>li.cur{border:1px solid var(--line);background:var(--p2)}
+.st i{width:26px;height:26px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px}.cur i{border-color:var(--acc);color:var(--acc)}.st b{display:block;font-weight:600}
+.ck{margin-top:8px}.ck li{display:flex;gap:8px;line-height:2}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px 0}.mid>*{width:min(720px,100%)}
+.brand{text-align:center;margin-bottom:14px}.brand h1{font-size:28px;font-weight:600;letter-spacing:-.01em;line-height:1.2}.brand p{margin-top:8px}.pill{font-size:11px;padding:1px 8px;border-radius:9px;border:1px solid var(--acc);color:var(--acc);margin-right:10px}
+.cont{display:flex;align-items:center;gap:16px;padding:14px 18px;border:1px solid var(--acc);border-radius:8px;background:color-mix(in srgb,var(--acc) 14%,var(--panel))}.cont b{display:block;font-size:15px}.cont small{font-size:12px;color:var(--mut)}
+svg{flex:none;color:var(--acc);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.tile{grid-column:span 2;padding:11px 14px}.tile.w{grid-column:span 3}.tile b{display:block;font-size:20px;line-height:1.3}.tile span{font-size:12px;color:var(--mut)}
+.sub{margin-top:12px;font-size:12px;font-weight:500;color:var(--mut)}
+.todo{padding:10px 14px}.todo div{display:flex;gap:10px;padding:3px 0}.todo .w{font-size:11px;font-weight:700;color:var(--warn);min-width:54px}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.acts div{display:flex;align-items:center;gap:9px;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.right{display:flex;flex-direction:column;gap:16px}.body{padding:0 16px 14px}.lk{display:flex;align-items:center;gap:10px;min-height:34px}.lk .m{margin-left:auto;font-size:11px}
+.bar{margin-bottom:9px}.bar div{display:flex;justify-content:space-between}.bar u{display:block;height:8px;margin-top:3px;background:var(--acc);border-radius:0 4px 4px 0}
+.lap{width:1140px;border-inline:1px solid var(--line)}.lap.launch{grid-template-columns:300px minmax(0,1fr);min-height:0}.lap .right{grid-column:1/-1;flex-direction:row}.lap .right>*{flex:1}
+</style><body>
+<p class="cap">Project page matched to the start screen <span class="m">— mockup, 1908 px wide</span></p><div class="launch ">
+<section class="pan left"><h2>Design stage</h2><ol class="st"><li class="cur"><i>1</i><div><b>Concept</b><span class="m">Current: 1 of 4 done</span><ul class="ck"><li><span class="ok">✓</span><span class="a">Building and GFA</span></li><li>○ <span class="a">Load assessment</span></li><li>○ <span class="a">Transformers and generator</span></li><li>○ <span class="a">Substation and room areas</span></li></ul></div></li>
+<li><i>2</i><div><b>Schematic</b><span class="m">Next</span></div></li><li><i>3</i><div><b>Detailed design</b><span class="m">Next</span></div></li><li><i>4</i><div><b>IFC</b><span class="m">Next · package used for tender</span></div></li></ol><footer class="a">Issue concept → Schematic</footer></section>
+<section class="mid"><div class="brand"><h1>Sample 1 — G+1 villa, one project, all studies</h1><p><span class="pill">Design</span><span class="m">Last saved: 23 Nov 2026, 04:00</span></p></div>
+<div class="cont"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg><span><b>Next for Concept: Load assessment</b><small>Total load from area and building type, transformers, generator and room sizes</small></span></div>
+<div class="tiles"><section class="pan tile w"><span>Maximum demand</span><b>68 kW</b><span>73 kVA · PF 0.93</span></section><section class="pan tile w"><span>Total area</span><b>—</b><span>Add it in Building information</span></section><section class="pan tile "><span>Transformers</span><b>None</b><span>Set on the main board</span></section><section class="pan tile "><span>Generators</span><b>None</b><span>Standby: on a board with an ATS</span></section><section class="pan tile "><span>Panels</span><b>4</b><span>1 MDB · 1 SMDB · 2 DB</span></section></div>
+<p class="sub">To do: 0 to fix · 1 to check</p><section class="pan todo"><div><span class="w">⚠ Check</span><span>Submission forms: owner, plot no., consultant, area not filled in (Project settings)</span></div><div>▸ For a later design stage (3) <span class="m">— not counted at Concept</span></div></section>
+<p class="sub">Project</p><div class="acts"><div><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8"/></svg>Scope and deliverables</div><div><svg width="18" height="18" viewBox="0 0 24 24"><path d="M3 6h6l2 3h10v11H3z"/></svg>Project folder</div><div><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>More figures</div></div></section>
+<aside class="right"><section class="pan"><h2>Status</h2><div class="body"><div class="lk warn">● Not saved</div><div class="lk ok">✓ Calculated 09:49</div><div class="lk"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit details</div><div class="lk"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg>1-page PDF summary</div></div></section>
+<section class="pan"><h2>Load by type</h2><div class="body"><div class="bar"><div><span>HVAC</span><span>25 kW · 36 %</span></div><u style="width:100%"></u></div><div class="bar"><div><span>General</span><span>20 kW · 29 %</span></div><u style="width:80%"></u></div><div class="bar"><div><span>Small power / sockets</span><span>16 kW · 23 %</span></div><u style="width:64%"></u></div><p class="m">Other load types follow, as today</p></div></section><section class="pan"><h2>Transformer loading</h2><p class="body m">No transformer set on a main board.</p></section></aside></div>
+<p class="cap">Narrow window (1140 px) <span class="m">— the right cards move to a row below, as on the start screen</span></p><div class="launch lap">
+<section class="pan left"><h2>Design stage</h2><ol class="st"><li class="cur"><i>1</i><div><b>Concept</b><span class="m">Current: 1 of 4 done</span><ul class="ck"><li><span class="ok">✓</span><span class="a">Building and GFA</span></li><li>○ <span class="a">Load assessment</span></li><li>○ <span class="a">Transformers and generator</span></li><li>○ <span class="a">Substation and room areas</span></li></ul></div></li>
+<li><i>2</i><div><b>Schematic</b><span class="m">Next</span></div></li><li><i>3</i><div><b>Detailed design</b><span class="m">Next</span></div></li><li><i>4</i><div><b>IFC</b><span class="m">Next · package used for tender</span></div></li></ol><footer class="a">Issue concept → Schematic</footer></section>
+<section class="mid"><div class="brand"><h1>Sample 1 — G+1 villa, one project, all studies</h1><p><span class="pill">Design</span><span class="m">Last saved: 23 Nov 2026, 04:00</span></p></div>
+<div class="cont"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg><span><b>Next for Concept: Load assessment</b><small>Total load from area and building type, transformers, generator and room sizes</small></span></div>
+<div class="tiles"><section class="pan tile w"><span>Maximum demand</span><b>68 kW</b><span>73 kVA · PF 0.93</span></section><section class="pan tile w"><span>Total area</span><b>—</b><span>Add it in Building information</span></section><section class="pan tile "><span>Transformers</span><b>None</b><span>Set on the main board</span></section><section class="pan tile "><span>Generators</span><b>None</b><span>Standby: on a board with an ATS</span></section><section class="pan tile "><span>Panels</span><b>4</b><span>1 MDB · 1 SMDB · 2 DB</span></section></div>
+<p class="sub">To do: 0 to fix · 1 to check</p><section class="pan todo"><div><span class="w">⚠ Check</span><span>Submission forms: owner, plot no., consultant, area not filled in (Project settings)</span></div><div>▸ For a later design stage (3) <span class="m">— not counted at Concept</span></div></section>
+<p class="sub">Project</p><div class="acts"><div><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8"/></svg>Scope and deliverables</div><div><svg width="18" height="18" viewBox="0 0 24 24"><path d="M3 6h6l2 3h10v11H3z"/></svg>Project folder</div><div><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>More figures</div></div></section>
+<aside class="right"><section class="pan"><h2>Status</h2><div class="body"><div class="lk warn">● Not saved</div><div class="lk ok">✓ Calculated 09:49</div><div class="lk"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit details</div><div class="lk"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg>1-page PDF summary</div></div></section>
+<section class="pan"><h2>Load by type</h2><div class="body"><div class="bar"><div><span>HVAC</span><span>25 kW · 36 %</span></div><u style="width:100%"></u></div><div class="bar"><div><span>General</span><span>20 kW · 29 %</span></div><u style="width:80%"></u></div><div class="bar"><div><span>Small power / sockets</span><span>16 kW · 23 %</span></div><u style="width:64%"></u></div><p class="m">Other load types follow, as today</p></div></section><section class="pan"><h2>Transformer loading</h2><p class="body m">No transformer set on a main board.</p></section></aside></div></body></html>

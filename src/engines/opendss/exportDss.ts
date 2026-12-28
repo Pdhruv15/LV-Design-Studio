@@ -67,8 +67,11 @@ function txPercent(kva: number, zPct: number, xrIn: number | undefined, pkKw: nu
  * loads and PV — and runs a load flow plus a fault study. It can be opened
  * directly in OpenDSS (or loaded through DSS C-API) to cross-check the
  * built-in engine's results. */
+export const MESH_NOT_COVERED = 'The MV mesh (links between RMUs) is not covered: each supply is taken as a source on its own, without the links.';
+
 export function exportDss(project: Project): DssExport {
   const warnings: string[] = [];
+  if (project.mvLinks?.length) warnings.push(MESH_NOT_COVERED);
   const kvLL = project.voltageV / 1000;
   const kvOf = (boardId: string) => boardVoltageV(project, boardId) / 1000; // a board's own level, else the project's
   const out: string[] = [];

@@ -1,4 +1,5 @@
 import type { Project } from '../types';
+import { dropRmuFromLinks } from './mvMesh';
 import { rmuRecord } from '../calc/hvSupply';
 import { updateRmu } from './hvSupply';
 import { assignRmuLoop } from './mvLoops';
@@ -94,6 +95,6 @@ export function removeRmu(project: Project, rmu: string): DropResult {
   const user = project.boards.find((b) => b.rmu?.trim() === name);
   if (user) return { project, message: `${name} feeds ${user.id}: it cannot be removed` };
   const rmus = (project.rmus ?? []).filter((r) => r.name.trim() !== name);
-  const { rmus: _r, ...rest } = project;
+  const { rmus: _r, ...rest } = dropRmuFromLinks(project, name);
   return { project: rmus.length ? { ...rest, rmus } : rest, message: `Removed ${name}` };
 }

@@ -501,6 +501,8 @@ export function loopSummaries(project: Project): LoopSummary[] {
   };
 
   plan.rings.forEach((ring, i) => {
+    // The MV mesh is not a ring: its figures are the mesh's own (calc/mvMesh).
+    if (ring.mesh) return;
     if (ring.loop) seenLoops.add(ring.loop.id);
     const kv = ring.source?.kv && ring.source.kv > 0 ? ring.source.kv : defaultKv;
     const fallback = ring.source ? `${ring.source.name} ring` : `Ring ${i + 1}`;

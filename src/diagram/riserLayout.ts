@@ -1,5 +1,5 @@
 import { txName } from '../model/transformers';
-import type { Board, Project } from '../types';
+import type { Board, Feeder, Project } from '../types';
 import { boardsInSupplyOrder, boardSummary } from '../calc/summary';
 import { floorList, type Floor } from '../model/levels';
 import { cableTypeOf } from '../model/cableTypes';
@@ -260,6 +260,27 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
     if (rows[r].floors.length > 1) return [];
     return boards.filter((c) => c.upstreamId === b.id && rowIdx(c) === r && !isBusChild(b.id, c.id));
   };
+  const feederTo = (child: Board) => project.feeders.find((f) => f.feedsBoardId === child.id);
+  /** The riser a board is tapped off, when that riser starts at its supply. */
+  const riserOf = (b: Board) => (b.upstreamId && isBusChild(b.upstreamId, b.id) ? onBus.get(b.id)! : '');
+  const cableSize = (f: Feeder) => `${runsOf(f) > 1 ? `${runsOf(f)}× ` : ''}${f.cores}C ${f.cableCsaMm2} mm²`;
+  // Boards of a collapsed row share one symbol only when they are fed the same way (the same riser, or the same cable) and are
+  // alike down to the boards below them.
+  const below = (b: Board, seen: Set<string>): string => boards.filter((c) => c.upstreamId === b.id && !seen.has(c.id))
+    .map((c) => { seen.add(c.id); return `${c.kind ?? ''}:${c.ratedCurrentA ?? ''}@${rowIdx(c)}(${below(c, seen)})`; }).sort().join();
+  const groupKey = (b: Board) => {
+    const riser = riserOf(b), f = riser ? undefined : feederTo(b);
+    return [b.upstreamId, riser, f && `${cableSize(f)}${cableTypeOf(project, f).fireRated ? ' FR' : ''}`, b.kind, b.ratedCurrentA, below(b, new Set([b.id]))].join('|');
+  };
+  /** The boards of a list drawn with a symbol of their own: every one, or the first of each group on a collapsed row. */
+  const drawnOf = (list: Board[]) => {
+    const seen = new Set<string>();
+    return list.filter((b) => {
+      if (rows[rowIdx(b)].floors.length === 1) return true;
+      const k = `${rowIdx(b)}|${groupKey(b)}`;
+      return !seen.has(k) && !!seen.add(k);
+    });
+  };
   const stackSlots = (b: Board, seen = new Set<string>()): number => {
     if (seen.has(b.id)) return 1;
     seen.add(b.id);
@@ -270,6 +291,8 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
   for (let i = 0; i < rows.length; i++) {
     let maxSlots = 1;
     for (const b of boards) if (rowIdx(b) === i) maxSlots = Math.max(maxSlots, stackSlots(b));
+    // Tap-offs of one riser on the same row stand one above the other.
+    for (const r of risers) maxSlots = Math.max(maxSlots, drawnOf(boards.filter((b) => rowIdx(b) === i && riserOf(b) === r.id)).reduce((s, b) => s + stackSlots(b), 0));
     rows[i].height = maxSlots > 1 ? Math.max(ROW_H, maxSlots * STACK_STEP + 1.2 * U) : ROW_H;
   }
   let curY = topMargin;
@@ -280,15 +303,17 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
   const totalHeight = curY + TOP;
 
   const nodes: RiserNode[] = [], buses: RiserBus[] = [], links: RiserLink[] = [], sources: RiserSource[] = [], ats: { x: number; y: number }[] = [];
-  const pendingSchedules: { riser: BusRiser; res: RiserResult | undefined; bus: RiserBus }[] = [];
+  const pendingSchedules: { riser: BusRiser; res: RiserResult | undefined; bus: RiserBus; down: boolean }[] = [];
   let cursor = LEFT + 4.4 * U; // room for the transformer / generator left of the first main board
   // Typical groups: boards on a collapsed row with the same parent are drawn once, "×n".
   const placed = new Set<string>();
+  const twinsOf = new Map<string, Board[]>();
 
   const place = (b: Board, x: number, y = yOf(b)) => {
     const sm = boardSummary(project, b);
     const row = rows[rowIdx(b)];
-    const twins = row.floors.length > 1 ? boards.filter((o) => o.id !== b.id && o.upstreamId === b.upstreamId && rowIdx(o) === rowIdx(b) && !placed.has(o.id)) : [];
+    const twins = row.floors.length > 1 ? boards.filter((o) => o.id !== b.id && rowIdx(o) === rowIdx(b) && !placed.has(o.id) && groupKey(o) === groupKey(b)) : [];
+    twinsOf.set(b.id, twins);
     twins.forEach((t) => placed.add(t.id));
     placed.add(b.id);
     const node: RiserNode = { board: b, x, y, title: twins.length ? `${b.id} …` : b.id, sub: [fmtA(b), sm.demandKw ? `${fmtFixed(sm.demandKw, 0)} kW` : ''].filter(Boolean).join(' · '), count: twins.length ? twins.length + 1 : undefined, panel: boardSymbolOf(project, b) };
@@ -297,10 +322,11 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
     return node;
   };
 
-  const feederTo = (child: Board) => project.feeders.find((f) => f.feedsBoardId === child.id);
   const cableText = (child: Board) => {
     const f = feederTo(child);
-    return f ? `${runsOf(f) > 1 ? `${runsOf(f)}× ` : ''}${f.cores}C ${f.cableCsaMm2} mm² · ${f.lengthM} m` : '';
+    if (!f) return '';
+    const m = [f, ...(twinsOf.get(child.id) ?? []).map(feederTo)].flatMap((x) => (x ? [x.lengthM] : [])), lo = Math.min(...m), hi = Math.max(...m);
+    return `${cableSize(f)} · ${lo === hi ? lo : `${lo}–${hi}`} m`;
   };
 
   const walk = (parent: RiserNode) => {
@@ -313,11 +339,17 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
       const bx = cursor;
       cursor += COL_W;
       const res = (() => { try { return sizeRiser(project, r); } catch { return undefined; } })();
-      const childNodes = list.map((c) => place(c, bx + 1.8 * U));
+      const childNodes: RiserNode[] = [];
+      const drawn = drawnOf(list);
+      for (const row of new Set(drawn.map(rowIdx))) {
+        const here = drawn.filter((c) => rowIdx(c) === row), slots = here.map((c) => stackSlots(c));
+        let at = -(slots.reduce((a, s) => a + s, 0) - 1) / 2;
+        here.forEach((c, i) => { childNodes.push(place(c, bx + 1.8 * U, rows[row].y + (at + (slots[i] - 1) / 2) * STACK_STEP)); at += slots[i]; });
+      }
       const ys = [...childNodes.map((n) => n.y), parent.y];
-      const bus: RiserBus = { id: rid, label: `${r.name}${res?.type ? ` · ${res.type.ratingA} A ${r.material === 'cu' ? 'Cu' : 'Al'}` : ''}`, x: bx, y1: Math.max(...ys), y2: Math.min(...childNodes.map((n) => n.y)), taps: childNodes.map((n) => n.y) };
+      const bus: RiserBus = { id: rid, label: `${r.name}${res?.type ? ` · ${res.type.ratingA} A ${r.material === 'cu' ? 'Cu' : 'Al'}` : ''}`, x: bx, y1: Math.max(...ys), y2: Math.min(...ys), taps: childNodes.map((n) => n.y) };
       buses.push(bus);
-      pendingSchedules.push({ riser: r, res, bus });
+      pendingSchedules.push({ riser: r, res, bus, down: childNodes.every((n) => n.y > parent.y) });
       links.push({ points: [[parent.x + 0.8 * U, parent.y], [bx, parent.y]], label: '', labelAt: [0, 0], vertical: false });
       used.add('bus'); used.add('tap');
       for (const n of childNodes) walk(n);
@@ -425,7 +457,39 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
   for (const w of colW) { colX.push(cx); cx += w; }
   const tableW = cx - SCHED_X;
 
+  // A riser's load box stands over its top end. Where that would cover a panel, a cable or another box it moves over the top
+  // level, and the box of a riser that only goes down stands under the lowest level; both then start with the riser's name.
+  interface Rect { x1: number; y1: number; x2: number; y2: number }
+  const meets = (a: Rect, b: Rect) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+  const drawn: Rect[] = [
+    ...nodes.map((n) => ({ x1: n.x - 0.8 * U, y1: n.y - 0.8 * U, y2: n.y + (n.sub2 ? 1.4 : 0.8) * U,
+      x2: n.x + U + Math.max(`${n.title}${n.count ? ` ×${n.count}` : ''}`.length * 7.2, n.sub.length * 6, (n.sub2 ?? '').length * 6) })),
+    ...links.flatMap((l) => l.points.slice(1).map(([x, y], i) => ({ x1: Math.min(x, l.points[i][0]) - (l.vertical ? 0.7 * U : 0), y1: Math.min(y, l.points[i][1]) - 1, x2: Math.max(x, l.points[i][0]) + 1, y2: Math.max(y, l.points[i][1]) + 1 })))
+  ];
+  const boxRects: Rect[] = [];
+  let downY = curY + 0.5 * U;
+  const boxes = pendingSchedules.map(({ riser: r, res, bus, down }) => {
+    let loadBox = buildLoadBox(project, r, res);
+    const lineH = 0.75 * U;
+    const h = loadBox.length ? loadBox.length * lineH + 0.65 * U : 0;
+    const widthOf = () => (loadBox.length ? Math.max(12 * U, Math.max(...loadBox.map((s) => s.length)) * 0.34 * U + 0.8 * U) : 0);
+    const loadBoxGeom: RiserLoadBoxGeom = { x: bus.x, y: down ? downY : bus.y2 - 0.9 * U - h, w: widthOf(), h, lineH };
+    const g = loadBoxGeom, rect = (): Rect => ({ x1: g.x, y1: g.y, x2: g.x + g.w, y2: g.y + g.h });
+    if (!h) return { loadBox, loadBoxGeom };
+    const others = buses.filter((b) => b !== bus).map((b) => ({ x1: b.x - 0.8 * U, y1: b.y2, x2: b.x + 0.3 * U, y2: b.y1 }));
+    const moved = !down && [...drawn, ...others, ...boxRects].some((d) => meets(rect(), d));
+    if (down || moved) { loadBox = [`${r.name}: ${loadBox[0]}`, ...loadBox.slice(1)]; g.w = widthOf(); }
+    if (down) downY += h + 0.5 * U;
+    if (moved) {
+      g.y = topMargin - 0.5 * U - h;
+      for (let hit = boxRects.find((d) => meets(rect(), d)); hit; hit = boxRects.find((d) => meets(rect(), d))) g.x = hit.x2 + 0.5 * U;
+    }
+    boxRects.push(rect());
+    return { loadBox, loadBoxGeom };
+  });
+
   const diagramBottom = Math.max(
+    ...boxes.map(({ loadBoxGeom: g }) => g.y + g.h),
     curY,
     ...nodes.map((n) => n.y + (n.sub2 ? 1.5 : 1.0) * U),
     ...buses.map((b) => b.y1 + 0.4 * U),
@@ -433,13 +497,8 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
   );
   const schedules: RiserSchedule[] = [];
   let schedY = diagramBottom + 1.5 * U;
-  for (const { riser: r, res, bus } of pendingSchedules) {
-    const loadBox = buildLoadBox(project, r, res);
-    const lineH = 0.75 * U;
-    const boxH = loadBox.length ? loadBox.length * lineH + 0.65 * U : 0;
-    const maxChars = loadBox.reduce((m, s) => Math.max(m, s.length), 0);
-    const boxW = loadBox.length ? Math.max(12 * U, maxChars * 0.34 * U + 0.8 * U) : 0;
-    const loadBoxGeom: RiserLoadBoxGeom = { x: bus.x, y: bus.y2 - 0.9 * U - boxH, w: boxW, h: boxH, lineH };
+  for (const [i, { riser: r, res }] of pendingSchedules.entries()) {
+    const { loadBox, loadBoxGeom } = boxes[i];
     const { rows: sRows, notes } = buildScheduleRows(project, r, res);
     if (notOnLevel.length) notes.push(`PANELS WITH NO LEVEL: ${notOnLevel.join(', ')}`);
     const headerY = schedY + 1.1 * U;

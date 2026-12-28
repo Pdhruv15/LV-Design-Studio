@@ -12,7 +12,7 @@ import type { Feeder } from '../types';
 export interface ScBus { id: string; name: string }
 /** Fault MVA wins; else from the fault current: √3 · kV · kA. */
 /** A grid source; the minimum level (faultMvaMin, else faultKaMin) is used in the minimum case when given. */
-export interface ScSource { id: string; busId: string; kv: number; faultMva?: number; faultKa?: number; faultMvaMin?: number; faultKaMin?: number; xr?: number;
+export interface ScSource { id: string; busId: string; kv: number; faultMva?: number; faultKa?: number; faultMvaMin?: number; faultKaMin?: number; xr?: number; /** X/R of the minimum level where it differs; no minimum level at all (never taken as the maximum). */ xrMin?: number; noMin?: boolean;
   /** The source's own impedance in the minimum case, ohms at its kV (a typed minimum level, a generator's X′d…): used in place of the grid minimum. */
   zMinOhm?: { r: number; x: number } }
 export interface ScTransformer { id: string; name: string; fromBusId: string; toBusId: string; kva: number; primaryKv: number; secondaryKv: number; zPct: number; xr?: number; pkKw?: number; vectorGroup?: string; tapPct?: number }
@@ -115,7 +115,8 @@ function build(sketch: ScSketch, mode: ScMode): Network {
   for (const s of sketch.sources) {
     const base = baseAt(s.busId), mva = pos(s.faultMva) ? s.faultMva : pos(s.faultKa) && pos(s.kv) ? SQRT3 * s.kv * s.faultKa : undefined;
     if (!base || !mva) { if (bus(s.busId) !== undefined && pos(s.kv)) warnings.push(`Source ${s.id} has no fault level.`); continue; }
-    const g = { id: s.id, name: s.id, kv: s.kv, faultMva: mva, faultMvaMin: s.faultMvaMin, faultKaMin: s.faultKaMin, xr: s.xr };
+    if (mode === 'min' && s.noMin) continue;
+    const g = { id: s.id, name: s.id, kv: s.kv, faultMva: mva, faultMvaMin: s.faultMvaMin, faultKaMin: s.faultKaMin, xr: s.xr, ...(s.xrMin !== undefined ? { xrMin: s.xrMin } : {}) };
     if (mode === 'min' && s.zMinOhm) {
       const pu = asPu(s.zMinOhm, base.zOhm);
       element({ id: s.id, kind: 'source', name: `Source ${s.id}`, data: `${n(s.kv)} kV, ${n(Math.hypot(s.zMinOhm.r, s.zMinOhm.x) * 1000, 1)} mΩ (minimum)`, baseKv: base.kv }, pu);
@@ -324,10 +325,11 @@ export function solveSketch(sketch: ScSketch): ScSolution {
         const sum = alive.reduce((a, u) => a + kaAt(u, kv), 0), sumMin = alive.filter((u) => u.minOn).reduce((a, u) => a + kaAt(u, kv), 0);
         return { id, name, place, kv, zPu: NaN, rPu: NaN, xPu: NaN, xr: NaN, ikMaxKa: sum, ipKa: Math.SQRT2 * sum, ikMinKa: sumMin > 0 ? sumMin : NaN };
       }
-      warnings.push(`${name}: no result, no source reaches it.`); return undefined;
+      // No minimum level is given behind a source (an MV mesh): the maximum stands, the minimum is left blank.
+      if (!zx || !sketch.sources.some((s) => s.noMin)) { warnings.push(`${name}: no result, no source reaches it.`); return undefined; }
     }
     const ikV = (cMax * ibase) / zx.z, kappa = peakFactor(zx.r, zx.x), sum = add(tMax, zMax, nodeIdx, kv, false), sumMin = add(tMin, zMin, nodeIdx, kv, true);
-    return { id, name, place, kv, zPu: zx.z, rPu: zx.r, xPu: zx.x, xr: zx.r > 0 ? zx.x / zx.r : Infinity, ikMaxKa: ikV + sum, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sum, ikMinKa: (cMin * ibase) / zn.z + sumMin };
+    return { id, name, place, kv, zPu: zx.z, rPu: zx.r, xPu: zx.x, xr: zx.r > 0 ? zx.x / zx.r : Infinity, ikMaxKa: ikV + sum, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sum, ikMinKa: zn ? (cMin * ibase) / zn.z + sumMin : NaN };
   };
   const buses: ScResult[] = [];
   for (const b of sketch.buses) { const r = result(max.busNode.get(b.id)!, b.id, b.name || b.id, `Bus ${b.name || b.id}`); if (r) buses.push(r); }

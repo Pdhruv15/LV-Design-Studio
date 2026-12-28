@@ -122,6 +122,16 @@ MV bus studies use the normal arrangement, and count the generators of a supply 
 - **Lengths**: typed, else an equal share of what is left of the loop's length. Typed sections win over the loop's length.
 - **Left out**: charging current, losses, voltage drop, cable heating, more than one outage, minimum and earth faults, and the MV cables in LV fault levels.
 
+### MV mesh (`mvMeshLevels.ts`, `mvMesh.ts`)
+
+Cable links between RMUs with breaker ways (V), fed from one or more intakes (grid sources): MV side → Grid & generators → MV LINKS.
+
+- **Network**: each RMU is a node, each closed link a series impedance (R and X per km × length, both typed or taken from the cable size), each intake an equal voltage `U / √3` behind the impedance of its maximum fault level (an intake with no fault level holds its busbar). Solved by a complex nodal matrix (`mvMeshNodal.ts`).
+- **Loads**: each RMU's boards at their maximum demand (else the transformer rating at power factor 0.9) as constant kVA, repeated until the voltages settle; cables at 90 °C. If they do not settle, or a voltage falls below half, the message "Load flow does not converge" is shown and no currents or voltages are given.
+- **Outages**: one at a time: each link, each intake's supply (its busbar stays joined to its links), each intake's busbar (its links dead). The worse case is named.
+- **Fault levels**: maximum with c = 1.1, cable R at 20 °C and the intakes' maximum levels, all links in; minimum with c = 1.0, R × 1.24, the intakes' minimum levels, the lowest of the outages. With the MV bus coupler open the coupler-closed level is also worked and the higher maximum is taken. LV studies behind a mesh RMU, its rating check and the intake switchboard check use these.
+- **Left out**: earth faults, protection grading and discrimination, charging current, a difference of voltage or angle between intakes, MV generators, PV, wind and batteries (their fault levels are then not given, and LV studies behind that mesh take an infinite MV network), more than one outage, restoring by switching, busbar protection at the RMUs. Transformers on different RMUs joined by a closed LV coupler are taken as separate paths.
+
 ### Change in v1.37
 
 Up to v1.36 the maximum used c = 1 and cable R at 1.2 × R20, which gave results below an IEC 60909 maximum. Now:

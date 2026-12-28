@@ -109,8 +109,8 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
                   <td key={x} colSpan={cs} rowSpan={rs} className={`gx-in ${cls}`}>
                     {col.source ? (
                       <select data-cell={k} value={value} onChange={(e) => apply([{ y, x, value: e.target.value }])}>
-                        {!col.source.includes(value) && <option value={value}>{value}</option>}
-                        {col.source.map((o) => <option key={o} value={o}>{o || '—'}</option>)}
+                        {!(model.choicesAt?.(y, x) ?? col.source).includes(value) && <option value={value}>{value}</option>}
+                        {(model.choicesAt?.(y, x) ?? col.source).map((o) => <option key={o} value={o}>{o || '—'}</option>)}
                       </select>
                     ) : (
                       <input
