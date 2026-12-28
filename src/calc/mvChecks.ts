@@ -1,7 +1,7 @@
 import type { Board, GridSource, MvLoop, MvSource, Project } from '../types';
-import { meshGridOf, meshLevels } from './mvMeshLevels';
+import { meshGap, meshGridOf, meshLevels } from './mvMeshLevels';
 import { onMvSide } from '../diagram/mvArrangement';
-import { gridFaultMva, peakFactor, type Status } from './electrical';
+import { gridFaultMva, peakFactor, type Status , type LevelSource } from './electrical';
 import { gridFaultKa, rmuLoop, rmuRecord, rmuSource, rmuWays } from './hvSupply';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourcesOf } from './mvSources';
 import { supplyLost, alternateOf, feederGrid } from './mvAlternate';
@@ -171,8 +171,8 @@ export function mvSwitchgearCases(project: Project, grid: GridSource): MvBusCase
 function meshCases(project: Project, grid: GridSource): MvBusCase[] {
   const levels = meshLevels(project);
   if (!levels) return [];
-  return ([['A', grid.id], ['A', `${grid.id} bus A`], ['B', `${grid.id} bus B`]] as const).flatMap(([bus, name]): MvBusCase[] => {
-    const l = levels.at.get(name);
+  return (['A', 'B'] as const).flatMap((bus): MvBusCase[] => {
+    const l = levels.at.get(`grid:${grid.id}:${bus}`);
     return l?.maxKa ? [{ bus, caseLabel: 'With the MV mesh', sourcesIn: [grid.name || grid.id], ikMaxKa: l.maxKa, ...(l.minKa ? { ikMinKa: l.minKa } : {}), ...(l.peakKa ? { peakKa: l.peakKa } : {}) }] : [];
   });
 }
@@ -314,6 +314,9 @@ export function rmuChecks(project: Project): RmuChecks[] {
       if (!rating || margin < rating.margin) rating = { margin, check: { label: 'Short-time rating', status: eq >= fault.ka - 1e-9 ? 'ok' : 'bad', text: `${fmtUpTo(r.ikKa, 1)} kA ${dur} against ${fmtUpTo(fault.ka, 1)} kA from ${fault.from}` } };
     }
     if (rating) checks.push(rating.check);
+    else if (mesh && !mesh.faultKa && !(mesh as LevelSource).dead && r?.ikKa) {
+      checks.push({ label: 'Short-time rating not checked', status: 'warn', text: `${name}: rating not checked: ${meshGap(mesh, 'max')}` });
+    }
     checks.push(...alternateChecks(project, name));
     return { rmu: name, source, transformers, ...(ik ? { faultKa: ik } : {}), checks };
   });
@@ -322,8 +325,9 @@ export function rmuChecks(project: Project): RmuChecks[] {
 /** MV generation checks, one entry per grid source that has MV sources assigned to it. */
 export function mvSourceChecks(project: Project): MvGridChecks[] {
   const all = mvSourcesOf(project);
-  if (!all.length) return [];
-  const grids = (project.gridSources ?? []).filter((g) => all.some((s) => mvSourceGridId(project, s) === g.id));
+  // The switchboard of an intake on the mesh is checked too, with MV sources or without.
+  const onMesh = (g: GridSource) => meshCases(project, g).length > 0 && pos(g.mvSwbKa);
+  const grids = (project.gridSources ?? []).filter((g) => all.some((s) => mvSourceGridId(project, s) === g.id) || onMesh(g));
   return grids.map((g) => {
     const demandKva = busDemandKva(project, g.id);
     const onBus = activeBusSources(project, g);

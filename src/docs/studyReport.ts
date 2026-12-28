@@ -1,6 +1,6 @@
 import { runningKw } from '../calc/circuitDuty';
-import { mvMeshReport } from './mvMeshReport';
-import { meshRmuNames } from '../calc/mvMeshLevels';
+import { mvMeshReport, mvMeshFaultReport } from './mvMeshReport';
+import { meshLevelNote, meshRmuNames } from '../calc/mvMeshLevels';
 import { centreFigures } from './figureColumns';
 import { pageTitleBlock } from './sldSheet';
 import { factorsText } from '../calc/installation';
@@ -441,6 +441,8 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const inFeeders = new Set([...circuits, ...scope.finals].map((f) => f.id));
     const marks = faultPointResults(p).filter((r) => (r.point.rmuName ? scope.boards.some((b) => b.rmu?.trim() === r.point.rmuName!.trim()) : r.point.txBoardId ? inScope.has(r.point.txBoardId) : r.point.feederId ? inFeeders.has(r.point.feederId) : !!r.point.boardId && inScope.has(r.point.boardId)));
     const mvFaults = mvFaultsTable(p, mvGridsInScope(p, scope));
+    const meshFaults = scope.all || scope.boards.some((b) => meshRmuNames(p).has(b.rmu?.trim() ?? '')) ? mvMeshFaultReport(p) : undefined;
+    statuses.push(...(meshFaults?.statuses ?? []));
     const fedFromLabel = (b: Board) => b.upstreamId ?? (b.sourceKva ? `Tx ${b.sourceKva} kVA, ${b.sourceImpedancePct ?? '—'} % Z` : b.supply?.fedBy === 'board' ? 'External board' : 'Authority supply');
     const breakerRow = (r: FeederResult): Cell[] => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), r.feeder.breakerIcuKa, fig.loading((r.feeder.breakerIcuKa / r.breakerFaultKA - 1) * 100), r.faultAssumed ? NOT_CHECKED : S(r.icuStatus)];
     const contribNotes = [
@@ -455,7 +457,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       method: [
         `Simplified IEC 60909-0 (preliminary): Ik″ max with c max = 1.05 and cable R at 20 °C; Ik min with c min = 0.95 and cable R at 80 °C (${mvMinNetworkText(p)}). KT not applied; ${contribNotes.join('; ')}.`,
         `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ (ip = κ · √2 · Ik″).`,
-        ...[scArrangementNote(p)].filter((x): x is string => !!x)
+        ...[scArrangementNote(p), meshLevelNote(p)].filter((x): x is string => !!x)
       ],
       summary: [
         { label: 'Highest busbar fault', value: (() => { const fs = sums.map((s) => s.faultKA).filter(Number.isFinite); return fs.length ? `${fig.fault(Math.max(...fs))} kA` : '—'; })() },
@@ -479,6 +481,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
             ];
           }) },
         ...(mvFaults ? [mvFaults] : []),
+        ...(meshFaults?.tables ?? []),
         ...(nonPassing.length ? [{ title: 'Non-passing breakers', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Icu (kA)', 'Margin (%)', 'Result'], rows: nonPassing.map(breakerRow) }] : []),
         { title: 'Breaker breaking capacity', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Icu (kA)', 'Margin (%)', 'Result'],
           rows: rs.map(breakerRow) },

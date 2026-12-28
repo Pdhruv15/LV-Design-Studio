@@ -105,6 +105,7 @@ function flow(net: MeshNet, state: MeshState, loads: { kw: number; kvar: number 
     srcRe[k] += (e[k] * z.r) / d; srcIm[k] -= (e[k] * z.x) / d;
   }
   let re = [...e], im = new Array<number>(n).fill(0);
+  let moved = Infinity;
   for (let step = 0; step < MAX_STEPS; step++) {
     const jr = [...srcRe], ji = [...srcIm];
     state.live.forEach((node, k) => {
@@ -120,16 +121,18 @@ function flow(net: MeshNet, state: MeshState, loads: { kw: number; kvar: number 
       const a = inv.re[i * n + j], b = inv.im[i * n + j];
       nr[i] += a * jr[j] - b * ji[j]; ni[i] += a * ji[j] + b * jr[j];
     }
-    let moved = 0;
+    moved = 0;
     for (let k = 0; k < n; k++) {
       moved = Math.max(moved, Math.hypot(nr[k] - re[k], ni[k] - im[k]) / e[k]);
       // Below half voltage there is no working solution.
       if (!(Math.hypot(nr[k], ni[k]) > e[k] / 2)) return undefined;
     }
     re = nr; im = ni;
-    if (moved < 1e-9) return { state, re, im };
+    // Tight, as a link of a few metres turns a small voltage error into amperes.
+    if (moved < 1e-12) return { state, re, im };
   }
-  return undefined;
+  // Rounding can keep a very short link from the tight figure: settled all the same.
+  return moved < 1e-9 ? { state, re, im } : undefined;
 }
 
 /** The current of a link in a flow, A, from its FROM end to its TO end. Zero when not in. */
@@ -151,21 +154,22 @@ function workMesh(project: Project, levels: MeshLevels): MvMesh {
   const group = joined(net.nodes.length, net.links);
   const kv = net.nodes.map((_, i) => net.nodes.find((n, j) => n.grid && group[j] === group[i])?.grid!.kv ?? 11);
   const zs = (i: number): Z => (gridFaultMva(net.nodes[i].grid!) ? intakeZ(net.nodes[i].grid!, 'max') : undefined) ?? IDEAL;
-  let normal: Flow | undefined, runs: { c: MeshCase; f: Flow }[] = [];
+  let normal: Flow | undefined;
+  const runs: { c: MeshCase; f: Flow }[] = [];
   if (!net.held) {
     normal = flow(net, meshState(net), loads, kv, zs);
-    let failed = !normal;
-    for (const c of meshCases(net)) {
+    const failed: string[] = [];
+    for (const c of normal ? meshCases(net) : []) {
       const f = flow(net, meshState(net, c), loads, kv, zs);
       if (f) runs.push({ c, f });
-      else failed = true;
+      else failed.push(caseName(net, c));
     }
-    if (failed) {
-      messages.push({ level: 'error', text: 'Load flow does not converge: check the loads and the cable data' });
-      normal = undefined; runs = [];
-    }
+    if (!normal) messages.push({ level: 'error', text: 'Load flow does not converge: check the loads and the cable data' });
+    else if (failed.length) messages.push({ level: 'error', text: `Load flow does not converge with ${failed.join(', ')}: ${failed.length > 1 ? 'those outages are' : 'that outage is'} left out of the worst figures` });
   }
 
+  // Why the load flow gives nothing at a node.
+  const noFlow = (node: number) => (net.held ? net.why.join(' · ') : levels.at.get(net.nodes[node].key)?.dead ? 'no MV supply' : 'load flow not worked');
   const checks = new Map(rmuChecks(project).map((c) => [c.rmu, c]));
   const links = new Map<number, number[]>();
   net.links.forEach((l, k) => { for (const n of [l.a, l.b]) { links.set(n, [...(links.get(n) ?? []), k]); } });
@@ -199,6 +203,7 @@ function workMesh(project: Project, levels: MeshLevels): MvMesh {
     if (wrong) out.status = { text: wrong, severity: 'bad' };
     else if (l.open) out.status = { text: 'N/O', severity: 'note' };
     else if (worst) out.status = worst;
+    else out.status = { text: `— ${noFlow(l.a)}`, severity: 'none' };
     return out;
   });
 
@@ -226,7 +231,8 @@ function workMesh(project: Project, levels: MeshLevels): MvMesh {
     else if (failed) out.status = { text: said(failed.label, failed.text), severity: 'bad' };
     else if (mine.length === 1) out.status = { text: `${name}: one link only (${net.links[mine[0]].link.name}): cut off when it is out`, severity: 'warn' };
     else if (warned) out.status = { text: said(warned.label, warned.text), severity: 'warn' };
-    else if (!supplied) out.status = { text: '—', severity: 'none' };
+    else if (!supplied || net.held || out.vNormal === undefined) out.status = { text: `— ${noFlow(i)}`, severity: 'none' };
+    else if (level?.maxKa === undefined) out.status = { text: `— fault level not given: ${level?.noMax ?? ''}`, severity: 'none' };
     return [out];
   });
   rmuResults.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -234,7 +240,7 @@ function workMesh(project: Project, levels: MeshLevels): MvMesh {
   const state = meshState(net);
   const intakeResults: MeshIntakeResult[] = net.nodes.flatMap((node, i): MeshIntakeResult[] => {
     if (!node.grid) return [];
-    const g = node.grid, level = levels.at.get(node.name), s = gridFaultMva(g);
+    const g = node.grid, level = levels.at.get(node.key), s = gridFaultMva(g);
     let currentA: number | undefined, vPct: number | undefined;
     const k = normal?.state.pos[i] ?? -1;
     if (normal && k >= 0) {

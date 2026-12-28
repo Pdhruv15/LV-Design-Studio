@@ -1,6 +1,9 @@
 import type { Project } from '../types';
+import { meshKv } from '../calc/mvMeshLevels';
 import type { Status } from '../calc/electrical';
-import { mvMesh } from '../calc/mvMesh';
+import { mvMesh, type MvMesh } from '../calc/mvMesh';
+import { rmuChecks, mvSwitchgearCheck } from '../calc/mvChecks';
+import { meshGap, meshGridOf, meshIntakeGap } from '../calc/mvMeshLevels';
 import { mvLinksOf, intakeOfEnd } from '../model/mvMesh';
 import { rmuRecord } from '../calc/hvSupply';
 import { mainBoards } from '../model/transformers';
@@ -9,6 +12,48 @@ import { mvCableData } from '../calc/mvRing';
 import { fmtFixed as fmt, fmtUpTo } from '../util/format';
 import { UNCONFIRMED } from './mvMeshSheet';
 import type { Table } from './studyReport';
+
+const rating = (mesh: MvMesh, name: string, project: Project) => {
+  const r = mesh.rmus.find((x) => x.name === name)!;
+  if (r.maxKa === undefined) return { v: `— ${meshGap(meshGridOf(project, name), 'max') ?? ''}`.trim(), s: 'warn' as const };
+  if (!r.ratedKa) return '—';
+  const check = rmuChecks(project).find((c) => c.rmu === name)?.checks.find((c) => c.label === 'Short-time rating');
+  return check?.status === 'bad' ? { v: 'kA rating below the fault', s: 'bad' as const } : { v: 'OK', s: 'ok' as const };
+};
+
+/** The short circuit report's table of the mesh RMUs: fault levels only, voltages and currents are in Load flow. */
+export function mvMeshFaultReport(project: Project): { tables: Table[]; statuses: Status[] } | undefined {
+  const mesh = mvMesh(project);
+  if (!mesh) return undefined;
+  const show = (v: number | undefined) => (v === undefined ? '—' : fmt(v, 2));
+  const mark = mesh.unconfirmed ? ` — ${UNCONFIRMED}` : '';
+  const results = mesh.rmus.map((r) => rating(mesh, r.name, project));
+  const rows = mesh.rmus.map((r, i) => [r.name, show(r.maxKa), r.ratedKa ? fmtUpTo(r.ratedKa, 1) : '—', show(r.minKa), r.minWhen ?? '—', results[i]]);
+  return {
+    tables: [{ title: `MESH RMUs: FAULT LEVEL${mark}`, headers: ['RMU', 'Max fault kA', 'Rated kA', 'Min fault kA', 'When (minimum)', 'Result'], rows }, intakeTable(project, mesh, mark)],
+    statuses: [...results.flatMap((c): Status[] => (typeof c === 'string' ? [] : [c.s])), ...intakeStatuses(project, mesh)]
+  };
+}
+
+const intakeCheck = (project: Project, i: MvMesh['intakes'][number]) => {
+  const g = (project.gridSources ?? []).find((x) => x.id === i.gridId);
+  return g && i.maxKa ? mvSwitchgearCheck(project, g) : undefined;
+};
+
+const intakeStatuses = (project: Project, mesh: MvMesh): Status[] => mesh.intakes.flatMap((i): Status[] => { const c = intakeCheck(project, i); return c ? [c.status] : []; });
+
+function intakeTable(project: Project, mesh: MvMesh, mark: string): Table {
+  const show = (v: number | undefined) => (v === undefined ? '—' : fmt(v, 2));
+  return {
+    title: `MV INTAKE SWITCHBOARDS${mark}`, headers: ['Intake', 'Max fault kA', 'Min fault kA', 'Rated kA', 'Check', 'Result'],
+    rows: mesh.intakes.map((i) => {
+      const c = intakeCheck(project, i);
+      return [i.label, show(i.maxKa), show(i.minKa), i.ratedKa ? fmtUpTo(i.ratedKa, 1) : '—',
+        c?.text ?? (i.ratedKa ? `not checked: ${meshIntakeGap(project, i.gridId) ?? 'no fault level'}` : 'no rating entered'),
+        c ? { v: c.status === 'ok' ? 'OK' : 'FAIL', s: c.status } : '—'];
+    })
+  };
+}
 
 /** The design report's block on the MV mesh: the link schedule and the mesh RMUs. */
 export function mvMeshReport(project: Project): { method: string[]; tables: Table[]; statuses: Status[] } | undefined {
@@ -19,7 +64,7 @@ export function mvMeshReport(project: Project): { method: string[]; tables: Tabl
   const on = new Set(mesh.rmus.map((r) => r.name));
   const totals = mainBoards(project).filter((b) => on.has(b.rmu?.trim() ?? '') && !b.supply).map((b) => boardTotals(project, b.id));
   const atPf = totals.length && totals.every((t) => Math.abs(t.demandKw / Math.hypot(t.demandKw, t.demandKvar) - 0.9) < 0.005);
-  const kv = (project.gridSources ?? [])[0]?.kv ?? 11;
+  const kv = meshKv(project);
   const mark = mesh.unconfirmed ? ` — ${UNCONFIRMED}` : '';
   const links = mvLinksOf(project).map((l, i) => {
     const r = mesh.links[i];

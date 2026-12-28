@@ -1,4 +1,5 @@
-import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped } from './electrical';
+import { C_MV, C_MV_MIN, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped, parallelZ, transformerZ, type LevelSource } from './electrical';
+import { meshGridOf, meshGroupMinZ } from './mvMeshLevels';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
@@ -107,7 +108,33 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
   const kvOf = (b: Board): number => boardVoltageV(project, b.id) / 1000;
 
   const arranged = new Map<string, (b: Board) => GridSource | undefined>(); // by coupled busbar
+  // The lowest fault of coupled transformers on several mesh RMUs: one source behind them, with the impedance that gives
+  // the level worked on the RMUs together.
+  const together = new Map<string, GridSource | null>(); // by coupled busbar
+  const meshTogether = (b: Board): GridSource | undefined => {
+    const key = busOf(project, b.id);
+    let hit = together.get(key);
+    if (hit === undefined) {
+      const mesh = parallelGroup(project, b.id).filter((x) => { const g = meshGridOf(project, x.rmu); return x.sourceKva && x.sourceImpedancePct && g && !g.dead && !g.noMin; });
+      hit = null;
+      if (new Set(mesh.map((x) => x.rmu!.trim())).size > 1) {
+        const v = boardVoltageV(project, b.id);
+        const zt = mesh.map((x) => ({ rmu: x.rmu, z: transformerZ(x.sourceKva!, x.sourceImpedancePct!, v, x.sourceXr, x.sourcePkKw, 'min') }));
+        const total = meshGroupMinZ(project, zt, v);
+        const own = parallelZ(zt.map((x) => x.z)), kv = meshGridOf(project, mesh[0].rmu)!.kv, k = ((kv * 1000) / v) ** 2;
+        if (total) {
+          // Never under what the transformers leave of it: a higher resistance only lowers the current.
+          const r = Math.max(0, total.r - own.r) * k, x = Math.max(0, total.x - own.x) * k, z = Math.hypot(r, x);
+          if (z > 0) hit = { id: `mesh:together:${key}`, name: 'MV mesh', kv, faultKaMin: (C_MV_MIN * kv) / (Math.sqrt(3) * z), xrMin: r > 0 ? x / r : XR_REACTIVE } as LevelSource;
+        }
+      }
+      together.set(key, hit);
+    }
+    const g = hit ? meshGridOf(project, b.rmu) : undefined;
+    return g && !g.dead && !g.noMin ? hit! : undefined;
+  };
   const supplyOfBoard = (b: Board): GridSource | undefined => {
+    if (mode === 'min') { const hit = meshTogether(b); if (hit) return hit; }
     const key = busOf(project, b.id);
     let pick = arranged.get(key);
     if (!pick) {
@@ -127,7 +154,9 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
         const mv = bus(`MV:${gid}`, g?.name || 'MV supply');
         if (!g?.off && !sketch.sources.some((s) => s.id === gid)) {
           const kv = g?.kv ?? transformerPrimaryKv(project, b);
-          sketch.sources.push({ id: gid, busId: mv, kv, faultMva: mva ?? INFINITE_MVA, ...(mva ? (({ faultMvaMin, xr }) => ({ faultMvaMin, xr }))(gridAtMvBus(g!)) : {}) });
+          const level = g?.id.startsWith('mesh:') ? (g as LevelSource) : undefined;
+          if (level) sketch.sources.push({ id: gid, busId: mv, kv, faultMva: mva ?? INFINITE_MVA, ...(level.noMin ? { noMin: true } : { faultKaMin: level.faultKaMin, xrMin: level.xrMin }), ...(mva ? { xr: level.xr } : {}) });
+          else sketch.sources.push({ id: gid, busId: mv, kv, faultMva: mva ?? INFINITE_MVA, ...(mva ? (({ faultMvaMin, xr }) => ({ faultMvaMin, xr }))(gridAtMvBus(g!)) : {}) });
         }
         sketch.transformers.push({ id: `T:${b.id}`, name: `Transformer at ${b.id}`, fromBusId: mv, toBusId: here, kva: b.sourceKva, primaryKv: transformerPrimaryKv(project, b), secondaryKv: kvOf(b), zPct: b.sourceImpedancePct, xr: b.sourceXr, pkKw: b.sourcePkKw, vectorGroup: b.vectorGroup, tapPct: b.sourceTapPct });
       } else {
@@ -239,7 +268,7 @@ export function scStudyOf(project: Project): ScStudy {
   const { sketch, problems } = sketchOf(project);
   let solution = solveSketch(sketch);
   // With a changeover the lowest fault can come from another arrangement of the supplies: solved on its own.
-  if (project.rmus?.some((r) => r.altLoopId)) {
+  if (project.rmus?.some((r) => r.altLoopId) || project.mvLinks?.length) {
     const low = sketchOf(project, 'min').sketch;
     if (JSON.stringify(low) !== JSON.stringify(sketch)) solution = withMinimum(solution, solveSketch(low));
   }

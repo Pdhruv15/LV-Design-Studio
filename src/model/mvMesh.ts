@@ -32,6 +32,10 @@ function readLink(x: unknown): MvLink | undefined {
   return out;
 }
 
+/** More links than any project has: a file with more is read up to here. */
+export const MAX_LINKS = 500;
+export const mvLinksOver = (project: Pick<Project, 'mvLinks'>): boolean => Array.isArray(project.mvLinks) && project.mvLinks.length > MAX_LINKS;
+
 const read = new WeakMap<object, MvLink[]>();
 const NONE: MvLink[] = [];
 
@@ -40,7 +44,7 @@ export function mvLinksOf(project: Pick<Project, 'mvLinks'>): MvLink[] {
   const raw = project.mvLinks as unknown;
   if (!Array.isArray(raw) || !raw.length) return NONE;
   let out = read.get(raw);
-  if (!out) read.set(raw, (out = raw.flatMap((x) => readLink(x) ?? [])));
+  if (!out) read.set(raw, (out = raw.slice(0, MAX_LINKS).flatMap((x) => readLink(x) ?? [])));
   return out;
 }
 

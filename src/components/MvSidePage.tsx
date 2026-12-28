@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { mvSourceChecks } from '../calc/mvChecks';
 import type { Project } from '../types';
 import { Page } from './ui';
 import { substationSchedule } from '../calc/substationSchedule';
@@ -82,7 +83,7 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
         {tab === 'grid' && <>
           <MvGridView project={project} onChange={onChange} onStatus={onStatus} onSettings={onSettings} onRibbon={publish} />
           {(project.gridSources?.length ?? 0) > 0 && <HvSupplyCard part="grid-details" project={project} onChange={onChange} />}
-          {(project.mvSources?.length ?? 0) > 0 && <HvSupplyCard part="source-details" project={project} onChange={onChange} onStatus={onStatus} />}
+          {((project.mvSources?.length ?? 0) > 0 || (!!project.mvLinks?.length && mvSourceChecks(project).length > 0)) && <HvSupplyCard part="source-details" project={project} onChange={onChange} onStatus={onStatus} />}
           <SubstationsCard project={project} onChange={onChange} onStatus={onStatus} />
         </>}
       </div>
