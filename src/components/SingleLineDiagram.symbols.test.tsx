@@ -31,12 +31,12 @@ describe('Board view symbols', () => {
     const svg = view('MCC-1');
     expect(svg).toContain('>3~</text>');
     expect(svg).toContain('>FP</text>');
-    expect(svg).toMatch(/<circle cx="[\d.]+" cy="252" r="12.25"/); // big enough for M and 3~ inside
+    expect(svg).toMatch(/<circle cx="[\d.]+" cy="252" r="9.1"/); // the load size every SLD shares
   });
 
   it('ends a way to a board in its symbol, with a card for the board name, TCL and MDL', () => {
     const svg = view('SMDB-GF');
-    expect(svg).toMatch(/<rect x="[\d.]+" y="241.06" width="43.75" height="21.88"/); // DB symbol at load size
+    expect(svg).toMatch(/<rect x="[\d.]+" y="243.88" width="32.5" height="16.25"/); // DB symbol at load size
     expect(svg).toContain('>DB-GF1</text>');
     expect(svg).toMatch(/>TCL [\d,]+\.\d\d kW</);
     expect(svg).toMatch(/>MDL [\d.]+ kW · \d+ A</);

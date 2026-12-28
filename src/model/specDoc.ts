@@ -49,13 +49,15 @@ export type SpecPaper = 'A4' | 'A3';
 export type SpecSlots = [string, string, string];
 export type SpecLogoPlace = 'none' | 'header-left' | 'header-right' | 'footer-left' | 'footer-right';
 export interface SpecMargins { top: number; right: number; bottom: number; left: number }
+/** Visual style of the printed specification (specStyle.ts). Anything left out keeps the standard look. */
+export interface SpecStyle { font?: string; textPt?: number; line?: number; title?: 'capitals-line'; headPt?: number; noMm?: number; tableHead?: 'grey' }
 /** Page setup of the exported document. Anything left out takes the default (SPEC_SETUP). */
 export interface SpecSetup {
   paper?: SpecPaper; landscape?: boolean; marginsMm?: SpecMargins; header?: SpecSlots; footer?: SpecSlots;
   logo?: string; // the document's own logo (data: URL); none: the project's company logo
   logoPlace?: SpecLogoPlace; // the logo takes the place of that slot's text
   watermark?: string; // e.g. DRAFT, behind the text of every page
-  cover?: SpecCover; contents?: SpecContents;
+  cover?: SpecCover; contents?: SpecContents; style?: SpecStyle;
 }
 /** The cover page: on unless turned off, with the logo, the parties, the engineer's own details and the revision
  * table (each on unless turned off) and an optional note at its foot. */
@@ -272,12 +274,12 @@ export const lineText = (l: Pick<SpecLine, 'runs'>): string => l.runs.map((r) =>
 
 // ---- document information and page setup
 
-export const SPEC_SETUP: Required<Omit<SpecSetup, 'logo' | 'watermark' | 'cover' | 'contents'>> = {
+export const SPEC_SETUP: Required<Omit<SpecSetup, 'logo' | 'watermark' | 'cover' | 'contents' | 'style'>> = {
   paper: 'A4', landscape: false, marginsMm: { top: 22, right: 16, bottom: 20, left: 18 },
   header: ['{{project.name}}', '', '{{doc.title}}'], footer: ['{{project.issue}}', '', 'Page {{page}} of {{pages}}'], logoPlace: 'none'
 };
 export const SPEC_PAPER_MM: Record<SpecPaper, [number, number]> = { A4: [210, 297], A3: [297, 420] };
-export interface SpecPage extends Required<Omit<SpecSetup, 'logo' | 'watermark' | 'cover' | 'contents'>> { logo?: string; watermark?: string; cover: Required<Omit<SpecCover, 'note'>> & { note?: string }; contents: Required<SpecContents> }
+export interface SpecPage extends Required<Omit<SpecSetup, 'logo' | 'watermark' | 'cover' | 'contents' | 'style'>> { logo?: string; watermark?: string; cover: Required<Omit<SpecCover, 'note'>> & { note?: string }; contents: Required<SpecContents> }
 /** The page setup in full: the document's own choices over the defaults, the logo the document's own or else the
  * project's company logo. Margins are kept between 5 and 60 mm so a page always has room for text. */
 export function specSetup(doc: SpecDoc, p: Project): SpecPage {

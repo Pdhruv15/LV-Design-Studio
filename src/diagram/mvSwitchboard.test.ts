@@ -193,13 +193,13 @@ describe('MV switchboard SLD render and print', () => {
     const ringLine = h.querySelector('.mvRing-run > line.ln.mv')!;
     expect(Number(ringLine.getAttribute('y1'))).toBe(RING_Y + MV_SWB_DY);
     const txSym = h.querySelector('g.tx [data-sym="tx"]')!;
-    expect(Number(txSym.getAttribute('data-sym-y'))).toBe(92 + MV_DY + MV_SWB_DY);
+    expect(Number(txSym.getAttribute('data-sym-y'))).toBe(102 + MV_DY + MV_SWB_DY);
   });
 
   it('draws no switchboard when a project has no MV sources, and also supports MV sources without RMUs', () => {
     const plain = renderSld(makeProject());
     expect(plain.querySelector('.mvSwb')).toBeNull();
-    expect(Number(plain.querySelector('g.tx [data-sym="tx"]')!.getAttribute('data-sym-y'))).toBe(92 + MV_DY);
+    expect(Number(plain.querySelector('g.tx [data-sym="tx"]')!.getAttribute('data-sym-y'))).toBe(102 + MV_DY);
 
     const noRmu: Project = {
       ...sampleProject,
@@ -209,7 +209,7 @@ describe('MV switchboard SLD render and print', () => {
     const h = renderSld(noRmu);
     expect(h.querySelector('.mvSwb')).not.toBeNull();
     expect([...h.querySelectorAll('.mvSwb text')].map((t) => t.textContent)).toContain('Sync Panel G1-G3');
-    expect(Number(h.querySelector('g.tx [data-sym="tx"]')!.getAttribute('data-sym-y'))).toBe(92 + MV_SWB_DY);
+    expect(Number(h.querySelector('g.tx [data-sym="tx"]')!.getAttribute('data-sym-y'))).toBe(102 + MV_SWB_DY);
   });
 
   it('prints the MV switchboard strictly black-and-white with no colour fills', () => {
