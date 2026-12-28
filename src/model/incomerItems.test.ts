@@ -55,9 +55,12 @@ describe('incomer details', () => {
     expect([h(project()), h(drawnIncomers(project({}, OFF)))]).toEqual([200, 110]);
   });
 
-  it('names the items of an incomer that is not interlocked on its protection line', () => {
+  it('draws the items of an incomer that is not interlocked as their library symbols on its protection line', () => {
     const svg = draw(project({ standby: undefined, incomerShows: { trips: true, meter: true } }));
-    expect(svg).toContain('CT 2500/5A · Ir 0.9×In · OC SC EF · kWh · PMU · EFR');
+    expect(svg).toContain('>CT 2500/5A · Ir 0.9×In · EFR<');
+    const xs = ['trip-oc', 'trip-sc', 'trip-ef', 'kwh', 'pmu'].map((id) => Number(svg.match(new RegExp(`data-sym="${id}" data-sym-x="([\\d.]+)"`))?.[1]));
+    // Side by side from the CT outwards, none on another.
+    for (let i = 1; i < xs.length; i++) expect(xs[i - 1] - xs[i]).toBeGreaterThanOrEqual(21);
   });
 
   it('never changes the BOQ, which counts each ticked item', () => {
