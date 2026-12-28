@@ -374,3 +374,15 @@ describe('a leader\'s arrowhead in Save DXF / DWG', () => {
     expect(shapesOut([{ ...lead, leader: undefined }], 0.001).map((s) => s.kind)).toEqual(['line']);
   });
 });
+
+describe('snapPoints for circles and arcs', () => {
+  it('emits circle quadrants, arc midpoint, and arc quadrants only on the sweep', () => {
+    const c: SketchItem = { id: 'C', kind: 'circle', layer: 'L', pts: [[10, 20]], r: 5 };
+    expect(snapPoints([c]).filter((q) => q.kind === 64).map((q) => [q.x, q.y])).toEqual([[15, 20], [10, 25], [5, 20], [10, 15]]);
+    const a: SketchItem = { id: 'A', kind: 'arc', layer: 'L', pts: [[0, 0]], r: 10, a0: (3 * Math.PI) / 2, a1: Math.PI / 2 };
+    const sn = snapPoints([a]);
+    const mid = sn.find((q) => q.kind === 2)!;
+    expect(mid.x).toBeCloseTo(10, 6); expect(mid.y).toBeCloseTo(0, 6);
+    expect(sn.filter((q) => q.kind === 64).map((q) => [q.x, q.y])).toEqual([[10, 0], [0, 10], [0, -10]]);
+  });
+});

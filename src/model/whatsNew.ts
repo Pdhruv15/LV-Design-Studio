@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.708', date: '2026-12-28',
+    items: [
+      { title: 'More snaps on the objects you draw', text: 'Objects drawn in Design CAD now snap at arc middles, quadrants, intersections, perpendicular and nearest points, following your object snap settings.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.707', date: '2026-12-27',
     items: [
       { title: 'Specification: document styles', text: 'Document styles on the Specification tab sets the font, text size, line spacing, section title, clause headings, number column and table heading, with a sample beside them. The PDF and the Word file both follow. Save the look as your office style and choose it in any project. A specification without a style prints as before.' }
