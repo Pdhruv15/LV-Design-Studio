@@ -230,7 +230,8 @@ export function meshGeometry(project: Project, plan: MeshPlan, rmus: MeshRmuAt[]
     const lo = line.x1 + (barX.has(l.a) && xa === line.x1 || barX.has(l.b) && xb === line.x1 ? S.breaker + 14 : 0);
     const hi = line.x2 - (barX.has(l.a) && xa === line.x2 || barX.has(l.b) && xb === line.x2 ? S.breaker + 14 : 0);
     const up = [
-      ...lines.flatMap((o) => (o.k === line.k || o.y <= line.y - 18 ? [] : [o.points[0], o.points[o.points.length - 1]].flatMap(([x, y]) => (y > o.y && o.y < line.y - 4 ? [x] : [])))),
+      // The drops of the runs above pass down through it.
+      ...lines.flatMap((o) => (o.k === line.k || o.y >= line.y - 4 ? [] : [o.points[0], o.points[o.points.length - 1]].flatMap(([x, y]) => (y > line.y - 15 ? [x] : [])))),
       ...geom.bars.flatMap((b) => (b.y1 < line.y - 4 && b.y2 > line.y - 18 ? [b.x] : []))
     ];
     const cuts = [lo, ...up.filter((x) => x > lo && x < hi), hi].sort((a, b) => a - b);
