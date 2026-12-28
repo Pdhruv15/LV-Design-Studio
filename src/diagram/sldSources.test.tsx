@@ -43,7 +43,7 @@ describe('SLD sources, instruments and relays from the symbol library', () => {
   it('draws the transformer as the library two-winding symbol', () => {
     const tx = host.querySelector('[data-lv-id="board:MDB-1"].tx, g.tx')!;
     const circles = [...tx.querySelectorAll('circle')].map((c) => [c.getAttribute('cy'), c.getAttribute('r')]);
-    expect(circles).toEqual([['85.88', '7.88'], ['98.13', '7.88']]); // load scale, centred where the old pair was
+    expect(circles).toEqual([['91.5', '13.5'], ['112.5', '13.5']]); // source scale, as the generator
   });
 
   it('draws the standby generator and the ATS from the library', () => {

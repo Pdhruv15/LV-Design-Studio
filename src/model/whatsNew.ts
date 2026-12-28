@@ -18,9 +18,28 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.705', date: '2026-12-28',
+    version: '2.706', date: '2026-12-28',
     items: [
       { title: 'Leaders, tables and wipeouts of opened drawings', text: 'A DWG or DXF now shows its leaders, multileaders, tables and wipeout outlines. They are shown only; saving keeps the originals as they were.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.705', date: '2026-12-27',
+    items: [
+      { title: 'Update block attributes and save a block as new', text: 'ATTSYNC brings every placed copy of a block up to its current attribute definitions and keeps the typed values. In the block editor, BSAVEAS saves the objects as a new block and leaves the original as it was.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.704', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: slimmer symbols and a dotted panel frame', text: 'Every SLD sheet now has the look of the busbar riser sheet: thin lines, smaller load and board symbols, a dotted frame round each panel, and the transformer as large as the generator. A busbar riser on a joined SLD is drawn as slim trunking with its tap-off units.' },
+      { title: 'Incomer trips and meters as symbols', text: 'OC, SC, EF, the check meter and the power meter of a main panel incomer are drawn as symbols on its CT line, not as text. The riser diagrams take their transformer, generator and changeover switch from the same symbol library.' }
+    ]
+  },
+  {
+    version: '2.703', date: '2026-12-27',
+    items: [
+      { title: 'MV switchboard rating counts the coupler closed', text: 'With the coupler open and a source on section B, the switchboard rating is now also checked at the fault level with the coupler closed, and the design report lists those cases. A switchboard that passed before can now show an error.' }
     ]
   },
   {

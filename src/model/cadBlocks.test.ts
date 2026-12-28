@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attributePlacements, blockable, blockDefsOf, blockNameError, defineBlock, expandAll, expandInsert, explodeInsert, insertedNames, placed, withBlockDef, type CadBlockDef } from './cadBlocks';
+import { attributePlacements, blockable, blockDefOf, blockDefsOf, blockNameError, defineBlock, expandAll, expandInsert, explodeInsert, insertedNames, placed, saveBlockAs, syncBlockAttributes, syncInsertAttributes, withBlockDef, type CadBlockDef } from './cadBlocks';
 import { shapesOut } from './cadSketch';
 import { sampleProject } from '../data/sampleProject';
 import type { Project, SketchItem } from '../types';
@@ -101,5 +101,118 @@ describe('an insert\'s own attribute placement (attrAt)', () => {
   it('is saved as the insert\'s ATTRIB entity, at the moved place', () => {
     const [out] = shapesOut([ins], 1, [def]);
     expect(out.atts![0]).toMatchObject({ kind: 'attdef', tag: 'NAME', text: 'RM-1', pts: [[130, 110]], h: 8, rot: 0.5, just: 'C' });
+  });
+});
+
+describe('ATTSYNC (syncInsertAttributes, syncBlockAttributes)', () => {
+  const updatedDef: CadBlockDef = {
+    name: 'LT',
+    items: [
+      { id: 'c', kind: 'circle', layer: '0', pts: [[0, 0]], r: 100 },
+      { id: 'a1', kind: 'attdef', layer: '0', pts: [[120, 40]], tag: 'CIRCUIT', prompt: 'Circuit', text: 'L1', h: 60, rot: 0.25, just: 'MC' },
+      { id: 'a2', kind: 'attdef', layer: '0', pts: [[120, -40]], tag: 'WATTS', prompt: 'Watts', text: '36', h: 45 },
+      { id: 'a3', kind: 'attdef', layer: '0', pts: [[0, 140]], tag: 'TYPE', text: 'LED', h: 40, att: { constant: true } }
+    ]
+  };
+  const otherDef: CadBlockDef = {
+    name: 'OTHER',
+    items: [{ id: 'a1', kind: 'attdef', layer: '0', pts: [[0, 0]], tag: 'X', text: '1', h: 40 }]
+  };
+
+  it('adds new attributes with defaults, drops removed ones, keeps typed values, and takes position/height/rotation from the definition', () => {
+    const ins1: SketchItem = {
+      id: 'S1', kind: 'insert', layer: 'E-LTG', pts: [[1000, 2000]], block: 'LT',
+      attrs: { CIRCUIT: 'DB1/L3', OLD_TAG: 'drop-me', TYPE: 'stale-const' },
+      attrAt: { CIRCUIT: { at: [999, 888], h: 200, rot: 1.5, just: 'R', invisible: true } }
+    };
+    const ins2: SketchItem = {
+      id: 'S2', kind: 'insert', layer: 'E-LTG', pts: [[3000, 2000]], block: 'lt',
+      attrs: { circuit: '' } // explicitly cleared typed value, lower-case key
+    };
+    const untouched: SketchItem = {
+      id: 'S3', kind: 'insert', layer: 'E-LTG', pts: [[5000, 2000]], block: 'OTHER',
+      attrs: { STALE: 'keep' }, attrAt: { X: { at: [50, 50] } }
+    };
+    const line: SketchItem = { id: 'S4', kind: 'line', layer: '0', pts: [[0, 0], [10, 0]] };
+
+    const r = syncBlockAttributes([ins1, ins2, untouched, line], [updatedDef, otherDef], 'lt');
+    expect(r.changed).toBe(true);
+    expect(r.matched).toBe(2);
+    expect(r.updated).toBe(2);
+    expect(r.message).toBe('ATTSYNC  "LT": 2 inserts updated');
+
+    const [s1, s2, s3, s4] = r.items;
+    expect(s1.attrs).toEqual({ CIRCUIT: 'DB1/L3', WATTS: '36' });
+    expect(s1.attrAt).toBeUndefined();
+    expect(s2.attrs).toEqual({ CIRCUIT: '', WATTS: '36' });
+    expect(s2.attrAt).toBeUndefined();
+    expect(s3).toBe(untouched);
+    expect(s4).toBe(line);
+
+    // Expanded texts now take position, height, rotation, justification and visibility from the definition.
+    const texts = expandInsert(s1, [updatedDef]).filter((x) => x.kind === 'text');
+    expect(texts.find((t) => t.text === 'DB1/L3')).toMatchObject({ pts: [[1120, 2040]], h: 60, rot: 0.25, just: 'MC' });
+    expect(texts.find((t) => t.text === '36')).toMatchObject({ pts: [[1120, 1960]], h: 45 });
+    expect(texts.find((t) => t.text === 'LED')).toMatchObject({ pts: [[1000, 2140]], h: 40 });
+
+    // Running again is a no-op.
+    const r2 = syncBlockAttributes(r.items, [updatedDef, otherDef], 'LT');
+    expect(r2.changed).toBe(false);
+    expect(r2.updated).toBe(0);
+    expect(r2.message).toBe('ATTSYNC  2 inserts of "LT" already in sync.');
+  });
+
+  it('drops attrs and attrAt when all attribute definitions have been removed, and reports missing block or no inserts', () => {
+    const emptyDef: CadBlockDef = { name: 'PLAIN', items: [{ id: 'c', kind: 'circle', layer: '0', pts: [[0, 0]], r: 10 }] };
+    const ins: SketchItem = { id: 'S1', kind: 'insert', layer: '0', pts: [[0, 0]], block: 'PLAIN', attrs: { OLD: 'v' }, attrAt: { OLD: { at: [1, 2] } } };
+    const one = syncInsertAttributes(ins, emptyDef);
+    expect(one.changed).toBe(true);
+    expect(one.item.attrs).toBeUndefined();
+    expect(one.item.attrAt).toBeUndefined();
+
+    expect(syncBlockAttributes([one.item], [emptyDef], 'PLAIN')).toMatchObject({ changed: false, message: 'ATTSYNC  "PLAIN" has no attributes.' });
+    expect(syncBlockAttributes([], [updatedDef], 'LT')).toMatchObject({ changed: false, matched: 0, message: 'ATTSYNC  No placed inserts of "LT" in this drawing.' });
+    expect(syncBlockAttributes([ins], [updatedDef], 'NOPE')).toMatchObject({ changed: false, matched: 0, message: 'ATTSYNC  No block "NOPE" in this drawing.' });
+  });
+});
+
+describe('BSAVEAS (saveBlockAs)', () => {
+  const HOST = 'plan.dwg';
+  const ED = 'Block LAMP = plan.dwg.dxf';
+  const origLine: SketchItem = { id: 'b1', kind: 'line', layer: '0', pts: [[0, 0], [100, 0]] };
+  const addedLine: SketchItem = { id: 'S2', kind: 'line', layer: '0', pts: [[0, 50], [100, 50]] };
+  const lampDef: CadBlockDef = { name: 'LAMP', units: 4, description: 'Ceiling lamp', explodable: true, items: [origLine] };
+  const tagDef: CadBlockDef = { name: 'TAG', items: [{ id: 'b1', kind: 'circle', layer: '0', pts: [[0, 0]], r: 20 }] };
+  const proj: Project = {
+    ...sampleProject,
+    cadBlockDefs: [
+      { file: HOST, defs: [lampDef, tagDef] },
+      { file: ED, defs: [tagDef, { name: 'EXTRA', items: [{ id: 'b1', kind: 'circle', layer: '0', pts: [[0, 0]], r: 5 }] }] }
+    ]
+  };
+
+  it('saves edited objects under a new name, leaves the original unchanged, and carries back new nested blocks', () => {
+    const r = saveBlockAs(proj, HOST, ED, 'LAMP', 'LAMP-NEW', [origLine, addedLine, tray]);
+    expect(r.saved).toBe(true);
+    expect(r.def?.name).toBe('LAMP-NEW');
+    expect(r.def).toMatchObject({ units: 4, description: 'Ceiling lamp', explodable: true });
+    expect(r.def?.items.map((x) => [x.id, x.kind])).toEqual([['b1', 'line'], ['b2', 'line']]); // tray left out
+
+    // Original definition is untouched; new block and nested EXTRA block exist in host.
+    expect(blockDefOf(blockDefsOf(r.project, HOST), 'LAMP')).toEqual(lampDef);
+    expect(blockDefOf(blockDefsOf(r.project, HOST), 'LAMP-NEW')?.items).toHaveLength(2);
+    expect(blockDefOf(blockDefsOf(r.project, HOST), 'EXTRA')).toBeDefined();
+    expect(r.message).toContain('"LAMP-NEW" saved in plan.dwg: 2 objects ("LAMP" unchanged)');
+  });
+
+  it('refuses names already used (case-insensitive), architect block names, invalid names, and self-inserts', () => {
+    expect(saveBlockAs(proj, HOST, ED, 'LAMP', 'lamp', [origLine]).saved).toBe(false);
+    expect(saveBlockAs(proj, HOST, ED, 'LAMP', 'tag', [origLine]).message).toMatch(/already exists/);
+    expect(saveBlockAs(proj, HOST, ED, 'LAMP', 'EXTRA', [origLine]).message).toMatch(/already exists/);
+    expect(saveBlockAs(proj, HOST, ED, 'LAMP', 'CHAIR', [origLine], ['chair']).message).toMatch(/already has a block/);
+    expect(saveBlockAs(proj, HOST, ED, 'LAMP', 'BAD/NAME', [origLine]).message).toMatch(/cannot contain/);
+    expect(saveBlockAs(proj, HOST, ED, 'LAMP', '   ', [origLine]).message).toMatch(/Type a name/);
+    const selfIns: SketchItem = { id: 'S9', kind: 'insert', layer: '0', pts: [[0, 0]], block: 'NEW-B' };
+    expect(saveBlockAs(proj, HOST, ED, 'LAMP', 'NEW-B', [origLine, selfIns]).message).toMatch(/cannot hold an insert of itself/);
   });
 });

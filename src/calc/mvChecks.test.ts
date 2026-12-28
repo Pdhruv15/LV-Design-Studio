@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Feeder, GridSource, MvSource, Project } from '../types';
-import { mvBusCases, mvSourceChecks, mvSwitchgearCheck, rmuBusFault, rmuChecks } from './mvChecks';
+import { mvBusCases, mvSourceChecks, mvSwitchgearCases, mvSwitchgearCheck, rmuBusFault, rmuChecks } from './mvChecks';
 
 function feeder(id: string, boardId: string, loadKw: number, powerFactor = 0.8, extra: Partial<Feeder> = {}): Feeder {
   return {
@@ -286,6 +286,27 @@ describe('mvSourceChecks', () => {
     expect(swgPeakFail.ikOk).toBe(true);
     expect(swgPeakFail.peakOk).toBe(false);
     expect(swgPeakFail.status).toBe('bad');
+  });
+
+  it('checks the switchboard with the coupler closed while it is open', () => {
+    const list: MvSource[] = [{ ...DG, id: 'GA', kva: 10000, section: 'A' }, { ...DG, id: 'GB', kva: 10000, section: 'B' }];
+    const at = (couplerOpen: boolean, sources = list) => {
+      const p = makeProject(sources, { faultMva: undefined, faultKa: 20, mvSwbKa: 35, couplerOpen });
+      return { p, g: p.gridSources![0], swg: mvSwitchgearCheck(p, p.gridSources![0])! };
+    };
+    const open = at(true), closed = at(false);
+    expect(Math.max(...mvBusCases(open.p, open.g).map((c) => c.ikMaxKa))).toBeLessThan(35); // as drawn it would pass
+    expect(open.swg.worstIkKa).toBeCloseTo(closed.swg.worstIkKa, 9);
+    expect(open.swg.worstPeakKa).toBeCloseTo(closed.swg.worstPeakKa!, 9);
+    expect(open.swg.status).toBe('bad');
+    expect(byLabel(mvSourceChecks(open.p)[0].checks, 'MV switchgear')!.status).toBe('bad');
+    // The case that fails is in the list, so the report shows it.
+    const bad = mvSwitchgearCases(open.p, open.g).filter((c) => open.swg.caseStatus(c) === 'bad');
+    expect(bad.map((c) => [c.bus, c.caseLabel])).toEqual([['A + B', 'Coupler closed, grid on']]);
+    // Nothing is added with the coupler closed, or with no source running on section B.
+    expect(mvSwitchgearCases(closed.p, closed.g)).toEqual(mvBusCases(closed.p, closed.g));
+    const offB = at(true, [list[0], { ...list[1], off: true }]);
+    expect(mvSwitchgearCases(offB.p, offB.g)).toEqual(mvBusCases(offB.p, offB.g));
   });
 });
 
