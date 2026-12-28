@@ -53,7 +53,7 @@ function invertersRun(p: Project, rootId: string, on: Set<string>): boolean {
   return p.boards.some((b) => tree.has(b.id) && hasInverters(p, b) && on.has(invKey(b.id)));
 }
 
-/** The project as it runs in one case: sources not ticked are off. A generator not ticked is not in parallel, the motors
+/** The project as it runs in one case: sources not ticked are off (a standby transformer is not one of them, so it stays open). A generator not ticked is not in parallel, the motors
  * off add no fault current, a first board whose supply is not ticked is out (its bus coupler closes as in a transformer
  * outage) or, with its generator ticked, runs on the generator alone. */
 export function projectForCase(p: Project, c: RunningCase): Project {
@@ -69,7 +69,7 @@ export function projectForCase(p: Project, c: RunningCase): Project {
     if (b.upstreamId || on.has(supplyKey(b.id))) continue;
     if (hasSet(b) && on.has(genKey(b.id))) q = islandOf(q, b.id);
     else if (!hasTie(q, b.id) && invertersRun(p, b.id, on)) q = { ...q, boards: q.boards.map((x) => (x.id === b.id ? { ...x, supplyOff: true } : x)) };
-    else q = transformerOutage(q, b.id).project;
+    else q = transformerOutage(q, b.id, false).project;
   }
   return q;
 }

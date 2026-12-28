@@ -4,6 +4,7 @@ import { riserIncomerBreakerType, sizeRiser } from '../calc/busbar';
 import { busRiserOfBoard } from '../calc/busway';
 import { roleOf } from './emergency';
 import { spareBreaker, spareWaysOf } from './spareWays';
+import { standbyFor } from './standbyTx';
 
 /** Boards sized with the Form-4 worksheet: main and sub-main boards (normal and emergency). */
 export const FORM4_ROLES = ['LV-ACB', 'MDB', 'SMDB', 'LV-EMDB', 'EMDB', 'ESMDB'];
@@ -99,6 +100,9 @@ export function form4FromSld(p: Project, boardId: string): { counts: Form4Counts
   }
   // A bus coupler stands in one of the two panels it joins (the first), in a cubicle as wide as an incomer's.
   for (const t of p.ties ?? []) if (t.a === b.id) put(`Bus coupler ${t.id}`, t.ratingA, [t.ratingA > 1600 ? 'D' : 'E', 'bus coupler, counted as an ACB cubicle of an incomer']);
+  // A standby transformer's breaker stands in each panel section it can feed.
+  const standby = standbyFor(p, b.id);
+  if (standby) put(`Standby transformer ${standby.id}`, standby.ratingA, [standby.ratingA > 1600 ? 'D' : 'E', 'standby transformer incomer, counted as an ACB cubicle of an incomer']);
   // Spare breakers fill outgoing cubicles like any other; a space is left to the spare-capacity allowance.
   for (const s of spareWaysOf(b)) if (s.kind === 'spare') put('Spare', s.ratingA, outgoingColumn(spareBreaker(b, s)));
   const spaces = spareWaysOf(b).filter((s) => s.kind === 'space').length;

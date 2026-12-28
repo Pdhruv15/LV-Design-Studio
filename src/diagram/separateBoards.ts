@@ -8,6 +8,7 @@ import { drawsRing, MV_DY, mvPlan, mvSwitchboardDy } from './mvArrangement';
 import { boardSymbolOf, symbolBoardIds } from './panelBox';
 import { groupBoardWays } from '../model/boardRiserWays';
 import type { SymbolId } from './symbolLibrary';
+import { standbyFor } from '../model/standbyTx';
 
 /** An SLD sheet drawn as separate boards: the main board alone with its outgoing boards as symbols, and the boards it
  * feeds in rows below, each with its own feed reference, instead of one tree that grows wider with every board. */
@@ -67,12 +68,12 @@ export function riserBoardOf(p: Project, set: DrawingSet, s: DrawingSheet, joine
 
 /** The board a system sheet draws with its busbar in rows joined by a dashed link: the one board it draws in full, without
  * busbar risers, when all its ways on one busbar do not fit the sheet's paper (A3 on Auto). Boards with an MV ring or
- * switchboard over them, or a bus coupler, keep the one busbar those are drawn on. */
+ * switchboard over them, a bus coupler or a standby transformer, keep the one busbar those are drawn on. */
 export function busRowsBoardOf(p: Project, set: DrawingSet, s: DrawingSheet, joined: DrawnProject): string | undefined {
   if (s.arrangement === 'joined' || joined.feeders.some((f) => f.inlineTx) || p.busRisers?.some((r) => joined.boards.some((b) => b.id === r.sourceBoardId))) return undefined;
   const symbols = symbolBoardIds(joined), full = joined.boards.filter((b) => !symbols.has(b.id));
   const [b] = full;
-  if (full.length !== 1 || joined.boards.some((x) => x !== b && x.upstreamId !== b.id) || p.ties?.some((t) => t.a === b.id || t.b === b.id)) return undefined;
+  if (full.length !== 1 || joined.boards.some((x) => x !== b && x.upstreamId !== b.id) || p.ties?.some((t) => t.a === b.id || t.b === b.id) || standbyFor(p, b.id)) return undefined;
   const plan = mvPlan(p), ring = drawsRing(joined, p);
   if (!b.upstreamId && (ring || mvSwitchboardDy(joined, p, plan, ring) > 0)) return undefined;
   const one = layoutSystem(joined, DEWA_EXTRA_Y, { frames: true, cableRefs: (s.cableLabels ?? p.drawing?.cableLabels) !== 'full', iec: true, whole: p });

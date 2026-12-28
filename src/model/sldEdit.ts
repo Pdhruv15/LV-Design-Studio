@@ -9,6 +9,7 @@ import { addMvSource, updateMvSource } from './hvSupply';
 import { addFaultPoint, faultPointResult } from '../calc/faultPoints';
 import { addInlineTx } from '../calc/scFromSld';
 import { typicalImpedancePct } from '../calc/sizeLists';
+import { addStandby, standbyFor, standbySections } from './standbyTx';
 
 /** Building the SLD by drag and drop: what each library item does when it
  * is dropped on a busbar, on a feeder, or on the empty canvas. Every drop
@@ -57,6 +58,7 @@ export type PaletteItem =
   | { kind: 'library'; name: string }
   | { kind: 'starter'; starter: StarterType }
   | { kind: 'tie' }
+  | { kind: 'standbyTx' }
   | { kind: 'load'; preset: string }
   | { kind: 'device'; device: ProtectionDevice }
   | { kind: 'accessory'; accessory: Accessory }
@@ -233,6 +235,8 @@ export function canDrop(project: Project, item: PaletteItem, target: DropTarget)
       return target.type === 'feeder';
     case 'tie':
       return target.type === 'bus' && !!tiePartner(project, target.boardId);
+    case 'standbyTx':
+      return target.type === 'bus' && standbySections(project, target.boardId).length > 0;
     case 'accessory':
       return BUS_ACCESSORIES.includes(item.accessory) ? target.type === 'bus' : target.type === 'feeder';
     case 'preset':
@@ -492,6 +496,16 @@ export function applyDrop(project: Project, item: PaletteItem, target: DropTarge
     };
   }
 
+  if (item.kind === 'standbyTx' && target.type === 'bus') {
+    const { project: next, standby: s, removed } = addStandby(project, standbySections(project, target.boardId).map((b) => b.id));
+    if (!s) return { project, message: dropHint(item) };
+    return {
+      project: next,
+      select: { type: 'board', id: target.boardId },
+      message: `Added standby transformer ${s.id} (${s.sourceKva} kVA, ${s.boards.length} × ${s.ratingA} A, normally open) for ${s.boards.join(' and ')}${removed.length ? `; ${removed.join(', ')} removed, as the standby takes its place` : ''} — click it to change it`
+    };
+  }
+
   if (item.kind === 'tie' && target.type === 'bus') {
     const other = tiePartner(project, target.boardId)!;
     const here = project.boards.find((b) => b.id === target.boardId)!;
@@ -596,7 +610,7 @@ export function tiePartner(project: Project, boardId: string): Board | undefined
   const here = project.boards.find((b) => b.id === boardId);
   if (!here || here.upstreamId || here.supply?.fedBy === 'board') return undefined;
   const tied = new Set((project.ties ?? []).filter((t) => t.a === boardId || t.b === boardId).map((t) => (t.a === boardId ? t.b : t.a)));
-  return project.boards.find((b) => b.id !== boardId && !b.upstreamId && !!b.sourceKva && !tied.has(b.id));
+  return project.boards.find((b) => b.id !== boardId && !b.upstreamId && !!b.sourceKva && !tied.has(b.id) && !standbyFor(project, boardId)?.boards.includes(b.id));
 }
 
 export const removeTie = (project: Project, id: string): Project => ({ ...project, ties: (project.ties ?? []).filter((t) => t.id !== id) });
@@ -651,6 +665,8 @@ export function dropHint(item: PaletteItem): string {
       return 'Drop the starter on a motor or pump';
     case 'tie':
       return 'Drop the bus coupler on a main board that has another transformer-fed main board to tie to';
+    case 'standbyTx':
+      return 'Drop the standby transformer on a main board with a transformer and no standby yet';
     case 'accessory':
       return item.accessory === 'spd' ? 'Drop the surge protection on a busbar' : item.accessory === 'pmu' ? 'Drop the power meter on a busbar' : 'Drop it on a feeder (the cable below a breaker)';
     case 'preset':

@@ -108,6 +108,7 @@ export function renamePanels(project: Project, pairs: { from: string; to: string
   return {
     ...next,
     ...(project.ties ? { ties: project.ties.map((t) => ({ ...t, a: map.get(t.a) ?? t.a, b: map.get(t.b) ?? t.b })) } : {}),
+    ...(project.standbyTxs ? { standbyTxs: project.standbyTxs.map((s) => ({ ...s, boards: s.boards.map((id) => map.get(id) ?? id) })) } : {}),
     boards: project.boards.map((b) => {
       const c = walk(b) as Board;
       const to = map.get(b.id);

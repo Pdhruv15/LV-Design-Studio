@@ -59,6 +59,8 @@ export function fingerprint(project: Project, key: StudyKey): string {
     project.feeders.map((f) => pick(f, i.feeders)),
     // Closed couplers join busbars, so they also set the fault levels.
     key === 'sizing' || key === 'checks' || key === 'fault' || key === 'protection' ? project.ties ?? null : null,
+    // Standby transformers are open in normal running: only the transformer sizing reads them. Added only when given, so older results stay current.
+    ...(key === 'sizing' && project.standbyTxs?.length ? [project.standbyTxs] : []),
     // Cable trays set the grouping factor of the cables on them.
     key === 'checks' ? [project.trays ?? null, project.feeders.map((f) => f.trayRoute ?? null)] : null,
     ...mvInputs(project, key)
@@ -113,6 +115,7 @@ function sameInputs(a: Project, b: Project, key: StudyKey): boolean {
   const i = INPUTS[key];
   return sameJson(pick(a, i.project), pick(b, i.project)) && sameList(a.boards, b.boards, i.boards) && sameList(a.feeders, b.feeders, i.feeders)
     && (!(key === 'sizing' || key === 'checks' || key === 'fault' || key === 'protection') || sameJson(a.ties, b.ties))
+    && (key !== 'sizing' || sameJson(a.standbyTxs, b.standbyTxs))
     && (key !== 'checks' || (sameJson(a.trays, b.trays) && sameList(a.feeders, b.feeders, ['trayRoute'])))
     && sameJson(mvInputs(a, key), mvInputs(b, key));
 }

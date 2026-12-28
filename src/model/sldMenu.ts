@@ -367,7 +367,7 @@ function supplyMenu(s: SldMenuState, boardId: string) {
   if (!b) return null;
   const zoom = row(`Zoom to ${boardId}`, 'zoom', { key: 'Z', icon: 'zoom' });
   if (b.sourceKva) {
-    const drops: [string, string, PaletteItem][] = [['Generator + ATS', 'generator', { kind: 'generator' }], ['Generator + interlocked ACBs', 'generator-acb', { kind: 'generator', changeover: 'ACB' }], ['Bus coupler / tie', 'tie', { kind: 'tie' }]];
+    const drops: [string, string, PaletteItem][] = [['Generator + ATS', 'generator', { kind: 'generator' }], ['Generator + interlocked ACBs', 'generator-acb', { kind: 'generator', changeover: 'ACB' }], ['Bus coupler / tie', 'tie', { kind: 'tie' }], ['Standby transformer', 'standby', { kind: 'standbyTx' }]];
     const add = drops.filter(([, , item]) => canDrop(project, item, { type: 'bus', boardId })).map(([l, v]) => row(l, `addsupply|${v}`));
     const detail = [`${b.sourceKva} kVA`, b.sourceImpedancePct !== undefined ? `${b.sourceImpedancePct} %` : undefined, `feeds ${boardId}`].filter(Boolean).join(' · ');
     const items = groups(

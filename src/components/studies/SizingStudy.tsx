@@ -176,6 +176,11 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
                       Bus coupler: with the {r.outage.with} transformer out, this one carries {txt.power(r.outage.kva)} kVA{r.outage.pctOfRecommended !== undefined ? ` = ${txt.loading(r.outage.pctOfRecommended)} % of ${r.recommendedKva} kVA` : ''}{r.outage.ok ? ' — OK' : ` — above ${plan.emergencyLoadingPct} %; shed load on outage or go a size up`}
                     </td></tr>
                   )}
+                  {r.standby && (
+                    <tr className="sub"><td /><td colSpan={10 + cols} className={r.standby.ok ? 'm' : 'warn'}>
+                      Standby transformer: with this transformer out, {r.standby.id} carries {txt.power(r.standby.demandKva)} kVA = {txt.loading(r.standby.pct)} % of {r.standby.kva} kVA{r.standby.ok ? ' — OK' : ' — above its rating; shed load on outage or go a size up'}
+                    </td></tr>
+                  )}
                   {r.fire && (
                     <tr className="sub"><td /><td colSpan={10 + cols} className={r.fire.ok ? 'm' : 'warn'}>
                       In a fire: {txt.power(r.fire.fireKw)} kW of fire loads on top of the normal demand, {txt.power(r.fire.kva)} kVA{r.fire.pct !== undefined ? ` = ${txt.loading(r.fire.pct)} % of ${r.recommendedKva ? `${r.split > 1 ? `${r.split} × ` : ''}${r.recommendedKva}` : r.installedKva} kVA` : ''}{r.fire.ok ? ' — OK' : ' — above the rating; shed other load in a fire or go a size up'}

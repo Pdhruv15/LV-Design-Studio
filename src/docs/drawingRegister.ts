@@ -8,6 +8,7 @@ import { earthFloorDrawing, earthRiserDrawing, earthSheetRefs } from '../diagram
 import { feederRiserLayout } from '../diagram/feederRiserLayout';
 import { DEWA_EXTRA_Y, layoutSystem } from '../diagram/layout';
 import { PS_FOOT } from '../diagram/mvPrimaryGeom';
+import { withStandbyUnits } from '../model/standbyTx';
 import { drawsRing, MV_DY, mvPlan, mvSwitchboardDy } from '../diagram/mvArrangement';
 import { riserLayout } from '../diagram/riserLayout';
 import { fmtDate } from '../util/format';
@@ -60,9 +61,10 @@ export function resolvedSheetSize(project: Project, set: DrawingSet, s: DrawingS
     const drawing = drawnProject(project, set, s);
     if (!drawing.boards.length) return 'A3';
     const mode = s.cableLabels ?? project.drawing?.cableLabels ?? 'auto';
-    const plan = mvPlan(project);
-    const ring = drawsRing(drawing, project);
-    const swbDy = mvSwitchboardDy(drawing, project, plan, ring);
+    const onMv = withStandbyUnits(project), drawn = withStandbyUnits(drawing);
+    const plan = mvPlan(onMv);
+    const ring = drawsRing(drawn, onMv);
+    const swbDy = mvSwitchboardDy(drawn, onMv, plan, ring);
     const rootExtraY = ring ? MV_DY + swbDy + 32 + (plan.groups ? PS_FOOT : 0) : swbDy;
     const lay = layoutSystem(drawing, DEWA_EXTRA_Y, { frames: true, cableRefs: mode === 'ref', rootExtraY, iec: true, rootOrder: plan.order });
     w = lay.width; h = lay.height;

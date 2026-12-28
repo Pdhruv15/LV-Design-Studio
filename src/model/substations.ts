@@ -10,6 +10,7 @@ import { feederRoutes, withAlternates } from './mvPrimary';
 import { cutOffText, radialOpening } from './mvRadial';
 import type { DropResult } from './sldEdit';
 import { mainBoards, nextRmus, rmuNames, setRmu, setSubstation, txTag } from './transformers';
+import { standbyTees } from './standbyTx';
 
 /** The substations of a project and the edits of its MV arrangement (proposal 2026-11-18, part 4): the Substations card
  * in Panels → Transformers, and the SLD's right-click Substation, RMU, Configuration and Normally open. A substation is
@@ -72,7 +73,7 @@ export function substationRows(project: Project): SubstationRow[] {
       const feeds = it.tees.filter((t): t is string => !!t);
       const rec = rmuRecord(project, it.name);
       const tOffs = it.config ? rmuWays(it.config).tOff : undefined;
-      r.rmus.push({ name: it.name, config: it.config, tOff: it.tOff, fuseA: it.fuseA, normallyOpen: it.normallyOpen, owner: rec?.owner, feeds, spares: tOffs === undefined ? 0 : Math.max(0, tOffs - unitsOf(feeds)) });
+      r.rmus.push({ name: it.name, config: it.config, tOff: it.tOff, fuseA: it.fuseA, normallyOpen: it.normallyOpen, owner: rec?.owner, feeds, spares: tOffs === undefined ? 0 : Math.max(0, tOffs - unitsOf(feeds) - standbyTees(project, it.name)) });
       r.transformers.push(...feeds);
     }
   });
@@ -106,7 +107,7 @@ export function substationRows(project: Project): SubstationRow[] {
 
 function checksOf(project: Project, r: SubstationRow, unitsOf: (ids: string[]) => number, byId: Map<string, { substation?: string }>, ringNops: number): SubstationCheck[] {
   const checks: SubstationCheck[] = [];
-  const n = unitsOf(r.transformers);
+  const n = unitsOf(r.transformers) + (project.standbyTxs ?? []).filter((s) => clean(s.substation)?.toLowerCase() === r.name.toLowerCase()).length;
   // The DM-D-013 type: a POCKET type takes 2 transformers, an open roof substation 1, the form covers 15.
   if (r.record) {
     const t = dmType(r.record.type), short = LIMITED[r.record.type];
@@ -284,7 +285,7 @@ export function rmuChoices(project: Project, mainId: string, units: Map<string, 
   const names = [...new Set([...rmuNames(project), ...(project.rmus ?? []).map((r) => r.name)])];
   return names.map((name) => {
     const current = clean(me?.rmu) === name;
-    const others = txs.filter((b) => clean(b.rmu) === name && b.id !== mainId).reduce((s, b) => s + u(b.id), 0);
+    const others = txs.filter((b) => clean(b.rmu) === name && b.id !== mainId).reduce((s, b) => s + u(b.id), 0) + standbyTees(project, name);
     const max = rmuTeeOffs(project, name);
     const config = rmuRecord(project, name)?.config?.trim().toUpperCase() || undefined;
     const full = others + need > max;
@@ -296,7 +297,7 @@ export function rmuChoices(project: Project, mainId: string, units: Map<string, 
 /** Tee-offs of an RMU in use: every main board on the 11 kV side that names it (a transformer unit each, more where
  * the board needs several; a board with no kVA yet is one). */
 export function rmuUsed(project: Project, name: string, units: Map<string, number> = txUnits(project)): number {
-  return mainBoards(project).filter((b) => onMvSide(b) && clean(b.rmu) === name).reduce((n, b) => n + (units.get(b.id) ?? 1), 0);
+  return mainBoards(project).filter((b) => onMvSide(b) && clean(b.rmu) === name).reduce((n, b) => n + (units.get(b.id) ?? 1), 0) + standbyTees(project, name);
 }
 
 /** Short text of a choice: "RMU-5 · RRTT · 1 free", "RMU-1 · RRT → RRTT", "RMU-2 · RRT · full". */

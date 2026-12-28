@@ -10,6 +10,7 @@ import { DEFAULT_RISER_TAPE } from './earthRiser';
 import { EARTH_CONDUCTOR_MM2, txUnits } from './earthingPlan';
 import type { SpecField } from './specDoc';
 import { mainBoards } from './transformers';
+import { standbyAsBoard } from './standbyTx';
 
 /** The specification's fields on the project's equipment: transformers, MV, generators, UPS, capacitor banks, cables
  * and earthing. Each reads what the drawings and the BOQ read, a value they take as standard included (vector group
@@ -49,6 +50,7 @@ export function transformersOf(p: Project): { tx: Board | InlineTransformer; uni
   const units = txUnits(p);
   return [
     ...mainBoards(p).filter((b) => b.sourceKva).map((b) => ({ tx: b, units: units.get(b.id) ?? 1, ratio: txRatio(p, b) as Value, boardId: b.id })),
+    ...(p.standbyTxs ?? []).map(standbyAsBoard).map((b) => ({ tx: b, units: 1, ratio: txRatio(p, b) as Value })),
     ...p.feeders.flatMap((f) => (f.inlineTx?.sourceKva ? [{ tx: f.inlineTx, to: f.feedsBoardId }] : []))
       .map(({ tx, to }) => ({ tx, units: 1, ratio: tx.sourcePrimaryKv && to ? `${tx.sourcePrimaryKv} / ${(boardVoltageV(p, to) / 1000).toFixed(3)} kV` : undefined, ...(to ? { boardId: to } : {}), inLine: true }))
   ];

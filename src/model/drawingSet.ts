@@ -28,6 +28,7 @@ import type { SheetItems } from './sheetChanges';
 import { earthSheetTitles } from './earthRiser';
 import { dbRiserTitles } from './dbRiser';
 import { pushLibrary } from '../database/librarySync';
+import { standbysOn } from './standbyTx';
 
 /** The SLD as a set of sheets. Each sheet shows the panels ticked for it
  * (DBs as a box with their circuit count and kW — their final circuits are
@@ -534,7 +535,8 @@ export function sheetProject(p: Project, set: DrawingSet, sheet: DrawingSheet): 
     ...p,
     boards: p.boards.filter((b) => ids.has(b.id)),
     feeders,
-    ties: (p.ties ?? []).filter((t) => ids.has(t.a) && ids.has(t.b))
+    ties: (p.ties ?? []).filter((t) => ids.has(t.a) && ids.has(t.b)),
+    standbyTxs: standbysOn(p, ids)
   };
 }
 
@@ -763,7 +765,8 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   const hv = mv || ((p.gridSources?.length || p.rmus?.length) && (d.boards as unknown[]).some((b) => !!b && typeof b === 'object' && !Array.isArray(b) && !(b as Board).upstreamId && !!(b as Board).sourceKva));
   // The floors and loads of a busbar riser drawn going up (only such sheets: the others keep their hash).
   const up = v >= 5 && s.kind === 'system' && !mv && drawsRisersUp(s) ? riserBoardOf(p, set, s, d as Project) : undefined;
-  const txt = JSON.stringify([d.boards, d.feeders, ...(up ? [riserSheetKey(p, up)] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null]] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  const standbys = mv ? p.standbyTxs : s.kind === 'system' ? (d as Project).standbyTxs : undefined;
+  const txt = JSON.stringify([d.boards, d.feeders, ...(up ? [riserSheetKey(p, up)] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);
