@@ -42,7 +42,7 @@ export interface FRLeaf { board: Board; x: number; y: number; tagY: number; pane
 /** cableAt: where the cable text goes — along the run when it is long enough (vertical), else beside it (horizontal). */
 export interface FRFeeder { x: number; yBus: number; brk: [number, number]; yTo: number; device: string[]; cable: string; cableAt?: [number, number]; cableVertical?: boolean; fireRated?: boolean; incomer?: boolean }
 export interface FRTap { y: number; x2: number; up?: number; text: string }
-export interface FRBusway { id: string; x: number; y1: number; y2: number; label: string; taps: FRTap[] }
+export interface FRBusway { id: string; x: number; y1: number; y2: number; label: string; taps: FRTap[]; /** The branch to the floors below the panel: joined at its top to the busway at this x. */ from?: number }
 export interface FRSource { kind: 'tx' | 'gen'; x: number; y: number; title: string; sub: string }
 export interface FeederRiserLayout {
   width: number; height: number; rows: FRRow[]; panels: FRPanel[]; leaves: FRLeaf[]; feeders: FRFeeder[]; busways: FRBusway[];
@@ -81,7 +81,12 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
   }
   const cabled = (b: Board) => childrenOf(b).filter((c) => !onBus.has(c.id));
   const risersFrom = (b: Board) => risers.filter((r) => r.sourceBoardId === b.id && [...onBus.values()].includes(r));
-  const busCol = new Map<string, number>();
+  const busCol = new Map<string, number>(), downCol = new Map<string, number>();
+  /** A riser with tap-offs both below its panel's level and on or above it. */
+  const bothWays = (r: BusRiser, b: Board) => {
+    const under = childrenOf(b).filter((c) => onBus.get(c.id) === r).map((c) => rowOf(c) < rowOf(b));
+    return under.includes(true) && under.includes(false);
+  };
   const below = (b: Board, row: number): boolean => childrenOf(b).some((c) => rowOf(c) < row || below(c, row));
   const isPanel = (b: Board) => childrenOf(b).length > 0;
   const depth = new Map<string, number>();
@@ -99,8 +104,9 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
     const drops = (c: Board) => isPanel(c) && rowOf(c) === rowOf(b) && below(c, rowOf(c));
     const own = cabled(b);
     for (const c of own.filter((x) => !drops(x))) assign(c, d + 1);
-    for (const r of risersFrom(b)) {
+    for (const r of risersFrom(b).sort((x, y) => Number(bothWays(x, b)) - Number(bothWays(y, b)))) {
       busCol.set(r.id, next++);
+      if (bothWays(r, b)) downCol.set(r.id, next++); // its branch down, clear of the enclosure
       const on = childrenOf(b).filter((c) => onBus.get(c.id) === r);
       // Boards that feed nothing share one column beside the busway (a floor each); panels get their own.
       const shared = next, taken = new Set<number>();
@@ -189,13 +195,20 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
       const text = a ? `${a} A TOU` : 'TOU';
       return cp ? { y: cp.y2 + 0.3 * U, x2: cp.incomerX, up: cp.y2, text } : { y: lf!.y, x2: lf!.x - 0.8 * U, text };
     });
+    const label = `${r.name}${res?.type ? ` · ${res.type.ratingA} A ${r.material === 'cu' ? 'Cu' : 'Al'}` : ''}`;
+    const dc = downCol.get(r.id);
+    if (dc !== undefined) {
+      const over = taps.filter((t) => t.y < p.busY), under = taps.filter((t) => t.y >= p.busY), x2 = LEFT + (dc + 0.5) * COL;
+      busways.push({ id: `${r.id}-down`, x: x2, y1: p.y1 - 0.3 * U, y2: Math.max(...under.map((t) => t.y)), label, taps: under, from: x });
+      taps.splice(0, taps.length, ...over);
+    }
     const top = Math.min(...taps.map((t) => t.y)), bottom = Math.max(...taps.map((t) => t.y));
     const up = top < p.busY;
     const edge = up ? p.y1 : p.y2;
     const a = res?.feederBreakerA;
     feeders.push({ x, yBus: p.busY, brk: up ? [p.busY - 0.5 * U, p.busY - 1.3 * U] : [p.busY + 0.25 * U, p.busY + 0.95 * U], yTo: edge,
       device: a ? [`${a} A TPN`, `${a > 1600 ? 'ACB' : 'MCCB'}${res?.faultKa ? ` ${res.faultKa.toFixed(0)} kA` : ''}`] : [], cable: '' });
-    busways.push({ id: r.id, x, y1: up ? edge : Math.min(edge, top), y2: up ? Math.min(top, bottom) : bottom, label: `${r.name}${res?.type ? ` · ${res.type.ratingA} A ${r.material === 'cu' ? 'Cu' : 'Al'}` : ''}`, taps });
+    busways.push({ id: r.id, x, y1: up ? edge : Math.min(edge, top), y2: up ? Math.min(top, bottom) : bottom, label, taps });
     used.add('bus'); used.add('tap'); used.add('breaker');
   }
 
