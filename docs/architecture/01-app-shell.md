@@ -104,7 +104,7 @@ The 47 routes below were checked against `src/views.ts`, the workspace render an
 | solar | `SolarStudy` | 15 | schematic | yes | |
 | lightning | [`LightningStudy`](../../src/components/studies/LightningStudy.tsx) | — | schematic | yes | Concept sizing, preliminary risk assessment, plan placement and PDF/Word/Excel reports |
 | sheets | [`SheetsPage`](../../src/components/sheets/SheetsPage.tsx) | — | sheets | yes | Excel-style workbook editing and linked panel schedules |
-| specification | [`SpecPage`](../../src/components/spec/SpecPage.tsx) | — | spec | yes | Electrical and ELV specifications with project values and Word/PDF export |
+| specification | [`SpecPage`](../../src/components/spec/SpecPage.tsx) | — | spec | yes | Electrical and ELV specifications with project values and Word/PDF export; the Specification tab is `SpecSettings` (topics, form) with `SpecPreview` (live pages) and `SpecSlot` (header and footer boxes) |
 | engines | `EngineCompare` | 16 | sld | yes | SLD → More |
 | drawings | `CadSheets` | 24 / 23 | cad, sld | yes | |
 | drawing-register | `CadSheets` | 24 / 23 | cad, sld | yes | Shares the drawing workspace |

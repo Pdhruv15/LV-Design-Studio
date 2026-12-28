@@ -18,7 +18,9 @@ export default function ResultsTable({
   vdLimitPct,
   selected,
   onSelect
-}: {
+, note }: {
+  /** Said above the rows, such as a level missing behind the MV mesh. */
+  note?: string;
   results: FeederResult[];
   vdLimitPct: number;
   selected: string | null;
@@ -132,6 +134,7 @@ export default function ResultsTable({
             </tr>
           </thead>
           <tbody>
+            {note && <tr><td colSpan={headers[tab].length} className="m">{note}</td></tr>}
             {!shown.length && <tr><td colSpan={headers[tab].length} className="m">No problems on this board.</td></tr>}
             {shown.map((r) => (
               <tr key={r.feeder.id} className={selected === r.feeder.id ? 'sel' : ''} onClick={() => onSelect(r.feeder.id)}>

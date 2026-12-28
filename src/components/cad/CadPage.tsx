@@ -172,8 +172,9 @@ import { DONUT_CENTRE_PROMPT, DONUT_DEFAULT_INSIDE, donutDefaultOutside, donutIn
 import { attDispLabel, attDispPrompt, basePrompt, formatBaseCoord, parseAttDispInput } from './cadBaseAttdisp';
 import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
+import { rotateClick, rotatePreviewAngle, rotatePrompt, rotateTyped, scaleClick, scalePreviewFactor, scalePrompt, scaleTyped, transformRubberLine, type RotateOpt, type ScaleOpt } from '../../model/cadTransformOpts';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
-import { alongLine, arranged, circuitAfter, copyDevices, deleteDevices, editsFor, inWindow, matchDevice, moveDevices, onBoard, placeAlong, renameBoard, replaceDevices, replacements, rotateDevices, toCircuit, typeOf, type DeviceEdit } from '../../model/deviceEdit';
+import { alongLine, arranged, circuitAfter, copyDevices, copyRotateDevices, deleteDevices, editsFor, inWindow, matchDevice, moveDevices, onBoard, placeAlong, renameBoard, replaceDevices, replacements, rotateDevices, toCircuit, typeOf, type DeviceEdit } from '../../model/deviceEdit';
 import { isEl, isInput, isSelect, isTextArea, useOwnerWindow } from '../detached/ownerWindow';
 
 type Pt = [number, number];
@@ -675,6 +676,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   // asks after its point, the commands typed before (Up / Down), the recent commands (Enter with no tool repeats the
   // first), the taller history (F2) or the command list (F1), and the right-click menu of the prompt.
   const [edAsk, setEdAsk] = useState<'offset' | 'radius' | 'd1' | 'd2' | 'erase' | 'factor' | 'type' | 'ascale' | null>(null);
+  const [rotOpt, setRotOpt] = useState<RotateOpt | null>(null);
+  const [scaleOpt, setScaleOpt] = useState<ScaleOpt | null>(null);
   const [textAsk, setTextAsk] = useState<{ step: 'height' | 'rot' | null; mm: number; rot: number } | null>(null);
   /** MTEXT (S6 of the 2D gap plan): the note being typed in its box (a new one, not drawn yet, has no id), what the
    * second prompt asks (or Width… from the right-click menu), and the height and justification chosen for new notes. */
@@ -913,7 +916,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     setEdStep(pre); preset.current = null; setStretchBox(null); const mp = mpNext.current; mpNext.current = null; setMpFrom(mp);
     const first = picked.some((k) => k.startsWith('sk:')) || !!cad.selected?.startsWith('sk:') || ((tool === 'mirror' || tool === 'array') && pickedDw.length > 0);
     setEdPhase(first ? 'points' : 'pick');
-    setEdAsk(tool === 'offset' && !pre ? 'offset' : tool === 'array' && first ? 'type' : null); setTextAsk(null); setTAsk(null); setPromptMenu(null); setMtAsk(null); setEdNote(null); setSnapOnce(null);
+    setEdAsk(tool === 'offset' && !pre ? 'offset' : tool === 'array' && first ? 'type' : null); setRotOpt(null); setScaleOpt(null); setTextAsk(null); setTAsk(null); setPromptMenu(null); setMtAsk(null); setEdNote(null); setSnapOnce(null);
     setTc(tool === 'tcount' ? { step: 'prefix', prefix: '', n: 1, inc: 1, pad: 0, suffix: '', placed: [] } : null);
     setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null; setDt(null); setLh(null); setCk(null); setMg(tool === 'measuregeom' ? { mode: 'choose' } : null);
     setLw(tool === 'lensum' || tool === 'lbl' || tool === 'lentxt' || tool === 'traytag' ? { step: tool === 'lbl' ? 'segment' : 'pick', side: 'above' } : null);
@@ -3687,7 +3690,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (!g) return;
     if (action === 'move' || action === 'copy' || action === 'rotate' || action === 'mirror') {
       pointsNext.current = [g.at]; cad.setTool(action);
-      setTimeout(() => cad.say(action === 'rotate' ? 'ROTATE  About the grip. Specify rotation angle (degrees) or a point:' : action === 'mirror' ? 'MIRROR  Through the grip. Specify second point of the mirror line:' : `${action.toUpperCase()}  From the grip. Specify second point:`)); return;
+      setTimeout(() => cad.say(action === 'rotate' ? rotatePrompt(null, true) : action === 'mirror' ? 'MIRROR  Through the grip. Specify second point of the mirror line:' : `${action.toUpperCase()}  From the grip. Specify second point:`)); return;
     }
     const next = action === 'add' ? withVertexAdded(it, i) : action === 'remove' ? withVertexRemoved(it, i) : closedToggled(it);
     if (next === it) return;
@@ -3912,22 +3915,47 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     setEdSet({ ...edSet, keep: !erase }); setEdAsk(null);
     setPoints([]); pick([], []); cad.setTool('none');
   }
-  /** Scale: the drawn objects picked by a factor about the base point. */
-  function applyScale(base: Pt, factor: string) {
-    const k = Number(factor);
-    if (!(k > 0)) { cad.say(`SCALE  The factor must be above 0. Specify scale factor <${edSet.factor}>:`); return; }
-    change(pickedSk.reduce((q, it) => updateSketch(q, fileOf(), scaled(it, base, k)), project), `SCALE  ${picks(pickedSk.length).replace(' selected', '')} scaled × ${k} · ⌘Z to undo`);
-    setEdSet({ ...edSet, factor }); setEdAsk(null);
+  /** Scale: the drawn objects picked by a factor about the base point (or copies kept). */
+  function applyScale(base: Pt, k: number, copy = false, saveFactor?: string) {
+    if (!(k > 0)) { cad.say(`SCALE  The factor must be above 0. ${scalePrompt(edSet.factor, scaleOpt)}`); return; }
+    let next: Project;
+    if (copy) {
+      const batch = addSketchBatch(project, fileOf(), pickedSk.map((it) => { const { id: _id, ...rest } = scaled(it, base, k); return rest; }));
+      next = withCopiedGroups(batch.project, fileOf(), [{ sourceIds: pickedSk.map((it) => it.id), copiedIds: batch.ids }]);
+    } else next = pickedSk.reduce((q, it) => updateSketch(q, fileOf(), scaled(it, base, k)), project);
+    const shown = saveFactor !== undefined ? k : +k.toFixed(4);
+    change(next, `SCALE  ${picks(pickedSk.length).replace(' selected', '')} scaled${copy ? ' (copy)' : ''} × ${shown} · ⌘Z to undo`);
+    if (saveFactor !== undefined) setEdSet({ ...edSet, factor: saveFactor });
+    setEdAsk(null); setScaleOpt(null);
     setPoints([]); pick([], []); cad.setTool('none');
   }
-  /** Rotate with several objects picked: the drawn ones turn about the base point; the devices move round it, and
-   * cameras and speakers also turn by the angle (radians, anticlockwise). */
-  function applyRotate(base: Pt, a: number) {
-    const f = units.factor;
-    let next = pickedItems.length && floor ? rotateDevices(project, pickedItems, [base[0] * f, base[1] * f], a, floor.ref) : project;
-    for (const it of pickedSk) next = updateSketch(next, fileOf(), rotated(it, base, a));
-    change(next, `${pickedItems.length + pickedSk.length} objects rotated ${((a * 180) / Math.PI).toFixed(2)}° · ⌘Z to undo`);
-    setPoints([]); cad.setTool('none');
+  /** Rotate with one or several objects picked: the drawn ones turn about the base point; the devices move round it, and
+   * cameras and speakers also turn by the angle (radians, anticlockwise). With `copy`, originals stay. */
+  function applyRotate(base: Pt, a: number, copy = false) {
+    const f = units.factor, deg = ((a * 180) / Math.PI).toFixed(2);
+    if (!many && selSketch) {
+      let next: Project;
+      if (copy) {
+        const { id: _id, ...rest } = rotated(selSketch, base, a);
+        const batch = addSketchBatch(project, fileOf(), [rest]);
+        next = withCopiedGroups(batch.project, fileOf(), [{ sourceIds: [selSketch.id], copiedIds: batch.ids }]);
+      } else next = updateSketch(project, fileOf(), rotated(selSketch, base, a));
+      change(next, `Rotated${copy ? ' (copy)' : ''} ${deg}° · ⌘Z to undo`);
+      setPoints([]); setRotOpt(null); cad.setSelected(null); setResult(null); cad.setTool('none'); return;
+    }
+    let next: Project, count: number;
+    if (copy) {
+      const r = pickedItems.length && floor ? copyRotateDevices(project, pickedItems, [base[0] * f, base[1] * f], a, floor.ref) : { project, copied: 0 };
+      const batch = addSketchBatch(r.project, fileOf(), pickedSk.map((it) => { const { id: _id, ...rest } = rotated(it, base, a); return rest; }));
+      next = withCopiedGroups(batch.project, fileOf(), [{ sourceIds: pickedSk.map((it) => it.id), copiedIds: batch.ids }]);
+      count = r.copied + pickedSk.length;
+    } else {
+      next = pickedItems.length && floor ? rotateDevices(project, pickedItems, [base[0] * f, base[1] * f], a, floor.ref) : project;
+      for (const it of pickedSk) next = updateSketch(next, fileOf(), rotated(it, base, a));
+      count = pickedItems.length + pickedSk.length;
+    }
+    change(next, `${count} object${count === 1 ? '' : 's'} rotated${copy ? ' (copy)' : ''} ${deg}° · ⌘Z to undo`);
+    setPoints([]); setRotOpt(null); cad.setTool('none');
   }
   /** Align: the drawn objects picked moved by the first pair of points and, with a second pair, turned (and, if asked, scaled) onto it. */
   function applyAlign(p: Pt[], scale: boolean) {
@@ -4024,8 +4052,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       setPoints([points[0], at]); setEdAsk('erase'); cad.say(mirrorAsk(edSet)); return;
     }
     if (tool === 'scale') {
-      if (edAsk === 'factor' && points.length) { applyScale(points[0], edSet.factor); return; }
-      setPoints([at]); setEdAsk('factor'); cad.say(`SCALE  Specify scale factor <${edSet.factor}>:`); return;
+      if (edAsk === 'factor' && points.length) {
+        const r = scaleClick(points[0], at, edSet.factor, scaleOpt);
+        if (r.kind === 'stay') { setScaleOpt(r.opt); r.messages.forEach((msg) => cad.say(msg)); }
+        else if (r.kind === 'apply') applyScale(points[0], r.factor, r.copy, r.saveFactor);
+        return;
+      }
+      setPoints([at]); setEdAsk('factor'); setScaleOpt({ copy: false }); cad.say(scalePrompt(edSet.factor)); return;
     }
     if (tool === 'align') {
       if (edAsk === 'ascale') { applyAlign(points, false); return; }
@@ -4549,10 +4582,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       }
       return;
     }
-    // Rotate with several objects picked: about a base point, by the angle to a second point (or one typed).
+    // Rotate with several objects picked: about a base point, by the angle to a second point (or one typed / [Copy/Reference]).
     if (tool === 'rotate' && many && (floor || !pickedItems.length)) {
-      if (!points.length) { setPoints([at]); cad.say('ROTATE  Specify rotation angle (degrees) or a point:'); return; }
-      applyRotate(points[0], Math.atan2(at[1] - points[0][1], at[0] - points[0][0])); return;
+      if (!points.length) { setPoints([at]); setRotOpt({ copy: false }); cad.say(rotatePrompt()); return; }
+      const r = rotateClick(points[0], at, rotOpt);
+      if (r.kind === 'stay') { setRotOpt(r.opt); r.messages.forEach((msg) => cad.say(msg)); }
+      else if (r.kind === 'apply') applyRotate(points[0], r.angle, r.copy);
+      return;
     }
     if (tool === 'arl') {
       if (!floor) { cad.say('ARL  Add the building and its levels in Building information first.'); return; }
@@ -4586,12 +4622,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         const r = rotateElv(project, selectedItem.id, deg);
         change(r.next, r.message); setPoints([]); cad.setSelected(null); setResult(null); cad.setTool('none'); return;
       }
-      if (!points.length) { setPoints([at]); cad.say(tool === 'rotate' ? 'ROTATE  Specify rotation angle (degrees) or a point:' : `${tool.toUpperCase()}  Specify second point:`); return; }
+      if (!points.length) { setPoints([at]); if (tool === 'rotate') setRotOpt({ copy: false }); cad.say(tool === 'rotate' ? rotatePrompt() : `${tool.toUpperCase()}  Specify second point:`); return; }
       const base = points[0];
       if (tool === 'rotate') {
-        const a = Math.atan2(at[1] - base[1], at[0] - base[0]);
-        change(updateSketch(project, view.file, rotated(selSketch!, base, a)), `Rotated ${(a * 180 / Math.PI).toFixed(2)}° · ⌘Z to undo`);
-        setPoints([]); cad.setSelected(null); setResult(null); cad.setTool('none'); return;
+        const r = rotateClick(base, at, rotOpt);
+        if (r.kind === 'stay') { setRotOpt(r.opt); r.messages.forEach((msg) => cad.say(msg)); }
+        else if (r.kind === 'apply') applyRotate(base, r.angle, r.copy);
+        return;
       }
       shift(at[0] - base[0], at[1] - base[1], tool === 'copy');
       if (tool === 'move') { setPoints([]); cad.setSelected(null); setResult(null); cad.setTool('none'); }
@@ -5224,8 +5261,11 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       applyMirror(points[0], points[1], c ? c === 'Y' : !edSet.keep); return true;
     }
     if (tool === 'scale' && edAsk === 'factor' && points.length) {
-      if (c && !num) return false;
-      applyScale(points[0], num ?? edSet.factor); return true;
+      const r = scaleTyped(typedC, points[0], cursor.at, edSet.factor, scaleOpt);
+      if (r.kind === 'pass') return false;
+      if (r.echo) cad.say(r.echo);
+      if (r.kind === 'stay') { setScaleOpt(r.opt); r.messages.forEach((msg) => cad.say(msg)); return true; }
+      applyScale(points[0], r.factor, r.copy, r.saveFactor); return true;
     }
     if (tool === 'align' && edPhase === 'points') {
       if (edAsk === 'ascale') { if (c && c !== 'Y' && c !== 'YES' && c !== 'N' && c !== 'NO') return false; applyAlign(points, c === 'Y' || c === 'YES'); return true; }
@@ -5269,7 +5309,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const promptNow = (s: EditSettings): string | undefined => (tool === 'offset' ? (edStep ? undefined : edAsk === 'offset' ? editPrompt(tool, s) : PROMPT.offset)
     : tool === 'fillet' || tool === 'chamfer' ? (edStep ? undefined : edAsk === 'radius' ? `FILLET  Specify fillet radius <${f2(s.radius)}>:` : edAsk === 'd1' ? `CHAMFER  Specify first chamfer distance <${f2(s.d1)}>:`
       : edAsk === 'd2' ? `CHAMFER  Specify second chamfer distance <${f2(s.d2)}>:` : editPrompt(tool, s))
-    : tool === 'mirror' && edAsk === 'erase' ? mirrorAsk(s) : tool === 'scale' && edAsk === 'factor' ? `SCALE  Specify scale factor <${s.factor}>:` : tool === 'align' && edAsk === 'ascale' ? ALIGN_ASK : tool === 'array' && edAsk === 'type' ? arrayType(s) : undefined);
+    : tool === 'mirror' && edAsk === 'erase' ? mirrorAsk(s) : tool === 'scale' && edAsk === 'factor' && !scaleOpt?.ref ? scalePrompt(s.factor, scaleOpt) : tool === 'align' && edAsk === 'ascale' ? ALIGN_ASK : tool === 'array' && edAsk === 'type' ? arrayType(s) : undefined);
   /** Runs a recent command again (Enter or Space with no tool, Repeat in the right-click menu). */
   const repeat = (x: { tool?: CadTool; text?: string }) => { if (x.tool) cad.setTool(x.tool); else if (x.text) run(x.text); };
 
@@ -5656,6 +5696,15 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       cad.setTextAt(null); setTextAsk(null); cad.say(PROMPT.text); return;
     }
     if (!renaming && EDIT_TOOLS.includes(tool) && editInput(c)) return;
+    if (!renaming && tool === 'rotate' && points.length === 1 && ((many && (floor || !pickedItems.length)) || !!selSketch)) {
+      const r = rotateTyped(raw, points[0], cursor.at, rotOpt);
+      if (r.kind !== 'pass') {
+        if (r.echo) cad.say(r.echo);
+        if (r.kind === 'stay') { setRotOpt(r.opt); r.messages.forEach((msg) => cad.say(msg)); }
+        else applyRotate(points[0], r.angle, r.copy);
+        return;
+      }
+    }
     if (c && layoutCmd(c)) { setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30)); return; }
     // CLAYER and a layer's name: new lines, polylines, rectangles, circles and arcs go on it.
     // DRAWORDER with its order typed (or from the ribbon): the objects picked, else those picked next, go there.
@@ -5903,18 +5952,12 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       const r = rotateElv(project, selectedItem.id, Number(c));
       change(r.next, r.message); cad.setSelected(null); setResult(null); cad.setTool('none'); return;
     }
-    if (tool === 'rotate' && many && (floor || !pickedItems.length) && points.length === 1 && isNumber(c)) { applyRotate(points[0], (Number(c) * Math.PI) / 180); return; }
-    if (tool === 'rotate' && selSketch && points.length === 1 && isNumber(c)) {
-      const a = (Number(c) * Math.PI) / 180;
-      if (view) change(updateSketch(project, view.file, rotated(selSketch, points[0], a)), `Rotated ${Number(c).toFixed(2)}° · ⌘Z to undo`);
-      setPoints([]); cad.setSelected(null); setResult(null); cad.setTool('none'); return;
-    }
     // A number typed with Scale (before its base point) sets the factor.
-    if (tool === 'scale' && isNumber(c) && !c.startsWith('-')) { const k = String(Number(c)); setEdSet({ ...edSet, factor: k }); cad.say(`SCALE  Factor ${k}`); return; }
+    if (tool === 'scale' && edAsk !== 'factor' && isNumber(c) && !c.startsWith('-')) { const k = String(Number(c)); setEdSet({ ...edSet, factor: k }); cad.say(`SCALE  Factor ${k}`); return; }
     if (DRAW_TOOLS.includes(tool) || tool === 'base' || (tool === 'donut' && donutState?.step === 'centre') || tool === 'copybase' || tool === 'paste' || tool === 'dist' || tool === 'area' || tool === 'trace' || tool === 'zoomwin' || tool === 'dimrad' || tool === 'dimdia' || tool === 'dimang' || tool === 'dimarc' || tool === 'dimjog' || tool === 'dimord' || tool === 'mleader' || (tool === 'mleaderadd' && !!ml?.target) || (tool === 'mleaderalign' && ml?.step === 'dir') || (tool === 'mleadercollect' && ml?.step === 'where') || (tool === 'qdim' && dq?.step === 'where') || (tool === 'dimtedit' && dq?.step === 'where') || (tool === 'tcen' && edPhase === 'points') || (tool === 'talign' && tAsk?.step === 'ref') || (tool === 'align' && edPhase === 'points' && edAsk !== 'ascale')
-      // Mirror's line, Scale's base point and Stretch's two points (after the window), as typed coordinates too.
-      || (tool === 'mirror' && edPhase === 'points' && edAsk !== 'erase') || (tool === 'scale' && edPhase === 'points' && edAsk !== 'factor') || (tool === 'stretch' && !!stretchBox)) {
-      const p = typedPoint(raw, points[points.length - 1], cursor.at);
+      // Mirror's line, Scale's base point, Break's second point and Stretch's two points (after the window), as typed coordinates too.
+      || (tool === 'mirror' && edPhase === 'points' && edAsk !== 'erase') || (tool === 'scale' && edPhase === 'points' && edAsk !== 'factor') || (tool === 'break' && !!edStep) || (tool === 'stretch' && !!stretchBox)) {
+      const p = typedPoint(raw, points[points.length - 1] ?? edStep?.at, cursor.at);
       if (p) { cad.say(`  ${raw}`); click(p, 1e-9); return; }
     }
     cad.say(`Command: ${c}`);
@@ -7142,7 +7185,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (mv) { setMv(false); cad.say('MVIEW  Cancelled.'); return; }
     if (tool === 'hatchedit' && hePhase) { setHePhase(null); cad.say('*Cancel*'); cad.say(hatchEditSay(null, heIds.length)); return; }
     if (edNote) { const mlNew = !!edNote.ml; setEdNote(null); cad.say('*Cancel*'); if (tool === 'mtext') cad.setTool('none'); if (mlNew) { setPoints([]); cad.say(PROMPT.mleader); } }
-    else if (points.length || objectMode || cad.textAt || mtAsk) { setPoints([]); setObjectMode(false); cad.setTextAt(null); setTextAsk(null); setEdAsk(null); setMtAsk(null); cad.say('*Cancel*'); }
+    else if (points.length || objectMode || cad.textAt || mtAsk) { setPoints([]); setObjectMode(false); cad.setTextAt(null); setTextAsk(null); setEdAsk(null); setRotOpt(null); setScaleOpt(null); setMtAsk(null); cad.say('*Cancel*'); }
     else if (edStep || edAsk === 'radius' || edAsk === 'd1' || edAsk === 'd2') { setEdStep(null); setEdAsk(null); cad.say('*Cancel*'); cad.say(tool === 'offset' ? PROMPT.offset : editPrompt(tool, edSet)); }
     else if (renaming || roomAsk || findAsk || propAsk || attDispAsk || pickStyleAsk || beClose || bsaveAsAsk || reClose || cmp) { setRenaming(null); setRoomAsk(null); setFindAsk(null); setPropAsk(null); setAttDispAsk(false); setPickStyleAsk(false); setBeClose(false); setBsaveAsAsk(false); setReClose(false); setCmp(null); cad.say('*Cancel*'); } else if (tool !== 'none') cad.setTool('none'); else { setResult(null); cad.setSelected(null); setPicked([]); }
   }
@@ -7303,14 +7346,16 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const by = (dx: number, dy: number) => (d: PlacedItem): [PlacedItem, Pt] => [d, [d.x / f + dx, d.y / f + dy]];
     if (tool === 'move' || tool === 'copy') return out(sks.map((it) => moved(it, c[0] - b0[0], c[1] - b0[1])), devs.map(by(c[0] - b0[0], c[1] - b0[1])));
     if (tool === 'rotate' && (many || selSketch)) {
-      const a = Math.atan2(c[1] - b0[1], c[0] - b0[0]), k = Math.cos(a), sn = Math.sin(a);
+      const a = rotatePreviewAngle(b0, c, cmd, rotOpt);
+      if (a === null) return null;
+      const k = Math.cos(a), sn = Math.sin(a);
       return out(sks.map((it) => rotated(it, b0, a)), (many ? pickedItems : []).map((d): [PlacedItem, Pt] => { const x = d.x / f - b0[0], y = d.y / f - b0[1]; return [d, [b0[0] + x * k - y * sn, b0[1] + x * sn + y * k]]; }));
     }
     // Mirror: about the line from its first point to the cursor, then to its second point while Yes / No is asked; the
     // objects of the opened drawing picked mirror as their stand-ins.
     if (tool === 'mirror' && edPhase === 'points') { const b1 = points[1] ?? c; return distance(b0, b1) > 1e-9 ? out([...pickedSk, ...dwLoose].map((it, i) => ({ ...mirrored(it, b0, b1), id: `_m${i}` })), []) : null; }
-    // Scale: at the factor being typed (on the command line or at the cursor), else the one in < >.
-    if (tool === 'scale' && edAsk === 'factor') { const t = [dynVals[0], cmd].map((x) => (x ?? '').trim()).find((x) => x && isNumber(x)), k = Number(t ?? edSet.factor); return k > 0 ? out(pickedSk.map((it) => scaled(it, b0, k)), []) : null; }
+    // Scale: at the factor being typed (on the command line or at the cursor), else the one in < > (or Reference live).
+    if (tool === 'scale' && edAsk === 'factor') { const k = scalePreviewFactor(b0, c, [dynVals[0], cmd], edSet.factor, scaleOpt); return k !== null ? out(pickedSk.map((it) => scaled(it, b0, k)), []) : null; }
     if (tool === 'stretch' && stretchBox && caught) { const [a, b] = stretchBox, dx = c[0] - b0[0], dy = c[1] - b0[1]; return out(caught.sk.map((it) => stretched(it, a, b, dx, dy)!), caught.devs.map(by(dx, dy))); }
     return null;
   })();
@@ -7375,6 +7420,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (tool === 'qdim' && dq?.step === 'where') return qdimRow(cur).slice(0, QDIM_MAX).map((x, i) => ({ ...x, id: `_${i}` }) as SketchItem);
     if (tool === 'dimtedit' && dq?.step === 'where') { const it = sketch.find((x) => x.id === dq.base); if (it && movesDimText(it)) return [{ ...dimTextAt(it, cur), id: '_' }]; }
     if (shadow) return shadow.items;
+    const refLine = transformRubberLine(cur, tool === 'rotate' ? rotOpt : null, tool === 'scale' ? scaleOpt : null);
+    if (refLine) return [{ ...base, kind: 'line', pts: refLine }];
     if ((tool === 'move' || tool === 'copy') && lastPt) return [{ ...base, kind: 'line', pts: [lastPt, cur] }];
     if (tool === 'paste' && pasting && view) return pastedItems(pasting, view.file, unitCode, cur).items.slice(0, SHADOW_MAX).map((x, i) => ({ ...x, id: `_${i}` }) as SketchItem);
     if (addPiece) return [{ ...base, kind: 'line', pts: addPiece }];
@@ -7390,7 +7437,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     : lastPt && tool === 'circle' ? [{ label: 'Radius', live: fmtFixed(toM(distance(lastPt, cur)), 2), unit: 'm' }]
     : tool === 'offset' && !edStep ? [{ label: 'Distance', live: edSet.through ? 'Through' : f2(edSet.offset), unit: 'm' }]
     : tool === 'fillet' && !edStep && !edAsk ? [{ label: 'Radius', live: f2(edSet.radius), unit: 'm' }]
-    : tool === 'scale' && edAsk === 'factor' ? [{ label: 'Factor', live: edSet.factor, unit: '×' }] : [];
+    : tool === 'scale' && edAsk === 'factor' && !scaleOpt?.ref ? [{ label: 'Factor', live: edSet.factor, unit: '×' }] : [];
   const dynLine = cad.history[cad.history.length - 1] ?? '';
   const dynOptions = dynOn && draft.dynOptions ? promptOptions(dynLine) : [];
   const marks: CadMarks | null = DRAW_TOOLS.includes(tool) && lastPt ? { points: [lastPt], live: true, label: dynBoxes.length ? undefined : liveLabel }
@@ -7403,7 +7450,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       return { points, live: true, area: corners, label };
     })()
     : tool === 'dist' || tool === 'area' || tool === 'trace' ? { points: [], live: false } : null;
-  useEffect(() => { setDynVals([]); setDynMenu(null); }, [tool, points.length, edStep, edAsk]);
+  useEffect(() => { setDynVals([]); setDynMenu(null); }, [tool, points.length, edStep, edAsk, rotOpt, scaleOpt]);
   /** Enter in a box at the cursor: the point at the length and angle typed (the cursor's where not typed), as a typed
    * @length<angle; the circle's radius; or the distance, radius or factor, as typed on the command line. */
   function dynEnter() {

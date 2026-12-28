@@ -226,3 +226,154 @@ describe('STRETCH respects pickable objects and OFFSET uses curLayer', () => {
     expect(items()[3].layer).toBe('E-TRAY');
   });
 });
+
+describe('ROTATE and SCALE [Copy/Reference] and BREAK on circles and arcs', () => {
+  const near = (a: [number, number][], b: [number, number][], tol = 5) =>
+    a.length === b.length && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < tol);
+
+  it('ROTATE Copy keeps original and rotates copy in one undo step; Reference aligns by two points with preview', async () => {
+    const start: Project = {
+      ...villa,
+      cadSketch: [{ file: F, items: [
+        line('L1', 'LV-SKETCH', [X, 0], [X + 3000, 4000]) // length 5000, angle ~53.13°
+      ] }]
+    };
+    await openWith(start);
+    // ROTATE with Copy and typed angle 90°.
+    await clickAt(X + 1500, 2000);
+    await command('RO');
+    await command(`${X},0`);
+    await until(() => hist().includes('ROTATE  Specify rotation angle (degrees) or [Copy/Reference]:'));
+    const callsBefore = onChange.mock.calls.length;
+    await command('C');
+    await until(() => hist().includes('Copy — specify rotation angle (degrees) or [Reference]:'));
+    await hover(X, 5000); // 90° preview
+    await until(() => seen.last.preview?.length === 1);
+    expect(near(seen.last.preview![0].pts, [[X, 0], [X - 4000, 3000]], 100)).toBe(true);
+    await command('90');
+    await until(() => items().length === 2);
+    expect(onChange.mock.calls.length - callsBefore).toBe(1); // one undo step
+    expect(r0(item('L1').pts)).toEqual([[X, 0], [X + 3000, 4000]]); // original kept
+    const copy = items().find((x) => x.id !== 'L1')!;
+    expect(r0(copy.pts)).toEqual([[X, 0], [X - 4000, 3000]]);
+
+    // ROTATE Reference (two points) to align L1 onto +X (0°), in one undo step, with live preview.
+    await clickAt(X + 1500, 2000);
+    await command('RO');
+    await command(`${X},0`);
+    await until(() => hist().includes('[Copy/Reference]'));
+    const callsRef = onChange.mock.calls.length;
+    await command('R');
+    await until(() => hist().includes('ROTATE  Specify reference angle <0>:'));
+    await command(`${X},0`);
+    await until(() => hist().includes('ROTATE  Specify second point:'));
+    await hover(X + 3000, 4000);
+    await until(() => seen.last.preview?.length === 1 && near(seen.last.preview[0].pts, [[X, 0], [X + 3000, 4000]], 100));
+    await command(`${X + 3000},4000`);
+    await until(() => hist().includes('ROTATE  Specify new angle (degrees) or [Points]:'));
+    await hover(X + 5000, 0); // new angle 0° => L1 aligns horizontally to (X+5000, 0)
+    await until(() => seen.last.preview?.length === 1 && near(seen.last.preview[0].pts, [[X, 0], [X + 5000, 0]], 100));
+    await command('0');
+    await until(() => r0(item('L1').pts)[1][1] === 0);
+    expect(onChange.mock.calls.length - callsRef).toBe(1);
+    expect(r0(item('L1').pts)).toEqual([[X, 0], [X + 5000, 0]]);
+  });
+
+  it('ROTATE Copy + Reference on multiple objects (drawn + device) keeps originals in one undo step', async () => {
+    const start: Project = {
+      ...villa,
+      cadSketch: [{ file: F, items: [line('L1', 'LV-SKETCH', [X, 0], [X + 4000, 0])] }],
+      lvPoints: [{ id: 'P1', type: 'ltg', feederId: 'DB-GF1-Y1', buildingId: 'V', levelId: 'GF', x: (X + 2000) / 1000, y: 0 }]
+    };
+    await openWith(start);
+    await dragWindow([X - 500, -500], [X + 4500, 500]);
+    await command('ROTATE');
+    await command(`${X},0`);
+    const callsBefore = onChange.mock.calls.length;
+    await command('C');
+    await command('R');
+    await command('30');
+    await command('120'); // delta = +90°
+    await until(() => items().length === 2);
+    expect(onChange.mock.calls.length - callsBefore).toBe(1);
+    expect(r0(item('L1').pts)).toEqual([[X, 0], [X + 4000, 0]]);
+    expect(r0(items().find((x) => x.id !== 'L1')!.pts)).toEqual([[X, 0], [X, 4000]]);
+    expect(project.lvPoints).toHaveLength(2);
+    const copiedLight = project.lvPoints!.find((d) => d.id !== 'P1')!;
+    expect([Math.round(copiedLight.x * 1000), Math.round(copiedLight.y * 1000)]).toEqual([X, 2000]);
+  });
+
+  it('SCALE Copy and Reference (typed and two points) keep preview working and commit in one undo step', async () => {
+    const start: Project = {
+      ...villa,
+      cadSketch: [{ file: F, items: [line('L1', 'LV-SKETCH', [X, 0], [X + 4000, 0])] }]
+    };
+    await openWith(start);
+    // SCALE Copy + Reference by two points: ref length 4000 -> new length 6000 (× 1.5), original kept.
+    await dragWindow([X - 500, -500], [X + 4500, 500]);
+    await command('SCALE');
+    await command(`${X},0`);
+    await until(() => hist().includes('SCALE  Specify scale factor or [Copy/Reference] <2>:'));
+    const callsBefore = onChange.mock.calls.length;
+    await command('C');
+    await until(() => hist().includes('Copy — specify scale factor or [Reference] <2>:'));
+    await command('R');
+    await until(() => hist().includes('SCALE  Specify reference length <1>:'));
+    await command(`${X},0`);
+    await until(() => hist().includes('SCALE  Specify second point:'));
+    await command(`${X + 4000},0`);
+    await until(() => hist().includes('SCALE  Specify new length or [Points]:'));
+    await hover(X + 6000, 0);
+    await until(() => seen.last.preview?.length === 1 && near(seen.last.preview[0].pts, [[X, 0], [X + 6000, 0]], 100));
+    await command('6000');
+    await until(() => items().length === 2);
+    expect(onChange.mock.calls.length - callsBefore).toBe(1);
+    expect(r0(item('L1').pts)).toEqual([[X, 0], [X + 4000, 0]]); // original kept
+    expect(r0(items().find((x) => x.id !== 'L1')!.pts)).toEqual([[X, 0], [X + 6000, 0]]);
+
+    // SCALE Reference with typed lengths (no Copy): 4 -> 2 (× 0.5) in one undo step.
+    await clickAt(X + 2000, 0);
+    await command('SC');
+    await command(`${X},0`);
+    const callsRef = onChange.mock.calls.length;
+    await command('R');
+    await command('4');
+    await command('2');
+    await until(() => r0(item('L1').pts)[1][0] === X + 2000);
+    expect(onChange.mock.calls.length - callsRef).toBe(1);
+  });
+
+  it('BREAK turns a drawn circle into an arc (CCW first->second removed) and breaks or splits a drawn arc in one undo step', async () => {
+    const start: Project = {
+      ...villa,
+      cadSketch: [{ file: F, items: [
+        { id: 'C1', kind: 'circle', layer: 'LV-SKETCH', pts: [[X + 4000, 0]], r: 2000 }
+      ] }]
+    };
+    await openWith(start);
+    // Break circle from 0° to 90° CCW => arc from 90° to 0° (keeps ID C1, one undo step).
+    await command('BREAK');
+    const callsCircle = onChange.mock.calls.length;
+    await clickAt(X + 6000, 0); // 0° on circle
+    await until(() => hist().includes('BREAK  Specify second break point <split here>:'));
+    await command(`${X + 4000},2000`); // 90°
+    await until(() => item('C1').kind === 'arc');
+    expect(onChange.mock.calls.length - callsCircle).toBe(1);
+    expect(item('C1').a0).toBeCloseTo(Math.PI / 2, 2);
+    expect(item('C1').a1).toBeCloseTo(0, 2);
+
+    // Split the resulting arc at 180° (Enter for <split here>) => two arcs in one undo step.
+    const callsArc = onChange.mock.calls.length;
+    await clickAt(X + 2000, 0); // 180° on the arc
+    await until(() => hist().includes('BREAK  Specify second break point <split here>:'));
+    await command('');
+    await until(() => items().length === 2);
+    expect(onChange.mock.calls.length - callsArc).toBe(1);
+    expect(items().every((it) => it.kind === 'arc')).toBe(true);
+    expect(item('C1').a0).toBeCloseTo(Math.PI / 2, 2);
+    expect(item('C1').a1).toBeCloseTo(Math.PI, 2);
+    const second = items().find((it) => it.id !== 'C1')!;
+    expect(second.a0).toBeCloseTo(Math.PI, 2);
+    expect(second.a1).toBeCloseTo(0, 2);
+  });
+});

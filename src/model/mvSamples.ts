@@ -1,12 +1,11 @@
-import { newProject, type Board, type BusTie, type Feeder, type LoadType, type MvLoop, type MvLoopSection, type Project, type Rmu } from '../types';
+import { newProject, type Board, type BusTie, type Feeder, type GridSource, type LoadType, type MvLoop, type MvLoopSection, type MvLink, type Project, type Rmu } from '../types';
 import { applyAllRecommendations } from '../calc/sizing';
 import { applyStartLevel } from './startLevel';
 import { fixed } from './startSamples';
 
 /** The MV network samples in docs/samples/mv-networks, one project per network type, made with fixed ids and dates so the
  * files can be compared byte for byte (mvSamples.test.ts); `npm run samples` writes them again. Every figure is a typical
- * value to edit. Mesh is not here: the app cannot calculate it yet
- * (docs/notes/Future development/MV network types - what the app needs - 2026-12-24.md). */
+ * value to edit. */
 export interface MvSample { file: string; project: Project }
 
 const TX_KVA = 1000, CABLE_A = 400, CABLE = '3C × 240 mm² Cu XLPE 11 kV';
@@ -41,13 +40,14 @@ const rmu = (name: string, loopId: string, config: string, patch: Partial<Rmu> =
 
 const loop = (id: string, name: string, lengthM: number, networkType?: MvLoop['networkType']): MvLoop => ({ id, name, feedKind: 'grid', ...(networkType ? { networkType } : {}), sourceId: GRID, ratedA: CABLE_A, cable: CABLE, lengthM });
 
-function network(tag: string, name: string, notes: string, x: { txs: Tx[]; rmus: Rmu[]; loops: MvLoop[]; ties?: BusTie[] }): Project {
+function network(tag: string, name: string, notes: string, x: { txs: Tx[]; rmus: Rmu[]; loops: MvLoop[]; ties?: BusTie[]; grids?: GridSource[]; links?: MvLink[]; feeders?: Feeder[] }): Project {
   const start = applyStartLevel(newProject(name), { level: 'ring' });
   const p = applyAllRecommendations({
     ...start, notes,
-    gridSources: [{ id: GRID, name: 'Primary substation', kv: 11, faultKa: 20, faultDurationS: 1, xr: 10 }],
-    mvLoops: x.loops, rmus: x.rmus, substations: undefined,
-    boards: x.txs.map(mainBoard), feeders: x.txs.flatMap(loadsOf),
+    gridSources: x.grids ?? [{ id: GRID, name: 'Primary substation', kv: 11, faultKa: 20, faultDurationS: 1, xr: 10 }],
+    ...(x.links ? { mvLinks: x.links, mvLinksParallel: true } : {}),
+    mvLoops: x.loops.length ? x.loops : undefined, rmus: x.rmus, substations: undefined,
+    boards: x.txs.map(mainBoard), feeders: x.feeders ?? x.txs.flatMap(loadsOf),
     ...(x.ties ? { ties: x.ties } : {}),
     faultPoints: [{ id: 'F1', rmuName: x.rmus[0].name }, { id: 'F2', boardId: x.txs[0].id }]
   }, 'optimise');
@@ -127,10 +127,42 @@ function primarySelective(): Project {
     { txs, rmus, loops: [loop('FEEDER-1', 'Feeder 1', 3000, 'radial'), { ...loop('FEEDER-2', 'Feeder 2', 3000, 'radial'), reverse: true }] });
 }
 
+/** 7 substations on 12 cable links fed from two intakes, every link closed with breakers at both ends. One RMU is rated
+ * below the fault level the mesh raises it to, and one intake's switchboard too, so both checks show. */
+function mesh(): Project {
+  // Each board's maximum demand, kVA, at power factor 0.9.
+  const DEMAND = [850, 720, 900, 780, 950, 640, 810], WAYS = [2, 3, 3, 3, 4, 2, 3];
+  const txs: Tx[] = [], rmus: Rmu[] = [], feeders: Feeder[] = [];
+  DEMAND.forEach((kva, k) => {
+    const n = two(k + 1), t: Tx = { id: `MDB-${n}`, substation: `SS-${n}`, rmu: `RMU-${n}`, share: 1 };
+    txs.push(t);
+    rmus.push({ name: t.rmu, config: `${'V'.repeat(WAYS[k])}T`, sourceId: 'IN-1', ratedKv: 12, ratedA: 630, ikKa: k === 2 ? 20 : 25, ikDurationS: 1, insulation: 'SF6', tOff: 'fuse', fuseA: 100 });
+    const kw = (kva * 9) / 10;
+    for (let i = 1; i <= 4; i++) feeders.push({
+      id: `${t.id}-F${i}`, boardId: t.id, name: `Distribution panel ${i}`, loadKw: kw / 4, demandFactor: 1, powerFactor: 0.9, lengthM: 30 + 10 * i, cableCsaMm2: 240, cores: 4, breakerRatingA: 400, breakerIcuKa: 50, loadType: 'general'
+    });
+  });
+  const RATED: Record<number, number> = { 240: 400, 185: 340, 150: 300 };
+  const end = (e: number | string) => (typeof e === 'string' ? `grid:${e}` : `RMU-${two(e)}`);
+  const link = (i: number, from: number | string, to: number | string, lengthM: number, csaMm2: number): MvLink =>
+    ({ name: `L${two(i)}`, from: end(from), to: end(to), lengthM, csaMm2, metal: 'cu', ratedA: RATED[csaMm2] });
+  const links = [
+    link(1, 'IN-1', 1, 900, 240), link(2, 'IN-1', 3, 1400, 240), link(3, 1, 2, 350, 185), link(4, 2, 3, 400, 185),
+    link(5, 2, 5, 900, 185), link(6, 3, 4, 500, 185), link(7, 4, 5, 450, 185), link(8, 4, 7, 800, 185),
+    link(9, 5, 6, 400, 150), link(10, 6, 7, 350, 150), link(11, 5, 'IN-2', 1200, 240), link(12, 7, 'IN-2', 700, 240)
+  ];
+  const intake = (id: string, name: string, faultKa: number, faultKaMin: number, mvSwbKa: number): GridSource =>
+    ({ id, name, kv: 11, faultKa, faultKaMin, faultDurationS: 1, xr: 10, mvSwbKa });
+  return network('sample-mv-mesh', 'MV sample 6 — Mesh network',
+    'Seven substations on twelve cable links fed from two intakes, every link closed with a breaker and line differential protection at both ends. The two intakes running in parallel is taken as confirmed by the network operator. RMU-03 (20 kA) and the South intake switchboard (20 kA) are below the mesh fault level on purpose. The rated currents of the cables are assumptions to replace.',
+    { txs, rmus, loops: [], grids: [intake('IN-1', 'North intake', 16, 13, 31.5), intake('IN-2', 'South intake', 13.5, 11, 20)], links, feeders });
+}
+
 export const mvSamples = (): MvSample[] => [
   { file: '01-radial.lvds', project: radial() },
   { file: '02-open-ring.lvds', project: openRing() },
   { file: '03-secondary-selective.lvds', project: secondarySelective() },
   { file: '04-closed-ring.lvds', project: closedRing() },
-  { file: '05-primary-selective.lvds', project: primarySelective() }
+  { file: '05-primary-selective.lvds', project: primarySelective() },
+  { file: '06-mesh.lvds', project: mesh() }
 ];

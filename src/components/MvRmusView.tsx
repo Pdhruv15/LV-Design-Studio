@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Project } from '../types';
 import { applyMvRmuEdits, buildMvRmuSheet, RMU_STATUS } from '../docs/mvRmuSheet';
+import { buildMeshRmuSheet, MESH_RMU_STATUS } from '../docs/mvMeshSheet';
 import { addRmuNamed, addTransformerOnRmu } from '../model/mvGrow';
 import { sameRatingsForAllRmus } from '../model/rmuEdit';
 import { substationNames } from '../model/substations';
@@ -31,6 +32,8 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
   const grid = useRef<ClassicGridHandle | null>(null);
   const sheet = useMemo(() => buildMvRmuSheet(project, { loop }), [project, loop]);
   const foot = sheet.foot;
+  // The mesh RMUs are on no loop: listed with the whole list, apart from the loops' sections.
+  const meshSheet = useMemo(() => (loop ? undefined : buildMeshRmuSheet(project)), [project, loop]);
 
   const rowAt = (y: number | null) => (y === null ? undefined : sheet.rows[y]);
   const rmuAt = (y: number | null) => { const r = rowAt(y); return r?.type === 'rmu' ? r.rmu : undefined; };
@@ -43,8 +46,8 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
   useEffect(() => {
     if (!rmu) return;
     const y = sheet.rows.findIndex((r) => r.type === 'rmu' && r.rmu.name === rmu);
-    if (y < 0) return;
-    grid.current?.cmds.select({ y, x: 0 });
+    if (y < 0 && !meshSheet?.rows.some((r) => r.name === rmu)) return;
+    if (y >= 0) grid.current?.cmds.select({ y, x: 0 });
     dialogs.open({ kind: 'rmu', name: rmu });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rmu]);
@@ -91,6 +94,16 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
       { label: 'Delete RMU…', danger: true, disabled: !!fedBy, title: fedBy ? `${name} feeds ${fedBy}: it cannot be deleted` : undefined, onClick: () => dialogs.open({ kind: 'delete-rmu', name }) }
     ] });
   }
+
+  const meshCell = (y: number, x: number, value: string) => {
+    const s = x === MESH_RMU_STATUS && value !== '—' ? meshSheet?.rows[y]?.severity : undefined;
+    return !s || s === 'none' ? undefined : <span className={s === 'note' ? 'm' : s}>{value}</span>;
+  };
+  const openMesh = (y: number) => {
+    const name = meshSheet?.rows[y]?.name;
+    if (name) dialogs.open({ kind: 'rmu', name });
+    return !!name;
+  };
 
   // The ribbon's row tools act on the active row.
   const act = rmuAt(active);
@@ -145,6 +158,12 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
           return { changed: r.project !== project, rejected: r.rejected };
         }}
       />
+      {meshSheet && (
+        <div style={{ marginTop: 10 }} onContextMenu={(e) => e.preventDefault()}>
+          <p style={{ margin: '0 0 6px', fontWeight: 700 }}>MESH RMUs</p>
+          <ClassicGrid model={meshSheet} renderCell={meshCell} onCellOpen={openMesh} onStatus={onStatus} onEdits={() => ({ changed: false, rejected: [] })} />
+        </div>
+      )}
       <div className="md-foot">
         <div className="md-demand">
           <span className="m">FAULT kA = the highest fault level of the MV supply, with the generators and other sources on the MV side, used for the rating check · kA AT RMU = maximum, normal running, grid supply only; MV sources, generators and motors not included · ring current with one leg out = the whole loop's MV current on one cable · with an alternate feeder: kA AT RMU = normal / alternate feeder · ONE LEG OUT = the current on the alternate feeder in the worst of: one other feeder out, or one other supply out (a bus section is a supply while the coupler is open)</span>

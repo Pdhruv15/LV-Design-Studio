@@ -1,4 +1,5 @@
 import { setProjectCables } from './calc/cableTable';
+import { meshLevelNote } from './calc/mvMeshLevels';
 import { pickProject } from './model/projectStore';
 import { autoCheckpoint } from './model/checkpoints';
 import { chooseProjectFile, downloadProjectFile, readProjectFile } from './util/webApp';
@@ -2418,7 +2419,7 @@ export default function App() {
                         sourceLabel={engineFresh ? `${EXTERNAL_ENGINES.find((e) => e.id === resultSource)?.name} load flow: voltages include the transformer's own drop; fault levels from the engine's fault study.` : undefined}
                       />
                     ) : (
-                      <ResultsTable results={boardResults} vdLimitPct={project.vdLimitPct} selected={selected} onSelect={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
+                      <ResultsTable note={meshLevelNote(project)} results={boardResults} vdLimitPct={project.vdLimitPct} selected={selected} onSelect={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
                     )}
                   </div>
                 )}
