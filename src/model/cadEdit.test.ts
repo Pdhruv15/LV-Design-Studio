@@ -234,6 +234,53 @@ describe('Break, Join, Explode', () => {
     expect(breakAt(l, [0, 0])).toEqual({ error: 'Break it away from its ends.' });
   });
 
+  it('breaks a circle into an arc with the counter-clockwise part from first to second point removed', () => {
+    const rad = (d: number) => (d * Math.PI) / 180;
+    const degSpan = (x: Omit<SketchItem, 'id'>) => [x.a0!, x.a1!].map((a) => +((a * 180) / Math.PI).toFixed(6) + 0);
+    const c: SketchItem = { id: 'C1', kind: 'circle', layer: 'E-POWER', color: '#cc0000', pts: [[10, 10]], r: 5 };
+    const at = (d: number): Pt => [10 + 5 * Math.cos(rad(d)), 10 + 5 * Math.sin(rad(d))];
+    // 0° to 90° CCW removed => arc from 90° CCW to 0° (270° kept).
+    const q1 = breakAt(c, at(0), at(90));
+    expect(q1.items).toHaveLength(1);
+    expect(q1.items![0]).toMatchObject({ kind: 'arc', layer: 'E-POWER', color: '#cc0000', pts: [[10, 10]], r: 5 });
+    expect(degSpan(q1.items![0])).toEqual([90, 0]);
+    // Reversed order: 90° to 0° CCW (270°) removed => arc from 0° to 90° kept.
+    const q2 = breakAt(c, at(90), at(0));
+    expect(degSpan(q2.items![0])).toEqual([0, 90]);
+    // Across 0°: 300° to 60° CCW removed => arc from 60° to 300° kept.
+    expect(degSpan(breakAt(c, at(300), at(60)).items![0])).toEqual([60, 300]);
+    // Single point, same angle, centre point, or a hatched circle (donut) is refused.
+    expect(breakAt(c, at(0))).toEqual({ error: 'Pick two different points to break a circle.' });
+    expect(breakAt(c, at(45), [10 + 8 * Math.cos(rad(45)), 10 + 8 * Math.sin(rad(45))])).toEqual({ error: 'Pick two different points to break a circle.' });
+    expect(breakAt(c, at(0), [10, 10])).toEqual({ error: 'Pick points away from the centre.' });
+    const donut: SketchItem = { ...c, hatch: { pattern: 'solid', scale: 3, angle: 0, opaque: true } };
+    expect(breakAt(donut, at(0), at(90)).error).toContain('Break works on');
+  });
+
+  it('breaks an arc into two arcs at one point or between two points, or trims one end', () => {
+    const rad = (d: number) => (d * Math.PI) / 180;
+    const degSpan = (x: Omit<SketchItem, 'id'>) => [x.a0!, x.a1!].map((a) => +((a * 180) / Math.PI).toFixed(6) + 0);
+    const a: SketchItem = { id: 'A1', kind: 'arc', layer: 'LV-SKETCH', pts: [[0, 0]], r: 10, a0: 0, a1: Math.PI };
+    const at = (d: number): Pt => [10 * Math.cos(rad(d)), 10 * Math.sin(rad(d))];
+    // Two interior points (either order): leaves two arcs keeping the original ends.
+    const mid = breakAt(a, at(120), at(60));
+    expect(mid.items!.map(degSpan)).toEqual([[0, 60], [120, 180]]);
+    expect([mid.items![0].a0, mid.items![1].a1]).toEqual([0, Math.PI]);
+    // Single point (Enter): splits the arc in two at that point.
+    const split = breakAt(a, at(90));
+    expect(split.items!.map(degSpan)).toEqual([[0, 90], [90, 180]]);
+    // One point past an end: shortens the arc.
+    expect(breakAt(a, at(60), at(200)).items!.map(degSpan)).toEqual([[0, 60]]);
+    expect(breakAt(a, at(-20), at(120)).items!.map(degSpan)).toEqual([[120, 180]]);
+    // Arc crossing 0° (-90° to +90°) split at 0°.
+    const cross: SketchItem = { id: 'A2', kind: 'arc', layer: 'LV-SKETCH', pts: [[0, 0]], r: 10, a0: -Math.PI / 2, a1: Math.PI / 2 };
+    const splitCross = breakAt(cross, at(0));
+    expect(splitCross.items!.map(degSpan)).toEqual([[-90, 0], [0, 90]]);
+    // Single point at an end or taking out the whole arc is refused.
+    expect(breakAt(a, at(0))).toEqual({ error: 'Break it away from its ends.' });
+    expect(breakAt(a, at(0), at(180))).toEqual({ error: 'That takes out the whole arc: Erase it instead.' });
+  });
+
   it('joins lines that meet end to end, either way round, and closes a loop', () => {
     const r = join([line('S1', [0, 0], [5, 0]), line('S2', [5, 5], [5, 0]), line('S3', [0, 5], [5, 5])], 0.01);
     expect(pts(r)).toEqual([[[0, 0], [5, 0], [5, 5], [0, 5]]]);

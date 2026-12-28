@@ -90,6 +90,32 @@ export function rotateDevices(p: Project, items: PlacedItem[], base: Pt, angle: 
   return items.reduce((q, d) => (d.what === 'elv' ? turnElv(q, d.id, (angle * 180) / Math.PI) : q), moveDevices(p, items, to, level));
 }
 
+/** Copies devices rotated round `base` (metres) by `angle` (radians, anticlockwise): LV points on their circuits,
+ * accessories, and ELV devices (cameras and speakers also turn by the angle). Boards are skipped (one item). */
+export function copyRotateDevices(p: Project, items: PlacedItem[], base: Pt, angle: number, level: LevelRef): { project: Project; copied: number } {
+  const c = Math.cos(angle), s = Math.sin(angle), deg = (angle * 180) / Math.PI;
+  let next = p, copied = 0;
+  for (const it of items) {
+    const x = it.x - base[0], y = it.y - base[1];
+    const nx = base[0] + x * c - y * s, ny = base[1] + x * s + y * c;
+    if (it.what === 'lv') {
+      const d = lvOf(p, it.id);
+      if (!d) continue;
+      next = placeLvPoint(next, level, d.type, d.feederId, nx, ny, d.emergency, d.luminaire, d.rot, d.variant).project;
+    } else if (it.what === 'acc') {
+      const d = (p.cadAccessories ?? []).find((a) => a.id === it.id);
+      if (!d) continue;
+      next = placeAccessory(next, level, d.type, nx, ny, { feederId: d.feederId, rot: d.rot }).project;
+    } else if (it.what === 'elv') {
+      const copy = copyElv(next, it.id, level, nx, ny, deg);
+      if (!copy) continue;
+      next = copy;
+    } else continue;
+    copied += 1;
+  }
+  return { project: next, copied };
+}
+
 /** Copies devices by (dx, dy) metres: LV points on their circuits, ELV devices of their type (a board is one item). */
 export function copyDevices(p: Project, items: PlacedItem[], dx: number, dy: number, level: LevelRef): { project: Project; copied: number } {
   let next = p, copied = 0;
