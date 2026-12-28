@@ -3,6 +3,7 @@ import { onMvSide } from '../diagram/mvArrangement';
 import { boardVoltageV } from './boardVoltage';
 import { faultWithUnits, impedanceToBoard, sourceAssumed } from './electrical';
 import { gridFaultKa, rmuRecord, rmuSource } from './hvSupply';
+import { meshGridOf } from './mvMeshLevels';
 import { minFaultAtBoardKa } from './minFault';
 import { mvBusCases, type MvCheck } from './mvChecks';
 import { scBoardFault, scNeedsSolver } from './scFromSld';
@@ -297,7 +298,9 @@ export function mvGradingChains(
     const { lvMaxKa, lvMinKa } = lvBusFaultsKa(project, board, results);
     const lvMaxKaAtMv = lvMaxKa !== undefined ? lvMaxKa * (lvKv / mvKv) : undefined;
     const lvMinKaAtMv = lvMinKa !== undefined ? lvMinKa * (lvKv / mvKv) : undefined;
-    const mvBusMaxKa = mvBusMaxKaOf(project, grid);
+    // On a mesh the level at the RMU is the mesh's own.
+    const mesh = meshGridOf(project, rmuName);
+    const mvBusMaxKa = mesh ? finitePos(gridFaultKa(mesh)) : mvBusMaxKaOf(project, grid);
 
     const teeRelay = rmu.tOff === 'vcb' ? rmu.relay : undefined;
     const teeIsRelay = rmu.tOff === 'vcb' && hasPhaseRelay(teeRelay);

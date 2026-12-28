@@ -1,4 +1,5 @@
 import type { Board, GridSource, MvLoop, MvSource, Project } from '../types';
+import { meshGridOf, meshLevels } from './mvMeshLevels';
 import { onMvSide } from '../diagram/mvArrangement';
 import { gridFaultMva, peakFactor, type Status } from './electrical';
 import { gridFaultKa, rmuLoop, rmuRecord, rmuSource, rmuWays } from './hvSupply';
@@ -163,6 +164,20 @@ export function mvBusCases(project: Project, grid: GridSource): MvBusCase[] {
 /** The cases an MV switchboard's rating must cover: those as drawn (`mvBusCases`) and, while the coupler is open with a source
  * running on section B, the ones with it closed, when the grid and the sources of both sections are on one bus. */
 export function mvSwitchgearCases(project: Project, grid: GridSource): MvBusCase[] {
+  return [...sourceCases(project, grid), ...meshCases(project, grid)];
+}
+
+/** The level a mesh raises an intake's switchboard to, per bus section. */
+function meshCases(project: Project, grid: GridSource): MvBusCase[] {
+  const levels = meshLevels(project);
+  if (!levels) return [];
+  return ([['A', grid.id], ['A', `${grid.id} bus A`], ['B', `${grid.id} bus B`]] as const).flatMap(([bus, name]): MvBusCase[] => {
+    const l = levels.at.get(name);
+    return l?.maxKa ? [{ bus, caseLabel: 'With the MV mesh', sourcesIn: [grid.name || grid.id], ikMaxKa: l.maxKa, ...(l.minKa ? { ikMinKa: l.minKa } : {}), ...(l.peakKa ? { peakKa: l.peakKa } : {}) }] : [];
+  });
+}
+
+function sourceCases(project: Project, grid: GridSource): MvBusCase[] {
   const cases = mvBusCases(project, grid);
   if (!grid.couplerOpen || !mvSourcesOf(project).some((s) => !s.off && mvRatedKva(s) > 0 && s.section === 'B' && mvSourceGridId(project, s) === grid.id)) return cases;
   const closed = mvBusCases(withGrid(project, grid.id, { couplerOpen: false }), { ...grid, couplerOpen: false });
@@ -264,6 +279,8 @@ export function rmuChecks(project: Project): RmuChecks[] {
   return names.map((name) => {
     const r = rmuRecord(project, name);
     const source = rmuSource(project, name);
+    // On a mesh the level at this RMU is the mesh's own, not the supply busbar's.
+    const mesh = meshGridOf(project, name);
     const transformers = mains.filter((b) => b.sourceKva && b.rmu?.trim() === name).map((b) => b.id);
     const checks: RmuCheck[] = [];
     if (r?.config) {
@@ -274,7 +291,7 @@ export function rmuChecks(project: Project): RmuChecks[] {
     const a = alternateOf(project, name);
     const other = a && a.problem !== 'same' && a.problem !== 'rt' ? feederGrid(project, a.alt) : undefined;
     const supplies = [
-      ...(source ? [{ g: source, section: loopSection(rmuLoop(project, name)) }] : []),
+      ...(source ? [{ g: mesh ? { ...source, kv: mesh.kv } : source, section: loopSection(rmuLoop(project, name)) }] : []),
       ...(other && !supplyLost(project, other) ? [{ g: other, section: loopSection(a!.alt) }] : [])
     ];
     const kv = Math.max(0, ...supplies.map((x) => x.g.kv || 0));
@@ -285,7 +302,7 @@ export function rmuChecks(project: Project): RmuChecks[] {
     let ik: number | undefined;
     let rating: { margin: number; check: RmuCheck } | undefined;
     for (const x of supplies) {
-      const fault = faultOf(x.g, x.section);
+      const fault = mesh ? (mesh.faultKa ? { ka: mesh.faultKa, from: 'the MV mesh' } : undefined) : faultOf(x.g, x.section);
       if (!fault?.ka) continue;
       ik = Math.max(ik ?? 0, fault.ka);
       if (!r?.ikKa) continue;

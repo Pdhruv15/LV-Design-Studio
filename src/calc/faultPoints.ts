@@ -4,6 +4,7 @@ import type { FaultBranch, Impedance } from './electrical';
 import { mvSourceIsMachine } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { rmuRecord, rmuSource } from './hvSupply';
+import { meshGridOf } from './mvMeshLevels';
 import { txTag } from '../model/transformers';
 import { feederFamily } from './cableFamily';
 import { earthFaultAtA } from './earthing';
@@ -64,6 +65,8 @@ export const faultPointDistanceM = (point: FaultPoint, f: Pick<Feeder, 'lengthM'
  * network impedance, c · U² ÷ S″kQ, split by its X/R), in per unit on the project's base power at the MV voltage. */
 /** The supply a mark on an RMU is worked from: the one feeding it, or with a changeover the stronger of its two. */
 function strongestRmuSource(project: Project, rmu: string): GridSource | undefined {
+  const mesh = meshGridOf(project, rmu);
+  if (mesh) return mesh;
   const both = changeoverOfRmu(project, rmu);
   return both ? pickSupply(project, both, 'max') : rmuSource(project, rmu);
 }

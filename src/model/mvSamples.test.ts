@@ -40,7 +40,9 @@ describe('MV network samples', () => {
       expect(checkReferences(p)).toEqual([]);
       expect(projectInputIssues(p)).toEqual([]);
       expect(sampleFileText(p)).not.toMatch(/DEWA|ADDC|SEWA|FEWA|Etihad/i);
-      expect(rmuChecks(p).flatMap((r) => r.checks).filter((c) => c.status !== 'ok')).toEqual([]);
+      // The mesh sample shows one RMU rated below the level the mesh raises it to.
+      const failing = file === '06-mesh.lvds' ? ['RMU-03'] : [];
+      expect(rmuChecks(p).filter((r) => r.checks.some((c) => c.status !== 'ok')).map((r) => r.rmu)).toEqual(failing);
       expect(cableSchedule(p).rows.filter((r) => r[r.length - 1] !== 'PASS')).toEqual([]);
       for (const f of faultPointResults(p)) expect(f.icuOk, f.place).toBe(true);
       for (const s of substationSchedule(p).rows) for (const t of s.transformers) expect(t.loadingPct!, t.boardId).toBeLessThan(80);

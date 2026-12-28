@@ -1,0 +1,461 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>MV mesh (mockup)</title><style>
+:root {
+  /* ---- Colour: Graphite dark (default) — neutral charcoal, no blue cast, brand amber ---- */
+  --bg: #15171A;          /* canvas behind panels; diagram background */
+  --panel: #1D2024;       /* header, sidebar, cards, dialogs */
+  --p2: #26292E;          /* raised: inputs, chips, hover rows */
+  --line: #353A41;        /* dividers, card edges */
+  --line-strong: #4A5058; /* hover edges */
+  --tx: #E6E8EB;          /* body text */
+  --mut: #A3ABB5;         /* labels, captions, table headers */
+  --acc: #F5B301;         /* primary action, selection, focus */
+  --on-acc: #1D2024;      /* text on --acc */
+  --bus: #ffb347;         /* SLD busbars */
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  /* Form control edges: at least 3:1 against the panel and the field fill (WCAG non-text contrast) */
+  --field-line: #6C7580;
+  --field-line-hover: #8A939E;
+
+  /* Diagram result labels and phase colours */
+  --res-cur: #7fd1ff;
+  --sel: #4aa8ff;         /* picked objects and grips in Design CAD */
+  --elv-dev: #ff5fa2;     /* ELV devices on the plan: apart from LV yellow and the selection blue */
+  --res-fault: #ff9f43;
+  --res-pf: #b784ff;
+  --ph-r: #ff6b6b;
+  --ph-y: #f5c04a;
+  --ph-b: #4aa8ff;
+  --ph-ryb: #b784ff;
+
+  /* Drawing surfaces: the SLD, riser, earthing, lux plan and Design CAD share one canvas and grid */
+  --canvas-bg: var(--bg);
+  --canvas-ink: var(--tx);         /* lines and text in the drawing's default colour */
+  --canvas-grid: #272a2f;          /* minor grid: --line at 55 % over --bg */
+  --canvas-grid-major: var(--line);
+  /* Earth pit test status on the earthing drawing and its key */
+  --pit-pass: color-mix(in srgb, var(--ok) 70%, var(--bg));
+  --pit-fail: color-mix(in srgb, var(--bad) 70%, var(--bg));
+  --pit-untested: color-mix(in srgb, var(--mut) 35%, var(--bg));
+
+  /* Overlays and elevation */
+  --backdrop: rgba(2, 6, 14, .6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);    /* menus, popovers, hover cards */
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-palette: 0 18px 48px rgba(0, 0, 0, .5);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35); /* white drawing sheets */
+  --shadow-drawer: 0 -6px 18px rgba(0, 0, 0, .25); /* bottom drawers, cast upward */
+  --shadow-side: -8px 0 24px rgba(0, 0, 0, .2);    /* right-hand panels, cast left */
+  --row-sub: rgba(255, 255, 255, .015);         /* indented sub-rows in tables */
+
+  /* Aliases: names some screens used without them ever being defined, which made
+     those screens fall back to a second, light-theme palette. Kept as aliases so
+     every screen resolves to the same tokens. Prefer the short names in new CSS. */
+  --border: var(--line);
+  --accent: var(--acc);
+  --fg: var(--tx);
+  --muted: var(--mut);
+
+  /* ---- Spacing, size, radius, type (theme independent) ---- */
+  /* 4px spacing grid, control sizes and radii shared by every component */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --gutter: var(--space-4);
+
+  color-scheme: dark;
+  /* Chart series (protection curves): one colour per curve, ≥3:1 on the chart background. */
+  --curve-1: #4aa8ff;
+  --curve-2: #b784ff;
+  --curve-3: #37d6c6;
+  --curve-4: #ff8fb1;
+  --curve-5: #9fd356;
+  --curve-6: #f5c04a;
+  --curve-7: #ff9f43;
+  --curve-8: #7fd1ff;
+}
+*{box-sizing:border-box}
+html,body,#root{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 -apple-system,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){background:var(--p2);color:var(--tx);border:1px solid var(--field-line);border-radius:var(--radius-sm);padding:var(--space-1) var(--space-2);font:inherit}
+:where(input,textarea)::placeholder{color:var(--mut);opacity:1}
+:where(input,select,textarea):hover:not(:disabled){border-color:var(--field-line-hover)}
+:where(input,select,textarea):focus-visible{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
+:where(input,select,textarea):disabled{opacity:.55;cursor:not-allowed}
+:where(input[type=checkbox],input[type=radio]){accent-color:var(--acc);width:14px;height:14px;margin:0}
+:where(.modal,.form-kv,.tbd-side,.tool-panel,.setting,.engine-controls,.results-bar,.rev-issue,.bh-guided,.pfc-design) :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select){min-height:var(--control-h)}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:var(--control-h);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--p2);color:var(--tx);white-space:nowrap;line-height:1.2;text-decoration:none;transition:border-color .12s,background-color .12s}
+.chip:hover:not(:disabled){border-color:var(--line-strong);background:color-mix(in srgb,var(--p2) 80%,var(--acc))}
+.chip.on,.chip[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+td .chip,.chip.sm{min-height:var(--control-h-sm);padding:0 var(--space-2);font-size:var(--fs-sm)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.bad{color:var(--bad)}
+.icon-btn.info-btn:hover{color:var(--acc)}
+.stage-title .ls-supply{font-size:var(--fs-sm);padding-left:var(--space-3);border-left:1px solid var(--line)}
+.chip.primary{background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+.chip.primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#fff);border-color:color-mix(in srgb,var(--acc) 85%,#fff)}
+.chip.bad-btn{border-color:color-mix(in srgb,var(--bad) 70%,transparent);color:var(--bad);background:transparent}
+.chip.bad-btn:hover:not(:disabled){border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.modal-backdrop{position:fixed;inset:0;background:var(--backdrop);display:flex;align-items:center;justify-content:center;z-index:50;padding:var(--space-5)}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-5);width:100%;max-width:560px;max-height:calc(100vh - 2 * var(--space-5));overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-3);box-shadow:var(--shadow-modal)}
+.modal h3{margin:0;font-size:16px;font-weight:600;line-height:1.3}
+.modal label{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--fs-sm);color:var(--mut)}
+.modal label.row{flex-direction:row;align-items:center;gap:var(--space-2);font-size:var(--fs-md);color:var(--tx)}
+.modal-backdrop>[tabindex="-1"]:focus{outline:none}
+input[aria-invalid=true]{border-color:var(--bad) !important;box-shadow:0 0 0 1px var(--bad)}
+.modal .form-field label{display:block;font-size:var(--fs-sm);color:var(--mut)}
+.modal-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);margin-top:var(--space-1);border-top:1px solid var(--line)}
+.chip:disabled,.chip[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.sysdiag-tools .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.sd-shown .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.ls-spare-add{align-items:center}
+.ls-spare-add label{display:inline-flex;align-items:center;gap:4px;padding:0 10px;font-size:12px;border-left:1px solid var(--line)}
+table.ls tr.ls-spare td{color:var(--mut)}
+select.chip{padding:0 var(--space-2)}
+.modal-sub{margin:var(--space-1) 0 0;font-size:var(--fs-md)}
+.ls-head{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:8px 10px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.ls-head label{display:inline-flex;gap:6px;align-items:center}
+.ls-head input,.ls-head select{padding:3px 6px}
+.ls-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.ls-actions .chip{display:inline-flex;align-items:center;gap:5px}
+.ls-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:26px;color:var(--mut);padding:0 var(--space-1);border-radius:var(--radius-sm)}
+.icon-btn:hover{color:var(--bad);background:var(--p2)}
+.icon-btn.md-del-blocked{opacity:.4}
+.ls-missing{margin:0 0 8px;padding:6px 10px;border:1px solid var(--warn);border-radius:6px}
+.db-bar .chip,.stage-head .chip{display:inline-flex;align-items:center;gap:5px}
+.form-tabs{margin:4px 0 10px}
+.form-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.md-form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.md-head{display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:4px 16px;margin-bottom:8px;font-size:var(--fs-sm)}
+.md-head span{color:var(--mut)}
+.md-title{font-weight:700;text-align:center;font-size:var(--fs-md);grid-row:span 1}
+.md-foot{margin-top:8px;font-size:var(--fs-sm);display:grid;gap:6px}
+.md-connected{color:var(--mut)}
+.md-demand{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.md-demand .chip{margin-left:auto}
+.md-blank{color:var(--mut)}
+.rev-table td.rev-actions .chip{margin-right:6px}
+.md-rev{margin-left:10px;color:var(--acc);font-weight:600}
+.section-title .chip{margin-left:6px;font-size:var(--fs-sm);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.sr-type-list .chip.on{background:var(--acc);color:var(--on-acc)}
+.palette-acts .icon-btn{padding:1px 3px;font-size:11px;opacity:0}
+.palette-item:hover .palette-acts .icon-btn,.palette-acts .fav.on{opacity:1}
+.sysdiag-tools .chip.on{border-color:var(--acc);color:var(--acc)}
+.gx-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.gx{border-collapse:collapse;width:100%;font-size:var(--fs-sm)}
+.gx th{position:sticky;top:0;z-index:1;background:var(--panel);color:var(--mut);font-weight:600;font-size:var(--fs-xs);letter-spacing:.02em;padding:6px 6px;border-bottom:1px solid var(--line);border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);white-space:normal;line-height:1.2;vertical-align:bottom}
+.gx thead tr:first-child th.gx-group{color:var(--tx);text-align:center;border-bottom:1px solid var(--line)}
+.gx thead tr:nth-child(2) th{top:26px}
+.gx thead tr:only-child th{top:0}
+.gx th.gx-blank{border-bottom:none}
+.gx td{padding:0 6px;height:32px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-right:1px solid color-mix(in srgb,var(--line) 45%,transparent);text-align:center;white-space:nowrap}
+.gx td.l{text-align:left}
+.gx td.gx-calc{color:var(--mut);background:color-mix(in srgb,var(--p2) 40%,transparent)}
+.gx td.gx-label{font-weight:700;text-align:left;background:var(--p2);color:var(--bus)}
+.gx td.gx-muted{opacity:.5}
+.gx td.gx-act,.gx th.gx-act{padding:0 2px;width:30px;min-width:30px;border-right:none}
+.gx td.gx-in{padding:0}
+.gx td.gx-in input,.gx td.gx-in select{width:100%;min-width:60px;height:32px;border:0;background:transparent;color:var(--tx);font:inherit;padding:0 6px;text-align:inherit;outline:none}
+.gx td.gx-in.l input{text-align:left}
+.gx td.gx-in select{cursor:pointer}
+.gx td.gx-in input:focus,.gx td.gx-in select:focus,.gx td[data-cell]:focus{box-shadow:inset 0 0 0 2px var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.gx td[data-cell]{outline:none}
+.gx tbody tr:hover td{background:color-mix(in srgb,var(--p2) 55%,transparent)}
+.gx tfoot td{position:sticky;bottom:0;background:var(--panel);font-weight:700;border-top:1px solid var(--line);height:32px}
+td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent) !important}
+.foot .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:22px}
+.modal label.ft-row.tick{flex-direction:row;align-items:center;gap:6px;font-size:12px;color:var(--tx)}
+.logo-row .chip{margin-right:6px}
+.tree-head .icon-btn{min-width:24px;padding:0 2px;flex:none}
+.tree-groupby .seg button{padding:1px 8px}
+.tree-groupby .seg button:disabled,.tree-groupby .seg button:disabled:hover{opacity:.45;cursor:not-allowed;background:transparent}
+.tree-menu{position:fixed;z-index:80;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);display:flex;flex-direction:column}
+.tree-menu button{text-align:left;min-height:30px;padding:0 var(--space-3);border-radius:var(--radius-sm);font-size:13px}
+.tree-menu button:hover{background:var(--p2)}
+.tree-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
+.tree-menu-field{display:flex;flex-direction:column;gap:3px;padding:4px 10px 6px;font-size:12px;color:var(--mut)}
+.tree-menu-field select{font-size:13px}
+.tree-menu-h{padding:5px 10px 6px;font-size:12px;font-weight:600;border-bottom:1px solid var(--line);margin-bottom:3px}
+.bb-grid .seg{align-self:flex-start}
+.bi-move .icon-btn{font-size:9px;padding:1px 3px}
+.ls-rooms{margin:0 0 8px;font-size:var(--fs-sm);padding:6px 10px;border-radius:6px;background:var(--p2)}
+.ls-rooms.warn{color:var(--warn)}
+.bom-no .icon-btn{margin-left:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 12px;cursor:pointer;color:inherit;font:inherit}
+.seg button:hover:not(.on){background:var(--p2)}
+.seg button.on{background:var(--acc);color:var(--on-acc)}
+.sheet-list .st-add>.chip{width:100%}
+.chip-lite{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.hc-fix .chip{font-size:var(--fs-xs);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.hc-fix .chip.ok{border-color:var(--ok)}
+.results-src select.chip{width:auto;max-width:260px;padding:0 26px 0 10px;border-radius:6px;color:var(--tx);background-color:var(--p2);cursor:pointer}
+.results-src select.chip:disabled{opacity:.6;cursor:default}
+.dw-option .chip.primary{align-self:flex-start}
+.palette-acts .icon-btn{opacity:1}
+.palette-item.is-fav:not(:hover):not(:focus-within) .palette-acts .icon-btn:not(.fav){display:none}
+.palette-acts .icon-btn.on{color:var(--acc)}
+.palette-q .icon-btn{padding:0 3px;font-size:11px;line-height:1}
+.eq-lhead .icon-btn.on{color:var(--acc)}
+.tree-move .tree-menu-h{display:flex;align-items:center}
+.dash-actions .chip{padding:0 var(--space-4)}
+.sheet-refs .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:20px}
+.modal.cm{max-width:1300px;width:96vw}
+.modal.bh{max-width:1280px;width:96vw}
+.modal.bh-guided{max-height:94vh;overflow:hidden;gap:14px}
+.mv-pop{position:absolute;left:0;top:100%;z-index:20;margin:2px 0 0;padding:2px 0;list-style:none;min-width:100%;max-height:220px;overflow:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-sm,4px);box-shadow:var(--shadow-pop);text-align:left}
+.mv-pop li{padding:3px 10px;cursor:pointer;white-space:nowrap}
+.mv-pop li.on,.mv-pop li:hover{background:var(--p2);color:var(--acc)}
+.mv-pop li.off{color:var(--mut);opacity:.55;cursor:not-allowed}
+.ls-panels{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.ls-panels .chip.on{border-color:var(--acc);color:var(--acc)}
+.ls-panels .ls-form{margin-left:auto}
+.ls-nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 10px}
+.ls-nav .form-tabs{margin:0}
+.ls-nav .ls-panels{margin:0;flex:1}
+.ls-panels{position:relative}
+.ls-measure{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:flex;gap:6px;white-space:nowrap}
+.ls-measure .chip{flex:none}
+.ls-fbar{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.ls-fbadge{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:var(--acc);color:var(--on-acc);font-size:10px;font-weight:700;text-align:center}
+.ls-ftag{display:inline-flex;align-items:center;gap:var(--space-1);border:1px solid var(--acc);border-radius:12px;padding:2px 4px 2px 10px;font-size:var(--fs-sm);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);white-space:nowrap}
+.ls-ftag .m{color:var(--mut)}
+.ls-ftag button{display:inline-flex;align-items:center;background:transparent;border:0;color:inherit;padding:2px;border-radius:50%;cursor:pointer}
+.ls-ftag button:hover{background:color-mix(in srgb,var(--acc) 20%,transparent)}
+.ls-more .menu-btn>.chip{border-style:dashed;border-color:var(--acc);color:var(--acc)}
+.ls-fmenu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,max-content);gap:0 10px;font-size:var(--fs-sm)}
+.ls-fcol{display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--line);padding-left:10px}
+.ls-fcol:first-child{border-left:0;padding-left:0}
+.ls-fopt{display:flex;justify-content:space-between;gap:12px;background:transparent;border:0;color:inherit;font:inherit;text-align:left;padding:5px 8px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.ls-fopt:hover{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.ls-fopt.on{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-weight:600}
+.ls-fopt .m{font-weight:400;color:var(--mut)}
+.ls-fmenu-foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);margin-top:8px;padding:8px 8px 0}
+.ls-list{width:min(930px,70vw);font-size:var(--fs-sm)}
+.ls-search{display:flex;align-items:center;gap:8px;border:1px solid var(--acc);border-radius:6px;padding:4px 9px;padding-left:9px}
+.ls-search input{flex:1;border:0;background:transparent;color:inherit;font:inherit;outline:0}
+.ls-list-body{max-height:min(420px,60vh);overflow:auto;margin-top:6px}
+.ls-grp{display:flex;justify-content:space-between;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:8px 2px 4px}
+.ls-grp .m{text-transform:none;letter-spacing:0}
+.ls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:5px}
+.ls-grid .chip.kb{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 40%,transparent)}
+.ls-list-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:1px solid var(--line);font-size:11px}
+.ls-nav-sep,.ls-actions .ls-sep{display:inline-block;width:1px;height:20px;background:var(--line)}
+.ls-nav .ls-rooms{margin:0;padding:3px 10px}
+.ls-add-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tool-panel button:not(.link):not(.icon-btn){border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--p2);font-size:13px}
+.tool-panel button.primary:not(.link):not(.icon-btn){background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)}
+.earth-pop-h .icon-btn{margin-left:auto}
+.modal.circuit-edit{max-width:640px}
+.ce-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--space-2) var(--space-3)}
+.ce-grid.ce-pts{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.ce-items{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.ce-items th{text-align:left;font-weight:500;color:var(--mut);padding:0 4px 2px}
+.ce-items td{padding:2px 4px}
+.ce-items td.num{text-align:right;white-space:nowrap}
+.ce-items input,.ce-items select{width:100%;min-width:0}
+.ce-items td:nth-child(1){width:70px}
+.ce-items td:nth-child(4),.ce-items td:nth-child(5){width:64px}
+.ce-item-add{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.modal.row-edit{max-width:720px}
+.ce-grid .ce-wide{grid-column:1/-1}
+.ce-ro output{min-height:var(--control-h);display:flex;align-items:center;padding:0 var(--space-2);border:1px dashed var(--line);border-radius:var(--radius-md,6px);color:var(--tx)}
+.circuit-edit .ce-pane{display:flex;flex-direction:column;gap:var(--space-2);min-height:260px}
+.circuit-edit .ce-pane[hidden]{display:none}
+.chip-lite.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+.chip-lite.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.modal .export-bar{margin:var(--space-1) 0 0;padding:var(--space-3) 0 0;border-width:1px 0 0;border-radius:0;background:none}
+.modal.whats-new{max-width:620px}
+.modal.whats-new h4{margin:var(--space-2) 0 0;font-size:var(--fs-md)}
+.cad-vpform .seg{display:flex;flex-wrap:wrap}
+.cad-vpform .seg button{flex:1;padding:4px 6px}
+.cad-dlg-g .chip,.cad-dlg-help .chip{flex:none;min-height:0;height:18px;padding:0 8px;border-radius:3px;font-size:11.5px}
+.cad-dlg-help .chip{margin-left:6px}
+body{height:auto;width:1952px;overflow:visible}
+html{height:auto}
+.m{color:var(--mut)}
+.doc{padding:18px 16px 30px;display:flex;flex-direction:column;gap:10px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:18px 0 0;color:var(--tx)}
+.lead,.note{margin:0;color:var(--mut);max-width:1500px;line-height:18px}
+code{font-size:12px;color:var(--tx)}
+.notes{margin:0;padding-left:20px;color:var(--mut);line-height:18px}
+.notes b{color:var(--tx)}
+.cmp{display:grid;grid-template-columns:900px 1fr;gap:16px;align-items:start}
+.cmp img{width:900px;border:1px solid var(--line);border-radius:8px;display:block}
+.cmp figure{margin:0}
+figcaption{color:var(--mut);margin-top:6px;line-height:18px}
+table.gap{border-collapse:collapse;width:100%;font-size:12px;min-width:0}
+table.gap th,table.gap td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:middle;line-height:16px}
+table.gap thead th{background:var(--panel);color:var(--mut);font-weight:600}
+table.gap tbody th{color:var(--tx);white-space:nowrap;background:var(--panel)}
+table.gap td:last-child{color:var(--tx)}
+table.gap td{color:var(--mut)}
+table.gap.edit td{color:var(--tx)}
+.tabshot{border:1px dashed var(--line-strong);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.gx-wrap{max-height:none;overflow:visible}
+.gx th{position:static}
+.gx td.b input{font-weight:700}
+.gx td .sub{font-size:11px;padding:0 6px 4px;text-align:left}
+.gx td.gx-in .sub+*{display:none}
+.gx tr.active td{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.gx td.focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.gx td.st{font-weight:600}
+.gx td.ok{color:var(--ok)}.gx td.warn{color:var(--warn)}.gx td.bad{color:var(--bad)}
+.gx td.gx-calc.warn{color:var(--warn)}.gx td.gx-calc.bad{color:var(--bad)}
+.gx tfoot td.warn{color:var(--warn)}
+.gx tr.sub-tot td{font-weight:600;color:var(--tx)}
+.pop{position:relative;height:0;text-align:left;font-weight:400}
+.pop .mv-pop{top:2px;min-width:250px}
+.mv-pop .ok{color:var(--ok)}
+.tree-menu .hl{background:var(--p2);color:var(--acc)}
+.tree-menu{z-index:5}
+label.chk{display:inline-flex;align-items:center;gap:6px}
+.ls-panels .chip{min-height:28px}
+.seg button.on .m{color:inherit;opacity:.75}
+
+
+
+body{width:1900px;-webkit-print-color-adjust:exact}
+.doc{padding:20px 20px 24px}
+.doc .lead,.doc .note{max-width:1700px}
+.form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.gx td{vertical-align:middle}
+.note .bad,table.gap .bad{color:var(--bad)}.note .warn,table.gap .warn{color:var(--warn)}table.gx.rmu{table-layout:fixed;width:860px;min-width:0}
+.gx td.st.note{color:var(--mut);font-weight:400}
+.gx td.gx-muted input{opacity:1}
+.drop{position:relative;width:440px;height:200px}
+.drop .gx-wrap{width:422px}.drop table.gx{min-width:0;width:420px;table-layout:fixed}
+.gx th{text-align:left}.gx thead tr:first-child th.gx-group{text-align:center}
+.popup{position:absolute;left:113px;top:86px;width:150px;background:var(--p2);border:1px solid var(--line-strong);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);font-size:12px;z-index:5}
+.opt{display:flex;gap:6px;padding:5px 8px;border-radius:5px}.opt span{width:12px}.opt.hl{background:color-mix(in srgb,var(--acc) 22%,var(--p2))}
+.row2{display:flex;gap:40px;align-items:flex-start}
+table.gap.d,table.gap.f{width:100%;min-width:0}
+table.gap.d th:first-child{width:170px}
+table.gap.d thead th{vertical-align:middle}
+table.gap.f td:first-child{width:30px;text-align:center}
+table.gap.f tbody th{width:520px;white-space:normal}
+.sch{display:flex;gap:40px}
+.sch figure{margin:0;border:1px dashed var(--line-strong);border-radius:8px;padding:10px 14px}
+.sch figcaption{margin:4px 0;font-size:12px}
+.sch figcaption.t{color:var(--tx);font-weight:600}
+.sch svg{display:block}
+.sch text{fill:var(--mut);font-size:11px}
+.sch .ln{fill:none;stroke:var(--tx);stroke-width:1.5}
+.sch .bus{stroke:var(--tx);stroke-width:4}
+.sch .bx{fill:var(--panel);stroke:var(--tx);stroke-width:1.5}
+.sch .gapc{stroke:var(--bg);stroke-width:4}
+.sch .dot{fill:var(--tx)}
+
+body{width:1900px}
+.gx input::placeholder{color:var(--mut);opacity:.75}
+.gx select.mu{color:var(--mut);opacity:.75}
+.gx td,.gx tfoot td{vertical-align:middle}
+.gx td.st.ok{color:var(--ok)}.gx td.st.warn{color:var(--warn)}.gx td.st.bad{color:var(--bad)}
+.gx td.cellsel input{box-shadow:inset 0 0 0 2px var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.gx tfoot td{position:static}.gx th{position:static}
+.gx.auto{width:auto;min-width:0}
+.sec-title{font-weight:700;font-size:12px;margin:12px 0 6px}
+.sch svg{display:block}.sch .arr{fill:var(--tx)}.sch .bx.meet{stroke:var(--acc);stroke-width:2.5}.sch text.mt{fill:var(--tx);font-weight:600}
+.row2{gap:24px}
+table.gap.d,table.gap.f{width:100%;min-width:0}table.gap.d th:first-child{width:260px}table.gap td,table.gap th{vertical-align:middle;text-align:left}
+table.gap.f td:first-child{width:30px;text-align:center}table.gap.f tbody th{width:620px}table.gap.s{width:100%;min-width:0}table.gap.s tbody th{width:520px;white-space:normal}table.gap.s td{width:auto}table.gap .warn{color:var(--warn)}
+ul.lim{margin:0;padding-left:18px;color:var(--mut);line-height:19px}
+.drop2{position:relative;width:260px;height:310px}.popup2 .opt{padding:1px 8px}.popup2{position:absolute;left:72px;top:88px;width:190px;white-space:nowrap;background:var(--p2);border:1px solid var(--line-strong);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);font-size:12px}</style><style>
+@page{size:1900px 5652px;margin:0}body{width:1900px;height:auto}html,#root{height:auto}
+.doc{padding:20px 24px}h1{font-size:20px}h2{font-size:15px;margin:28px 0 8px}h3{font-size:13px;margin:16px 0 6px}
+.note,.lead{color:var(--mut);max-width:1750px}
+.scr{background:var(--canvas-bg);border:1px solid var(--line);border-radius:8px;padding:8px 0;width:1850px}
+.scr svg{display:block;margin:0 auto} svg text{font:11px -apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--canvas-ink)}
+svg .ln{stroke:var(--canvas-ink);stroke-width:1.4;fill:none} svg .mv{stroke:var(--acc);opacity:.7;stroke-width:1.6;fill:none} svg .mv.op{stroke-dasharray:6 4} svg .ln.warnl{stroke:var(--warn)} svg .nobox{stroke:var(--warn);stroke-width:1.2;fill:none} svg .gapbg{stroke:var(--canvas-bg);stroke-width:3;fill:none}
+svg .bus{stroke:var(--bus);stroke-width:4;stroke-linecap:round} svg .bar{stroke:var(--canvas-ink);stroke-width:2.4}
+svg .bx{stroke:var(--canvas-ink);stroke-width:1.4;fill:none} svg .bx.err{stroke:var(--bad);stroke-width:2.4} svg .dot{fill:var(--canvas-ink)} svg .frame{stroke:var(--line-strong);stroke-dasharray:12 4 2 4;fill:none}
+svg text.tag{font-weight:600} svg text.mm{fill:var(--mut)} svg text.lk{fill:var(--res-cur)} svg text.badt{fill:var(--bad);font-weight:600} svg text.no{font-weight:700;font-size:10px;fill:var(--warn)}
+.gx th{text-transform:none} .gx td{text-align:center} .gx td.l{text-align:left} .gx td.gx-in{padding:0 6px} .gx td.pk{white-space:nowrap} .ch{color:var(--mut);margin-left:6px}
+.gx td.redtx{color:var(--bad);font-weight:700} .gx td.st.bad{color:var(--bad)} .gx.auto{width:auto}
+.bar2{display:flex;gap:16px;align-items:center;margin:0 0 6px} .bar2 b{font-size:12px}
+table.gap{border-collapse:collapse;width:1850px;min-width:0} table.gap td,table.gap th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:middle;font-size:12px} table.gap thead th{color:var(--mut);background:var(--panel)}
+table.gap.c tbody th{width:340px}
+ul.lim{max-width:1750px;margin:6px 0}
+.paper{background:#fff;color:#000;width:1300px;padding:24px 28px;border:1px solid #000}
+.paper .ph{font-weight:700;font-size:14px} .paper .ps{font-size:11px;margin:2px 0 8px}
+.paper table{width:100%;border-collapse:collapse;min-width:0;color:#000} .paper th,.paper td{border:1px solid #000;padding:3px 6px;font-size:11px;text-align:center;background:#fff;color:#000} .paper td.l{text-align:left}
+</style></head><body><div class="doc">
+<h1>MV mesh: links between RMUs, two intakes (mockup)</h1>
+<p class="lead">A mesh is several closed paths between RMUs, fed from two or more intakes. It is entered as a list of cable links; the loop tables stay as they are. Names, loads and ratings are made up.</p>
+<p class="lead">Inputs: 11 kV. Each load is the board's maximum demand, else its transformer rating, as the app does (here the demands under each board), at power factor 0.9. IN-1 16 kA maximum, 13 kA minimum; IN-2 13.5 and 11 kA; X/R 10. Copper XLPE; R and X per cable are in the link grid; R at 90 °C for the load flow, at 20 °C for maximum and 80 °C for minimum fault. Assumed ratings: 240 mm² 400 A, 185 mm² 340 A, 150 mm² 300 A.</p>
+
+<h2>A · Network, all links closed (System diagram)</h2>
+<p class="note">7 RMUs, 12 links, 2 intakes. V = a breaker cable way, T = a fuse-switch tee-off. Every link has a breaker and line differential protection at both ends. The fuse-switch on each tee-off must break the full mesh fault level, 24.68 kA here. A hop marks cables that cross without joining; a dot marks a joint. Current in blue, ▶ the way it flows.</p>
+<div class="scr"><svg width="1845" height="354" viewBox="0 58 1845 354"><path d="M150 134H318.0V170" class="mv"/><path d="M160 134h22" class="gapbg"/><path d="M160 134h5M177 134h5M162 130.5l7 7M162 137.5l7 -7M177 134l-12 -7" class="ln"/><circle cx="150" cy="134" r="4" class="dot"/><path d="M150 104H535.0M545.0 104H740.0V170" class="mv"/><path d="M535.0 104A5 5 0 0 1 545.0 104" class="mv"/><path d="M160 104h22" class="gapbg"/><path d="M160 104h5M177 104h5M162 100.5l7 7M162 107.5l7 -7M177 104l-12 -7" class="ln"/><circle cx="150" cy="104" r="4" class="dot"/><path d="M362.0 170V134H496.0V170" class="mv"/><path d="M584.0 170V134H696.0V170" class="mv"/><path d="M540.0 170V74H1118.0V170" class="mv"/><path d="M784.0 170V134H896.0V170" class="mv"/><path d="M984.0 170V134H1074.0V170" class="mv"/><path d="M940.0 170V104H1113.0M1123.0 104H1157.0M1167.0 104H1540.0V170" class="mv"/><path d="M1113.0 104A5 5 0 0 1 1123.0 104M1157.0 104A5 5 0 0 1 1167.0 104" class="mv"/><path d="M1206.0 170V134H1318.0V170" class="mv"/><path d="M1362.0 170V134H1496.0V170" class="mv"/><path d="M1162.0 170V74H1708" class="mv"/><path d="M1678 74h22" class="gapbg"/><path d="M1678 74h5M1695 74h5M1680 70.5l7 7M1680 77.5l7 -7M1695 74l-12 -7" class="ln"/><circle cx="1708" cy="74" r="4" class="dot"/><path d="M1584.0 170V134H1708" class="mv"/><path d="M1678 134h22" class="gapbg"/><path d="M1678 134h5M1695 134h5M1680 130.5l7 7M1680 137.5l7 -7M1695 134l-12 -7" class="ln"/><circle cx="1708" cy="134" r="4" class="dot"/><line x1="150" y1="90" x2="150" y2="148" class="bar"/><path d="M112 119.0H150" class="mv"/><circle cx="100" cy="119.0" r="12" class="bx"/><path d="M94 119.0q3 -7 6 0t6 0" class="ln"/><text x="100" y="170" text-anchor="middle" class="tag">IN-1 North intake</text><text x="100" y="185" text-anchor="middle" class="mm">11 kV · 16 kA · X/R 10</text><text x="100" y="200" text-anchor="middle" class="mm">158.0 A</text><line x1="1708" y1="60" x2="1708" y2="148" class="bar"/><path d="M1746 104.0H1708" class="mv"/><circle cx="1758" cy="104.0" r="12" class="bx"/><path d="M1752 104.0q3 -7 6 0t6 0" class="ln"/><rect x="1701" y="59" width="14" height="93" rx="3" class="bx err"/><text x="1758" y="216" text-anchor="middle" class="badt">kA rating below the fault</text><text x="1758" y="230" text-anchor="middle" class="badt">24.98 kA, rated 20 kA</text><text x="1758" y="170" text-anchor="middle" class="tag">IN-2 South intake</text><text x="1758" y="185" text-anchor="middle" class="mm">11 kV · 13.5 kA · X/R 10</text><text x="1758" y="200" text-anchor="middle" class="mm">140.9 A</text><rect x="245" y="152" width="190" height="256" rx="6" class="frame"/><rect x="292" y="170" width="96" height="62" rx="3" class="bx"/><path d="M318.0 170v9M314.5 175.5l7 7M314.5 182.5l7 -7M318.0 194l-7 -13M318.0 194V202" class="ln"/><circle cx="318.0" cy="202" r="2.5" class="dot"/><path d="M362.0 170v9M358.5 175.5l7 7M358.5 182.5l7 -7M362.0 194l-7 -13M362.0 194V202" class="ln"/><circle cx="362.0" cy="202" r="2.5" class="dot"/><line x1="318.0" y1="202" x2="362.0" y2="202" class="bar"/><path d="M340 202v8M336 210h8M340 226l-9 -15M340 226V232" class="ln"/><path d="M337.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M340 232V251" class="mv"/><circle cx="340" cy="262" r="11" class="bx"/><circle cx="340" cy="277" r="11" class="bx"/><path d="M340 288V316" class="ln"/><line x1="300" y1="318" x2="380" y2="318" class="bus"/><text x="358" y="267" class="mm">TX-1</text><text x="358" y="281" class="mm">1000 kVA</text><text x="340" y="335" text-anchor="middle" class="tag">MDB-01</text><text x="340" y="350" text-anchor="middle" class="mm">850 kVA</text><text x="340" y="371" text-anchor="middle" class="tag">RMU-01 · VVT</text><rect x="445" y="152" width="190" height="256" rx="6" class="frame"/><rect x="476.0" y="170" width="128.0" height="62" rx="3" class="bx"/><path d="M496.0 170v9M492.5 175.5l7 7M492.5 182.5l7 -7M496.0 194l-7 -13M496.0 194V202" class="ln"/><circle cx="496.0" cy="202" r="2.5" class="dot"/><path d="M584.0 170v9M580.5 175.5l7 7M580.5 182.5l7 -7M584.0 194l-7 -13M584.0 194V202" class="ln"/><circle cx="584.0" cy="202" r="2.5" class="dot"/><path d="M540.0 170v9M536.5 175.5l7 7M536.5 182.5l7 -7M540.0 194l-7 -13M540.0 194V202" class="ln"/><circle cx="540.0" cy="202" r="2.5" class="dot"/><line x1="496.0" y1="202" x2="584.0" y2="202" class="bar"/><path d="M540 202v8M536 210h8M540 226l-9 -15M540 226V232" class="ln"/><path d="M537.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M540 232V251" class="mv"/><circle cx="540" cy="262" r="11" class="bx"/><circle cx="540" cy="277" r="11" class="bx"/><path d="M540 288V316" class="ln"/><line x1="500" y1="318" x2="580" y2="318" class="bus"/><text x="558" y="267" class="mm">TX-2</text><text x="558" y="281" class="mm">1000 kVA</text><text x="540" y="335" text-anchor="middle" class="tag">MDB-02</text><text x="540" y="350" text-anchor="middle" class="mm">720 kVA</text><text x="540" y="371" text-anchor="middle" class="tag">RMU-02 · VVVT</text><rect x="645" y="152" width="190" height="256" rx="6" class="frame"/><rect x="676.0" y="170" width="128.0" height="62" rx="3" class="bx err"/><path d="M740.0 170v9M736.5 175.5l7 7M736.5 182.5l7 -7M740.0 194l-7 -13M740.0 194V202" class="ln"/><circle cx="740.0" cy="202" r="2.5" class="dot"/><path d="M696.0 170v9M692.5 175.5l7 7M692.5 182.5l7 -7M696.0 194l-7 -13M696.0 194V202" class="ln"/><circle cx="696.0" cy="202" r="2.5" class="dot"/><path d="M784.0 170v9M780.5 175.5l7 7M780.5 182.5l7 -7M784.0 194l-7 -13M784.0 194V202" class="ln"/><circle cx="784.0" cy="202" r="2.5" class="dot"/><line x1="696.0" y1="202" x2="784.0" y2="202" class="bar"/><path d="M740 202v8M736 210h8M740 226l-9 -15M740 226V232" class="ln"/><path d="M737.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M740 232V251" class="mv"/><circle cx="740" cy="262" r="11" class="bx"/><circle cx="740" cy="277" r="11" class="bx"/><path d="M740 288V316" class="ln"/><line x1="700" y1="318" x2="780" y2="318" class="bus"/><text x="758" y="267" class="mm">TX-3</text><text x="758" y="281" class="mm">1000 kVA</text><text x="740" y="335" text-anchor="middle" class="tag">MDB-03</text><text x="740" y="350" text-anchor="middle" class="mm">900 kVA</text><text x="740" y="371" text-anchor="middle" class="tag">RMU-03 · VVVT</text><text x="740" y="387" text-anchor="middle" class="badt">kA rating below the fault</text><text x="740" y="401" text-anchor="middle" class="badt">24.68 kA, rated 20 kA</text><rect x="845" y="152" width="190" height="256" rx="6" class="frame"/><rect x="876.0" y="170" width="128.0" height="62" rx="3" class="bx"/><path d="M896.0 170v9M892.5 175.5l7 7M892.5 182.5l7 -7M896.0 194l-7 -13M896.0 194V202" class="ln"/><circle cx="896.0" cy="202" r="2.5" class="dot"/><path d="M984.0 170v9M980.5 175.5l7 7M980.5 182.5l7 -7M984.0 194l-7 -13M984.0 194V202" class="ln"/><circle cx="984.0" cy="202" r="2.5" class="dot"/><path d="M940.0 170v9M936.5 175.5l7 7M936.5 182.5l7 -7M940.0 194l-7 -13M940.0 194V202" class="ln"/><circle cx="940.0" cy="202" r="2.5" class="dot"/><line x1="896.0" y1="202" x2="984.0" y2="202" class="bar"/><path d="M940 202v8M936 210h8M940 226l-9 -15M940 226V232" class="ln"/><path d="M937.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M940 232V251" class="mv"/><circle cx="940" cy="262" r="11" class="bx"/><circle cx="940" cy="277" r="11" class="bx"/><path d="M940 288V316" class="ln"/><line x1="900" y1="318" x2="980" y2="318" class="bus"/><text x="958" y="267" class="mm">TX-4</text><text x="958" y="281" class="mm">1000 kVA</text><text x="940" y="335" text-anchor="middle" class="tag">MDB-04</text><text x="940" y="350" text-anchor="middle" class="mm">780 kVA</text><text x="940" y="371" text-anchor="middle" class="tag">RMU-04 · VVVT</text><rect x="1045" y="152" width="190" height="256" rx="6" class="frame"/><rect x="1054.0" y="170" width="172.0" height="62" rx="3" class="bx"/><path d="M1118.0 170v9M1114.5 175.5l7 7M1114.5 182.5l7 -7M1118.0 194l-7 -13M1118.0 194V202" class="ln"/><circle cx="1118.0" cy="202" r="2.5" class="dot"/><path d="M1074.0 170v9M1070.5 175.5l7 7M1070.5 182.5l7 -7M1074.0 194l-7 -13M1074.0 194V202" class="ln"/><circle cx="1074.0" cy="202" r="2.5" class="dot"/><path d="M1206.0 170v9M1202.5 175.5l7 7M1202.5 182.5l7 -7M1206.0 194l-7 -13M1206.0 194V202" class="ln"/><circle cx="1206.0" cy="202" r="2.5" class="dot"/><path d="M1162.0 170v9M1158.5 175.5l7 7M1158.5 182.5l7 -7M1162.0 194l-7 -13M1162.0 194V202" class="ln"/><circle cx="1162.0" cy="202" r="2.5" class="dot"/><line x1="1074.0" y1="202" x2="1206.0" y2="202" class="bar"/><path d="M1140 202v8M1136 210h8M1140 226l-9 -15M1140 226V232" class="ln"/><path d="M1137.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M1140 232V251" class="mv"/><circle cx="1140" cy="262" r="11" class="bx"/><circle cx="1140" cy="277" r="11" class="bx"/><path d="M1140 288V316" class="ln"/><line x1="1100" y1="318" x2="1180" y2="318" class="bus"/><text x="1158" y="267" class="mm">TX-5</text><text x="1158" y="281" class="mm">1000 kVA</text><text x="1140" y="335" text-anchor="middle" class="tag">MDB-05</text><text x="1140" y="350" text-anchor="middle" class="mm">950 kVA</text><text x="1140" y="371" text-anchor="middle" class="tag">RMU-05 · VVVVT</text><rect x="1245" y="152" width="190" height="256" rx="6" class="frame"/><rect x="1292" y="170" width="96" height="62" rx="3" class="bx"/><path d="M1318.0 170v9M1314.5 175.5l7 7M1314.5 182.5l7 -7M1318.0 194l-7 -13M1318.0 194V202" class="ln"/><circle cx="1318.0" cy="202" r="2.5" class="dot"/><path d="M1362.0 170v9M1358.5 175.5l7 7M1358.5 182.5l7 -7M1362.0 194l-7 -13M1362.0 194V202" class="ln"/><circle cx="1362.0" cy="202" r="2.5" class="dot"/><line x1="1318.0" y1="202" x2="1362.0" y2="202" class="bar"/><path d="M1340 202v8M1336 210h8M1340 226l-9 -15M1340 226V232" class="ln"/><path d="M1337.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M1340 232V251" class="mv"/><circle cx="1340" cy="262" r="11" class="bx"/><circle cx="1340" cy="277" r="11" class="bx"/><path d="M1340 288V316" class="ln"/><line x1="1300" y1="318" x2="1380" y2="318" class="bus"/><text x="1358" y="267" class="mm">TX-6</text><text x="1358" y="281" class="mm">1000 kVA</text><text x="1340" y="335" text-anchor="middle" class="tag">MDB-06</text><text x="1340" y="350" text-anchor="middle" class="mm">640 kVA</text><text x="1340" y="371" text-anchor="middle" class="tag">RMU-06 · VVT</text><rect x="1445" y="152" width="190" height="256" rx="6" class="frame"/><rect x="1476.0" y="170" width="128.0" height="62" rx="3" class="bx"/><path d="M1540.0 170v9M1536.5 175.5l7 7M1536.5 182.5l7 -7M1540.0 194l-7 -13M1540.0 194V202" class="ln"/><circle cx="1540.0" cy="202" r="2.5" class="dot"/><path d="M1496.0 170v9M1492.5 175.5l7 7M1492.5 182.5l7 -7M1496.0 194l-7 -13M1496.0 194V202" class="ln"/><circle cx="1496.0" cy="202" r="2.5" class="dot"/><path d="M1584.0 170v9M1580.5 175.5l7 7M1580.5 182.5l7 -7M1584.0 194l-7 -13M1584.0 194V202" class="ln"/><circle cx="1584.0" cy="202" r="2.5" class="dot"/><line x1="1496.0" y1="202" x2="1584.0" y2="202" class="bar"/><path d="M1540 202v8M1536 210h8M1540 226l-9 -15M1540 226V232" class="ln"/><path d="M1537.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M1540 232V251" class="mv"/><circle cx="1540" cy="262" r="11" class="bx"/><circle cx="1540" cy="277" r="11" class="bx"/><path d="M1540 288V316" class="ln"/><line x1="1500" y1="318" x2="1580" y2="318" class="bus"/><text x="1558" y="267" class="mm">TX-7</text><text x="1558" y="281" class="mm">1000 kVA</text><text x="1540" y="335" text-anchor="middle" class="tag">MDB-07</text><text x="1540" y="350" text-anchor="middle" class="mm">810 kVA</text><text x="1540" y="371" text-anchor="middle" class="tag">RMU-07 · VVVT</text><text x="251.0" y="128" text-anchor="middle" class="lk">L01 · 88.5 A ▶</text><text x="362.0" y="98" text-anchor="middle" class="lk">L02 · 69.4 A ▶</text><text x="429.0" y="128" text-anchor="middle" class="lk">L03 · 43.6 A ▶</text><text x="640.0" y="128" text-anchor="middle" class="lk">◀ L04 · 1.7 A</text><text x="829.0" y="68" text-anchor="middle" class="lk">L05 · 7.2 A ▶</text><text x="840.0" y="128" text-anchor="middle" class="lk">L06 · 20.3 A ▶</text><text x="1029.0" y="128" text-anchor="middle" class="lk">◀ L07 · 7.0 A</text><text x="1351.0" y="98" text-anchor="middle" class="lk">◀ L08 · 14.0 A</text><text x="1262.0" y="128" text-anchor="middle" class="lk">L09 · 6.7 A ▶</text><text x="1429.0" y="128" text-anchor="middle" class="lk">◀ L10 · 27.2 A</text><text x="1418.0" y="68" text-anchor="middle" class="lk">◀ L11 · 56.9 A</text><text x="1629.0" y="128" text-anchor="middle" class="lk">◀ L12 · 84.0 A</text></svg></div>
+
+<h2>B · The same project with five links set to N/O</h2>
+<p class="note">Only STATE changes: L04 N/O at RMU-03, L05 at RMU-05, L07 at RMU-05, L08 at RMU-07, L10 at RMU-07. A link that is N/O is dashed, and its open breaker is boxed with "N/O". Every RMU then has one path to one intake and the intakes are not in parallel, so IN-2's switchboard passes here (13.50 kA on 20 kA). There is one result set: it follows STATE, so this is what the tables would show. Price of the lower fault level: a cable fault cuts off the RMUs behind it until someone switches.</p>
+<div class="scr"><svg width="1845" height="354" viewBox="0 58 1845 354"><path d="M150 134H318.0V170" class="mv"/><path d="M160 134h22" class="gapbg"/><path d="M160 134h5M177 134h5M162 130.5l7 7M162 137.5l7 -7M177 134l-12 -7" class="ln"/><circle cx="150" cy="134" r="4" class="dot"/><path d="M150 104H535.0M545.0 104H740.0V170" class="mv"/><path d="M535.0 104A5 5 0 0 1 545.0 104" class="mv"/><path d="M160 104h22" class="gapbg"/><path d="M160 104h5M177 104h5M162 100.5l7 7M162 107.5l7 -7M177 104l-12 -7" class="ln"/><circle cx="150" cy="104" r="4" class="dot"/><path d="M362.0 170V134H496.0V170" class="mv"/><path d="M584.0 170V134H696.0V170" class="mv op"/><path d="M540.0 170V74H1118.0V170" class="mv op"/><path d="M784.0 170V134H896.0V170" class="mv"/><path d="M984.0 170V134H1074.0V170" class="mv op"/><path d="M940.0 170V104H1113.0M1123.0 104H1157.0M1167.0 104H1540.0V170" class="mv op"/><path d="M1113.0 104A5 5 0 0 1 1123.0 104M1157.0 104A5 5 0 0 1 1167.0 104" class="mv"/><path d="M1206.0 170V134H1318.0V170" class="mv"/><path d="M1362.0 170V134H1496.0V170" class="mv op"/><path d="M1162.0 170V74H1708" class="mv"/><path d="M1678 74h22" class="gapbg"/><path d="M1678 74h5M1695 74h5M1680 70.5l7 7M1680 77.5l7 -7M1695 74l-12 -7" class="ln"/><circle cx="1708" cy="74" r="4" class="dot"/><path d="M1584.0 170V134H1708" class="mv"/><path d="M1678 134h22" class="gapbg"/><path d="M1678 134h5M1695 134h5M1680 130.5l7 7M1680 137.5l7 -7M1695 134l-12 -7" class="ln"/><circle cx="1708" cy="134" r="4" class="dot"/><line x1="150" y1="90" x2="150" y2="148" class="bar"/><path d="M112 119.0H150" class="mv"/><circle cx="100" cy="119.0" r="12" class="bx"/><path d="M94 119.0q3 -7 6 0t6 0" class="ln"/><text x="100" y="170" text-anchor="middle" class="tag">IN-1 North intake</text><text x="100" y="185" text-anchor="middle" class="mm">11 kV · 16 kA · X/R 10</text><text x="100" y="200" text-anchor="middle" class="mm">172.0 A</text><line x1="1708" y1="60" x2="1708" y2="148" class="bar"/><path d="M1746 104.0H1708" class="mv"/><circle cx="1758" cy="104.0" r="12" class="bx"/><path d="M1752 104.0q3 -7 6 0t6 0" class="ln"/><text x="1758" y="170" text-anchor="middle" class="tag">IN-2 South intake</text><text x="1758" y="185" text-anchor="middle" class="mm">11 kV · 13.5 kA · X/R 10</text><text x="1758" y="200" text-anchor="middle" class="mm">126.9 A</text><rect x="245" y="152" width="190" height="256" rx="6" class="frame"/><rect x="292" y="170" width="96" height="62" rx="3" class="bx"/><path d="M318.0 170v9M314.5 175.5l7 7M314.5 182.5l7 -7M318.0 194l-7 -13M318.0 194V202" class="ln"/><circle cx="318.0" cy="202" r="2.5" class="dot"/><path d="M362.0 170v9M358.5 175.5l7 7M358.5 182.5l7 -7M362.0 194l-7 -13M362.0 194V202" class="ln"/><circle cx="362.0" cy="202" r="2.5" class="dot"/><line x1="318.0" y1="202" x2="362.0" y2="202" class="bar"/><path d="M340 202v8M336 210h8M340 226l-9 -15M340 226V232" class="ln"/><path d="M337.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M340 232V251" class="mv"/><circle cx="340" cy="262" r="11" class="bx"/><circle cx="340" cy="277" r="11" class="bx"/><path d="M340 288V316" class="ln"/><line x1="300" y1="318" x2="380" y2="318" class="bus"/><text x="358" y="267" class="mm">TX-1</text><text x="358" y="281" class="mm">1000 kVA</text><text x="340" y="335" text-anchor="middle" class="tag">MDB-01</text><text x="340" y="350" text-anchor="middle" class="mm">850 kVA</text><text x="340" y="371" text-anchor="middle" class="tag">RMU-01 · VVT</text><rect x="445" y="152" width="190" height="256" rx="6" class="frame"/><rect x="476.0" y="170" width="128.0" height="62" rx="3" class="bx"/><path d="M496.0 170v9M492.5 175.5l7 7M492.5 182.5l7 -7M496.0 194l-7 -13M496.0 194V202" class="ln"/><circle cx="496.0" cy="202" r="2.5" class="dot"/><path d="M584.0 170v9M580.5 175.5l7 7M580.5 182.5l7 -7M584.0 194l-7 -13M584.0 194V202" class="ln"/><circle cx="584.0" cy="202" r="2.5" class="dot"/><path d="M540.0 170v9M536.5 175.5l7 7M536.5 182.5l7 -7M540.0 194l-7 -13M540.0 194V202" class="ln"/><circle cx="540.0" cy="202" r="2.5" class="dot"/><line x1="496.0" y1="202" x2="584.0" y2="202" class="bar"/><path d="M540 202v8M536 210h8M540 226l-9 -15M540 226V232" class="ln"/><path d="M537.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M540 232V251" class="mv"/><circle cx="540" cy="262" r="11" class="bx"/><circle cx="540" cy="277" r="11" class="bx"/><path d="M540 288V316" class="ln"/><line x1="500" y1="318" x2="580" y2="318" class="bus"/><text x="558" y="267" class="mm">TX-2</text><text x="558" y="281" class="mm">1000 kVA</text><text x="540" y="335" text-anchor="middle" class="tag">MDB-02</text><text x="540" y="350" text-anchor="middle" class="mm">720 kVA</text><text x="540" y="371" text-anchor="middle" class="tag">RMU-02 · VVVT</text><rect x="645" y="152" width="190" height="256" rx="6" class="frame"/><rect x="676.0" y="170" width="128.0" height="62" rx="3" class="bx"/><path d="M740.0 170v9M736.5 175.5l7 7M736.5 182.5l7 -7M740.0 194l-7 -13M740.0 194V202" class="ln"/><circle cx="740.0" cy="202" r="2.5" class="dot"/><rect x="685.0" y="172" width="42" height="27" rx="3" class="nobox"/><path d="M696.0 170v9M692.5 175.5l7 7M692.5 182.5l7 -7M696.0 194l-7 -13M696.0 194V202" class="ln warnl"/><circle cx="696.0" cy="202" r="2.5" class="dot"/><text x="703.0" y="190" class="no">N/O</text><path d="M784.0 170v9M780.5 175.5l7 7M780.5 182.5l7 -7M784.0 194l-7 -13M784.0 194V202" class="ln"/><circle cx="784.0" cy="202" r="2.5" class="dot"/><line x1="696.0" y1="202" x2="784.0" y2="202" class="bar"/><path d="M740 202v8M736 210h8M740 226l-9 -15M740 226V232" class="ln"/><path d="M737.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M740 232V251" class="mv"/><circle cx="740" cy="262" r="11" class="bx"/><circle cx="740" cy="277" r="11" class="bx"/><path d="M740 288V316" class="ln"/><line x1="700" y1="318" x2="780" y2="318" class="bus"/><text x="758" y="267" class="mm">TX-3</text><text x="758" y="281" class="mm">1000 kVA</text><text x="740" y="335" text-anchor="middle" class="tag">MDB-03</text><text x="740" y="350" text-anchor="middle" class="mm">900 kVA</text><text x="740" y="371" text-anchor="middle" class="tag">RMU-03 · VVVT</text><rect x="845" y="152" width="190" height="256" rx="6" class="frame"/><rect x="876.0" y="170" width="128.0" height="62" rx="3" class="bx"/><path d="M896.0 170v9M892.5 175.5l7 7M892.5 182.5l7 -7M896.0 194l-7 -13M896.0 194V202" class="ln"/><circle cx="896.0" cy="202" r="2.5" class="dot"/><path d="M984.0 170v9M980.5 175.5l7 7M980.5 182.5l7 -7M984.0 194l-7 -13M984.0 194V202" class="ln"/><circle cx="984.0" cy="202" r="2.5" class="dot"/><path d="M940.0 170v9M936.5 175.5l7 7M936.5 182.5l7 -7M940.0 194l-7 -13M940.0 194V202" class="ln"/><circle cx="940.0" cy="202" r="2.5" class="dot"/><line x1="896.0" y1="202" x2="984.0" y2="202" class="bar"/><path d="M940 202v8M936 210h8M940 226l-9 -15M940 226V232" class="ln"/><path d="M937.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M940 232V251" class="mv"/><circle cx="940" cy="262" r="11" class="bx"/><circle cx="940" cy="277" r="11" class="bx"/><path d="M940 288V316" class="ln"/><line x1="900" y1="318" x2="980" y2="318" class="bus"/><text x="958" y="267" class="mm">TX-4</text><text x="958" y="281" class="mm">1000 kVA</text><text x="940" y="335" text-anchor="middle" class="tag">MDB-04</text><text x="940" y="350" text-anchor="middle" class="mm">780 kVA</text><text x="940" y="371" text-anchor="middle" class="tag">RMU-04 · VVVT</text><rect x="1045" y="152" width="190" height="256" rx="6" class="frame"/><rect x="1054.0" y="170" width="172.0" height="62" rx="3" class="bx"/><rect x="1107.0" y="172" width="42" height="27" rx="3" class="nobox"/><path d="M1118.0 170v9M1114.5 175.5l7 7M1114.5 182.5l7 -7M1118.0 194l-7 -13M1118.0 194V202" class="ln warnl"/><circle cx="1118.0" cy="202" r="2.5" class="dot"/><text x="1125.0" y="190" class="no">N/O</text><rect x="1063.0" y="172" width="42" height="27" rx="3" class="nobox"/><path d="M1074.0 170v9M1070.5 175.5l7 7M1070.5 182.5l7 -7M1074.0 194l-7 -13M1074.0 194V202" class="ln warnl"/><circle cx="1074.0" cy="202" r="2.5" class="dot"/><text x="1081.0" y="190" class="no">N/O</text><path d="M1206.0 170v9M1202.5 175.5l7 7M1202.5 182.5l7 -7M1206.0 194l-7 -13M1206.0 194V202" class="ln"/><circle cx="1206.0" cy="202" r="2.5" class="dot"/><path d="M1162.0 170v9M1158.5 175.5l7 7M1158.5 182.5l7 -7M1162.0 194l-7 -13M1162.0 194V202" class="ln"/><circle cx="1162.0" cy="202" r="2.5" class="dot"/><line x1="1074.0" y1="202" x2="1206.0" y2="202" class="bar"/><path d="M1140 202v8M1136 210h8M1140 226l-9 -15M1140 226V232" class="ln"/><path d="M1137.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M1140 232V251" class="mv"/><circle cx="1140" cy="262" r="11" class="bx"/><circle cx="1140" cy="277" r="11" class="bx"/><path d="M1140 288V316" class="ln"/><line x1="1100" y1="318" x2="1180" y2="318" class="bus"/><text x="1158" y="267" class="mm">TX-5</text><text x="1158" y="281" class="mm">1000 kVA</text><text x="1140" y="335" text-anchor="middle" class="tag">MDB-05</text><text x="1140" y="350" text-anchor="middle" class="mm">950 kVA</text><text x="1140" y="371" text-anchor="middle" class="tag">RMU-05 · VVVVT</text><rect x="1245" y="152" width="190" height="256" rx="6" class="frame"/><rect x="1292" y="170" width="96" height="62" rx="3" class="bx"/><path d="M1318.0 170v9M1314.5 175.5l7 7M1314.5 182.5l7 -7M1318.0 194l-7 -13M1318.0 194V202" class="ln"/><circle cx="1318.0" cy="202" r="2.5" class="dot"/><path d="M1362.0 170v9M1358.5 175.5l7 7M1358.5 182.5l7 -7M1362.0 194l-7 -13M1362.0 194V202" class="ln"/><circle cx="1362.0" cy="202" r="2.5" class="dot"/><line x1="1318.0" y1="202" x2="1362.0" y2="202" class="bar"/><path d="M1340 202v8M1336 210h8M1340 226l-9 -15M1340 226V232" class="ln"/><path d="M1337.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M1340 232V251" class="mv"/><circle cx="1340" cy="262" r="11" class="bx"/><circle cx="1340" cy="277" r="11" class="bx"/><path d="M1340 288V316" class="ln"/><line x1="1300" y1="318" x2="1380" y2="318" class="bus"/><text x="1358" y="267" class="mm">TX-6</text><text x="1358" y="281" class="mm">1000 kVA</text><text x="1340" y="335" text-anchor="middle" class="tag">MDB-06</text><text x="1340" y="350" text-anchor="middle" class="mm">640 kVA</text><text x="1340" y="371" text-anchor="middle" class="tag">RMU-06 · VVT</text><rect x="1445" y="152" width="190" height="256" rx="6" class="frame"/><rect x="1476.0" y="170" width="128.0" height="62" rx="3" class="bx"/><rect x="1529.0" y="172" width="42" height="27" rx="3" class="nobox"/><path d="M1540.0 170v9M1536.5 175.5l7 7M1536.5 182.5l7 -7M1540.0 194l-7 -13M1540.0 194V202" class="ln warnl"/><circle cx="1540.0" cy="202" r="2.5" class="dot"/><text x="1547.0" y="190" class="no">N/O</text><rect x="1485.0" y="172" width="42" height="27" rx="3" class="nobox"/><path d="M1496.0 170v9M1492.5 175.5l7 7M1492.5 182.5l7 -7M1496.0 194l-7 -13M1496.0 194V202" class="ln warnl"/><circle cx="1496.0" cy="202" r="2.5" class="dot"/><text x="1503.0" y="190" class="no">N/O</text><path d="M1584.0 170v9M1580.5 175.5l7 7M1580.5 182.5l7 -7M1584.0 194l-7 -13M1584.0 194V202" class="ln"/><circle cx="1584.0" cy="202" r="2.5" class="dot"/><line x1="1496.0" y1="202" x2="1584.0" y2="202" class="bar"/><path d="M1540 202v8M1536 210h8M1540 226l-9 -15M1540 226V232" class="ln"/><path d="M1537.4 217.5l-3.8 2.3-4-6.6 3.8-2.3z" class="ln"/><path d="M1540 232V251" class="mv"/><circle cx="1540" cy="262" r="11" class="bx"/><circle cx="1540" cy="277" r="11" class="bx"/><path d="M1540 288V316" class="ln"/><line x1="1500" y1="318" x2="1580" y2="318" class="bus"/><text x="1558" y="267" class="mm">TX-7</text><text x="1558" y="281" class="mm">1000 kVA</text><text x="1540" y="335" text-anchor="middle" class="tag">MDB-07</text><text x="1540" y="350" text-anchor="middle" class="mm">810 kVA</text><text x="1540" y="371" text-anchor="middle" class="tag">RMU-07 · VVVT</text><text x="251.0" y="128" text-anchor="middle" class="lk">L01 · 83.1 A ▶</text><text x="362.0" y="98" text-anchor="middle" class="lk">L02 · 89.0 A ▶</text><text x="429.0" y="128" text-anchor="middle" class="lk">L03 · 38.1 A ▶</text><text x="640.0" y="128" text-anchor="middle" class="lk">L04 · N/O</text><text x="829.0" y="68" text-anchor="middle" class="lk">L05 · N/O</text><text x="840.0" y="128" text-anchor="middle" class="lk">L06 · 41.3 A ▶</text><text x="1029.0" y="128" text-anchor="middle" class="lk">L07 · N/O</text><text x="1351.0" y="98" text-anchor="middle" class="lk">L08 · N/O</text><text x="1262.0" y="128" text-anchor="middle" class="lk">L09 · 33.9 A ▶</text><text x="1429.0" y="128" text-anchor="middle" class="lk">L10 · N/O</text><text x="1418.0" y="68" text-anchor="middle" class="lk">◀ L11 · 84.1 A</text><text x="1629.0" y="128" text-anchor="middle" class="lk">◀ L12 · 42.8 A</text></svg></div>
+<h3>Results in this state</h3>
+<div class="form"><div class="gx-wrap"><table class="gx auto"><thead><tr><th style="width:130px">RMU</th><th style="width:180px">FED BY</th><th style="width:190px">CURRENT A in that link</th><th style="width:130px">MAX FAULT kA</th><th style="width:130px">MIN FAULT kA</th><th style="width:270px">MIN kA all closed (mockup comparison only)</th><th style="width:110px">VOLTAGE %</th></tr></thead><tbody><tr><td class="gx-calc l">RMU-01</td><td class="gx-calc">L01 from IN-1</td><td class="gx-calc">83.1</td><td class="gx-calc">13.31</td><td class="gx-calc">10.95</td><td class="gx-calc">8.69</td><td class="gx-calc">99.23</td></tr><tr><td class="gx-calc l">RMU-02</td><td class="gx-calc">L03 from RMU-01</td><td class="gx-calc">38.1</td><td class="gx-calc">12.40</td><td class="gx-calc">10.22</td><td class="gx-calc">9.22</td><td class="gx-calc">99.20</td></tr><tr><td class="gx-calc l">RMU-03</td><td class="gx-calc">L02 from IN-1</td><td class="gx-calc">89.0</td><td class="gx-calc">12.13</td><td class="gx-calc">10.02</td><td class="gx-calc">9.29</td><td class="gx-calc">99.13</td></tr><tr><td class="gx-calc l">RMU-04</td><td class="gx-calc">L06 from RMU-03</td><td class="gx-calc">41.3</td><td class="gx-calc">11.03</td><td class="gx-calc">9.13</td><td class="gx-calc">9.73</td><td class="gx-calc">99.08</td></tr><tr><td class="gx-calc l">RMU-05</td><td class="gx-calc">L11 from IN-2</td><td class="gx-calc">84.1</td><td class="gx-calc">11.00</td><td class="gx-calc">9.08</td><td class="gx-calc">9.96</td><td class="gx-calc">99.26</td></tr><tr><td class="gx-calc l">RMU-06</td><td class="gx-calc">L09 from RMU-05</td><td class="gx-calc">33.9</td><td class="gx-calc">10.22</td><td class="gx-calc">8.44</td><td class="gx-calc">9.87</td><td class="gx-calc">99.22</td></tr><tr><td class="gx-calc l">RMU-07</td><td class="gx-calc">L12 from IN-2</td><td class="gx-calc">42.8</td><td class="gx-calc">11.94</td><td class="gx-calc">9.81</td><td class="gx-calc">9.87</td><td class="gx-calc">99.40</td></tr></tbody></table></div></div>
+<p class="note">IN-1 gives 172.0 A, IN-2 126.9 A. Highest RMU fault falls from 24.68 to 13.31 kA. The worst minimum changes too, down at some RMUs (RMU-06 8.44 kA against 9.87) and up at others: protection must still see the lowest of the two states. Restoring after a fault is by switching and is not calculated.</p>
+
+<h2>C · How links are entered (Grid &amp; generators)</h2>
+<p class="note">One new grid, MV LINKS, under the loop table, in the style of the cable sections grid. Intakes are the grid sources already there; RMUs are the RMUs tab's.</p>
+<div class="form"><div class="bar2"><b>MV LINKS</b><span class="chip sm">+ Add link</span><label class="m"><input type="checkbox" checked> Intakes may run in parallel (confirmed by the network operator)</label></div></div>
+<div class="form"><div class="gx-wrap"><table class="gx sec"><thead><tr><th colspan="3" class="gx-group">LINK</th><th colspan="5" class="gx-group">CABLE</th><th colspan="2" class="gx-group">SWITCHING</th></tr><tr><th style="width:60px">NAME</th><th style="width:190px">FROM</th><th style="width:190px">TO</th><th style="width:90px">LENGTH m</th><th style="width:140px">CABLE</th><th style="width:80px">RATED A</th><th style="width:110px">R Ω/km (20 °C)</th><th style="width:120px">X Ω/km (typical)</th><th style="width:200px">ENDS</th><th style="width:120px">STATE</th></tr></thead><tbody><tr><td class="gx-in l">L01</td><td class="gx-in l pk">IN-1 North intake <span class="ch">▾</span></td><td class="gx-in l pk">RMU-01 <span class="ch">▾</span></td><td class="gx-in">900</td><td class="gx-in l pk">240 mm² Cu <span class="ch">▾</span></td><td class="gx-in">400</td><td class="gx-calc">0.0754</td><td class="gx-calc">0.087</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L02</td><td class="gx-in l pk">IN-1 North intake <span class="ch">▾</span></td><td class="gx-in l pk">RMU-03 <span class="ch">▾</span></td><td class="gx-in">1,400</td><td class="gx-in l pk">240 mm² Cu <span class="ch">▾</span></td><td class="gx-in">400</td><td class="gx-calc">0.0754</td><td class="gx-calc">0.087</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L03</td><td class="gx-in l pk">RMU-01 <span class="ch">▾</span></td><td class="gx-in l pk">RMU-02 <span class="ch">▾</span></td><td class="gx-in">350</td><td class="gx-in l pk">185 mm² Cu <span class="ch">▾</span></td><td class="gx-in">340</td><td class="gx-calc">0.0991</td><td class="gx-calc">0.090</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L04</td><td class="gx-in l pk">RMU-02 <span class="ch">▾</span></td><td class="gx-in l pk">RMU-03 <span class="ch">▾</span></td><td class="gx-in">400</td><td class="gx-in l pk">185 mm² Cu <span class="ch">▾</span></td><td class="gx-in">340</td><td class="gx-calc">0.0991</td><td class="gx-calc">0.090</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L05</td><td class="gx-in l pk">RMU-02 <span class="ch">▾</span></td><td class="gx-in l pk">RMU-05 <span class="ch">▾</span></td><td class="gx-in">900</td><td class="gx-in l pk">185 mm² Cu <span class="ch">▾</span></td><td class="gx-in">340</td><td class="gx-calc">0.0991</td><td class="gx-calc">0.090</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L06</td><td class="gx-in l pk">RMU-03 <span class="ch">▾</span></td><td class="gx-in l pk">RMU-04 <span class="ch">▾</span></td><td class="gx-in">500</td><td class="gx-in l pk">185 mm² Cu <span class="ch">▾</span></td><td class="gx-in">340</td><td class="gx-calc">0.0991</td><td class="gx-calc">0.090</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L07</td><td class="gx-in l pk">RMU-04 <span class="ch">▾</span></td><td class="gx-in l pk">RMU-05 <span class="ch">▾</span></td><td class="gx-in">450</td><td class="gx-in l pk">185 mm² Cu <span class="ch">▾</span></td><td class="gx-in">340</td><td class="gx-calc">0.0991</td><td class="gx-calc">0.090</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L08</td><td class="gx-in l pk">RMU-04 <span class="ch">▾</span></td><td class="gx-in l pk">RMU-07 <span class="ch">▾</span></td><td class="gx-in">800</td><td class="gx-in l pk">185 mm² Cu <span class="ch">▾</span></td><td class="gx-in">340</td><td class="gx-calc">0.0991</td><td class="gx-calc">0.090</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L09</td><td class="gx-in l pk">RMU-05 <span class="ch">▾</span></td><td class="gx-in l pk">RMU-06 <span class="ch">▾</span></td><td class="gx-in">400</td><td class="gx-in l pk">150 mm² Cu <span class="ch">▾</span></td><td class="gx-in">300</td><td class="gx-calc">0.1240</td><td class="gx-calc">0.092</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L10</td><td class="gx-in l pk">RMU-06 <span class="ch">▾</span></td><td class="gx-in l pk">RMU-07 <span class="ch">▾</span></td><td class="gx-in">350</td><td class="gx-in l pk">150 mm² Cu <span class="ch">▾</span></td><td class="gx-in">300</td><td class="gx-calc">0.1240</td><td class="gx-calc">0.092</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L11</td><td class="gx-in l pk">RMU-05 <span class="ch">▾</span></td><td class="gx-in l pk">IN-2 South intake <span class="ch">▾</span></td><td class="gx-in">1,200</td><td class="gx-in l pk">240 mm² Cu <span class="ch">▾</span></td><td class="gx-in">400</td><td class="gx-calc">0.0754</td><td class="gx-calc">0.087</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr><tr><td class="gx-in l">L12</td><td class="gx-in l pk">RMU-07 <span class="ch">▾</span></td><td class="gx-in l pk">IN-2 South intake <span class="ch">▾</span></td><td class="gx-in">700</td><td class="gx-in l pk">240 mm² Cu <span class="ch">▾</span></td><td class="gx-in">400</td><td class="gx-calc">0.0754</td><td class="gx-calc">0.087</td><td class="gx-in l pk">Breakers · differential <span class="ch">▾</span></td><td class="gx-in l pk">Closed <span class="ch">▾</span></td></tr></tbody></table></div></div>
+<p class="note">Clicks: 1. RMUs tab: set each RMU's CONFIG with V ways. 2. + Add link. 3. Pick FROM and TO, type LENGTH m, pick CABLE, type RATED A, pick ENDS. 4. For a normally open link pick STATE, naming the open end. 5. Tick the parallel box only after the operator agrees. With an intake's MV coupler open, FROM and TO offer "IN-1 · bus A" and "IN-1 · bus B"; bus B has no grid incomer, so links on it join each other but it supplies none. A switchboard with a grid incomer on each section is entered as two intakes. Mesh RMUs and the switchboard are checked against the coupler-closed level too, as RMUs already are.</p>
+<table class="gap edit" style="width:1200px"><thead><tr><th>Column</th><th>Cell</th><th>Choices / default</th></tr></thead><tbody>
+<tr><th>NAME</th><td>Typed</td><td>L01, L02 … filled in</td></tr><tr><th>FROM, TO</th><td>Picked</td><td>Intakes (with bus section when the coupler is open), and RMUs that are on no loop</td></tr><tr><th>LENGTH m, RATED A</th><td>Typed</td><td>No default</td></tr><tr><th>CABLE</th><td>Picked</td><td>95 to 300 mm², Cu or Al, as in cable sections</td></tr><tr><th>R, X Ω/km</th><td>Filled from the size; may be typed over</td><td>As in cable sections</td></tr><tr><th>ENDS</th><td>Picked, one for the link</td><td>Breakers · differential (default) / Breakers · directional / Load-break switches</td></tr><tr><th>STATE</th><td>Picked</td><td>Closed (default), or "N/O at" either end by name: for L04, "N/O at RMU-02" or "N/O at RMU-03"</td></tr></tbody></table>
+
+<h2>D · Results (all links closed)</h2>
+<h3>Links (added to the MV LINKS grid, all calculated)</h3>
+<div class="form"><div class="gx-wrap"><table class="gx sec"><thead><tr><th colspan="2" class="gx-group">LINK</th><th colspan="2" class="gx-group">NORMAL</th><th colspan="4" class="gx-group">WORST OF ONE OUTAGE</th><th colspan="1" class="gx-blank"></th></tr><tr><th style="width:60px">No.</th><th style="width:220px">FROM – TO</th><th style="width:110px">CURRENT A</th><th style="width:110px">TOWARDS</th><th style="width:110px">WORST A</th><th style="width:160px">WHEN</th><th style="width:100px">RATED A</th><th style="width:110px">% OF RATED</th><th style="width:90px">STATUS</th></tr></thead><tbody><tr><td class="gx-calc">L01</td><td class="gx-calc l">IN-1 – RMU-01</td><td class="gx-calc">88.5</td><td class="gx-calc">RMU-01</td><td class="gx-calc">160.9</td><td class="gx-calc">IN-2 supply out</td><td class="gx-calc">400</td><td class="gx-calc">40.2</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L02</td><td class="gx-calc l">IN-1 – RMU-03</td><td class="gx-calc">69.4</td><td class="gx-calc">RMU-03</td><td class="gx-calc">145.7</td><td class="gx-calc">L01 out</td><td class="gx-calc">400</td><td class="gx-calc">36.4</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L03</td><td class="gx-calc l">RMU-01 – RMU-02</td><td class="gx-calc">43.6</td><td class="gx-calc">RMU-02</td><td class="gx-calc">115.7</td><td class="gx-calc">IN-2 supply out</td><td class="gx-calc">340</td><td class="gx-calc">34.0</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L04</td><td class="gx-calc l">RMU-02 – RMU-03</td><td class="gx-calc">1.7</td><td class="gx-calc">RMU-02</td><td class="gx-calc">69.3</td><td class="gx-calc">L01 out</td><td class="gx-calc">340</td><td class="gx-calc">20.4</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L05</td><td class="gx-calc l">RMU-02 – RMU-05</td><td class="gx-calc">7.2</td><td class="gx-calc">RMU-05</td><td class="gx-calc">70.4</td><td class="gx-calc">IN-2 supply out</td><td class="gx-calc">340</td><td class="gx-calc">20.7</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L06</td><td class="gx-calc l">RMU-03 – RMU-04</td><td class="gx-calc">20.3</td><td class="gx-calc">RMU-04</td><td class="gx-calc">100.2</td><td class="gx-calc">IN-2 busbar out</td><td class="gx-calc">340</td><td class="gx-calc">29.5</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L07</td><td class="gx-calc l">RMU-04 – RMU-05</td><td class="gx-calc">7.0</td><td class="gx-calc">RMU-04</td><td class="gx-calc">42.2</td><td class="gx-calc">IN-1 supply out</td><td class="gx-calc">340</td><td class="gx-calc">12.4</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L08</td><td class="gx-calc l">RMU-04 – RMU-07</td><td class="gx-calc">14.0</td><td class="gx-calc">RMU-04</td><td class="gx-calc">67.6</td><td class="gx-calc">IN-1 supply out</td><td class="gx-calc">340</td><td class="gx-calc">19.9</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L09</td><td class="gx-calc l">RMU-05 – RMU-06</td><td class="gx-calc">6.7</td><td class="gx-calc">RMU-06</td><td class="gx-calc">53.3</td><td class="gx-calc">L12 out</td><td class="gx-calc">300</td><td class="gx-calc">17.8</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L10</td><td class="gx-calc l">RMU-06 – RMU-07</td><td class="gx-calc">27.2</td><td class="gx-calc">RMU-06</td><td class="gx-calc">58.1</td><td class="gx-calc">IN-1 busbar out</td><td class="gx-calc">300</td><td class="gx-calc">19.4</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L11</td><td class="gx-calc l">RMU-05 – IN-2</td><td class="gx-calc">56.9</td><td class="gx-calc">RMU-05</td><td class="gx-calc">133.2</td><td class="gx-calc">IN-1 busbar out</td><td class="gx-calc">400</td><td class="gx-calc">33.3</td><td class="st ok">✓</td></tr><tr><td class="gx-calc">L12</td><td class="gx-calc l">RMU-07 – IN-2</td><td class="gx-calc">84.0</td><td class="gx-calc">RMU-07</td><td class="gx-calc">168.6</td><td class="gx-calc">IN-1 supply out</td><td class="gx-calc">400</td><td class="gx-calc">42.1</td><td class="st ok">✓</td></tr></tbody></table></div></div>
+<p class="note">Current divides by the impedance of each whole path, cables and intakes together, not by the number of links. IN-1 gives 158.0 A, IN-2 140.9 A. Each intake is an equal voltage behind the impedance of its maximum fault level and X/R; no-load voltage 100 %. Outages, one at a time: a link; an intake's supply (its busbar still joins its links); an intake's busbar (its links dead). WHEN names the worse. An RMU busbar fault is not a case.</p>
+<h3>MESH RMUs (a new small table on the RMUs tab; these RMUs are listed here, not under "on no loop")</h3>
+<div class="form"><div class="gx-wrap"><table class="gx sec"><thead><tr><th colspan="2" class="gx-group">MESH RMU</th><th colspan="3" class="gx-group">VOLTAGE % of 11 kV</th><th colspan="4" class="gx-group">FAULT kA</th><th colspan="1" class="gx-blank"></th></tr><tr><th style="width:130px">NAME</th><th style="width:90px">CONFIG</th><th style="width:90px">NORMAL</th><th style="width:90px">WORST</th><th style="width:150px">WHEN</th><th style="width:90px">MAX</th><th style="width:80px">RATED</th><th style="width:90px">MIN</th><th style="width:150px">WHEN</th><th style="width:200px">STATUS</th></tr></thead><tbody><tr><td class="gx-calc l">RMU-01</td><td class="gx-calc">VVT</td><td class="gx-calc">99.29</td><td class="gx-calc">98.19</td><td class="gx-calc">IN-1 busbar out</td><td class="gx-calc">24.00</td><td class="gx-calc">25</td><td class="gx-calc">8.69</td><td class="gx-calc">IN-1 busbar out</td><td class="st ok">✓</td></tr><tr><td class="gx-calc l">RMU-02</td><td class="gx-calc">VVVT</td><td class="gx-calc">99.25</td><td class="gx-calc">98.24</td><td class="gx-calc">IN-1 supply out</td><td class="gx-calc">24.58</td><td class="gx-calc">25</td><td class="gx-calc">9.22</td><td class="gx-calc">IN-1 busbar out</td><td class="st ok">✓</td></tr><tr><td class="gx-calc l">RMU-03</td><td class="gx-calc">VVVT</td><td class="gx-calc">99.25</td><td class="gx-calc">98.25</td><td class="gx-calc">IN-1 supply out</td><td class="gx-calc redtx">24.68</td><td class="gx-calc">20</td><td class="gx-calc">9.29</td><td class="gx-calc">IN-1 busbar out</td><td class="st bad l">kA rating below the fault</td></tr><tr><td class="gx-calc l">RMU-04</td><td class="gx-calc">VVVT</td><td class="gx-calc">99.23</td><td class="gx-calc">98.33</td><td class="gx-calc">IN-1 supply out</td><td class="gx-calc">24.33</td><td class="gx-calc">25</td><td class="gx-calc">9.73</td><td class="gx-calc">IN-1 busbar out</td><td class="st ok">✓</td></tr><tr><td class="gx-calc l">RMU-05</td><td class="gx-calc">VVVVT</td><td class="gx-calc">99.24</td><td class="gx-calc">98.37</td><td class="gx-calc">IN-2 supply out</td><td class="gx-calc">24.62</td><td class="gx-calc">25</td><td class="gx-calc">9.96</td><td class="gx-calc">IN-1 busbar out</td><td class="st ok">✓</td></tr><tr><td class="gx-calc l">RMU-06</td><td class="gx-calc">VVT</td><td class="gx-calc">99.23</td><td class="gx-calc">98.33</td><td class="gx-calc">IN-2 supply out</td><td class="gx-calc">23.28</td><td class="gx-calc">25</td><td class="gx-calc">9.87</td><td class="gx-calc">IN-1 busbar out</td><td class="st ok">✓</td></tr><tr><td class="gx-calc l">RMU-07</td><td class="gx-calc">VVVT</td><td class="gx-calc">99.26</td><td class="gx-calc">98.32</td><td class="gx-calc">IN-2 busbar out</td><td class="gx-calc">23.92</td><td class="gx-calc">25</td><td class="gx-calc">9.87</td><td class="gx-calc">IN-2 busbar out</td><td class="st ok">✓</td></tr></tbody></table></div></div>
+<p class="note">Lowest voltage 98.19 %. MAX: c = 1.1, intake maximum levels. MIN: c = 1.0, intake minimum levels, cable resistance × 1.24, lowest of the outages above. RMU-03 has 13.70 kA from IN-1 alone, 11.30 kA from IN-2 alone and 24.68 kA with both: below its 20 kA rating until the intakes are paralleled.</p>
+<h3>MV intakes (stored MV switchboard rating against the mesh level)</h3>
+<div class="form"><div class="gx-wrap"><table class="gx sec"><thead><tr><th colspan="2" class="gx-group">MV INTAKE</th><th colspan="2" class="gx-group">WITH THE MESH</th><th colspan="3" class="gx-group">SWITCHBOARD</th></tr><tr><th style="width:160px">NAME</th><th style="width:100px">ITS OWN kA</th><th style="width:100px">MAX kA</th><th style="width:100px">MIN kA</th><th style="width:150px">RATED kA (entered)</th><th style="width:100px">BUSBAR V %</th><th style="width:640px">CHECK (today's MV switchgear check, on the mesh level)</th></tr></thead><tbody><tr><td class="gx-calc l">IN-1 North intake</td><td class="gx-calc">16.00</td><td class="gx-calc">26.15</td><td class="gx-calc">8.47</td><td class="gx-calc">31.5</td><td class="gx-calc">99.44</td><td class="st ok l">✓ Worst Ik″ 26.15 kA (rating 31.5 kA / 1 s), peak 59.47 kA (rating 78.8 kA)</td></tr><tr><td class="gx-calc l">IN-2 South intake</td><td class="gx-calc">13.50</td><td class="gx-calc redtx">24.98</td><td class="gx-calc">9.58</td><td class="gx-calc">20</td><td class="gx-calc">99.37</td><td class="st bad l">Worst Ik″ 24.98 kA (rating 20 kA / 1 s), peak 55.33 kA (rating 50 kA)</td></tr></tbody></table></div></div>
+<p class="note">Parallel paths and two intakes raise the level at both switchboards: IN-1 16.00 to 26.15 kA, IN-2 13.50 to 24.98 kA. Peak rating blank = 2.5 × rated, as today.</p>
+<p class="note">A difference between the intakes is not in these figures (both are taken at the same voltage and angle). With no load, 1 % more voltage at IN-1 drives about 57 A round through the mesh, and 1 degree of angle about 99 A. Ask the network operator.</p>
+<p class="note">Larger meshes: at about 12 RMUs the diagram is about 2,800 px wide and scrolls sideways; text is not shrunk, and another level of lines is added above only where links overlap. Two intakes stand at the ends of the row; a third stands in the row beside the RMU it links to (not drawn here).</p>
+<h3>Report (black and white)</h3>
+<div class="paper"><div class="ph">MV LINK SCHEDULE</div><div class="ps">Mesh, 11 kV · loads: board maximum demand at power factor 0.9 · each intake behind its fault level, no-load voltage 100 % · worst of one link out, one intake supply out or one intake busbar out</div>
+<table><thead><tr><th>Link</th><th>From – to</th><th>Length m</th><th>Cable mm²</th><th>R / X Ω/km</th><th>Rated A</th><th>State</th><th>Normal A</th><th>Worst A</th><th>When</th><th>% of rated</th></tr></thead><tbody><tr><td>L01</td><td class="l">IN-1 – RMU-01</td><td>900</td><td>240 Cu</td><td>0.0754 / 0.087</td><td>400</td><td>Closed</td><td>88.5</td><td>160.9</td><td>IN-2 supply out</td><td>40.2</td></tr><tr><td>L02</td><td class="l">IN-1 – RMU-03</td><td>1,400</td><td>240 Cu</td><td>0.0754 / 0.087</td><td>400</td><td>Closed</td><td>69.4</td><td>145.7</td><td>L01 out</td><td>36.4</td></tr><tr><td>L03</td><td class="l">RMU-01 – RMU-02</td><td>350</td><td>185 Cu</td><td>0.0991 / 0.090</td><td>340</td><td>Closed</td><td>43.6</td><td>115.7</td><td>IN-2 supply out</td><td>34.0</td></tr><tr><td>L04</td><td class="l">RMU-02 – RMU-03</td><td>400</td><td>185 Cu</td><td>0.0991 / 0.090</td><td>340</td><td>Closed</td><td>1.7</td><td>69.3</td><td>L01 out</td><td>20.4</td></tr><tr><td>L05</td><td class="l">RMU-02 – RMU-05</td><td>900</td><td>185 Cu</td><td>0.0991 / 0.090</td><td>340</td><td>Closed</td><td>7.2</td><td>70.4</td><td>IN-2 supply out</td><td>20.7</td></tr><tr><td>L06</td><td class="l">RMU-03 – RMU-04</td><td>500</td><td>185 Cu</td><td>0.0991 / 0.090</td><td>340</td><td>Closed</td><td>20.3</td><td>100.2</td><td>IN-2 busbar out</td><td>29.5</td></tr><tr><td>L07</td><td class="l">RMU-04 – RMU-05</td><td>450</td><td>185 Cu</td><td>0.0991 / 0.090</td><td>340</td><td>Closed</td><td>7.0</td><td>42.2</td><td>IN-1 supply out</td><td>12.4</td></tr><tr><td>L08</td><td class="l">RMU-04 – RMU-07</td><td>800</td><td>185 Cu</td><td>0.0991 / 0.090</td><td>340</td><td>Closed</td><td>14.0</td><td>67.6</td><td>IN-1 supply out</td><td>19.9</td></tr><tr><td>L09</td><td class="l">RMU-05 – RMU-06</td><td>400</td><td>150 Cu</td><td>0.1240 / 0.092</td><td>300</td><td>Closed</td><td>6.7</td><td>53.3</td><td>L12 out</td><td>17.8</td></tr><tr><td>L10</td><td class="l">RMU-06 – RMU-07</td><td>350</td><td>150 Cu</td><td>0.1240 / 0.092</td><td>300</td><td>Closed</td><td>27.2</td><td>58.1</td><td>IN-1 busbar out</td><td>19.4</td></tr><tr><td>L11</td><td class="l">RMU-05 – IN-2</td><td>1,200</td><td>240 Cu</td><td>0.0754 / 0.087</td><td>400</td><td>Closed</td><td>56.9</td><td>133.2</td><td>IN-1 busbar out</td><td>33.3</td></tr><tr><td>L12</td><td class="l">RMU-07 – IN-2</td><td>700</td><td>240 Cu</td><td>0.0754 / 0.087</td><td>400</td><td>Closed</td><td>84.0</td><td>168.6</td><td>IN-1 supply out</td><td>42.1</td></tr></tbody></table>
+<div class="ph" style="margin-top:14px">MESH RMUs: VOLTAGE AND FAULT LEVEL</div><table><thead><tr><th>RMU</th><th>Config</th><th>V % normal</th><th>V % worst</th><th>When</th><th>Max fault kA</th><th>Rated kA</th><th>Min fault kA</th><th>Status</th></tr></thead><tbody><tr><td class="l">RMU-01</td><td>VVT</td><td>99.29</td><td>98.19</td><td>IN-1 busbar out</td><td>24.00</td><td>25</td><td>8.69</td><td class="l">OK</td></tr><tr><td class="l">RMU-02</td><td>VVVT</td><td>99.25</td><td>98.24</td><td>IN-1 supply out</td><td>24.58</td><td>25</td><td>9.22</td><td class="l">OK</td></tr><tr><td class="l">RMU-03</td><td>VVVT</td><td>99.25</td><td>98.25</td><td>IN-1 supply out</td><td>24.68</td><td>20</td><td>9.29</td><td class="l">kA rating below the fault</td></tr><tr><td class="l">RMU-04</td><td>VVVT</td><td>99.23</td><td>98.33</td><td>IN-1 supply out</td><td>24.33</td><td>25</td><td>9.73</td><td class="l">OK</td></tr><tr><td class="l">RMU-05</td><td>VVVVT</td><td>99.24</td><td>98.37</td><td>IN-2 supply out</td><td>24.62</td><td>25</td><td>9.96</td><td class="l">OK</td></tr><tr><td class="l">RMU-06</td><td>VVT</td><td>99.23</td><td>98.33</td><td>IN-2 supply out</td><td>23.28</td><td>25</td><td>9.87</td><td class="l">OK</td></tr><tr><td class="l">RMU-07</td><td>VVVT</td><td>99.26</td><td>98.32</td><td>IN-2 busbar out</td><td>23.92</td><td>25</td><td>9.87</td><td class="l">OK</td></tr></tbody></table></div>
+
+<h2>E · Checks and messages</h2>
+<table class="gap edit c"><thead><tr><th>Case</th><th>Exact message</th><th>Where / level</th><th>Held back</th></tr></thead><tbody><tr><th>Over rating (L12 typed as 160 A)</th><td>over rating with IN-1 supply out (105.4 %)</td><td>link STATUS, error</td><td>Nothing</td></tr><tr><th>Near rating, over 80 % (L12 as 200 A)</th><td>near rating with IN-1 supply out (84.3 %)</td><td>link STATUS, warning</td><td>Nothing</td></tr><tr><th>Rated current blank</th><td>rating missing</td><td>link STATUS, warning</td><td>Its % of rated</td></tr><tr><th>Length or size blank on a closed link</th><td>L07: length missing · L07: cable size missing</td><td>link STATUS, error</td><td>All mesh results (every path depends on it)</td></tr><tr><th>RMU rating below the mesh level (in this sample)</th><td>RMU-03: kA rating below the fault (24.68 kA, rated 20 kA)</td><td>RMU STATUS and diagram, error</td><td>Nothing</td></tr><tr><th>Intake switchboard below the mesh level (in this sample)</th><td>Worst Ik″ 24.98 kA (rating 20 kA / 1 s), peak 55.33 kA (rating 50 kA)</td><td>MV intakes table and System checks, error</td><td>Nothing</td></tr><tr><th>RMU with no supply (L01 and L03 N/O)</th><td>RMU-01 has no supply: cut off from every intake</td><td>RMU STATUS, error</td><td>Only RMU-01's own results</td></tr><tr><th>RMU on one link only (not in this sample)</th><td>RMU-08: one link only (L13): cut off when it is out</td><td>RMU STATUS, warning. Only when the RMU has exactly one link, open ones counted</td><td>Nothing</td></tr><tr><th>Links that reach no intake</th><td>RMU-08, RMU-09: joined to no intake</td><td>above the table, error</td><td>Those RMUs' and links' results</td></tr><tr><th>Intake off</th><td>IN-2 is off: the mesh is worked from IN-1 only</td><td>above the table, note</td><td>Nothing</td></tr><tr><th>Same RMU at both ends</th><td>L06: FROM and TO are the same RMU</td><td>link STATUS, error; the link is left out</td><td>That link</td></tr><tr><th>Not enough ways (RMU-05 as VVVT)</th><td>RMU-05: 4 cable links on 3 breaker ways (VVVT)</td><td>RMU STATUS, error</td><td>Nothing</td></tr><tr><th>Ring switch on a closed link (RMU-02 as RRRT)</th><td>L05: breakers and protection needed at both ends: RMU-02 has ring switches (R)</td><td>link STATUS, error</td><td>Nothing</td></tr><tr><th>ENDS set to load-break switches</th><td>L05: load-break switches cannot clear a fault in a mesh</td><td>link STATUS, error while closed</td><td>Nothing</td></tr><tr><th>Intakes at different kV</th><td>IN-1 11 kV and IN-2 33 kV are joined by links: intakes must be the same kV</td><td>above the table, error</td><td>All mesh results</td></tr><tr><th>Parallel running not confirmed</th><td>IN-1 and IN-2 are joined by closed links: parallel running not confirmed, ask the network operator</td><td>above the table, error; every mesh result and the report marked "parallel running not confirmed"</td><td>Nothing: calculated</td></tr><tr><th>Intake fault level blank</th><td>IN-2: fault level not entered, busbar held at 100 %</td><td>note under the table</td><td>Fault levels</td></tr><tr><th>No minimum level on an intake</th><td>IN-2: no minimum fault level, maximum used</td><td>note under the table</td><td>Nothing</td></tr><tr><th>RMU on a loop and on a link</th><td>RMU-04 is on Loop 1: take it off the loop before linking it</td><td>FROM / TO leaves it out; message on loading such a file</td><td>That link</td></tr></tbody></table>
+
+<h2>F · Protection, what is added, what does not change</h2>
+<p class="note">Line differential protection covers the cable only. A fault on an RMU busbar needs busbar protection or a directional back-up. Neither is checked by the app.</p>
+<table class="gap edit" style="width:1400px"><thead><tr><th>Added to the project file</th><th>Content</th></tr></thead><tbody><tr><th>Links (new list)</th><td>name, from, to (RMU, or grid source and bus section), length, size, metal, rated A, R and X if typed, ends, open end</td></tr><tr><th>One flag</th><td>intakes may run in parallel (off unless ticked)</td></tr><tr><th>RMU CONFIG</th><td>a new letter V = breaker cable way; VVT, VVVT and VVVVT are added to the CONFIG list. V counts as a cable way everywhere a ring way is counted, so a V unit may also stand on an ordinary loop (a closed ring needs breakers anyway). The BOQ prices "n × line circuit breaker with protection" for it in place of ring load-break switches</td></tr></tbody></table>
+<ul class="lim">
+<li>The build must change: rmuWays, the separate R count in src/calc/mvAlternate.ts, and the BOQ item key in src/calc/bom.ts. Projects without V units are unchanged.</li>
+<li>A project with loops only has no links: its screens, diagram, results and reports are exactly as today. A loop and a mesh may share an intake.</li>
+<li>New work: a load flow over the links, MV cable R and X given to the network fault solver the app already has, and LV studies behind a mesh RMU taking both the maximum and the minimum fault level at that RMU from the mesh.</li>
+<li>Not calculated: relay settings, grading, direction; earth faults; charging current; heating of cables; motors, generators and other MV sources on a mesh; two items out at once.</li>
+</ul>
+
+<h2>G · Decisions for you</h2>
+<table class="gap edit" style="width:1750px"><thead><tr><th>#</th><th>Decision</th><th>Recommended</th><th>Why</th></tr></thead><tbody>
+<tr><td>1</td><th>May an RMU be on a loop and on mesh links?</th><td>No, one or the other</td><td>Today's loop figures stay true and nothing changes for loop projects.</td></tr>
+<tr><td>2</td><th>Parallel running not confirmed: stop, or calculate?</th><td>Calculate, keep the error, mark results "parallel running not confirmed"</td><td>The operator asks for these figures before agreeing.</td></tr>
+<tr><td>3</td><th>Do LV studies behind a mesh RMU use the fault level at that RMU?</th><td>Yes, maximum and minimum, in the first build</td><td>Otherwise the LV maximum is on the unsafe side: about 2 % low from 16 kA, 3 % from 13.5 kA (1000 kVA, 6 % transformer).</td></tr>
+<tr><td>4</td><th>How are breaker cable ways named?</th><td>A new letter V in CONFIG (VVT, VVVT)</td><td>R means a ring load-break switch, so a breaker way must not be priced or read as one. V counts as a cable way wherever R does, on loops too.</td></tr>
+</tbody></table>
+</div></body></html>

@@ -30,10 +30,13 @@ export function rmuSource(project: Project, name: string): GridSource | undefine
   return (id && list.find((g) => g.id === id)) || list[0];
 }
 
-/** Ring (R) and tee-off (T) ways of an RMU configuration such as "RRTT". */
-export function rmuWays(config: string): { ring: number; tOff: number } {
+/** Cable ways (R ring load-break switch, V breaker) and tee-offs (T) of an RMU configuration such as "RRTT" or
+ * "VVT". `breakers` counts the V ways among the cable ways. */
+export function rmuWays(config: string): { ring: number; tOff: number; breakers?: number } {
   const c = config.toUpperCase();
-  return { ring: [...c].filter((x) => x === 'R').length, tOff: [...c].filter((x) => x === 'T').length };
+  const count = (l: string) => [...c].filter((x) => x === l).length;
+  const breakers = count('V');
+  return { ring: count('R') + breakers, tOff: count('T'), ...(breakers ? { breakers } : {}) };
 }
 
 /** How many transformers an RMU can feed: the tee-offs of its recorded configuration (RT / RRT 1, RRTT 2,

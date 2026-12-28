@@ -1,4 +1,5 @@
 import { boardVoltageV, breakerSideRatio, feederVoltageV } from './boardVoltage';
+import { meshGridOf } from './mvMeshLevels';
 import { boardDiversity, boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
 import { ambientCorrectionFactor, cables, getCable, methodOf, resolveCable } from './cableTable';
@@ -534,12 +535,16 @@ export function gridImpedance(g: GridSource | undefined, voltageV: number): Impe
  * minimum level is met exactly at the MV point. Without a minimum level: as gridImpedance (the maximum level). */
 export function gridImpedanceMin(g: GridSource | undefined, voltageV: number): Impedance | undefined {
   const s = g && gridFaultMvaMin(g);
-  return s ? gridZ(g, C_MV_MIN, s, voltageV) : gridImpedance(g, voltageV);
+  return s ? gridZ(g, C_MV_MIN, s, voltageV, (g as LevelSource).xrMin) : gridImpedance(g, voltageV);
 }
 
-function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedance {
+/** A supply that stands for the level at a point of the network (an RMU of the MV mesh): its minimum level may have an
+ * X/R of its own. Never saved. */
+export type LevelSource = GridSource & { xrMin?: number };
+
+function gridZ(g: GridSource, c: number, mva: number, voltageV: number, xrOwn?: number): Impedance {
   const z = (c * voltageV * voltageV) / (mva * 1e6);
-  const xr = gridXr(g);
+  const xr = xrOwn ?? gridXr(g);
   const r = z / Math.sqrt(1 + xr * xr);
   return { r, x: r * xr };
 }
@@ -615,6 +620,8 @@ export function pickSupply(project: Pick<Project, 'mvSources' | 'gridSources'>, 
 /** The grid source a main board's transformer is worked from on its own: the normal one, or with a primary selective
  * changeover to another supply (calc/mvAlternate) the stronger (`max`) or the weaker (`min`). */
 export function supplyFor(project: Project, board: Board, mode: 'max' | 'min'): GridSource | undefined {
+  const mesh = meshGridOf(project, board.rmu);
+  if (mesh) return mesh;
   const both = changeoverSources(project, board);
   return both ? pickSupply(project, both, mode) : gridSourceOf(project, board);
 }
@@ -658,7 +665,7 @@ function changeoverClasses(project: Project, boards: Board[]): { g: GridSource; 
 
 const arrangements = (classes: { ids: string[] }[]): number => classes.reduce((n, c) => n * (c.ids.length + 1), 1);
 
-const normalSupply = (project: Project) => (b: Board) => changeoverSources(project, b)?.normal ?? gridSourceOf(project, b);
+const normalSupply = (project: Project) => (b: Board) => meshGridOf(project, b.rmu) ?? changeoverSources(project, b)?.normal ?? gridSourceOf(project, b);
 
 /** Each supply with the coupled transformers `pick` puts on it. */
 function transformersBySupply(boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined): { g: GridSource; zt: Impedance[] }[] {
