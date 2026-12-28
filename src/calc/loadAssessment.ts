@@ -1,6 +1,6 @@
 import type { Project } from '../types';
 import { catalog } from '../database/catalog';
-import { catalogueTxKva, generatorSizes, txSizeList, type TxSizeList } from './sizeLists';
+import { catalogueTxKva, GENERATOR_RATED_PF, generatorSizes, txSizeList, type TxSizeList } from './sizeLists';
 import type { BuildingInfo, ProjectBuilding } from '../types';
 import type { RoomType } from '../types';
 import { buildingInfoOf, carParkAreaOf, isCarParkType, roomTypesOf, summarizeBuilding, unitRoomLoads } from './building';
@@ -632,7 +632,8 @@ function supplyFigures(a: LoadAssessment, categories: LaCategory[], base: Pick<L
   }
   // Generator: each category's demand (life safety at full load) times its share on the generator.
   const generatorKw = categories.reduce((x, c) => x + c.connectedKw * (c.diversity || 1) * c.generatorShare, 0);
-  const generatorKvaRequired = (kva ? kva.essentialKva : generatorKw / pf) * (sup.genMargin || 1);
+  // The set must carry the kVA and the kW: its rated kW is 0.8 × its kVA (GENERATOR_RATED_PF).
+  const generatorKvaRequired = Math.max(kva ? kva.essentialKva : generatorKw / pf, generatorKw / GENERATOR_RATED_PF) * (sup.genMargin || 1);
   const gs = genSizes();
   let generatorKva: number | undefined, generatorCount = 0;
   if (generatorKvaRequired > 0) {

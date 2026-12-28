@@ -315,6 +315,8 @@ export function designBasisSections(b: DesignBasis): { title: string; html: stri
 /** Load assessment section: plain black and white like the rest of the report — the band check is told by its words and weight. */
 export const laBandText = (l: LoadAssessmentBasis) => `${n(l.vaPerM2)} VA/m², ${l.inBand ? 'within the typical band' : 'OUTSIDE the typical band, check the area mix and services'}`;
 export const laTxText = (t: NonNullable<LoadAssessmentBasis['tx']>) => `${t.count} × ${fig.plain(t.kva)} kVA (${t.duty} duty${t.count > t.duty ? ` + ${t.count - t.duty} standby` : ''}, ${t.redundancy})`;
+/** How the kVA of the generator is found: by the kVA of the load, or by its kW at the set's own power factor when that needs more. */
+export const laGenRequiredText = (l: LoadAssessmentBasis): string => `${fig.power(l.generatorKvaRequired)} kVA required = ${fig.power(l.generatorKw)} kW ÷ ${fig.ratio(l.generatorKvaRequired > 0 ? (l.generatorKw * l.genMargin) / l.generatorKvaRequired : l.pf)} pf × ${fig.ratio(l.genMargin)} margin`;
 export const laGenText = (l: LoadAssessmentBasis) => (l.generator ? `${l.generator.count} × ${fig.plain(l.generator.kva)} kVA` : l.generatorKvaRequired > 0 ? 'Above the largest standard set' : 'Not required');
 
 function legacyInputsHtml(l: LoadAssessmentBasis): string {
@@ -375,7 +377,7 @@ function loadAssessmentHtml(l: LoadAssessmentBasis): string {
     <tr><td>LV incomer per transformer</td><td>${fig.current(l.tx.incomerA)} A</td><td>${fig.plain(l.tx.kva)} kVA at ${fig.plain(l.tx.voltage)} V</td></tr>`
     : `<tr><td>Transformers</td><td class="warn">${l.mdKva > 0 ? 'No size fits' : 'No demand'}</td><td>Check the transformer sizes, largest size and maximum loading</td></tr>`}
     <tr><td>Essential demand</td><td>${fig.power(l.generatorKw)} kW</td><td>Each category's demand × its share on the generator. Fire and life safety at full load.</td></tr>
-    <tr><td>Standby generator</td><td${l.generator || !l.generatorKvaRequired ? '' : ' class="warn"'}>${esc(laGenText(l))}</td><td>${fig.power(l.generatorKvaRequired)} kVA required = ${fig.power(l.generatorKw)} kW ÷ ${fig.ratio(l.pf)} pf × ${fig.ratio(l.genMargin)} margin</td></tr>
+    <tr><td>Standby generator</td><td${l.generator || !l.generatorKvaRequired ? '' : ' class="warn"'}>${esc(laGenText(l))}</td><td>${laGenRequiredText(l)}</td></tr>
   </tbody></table>
   <p class="warning">The built-in densities and factors are placeholders until you replace them with your own library. This assessment is a planning estimate. Check it against the load schedules as the design develops.</p>`;
 }

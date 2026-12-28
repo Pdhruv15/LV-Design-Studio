@@ -48,7 +48,8 @@ This module holds the architectural data of the project and the first, concept-s
 | `src/components/docs/FurnitureFields.tsx` | screen | `FurnitureFields` | **Not part of this module**: drawing-sheet "furniture" (zones, legend, notes) — belongs to 23/24 |
 | `src/components/BriefEditor.tsx` | screen | `NewProjectWizard`, `BriefDialog`, `PartiesStep`, `ScopeStep`, `DeliverablesStep` | Brief editing in the new-project wizard and later |
 | `src/docs/buildingSummary.ts` | report | `buildingSheet`, `buildingSummaryHtml`, `buildingSummaryWorkbook` | Building load summary per building (PDF and Excel) |
-| `src/docs/conceptReport.ts` | report | `conceptReport`, `conceptReportHtml`, `buildConceptReportHtml` | One-page concept design report |
+| `src/docs/conceptReport.ts` | report | `conceptReport`, `conceptReportHtml`, `buildConceptReportHtml` | One-page concept design report; an assessment on group sheets prints by main panel instead (`conceptPanels.ts`) |
+| `src/docs/conceptPanels.ts` | report | `conceptPanels`, `conceptPanelsBody`, `sheetLoad` | The landscape concept report by substation, transformer and main panel, from `lvStage`: MD (no diversity), Aggregate MD (× diversity), future load, generators in kVA and kW, rooms, and the load sheets (Appendix A) |
 | `src/docs/designBasis.ts` (callee) | report | `loadAssessmentBasis`, `laBandText`, `laTxText`, `laGenText` | Turns the assessment into the Design Basis section (used by the concept report) |
 | Stores | store | `Project.building` (`BuildingInfo`), `Project.loadAssessment` (`LoadAssessment`), `Project.brief` (`ProjectBrief`) — `src/types.ts:651-653`; local libraries in `localStorage`: `lvds.loadAssessmentLibrary`, `lvds.roomTypes`, `lvds.buildingPresets`, `lvds.unitTypes` | Project data saved in the project file; libraries saved on this computer |
 

@@ -107,7 +107,7 @@ describe('the assessment on group sheets', () => {
     const r = assess(a);
     expect(r.mdKva).toBeCloseTo(t.diversifiedKva * 0.9 * 1.1, 6);
     expect(r.mdKw).toBeCloseTo(t.demandKw * 0.9 * 1.1, 6);
-    expect(r.generatorKvaRequired).toBeCloseTo(t.essentialKva * base.supply.genMargin, 6);
+    expect(r.generatorKvaRequired).toBeCloseTo(Math.max(t.essentialKva, t.essentialKw / 0.8) * base.supply.genMargin, 6);
     expect(r.categories.reduce((x, c) => x + c.demandKw, 0)).toBeCloseTo(t.demandKw, 6);
   });
   it('the categories join the unit types by item name and carry the essential share', () => {

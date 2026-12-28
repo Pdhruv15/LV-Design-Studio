@@ -497,7 +497,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
                 <label>Redundancy
                   <select className="bi-sel" value={a.supply.redundancy} onChange={(e) => set(withRedundancy(a, e.target.value as LaSupply['redundancy']))}><option value="N">N</option><option value="N+1">N+1</option></select>
                 </label>
-                <label title="Generator kVA = essential demand ÷ pf × margin">Generator margin<Num value={a.supply.genMargin} onSet={(v) => setSup({ genMargin: v })} step={0.05} /></label>
+                <label title="Generator kVA = essential demand × margin, large enough in kVA and in kW (rated kW = 0.8 × kVA)">Generator margin<Num value={a.supply.genMargin} onSet={(v) => setSup({ genMargin: v })} step={0.05} /></label>
               </div>
               <div className="bi-grid" style={{ marginTop: 8 }}>
                 <label title="Where the transformer sizes come from: the DEWA sizes, the market standard sizes, your Transformers catalogue, or a list you type. The same lists as on Space plan and Tx &amp; Gen sizing">Transformer sizes

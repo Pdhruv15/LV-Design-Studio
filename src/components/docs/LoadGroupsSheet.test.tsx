@@ -108,11 +108,11 @@ describe('Load groups: summary and sheets', () => {
       ['Rated current at 400 V, three-phase', '61', 'A'],
       ['Essential load, all groups', '36', 'kVA'],
       ['Essential load, all groups', '35', 'kW'],
-      ['Standby generator required (essential kVA × margin 1.00; without spare and coincidence)', '36', 'kVA']
+      ['Standby generator required (essential load × margin 1.00, in kVA and kW; without spare and coincidence)', '44', 'kVA'] // 35 kW ÷ 0.8
     ]);
     await type(host.querySelectorAll('.lg-res input.bi-num')[1] as HTMLInputElement, '20');
     expect(rows().slice(3, 7).map((c) => c[1])).toEqual(['9', '8', '51', '48']); // 20 % of 42.5 kVA and 40 kW
-    expect(rows()[11][1]).toBe('36'); // the generator takes no spare
+    expect(rows()[11][1]).toBe('44'); // the generator takes no spare
   });
 
   it('a group sheet gives the essential load and the group total in kW too, and names the unit types', async () => {
