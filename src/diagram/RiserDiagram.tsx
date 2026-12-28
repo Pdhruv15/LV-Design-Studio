@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Project } from '../types';
-import { riserLayout, truncateScheduleText, U, type RiserLayout, type RiserScheduleRow } from './riserLayout';
+import { ATS_S, GEN_S, riserLayout, truncateScheduleText, TX_S, U, type RiserLayout, type RiserScheduleRow } from './riserLayout';
 import { PANEL_SYMBOL_IDS, Sym, SYM_SCALE, SYMBOLS } from './symbolLibrary';
 import { legendLineY, legendPxFor, legendRows } from './legendLayout';
 import { fmtFixed } from '../util/format';
@@ -19,17 +19,17 @@ const scheduleCells = (r: RiserScheduleRow): string[] => [
   fmtFixed(r.vdPct, 2)
 ];
 
-/** IEC 60617 symbols for the riser diagram, all from one unit U so they
- * scale together (none bigger or smaller than the others). */
+/** The riser diagrams' symbols, from the symbol library; the trunking and tap-off are drawn from the unit U. */
 export const RiserSym = {
-  tx: (x: number, y: number) => (
-    <g><circle cx={x - 0.32 * U} cy={y} r={0.5 * U} className="sym-ln" /><circle cx={x + 0.32 * U} cy={y} r={0.5 * U} className="sym-ln" /></g>
+  tx: (x: number, y: number, level = false) => (
+    <g transform={level ? `rotate(90 ${x} ${y})` : undefined}><Sym id="tx" x={x} y={y} s={TX_S} /></g>
   ),
   gen: (x: number, y: number) => (
-    <g><circle cx={x} cy={y} r={0.6 * U} className="sym" /><text x={x} y={y + 0.22 * U} textAnchor="middle" className="b riser-g">G</text></g>
+    <Sym id="gen" x={x} y={y} s={GEN_S} />
   ),
-  ats: (x: number, y: number) => (
-    <g><circle cx={x - 0.35 * U} cy={y} r={0.1 * U} className="sym-fill" /><line x1={x - 0.35 * U} y1={y} x2={x + 0.3 * U} y2={y - 0.3 * U} className="ln" /><circle cx={x + 0.35 * U} cy={y} r={0.1 * U} className="sym-fill" /></g>
+  /** The load side at the top, the mains straight below it and the generator beside the mains; `level`: load on the right, mains on the left, generator from below. */
+  ats: (x: number, y: number, level = false) => (
+    <g transform={level ? `rotate(90 ${x} ${y})` : undefined}><Sym id="ats" x={x} y={y} s={ATS_S} flip /></g>
   ),
   tap: (x: number, y: number) => <rect x={x - 0.3 * U} y={y - 0.3 * U} width={0.6 * U} height={0.6 * U} className="sym" />,
   bus: (x: number, y1: number, y2: number) => (
@@ -38,9 +38,9 @@ export const RiserSym = {
 };
 
 export const RISER_LEGEND: { key: string; label: string; draw: (x: number, y: number) => JSX.Element }[] = [
-  { key: 'tx', label: 'Transformer', draw: (x, y) => RiserSym.tx(x, y) },
-  { key: 'gen', label: 'Standby generator', draw: (x, y) => RiserSym.gen(x, y) },
-  { key: 'ats', label: 'Changeover (ATS)', draw: (x, y) => RiserSym.ats(x, y) },
+  { key: 'tx', label: 'Transformer', draw: (x, y) => <Sym id="tx" x={x} y={y} s={SYM_SCALE.legend} /> },
+  { key: 'gen', label: 'Standby generator', draw: (x, y) => <Sym id="gen" x={x} y={y} s={SYM_SCALE.legend} /> },
+  { key: 'ats', label: 'Changeover (ATS)', draw: (x, y) => RiserSym.ats(x - 4, y) },
   ...PANEL_SYMBOL_IDS.map((id) => ({ key: id, label: SYMBOLS[id].label, draw: (x: number, y: number) => <Sym id={id} x={x} y={y} s={SYM_SCALE.legend} /> })),
   { key: 'bus', label: 'Busbar trunking riser', draw: (x, y) => <g className="riser-bus"><line x1={x - 0.7 * U} y1={y - 0.18 * U} x2={x + 0.7 * U} y2={y - 0.18 * U} /><line x1={x - 0.7 * U} y1={y + 0.18 * U} x2={x + 0.7 * U} y2={y + 0.18 * U} /></g> },
   { key: 'tap', label: 'Tap-off unit', draw: (x, y) => RiserSym.tap(x, y) },
@@ -102,12 +102,12 @@ export default function RiserDiagram({ project, buildingId, layout: given }: { p
         ))}
         {L.sources.map((s, i) => (
           <g key={i}>
-            {s.kind === 'tx' ? RiserSym.tx(s.x, s.y) : RiserSym.gen(s.x, s.y)}
-            <text x={s.x} y={s.y + (s.kind === 'tx' ? -0.75 : 1.05) * U} textAnchor="middle" className="b">{s.title}</text>
-            <text x={s.x} y={s.y + (s.kind === 'tx' ? 1.05 : 1.6) * U} textAnchor="middle" className="m">{s.sub}</text>
+            {s.kind === 'tx' ? RiserSym.tx(s.x, s.y, true) : RiserSym.gen(s.x, s.y)}
+            <text x={s.x} y={s.y + (s.kind === 'tx' ? -0.75 : 1.25) * U} textAnchor="middle" className="b">{s.title}</text>
+            <text x={s.x} y={s.y + (s.kind === 'tx' ? 1.05 : 1.8) * U} textAnchor="middle" className="m">{s.sub}</text>
           </g>
         ))}
-        {L.ats.map((a, i) => <g key={i}>{RiserSym.ats(a.x, a.y)}<text x={a.x} y={a.y - 0.5 * U} textAnchor="middle" className="m">ATS</text></g>)}
+        {L.ats.map((a, i) => <g key={i}>{RiserSym.ats(a.x, a.y, true)}<text x={a.x} y={a.y - 0.6 * U} textAnchor="middle" className="m">ATS</text></g>)}
         {L.nodes.map((n) => (
           <g key={n.board.id}>
             <title>{`${n.board.id} — ${n.board.name}`}</title>

@@ -167,12 +167,12 @@ export const SYMBOL_IDS = Object.keys(SYMBOLS) as SymbolId[];
 /** Boards drawn as one symbol. */
 export const PANEL_SYMBOL_IDS = SYMBOL_IDS.filter((id) => id.startsWith('p-'));
 
-/** Scale per drawing role: switching devices fill the 16-unit breaker slot (device) or, on the System
- * diagram's feeders, spares and incomers, a 24-unit slot (switch); loads the 28-unit
- * load slot; the legend draws every symbol at one size.
+/** Scale per drawing role (the slim look every SLD sheet shares): switching devices fill the 16-unit breaker slot (device) or, on the System
+ * diagram's feeders, spares and incomers, a 24-unit slot (switch); loads, boards, meters and trip
+ * functions one smaller size (load); supply sources the largest; the legend draws every symbol at one size.
  * A starter's code box (DOL, Y-Δ) is drawn larger, here and in the legend:
  * 22 × 14, so its 7.5 px code keeps about 3 units clear of the box. */
-export const SYM_SCALE = { device: 0.5, switch: 0.75, spd: 1, starter: 0.8, load: 0.875, source: 1.5, legend: 0.6 } as const;
+export const SYM_SCALE = { device: 0.5, switch: 0.75, spd: 1, starter: 0.8, load: 0.65, inlineTx: 0.875, source: 1.5, legend: 0.6 } as const;
 
 const n = (v: number) => +v.toFixed(2);
 
@@ -270,6 +270,16 @@ export function symStretch(id: SymbolId, x: number, y1: number, y2: number, s = 
 
 const CLASS: Record<SymCls, string> = { ln: 'ln', sym: 'sym', open: 'sym-open', fill: 'sym-fill', thick: 'ln thick', dash: 'ln' };
 const DASH = { strokeDasharray: '2 1.5' };
+
+/** `symStretch` for a drawing on the screen; `level`: lies along the horizontal from (x, y1), as long as y2 − y1. */
+export function SymStretch({ id, x, y1, y2, s = 1, level }: { id: SymbolId; x: number; y1: number; y2: number; s?: number; level?: boolean }) {
+  const map = (u: number, v: number): [number, number] => [n(x + (u - SYM_CX) * s), n(y1 + ((v - SYM_BOX.y) / SYM_BOX.h) * (y2 - y1))];
+  return (
+    <g data-lib={id} transform={level ? `rotate(-90 ${n(x)} ${n(y1)})` : undefined}>
+      {(SYMBOLS[id].prims as SymPrim[]).map((q, i) => (q.k === 'p' ? <path key={i} d={placePath(q.d, map, s)} className={CLASS[q.c ?? 'ln']} style={q.c === 'thick' ? { strokeWidth: 3 } : undefined} /> : null))}
+    </g>
+  );
+}
 
 /** Draw a library symbol with its body centre at (x, y). `flip` mirrors it
  * top to bottom, for a device drawn upward from a busbar. `existing` draws a

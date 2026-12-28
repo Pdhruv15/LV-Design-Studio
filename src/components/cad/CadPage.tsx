@@ -35,7 +35,7 @@ import CadTextEdit from './CadTextEdit';
 import CadNoteEdit from './CadNoteEdit';
 import { above, sameOrder, textToFront, toBack, toFront, under, type TextKind } from '../../model/cadDrawOrder';
 import { canDivide, pointsAlong, pointsEvery, pointShapeLabel, pointStyleOf } from '../../model/cadPoints';
-import { askedAttdefs, attdefsOf, blockable, blockDefOf, blockDefsOf, blockNameError, defineBlock, expandInsert, explodeInsert, insertedNames, withBlockDef, type CadBlockDef } from '../../model/cadBlocks';
+import { askedAttdefs, attdefsOf, attSyncNamePrompt, blockable, blockDefOf, blockDefsOf, blockNameError, defineBlock, expandInsert, explodeInsert, insertedNames, saveBlockAs, syncBlockAttributes, withBlockDef, type CadBlockDef } from '../../model/cadBlocks';
 import { ATTRIBUTE_HEAD, attributeRows, attributesCsv, cleanTag } from '../../model/cadAttributes';
 import { blockNameFromFile, defFromGeometry, defFromPieces, loadRecentBlocks, pushRecentBlock } from '../../model/cadBlockLibrary';
 import BlocksPalette, { INSERT_DEFAULTS, type InsertSettings, type LibraryFile } from './BlocksPalette';
@@ -58,7 +58,8 @@ import { erasedOf, restoredErased, shownView, withErased, type ErasedParts } fro
 import { CIRCUIT_ATTRIBUTES } from '../../model/cadLoads';
 import PlanSymbolIcon from './PlanSymbolIcon';
 import { cableLabel, cablesOf, circuitLabel, circuitTag, circuitWay, finalCircuits, LV_PALETTE, PALETTE_GROUPS, moveItem, placedOn, placeItem, placeAccessory, placeLvPoint, removeItem, rotateAccessories, rotateLvPoints, type PaletteItem, type PlacedItem } from '../../model/cadDevices';
-import { addSketch, addSketchBatch, withSketchItems, pointStyleOut, insBaseOut, blockDefsOut, arcStartCentreEnd, arcThrough, circle2P, circleThrough, dimLabel, dimMeasure, dimOf, linearDir, nextDim, ellipseOf, polygonPts, itemAt, moved, rectangle, removeSketch, rotated, segmentsOf, shapesOut, sketchOf, snapPoints, trayLength, TRAY_LAYER, TRAY_SERVICES, TRAY_WIDTHS, typedPoint, updateSketch, withText } from '../../model/cadSketch';
+import { addSketch, addSketchBatch, withSketchItems, pointStyleOut, insBaseOut, blockDefsOut, arcStartCentreEnd, arcThrough, circle2P, circleThrough, dimLabel, dimMeasure, dimOf, linearDir, nextDim, ellipseOf, polygonPts, itemAt, moved, rectangle, removeSketch, rotated, segmentsOf, shapesOut, sketchOf, trayLength, TRAY_LAYER, TRAY_SERVICES, TRAY_WIDTHS, typedPoint, updateSketch, withText } from '../../model/cadSketch';
+import { sketchSnapper } from '../../model/cadSnap';
 import { expandPickable, groupItems, groupOfItem, groupsOf, groupsOut, parsePickStyleInput, pickStylePrompt, toggleGroupSelection, ungroupItems, withCopiedGroups } from '../../model/cadGroups';
 import { routeSettings, sizeRoute, trayPlanOf } from '../../calc/cableTray';
 import { fittingCounts, trayFittings, type TrayFitting } from '../../model/cadTrayFittings';
@@ -338,6 +339,7 @@ const PROMPT: Record<CadTool, string> = {
   insert: 'INSERT  Insertion point or [Scale/Rotate]:',
   attedit: 'ATTEDIT  Select a block:',
   attpick: 'ATTDEF  Specify insertion point:',
+  attsync: 'ATTSYNC  Select a block or [Name]:',
   dim: 'DIM  Select a line, arc or circle, or specify first extension line origin:',
   dimlin: 'DIMLINEAR  Specify first extension line origin:',
   dimal: 'DIMALIGNED  Specify first extension line origin:',
@@ -645,6 +647,10 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const [donutState, setDonutState] = useState<{ step: DonutStep; inside: number; outside: number } | null>(null);
   /** BCLOSE with changes not saved: asked whether to save them first. */
   const [beClose, setBeClose] = useState(false);
+  /** BSAVEAS: waiting for the new block name in the block editor. */
+  const [bsaveAsAsk, setBsaveAsAsk] = useState(false);
+  /** ATTSYNC: true when waiting for a block name after [Name]. */
+  const [attSyncName, setAttSyncName] = useState(false);
   /** REFCLOSE without Save or Discard: asked which. */
   const [reClose, setReClose] = useState(false);
   /** XCOMPARE: a reference beside its new revision — the lines added and removed, the areas of change, the one shown. */
@@ -947,7 +953,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     else if (LH_NAME[tool]) lhStart();
     else if (CK_NAME[tool]) ckStart();
     else if (tool === 'measuregeom' && !view) { cad.say('MEASUREGEOM  Open a drawing first.'); cad.setTool('none'); }
-    else if ((tool === 'donut' || tool === 'base' || tool === 'group' || tool === 'ungroup') && !view) { cad.say(`${tool.toUpperCase()}  Open a drawing first.`); cad.setTool('none'); }
+    else if ((tool === 'donut' || tool === 'base' || tool === 'group' || tool === 'ungroup' || tool === 'attsync') && !view) { cad.say(`${tool.toUpperCase()}  Open a drawing first.`); cad.setTool('none'); }
     else if (tool === 'group' && pickedSk.length >= 2) commitGroup(pickedSk, pickedDw.length, pickedItems.length);
     else if (tool === 'ungroup' && pickedSk.length > 0) commitUngroup(pickedSk);
     // DRAWORDER with objects picked first and Front or Back chosen on a menu: done at once.
@@ -956,6 +962,12 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     setDivPick(null);
     if (tool !== 'block') setBlk(null); else { setBlk({ step: 'name', name: '' }); input.current?.focus(); }
     if (tool !== 'insert') { setInsBlock(null); setInsAsk(null); setAttPend(null); } else if (!insBlock) input.current?.focus();
+    if (tool !== 'attsync') setAttSyncName(false);
+    else if (view) {
+      if (!defs.length) { cad.say('ATTSYNC  This drawing has no blocks of its own yet: make one with BLOCK.'); cad.setTool('none'); }
+      else if (pickedSk.length === 1 && !pickedItems.length && pickedSk[0].kind === 'insert' && pickedSk[0].block) { runAttSync(pickedSk[0].block); cad.setTool('none'); }
+      else { setAttSyncName(false); input.current?.focus(); }
+    }
     // TEXTEDIT with one text or dimension picked first: its box opens at once.
     if (tool === 'textedit' && first) { const one = pickedSk.length === 1 ? pickedSk[0] : pickedSk.length ? undefined : selSketch; if (one) startTextEdit(one); }
     if ((tool === 'zoom' || tool === 'zoomwin' || tool === 'zoomscale') && zoomRefused()) cad.setTool('none');
@@ -1160,7 +1172,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const shown = useMemo(() => shownBy(objHide, view?.file), [objHide, view]);
   const shownSketch = useMemo(() => sketch.filter((it) => shown(`sk:${it.id}`)), [sketch, shown]);
   const shownPlaced = useMemo(() => placed.filter((d) => shown(d.key)), [placed, shown]);
-  const sketchSnaps = useMemo(() => snapPoints(shownSketch.filter((it) => !effective(it, styles).hidden), defs), [shownSketch, styles, defs]);
+  const sketchSnap = useMemo(() => sketchSnapper(shownSketch, defs, styles, attDisp), [shownSketch, defs, styles, attDisp]);
   // Objects on locked, hidden or frozen layers cannot be picked.
   // Edit block in place (REFEDIT): the objects of the block being edited; the rest of the drawing faded and not picked.
   const re = refEditOf(project, view?.file);
@@ -1177,7 +1189,6 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   /** A click picks what is inside the pick box: half its size, in screen pixels (times `pixel` for drawing units). */
   const pickR = pickRadiusPx(draft);
   const snapToggles = snapOnce ? { ...cad.toggles, osnap: snapOnce !== 'none' } : cad.toggles;
-  const snapExtra = useMemo(() => (snapOnce ? sketchSnaps.filter((q) => q.kind & snapBit) : sketchSnaps), [snapOnce, snapBit, sketchSnaps]);
   const selSketch = sketch.find((it) => `sk:${it.id}` === cad.selected) ?? null;
   // A hot grip cools when the pick, the tool or the drawing changes.
   useEffect(() => { setHotGrip(null); }, [cad.selected, picked, tool, sketch]);
@@ -3724,6 +3735,26 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (r.changed) change(r.project, `${r.message} · ⌘Z to undo`); else cad.say(r.message);
     return r.changed;
   }
+  /** ATTSYNC: update every placed insert of `name` to its current attribute definitions (one undo step). */
+  function runAttSync(name: string): boolean {
+    if (!view) { cad.say('ATTSYNC  Open a drawing first.'); return false; }
+    const r = syncBlockAttributes(sketch, defs, name);
+    if (r.changed) change(withSketchItems(project, view.file, r.items), `${r.message} · ⌘Z to undo`);
+    else cad.say(r.message);
+    return !!r.def;
+  }
+  /** BSAVEAS: save the block editor's objects as a new block under a new name, leaving the original unchanged. */
+  function blockSaveAs(name?: string): boolean {
+    const be = view ? blockEditorOf(view.file) : undefined;
+    if (!view || !be) { cad.say('BSAVEAS  Not in the block editor (BEDIT opens a block in it).'); return false; }
+    if (name === undefined) { setBsaveAsAsk(true); cad.say('BSAVEAS  New block name:'); input.current?.focus(); return false; }
+    const hostView = cad.tabOf(be.host);
+    const hostArch = hostView ? [...new Set(hostView.blocks().map((b) => b.block))] : [];
+    const r = saveBlockAs(project, be.host, view.file, be.name, name, sketch, hostArch);
+    if (r.saved) { setBsaveAsAsk(false); change(r.project, `${r.message} · ⌘Z to undo`); }
+    else cad.say(bsaveAsAsk ? `${r.message} New block name:` : r.message);
+    return r.saved;
+  }
   /** BCLOSE: the block editor closed, its copies taken out of the project (saved first, or not, when asked). */
   function blockClose(save?: boolean) {
     if (!view) return;
@@ -4621,6 +4652,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       if (!attdefsOf(blockDefOf(defs, sk.block)).length) { cad.say(`ATTEDIT  "${sk.block}" has no attributes. Select a block:`); return; }
       cad.setSelected(`sk:${sk.id}`); setResult({ kind: 'sketch', it: sk }); setAttEdit(sk.id); cad.setTool('none'); return;
     }
+    // ATTSYNC: pick a block insert to synchronise every insert of its block definition.
+    if (tool === 'attsync') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      if (!sk || sk.kind !== 'insert') { cad.say(`ATTSYNC  ${sk ? `That is a ${kindOf(sk).toLowerCase()}, not a block. ` : ''}${attSyncName ? attSyncNamePrompt(defs).slice(9) : 'Select a block or [Name]:'}`); return; }
+      if (!blockDefOf(defs, sk.block)) { cad.say(`ATTSYNC  No block "${sk.block}" in this drawing. Select a block or [Name]:`); return; }
+      runAttSync(sk.block!); cad.setTool('none'); return;
+    }
     // -BLOCK: the base point clicked, then the objects clicked (Enter when done).
     if (tool === 'block' && blk) {
       if (blk.step === 'base') { setBlk({ ...blk, step: 'objects', base: at }); cad.say(`BLOCK  Select objects${pickedSk.length ? ` (${picks(pickedSk.length)})` : ''} — Enter when done:`); return; }
@@ -5342,6 +5380,11 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       if (!c || a === 'Y') blockClose(true); else if (a === 'N') blockClose(false); else cad.say('*Cancel*');
       return;
     }
+    if (bsaveAsAsk) {
+      if (!raw) { setBsaveAsAsk(false); cad.say('*Cancel*'); return; }
+      if (!view || !blockEditorOf(view.file)) { setBsaveAsAsk(false); cad.say('BSAVEAS  Not in the block editor (BEDIT opens a block in it).'); return; }
+      blockSaveAs(raw); return;
+    }
     if (findAsk) {
       if (!raw) { setFindAsk(null); cad.say(findAsk.step === 'with' ? 'FIND  Nothing replaced.' : '*Cancel*'); return; }
       if (findAsk.step === 'what') { findWhat(raw); return; }
@@ -5479,6 +5522,15 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       cad.say('BLOCK  Click the objects, Enter when done:'); return;
     }
     if (tool === 'blockpick' && blockDlg?.picking === 'objects' && !c) { setBlockDlg({ ...blockDlg, ids: pickedSk.map((it) => it.id), picking: undefined }); cad.setTool('none'); return; }
+    if (tool === 'attsync') {
+      if (!raw) { cad.setTool('none'); return; }
+      if (c === '?') { cad.say(`ATTSYNC  Blocks in this drawing: ${defs.map((d) => d.name).join(', ')}`); cad.say(attSyncName ? attSyncNamePrompt(defs) : PROMPT.attsync); return; }
+      if (!attSyncName && (c === 'N' || c === 'NAME')) { setAttSyncName(true); cad.say(attSyncNamePrompt(defs)); return; }
+      if (!attSyncName && (c === 'S' || c === 'SELECT')) { cad.say('ATTSYNC  Select a block:'); return; }
+      if (runAttSync(raw)) cad.setTool('none');
+      else cad.say(attSyncName ? attSyncNamePrompt(defs) : PROMPT.attsync);
+      return;
+    }
     // DIVIDE / MEASURE after the object: the number of parts, or the length in metres; Block waits for Steps 9 and 10.
     if ((tool === 'divide' || tool === 'measure') && divPick) {
       const CMD = tool.toUpperCase(), ask = tool === 'divide' ? 'DIVIDE  Number of segments or [Block]:' : 'MEASURE  Segment length or [Block]:';
@@ -5597,6 +5649,10 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (project.cadRefEdit && /^(SAVE|QSAVE|SAVEAS|DXFOUT|SAVEDWG|DWGOUT|EXPORT|EXPORTPDF|PNGOUT|WBLOCK|W|PUBLISH|BEDIT|BE)$/.test(c)) { cad.say(`${c}  "${project.cadRefEdit.insert.block}" is being edited in place: REFCLOSE first (Save or Discard).`); return; }
     const be = /^(?:BE|BEDIT)\s+(.+)$/i.exec(raw.trim());
     if (be && view) { setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30)); cad.say(`Command: ${c}`); blockEdit(be[1]); return; }
+    const as = /^ATTSYNC\s+(.+)$/i.exec(raw.trim());
+    if (as) { setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30)); cad.say(`Command: ${c}`); runAttSync(as[1]); return; }
+    const bsa = /^BSAVEAS\s+(.+)$/i.exec(raw.trim());
+    if (bsa) { setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30)); cad.say(`Command: ${c}`); blockSaveAs(bsa[1]); return; }
     // SAVE in the block editor saves the block.
     if ((c === 'SAVE' || c === 'QSAVE') && blockEditorOf(view?.file)) { cad.say(`Command: ${c}`); blockSave(); return; }
     const dr = /^(?:DR|DRAWORDER)\s+(F|B|A|U|FRONT|BACK|ABOVE|UNDER)$/i.exec(raw.trim());
@@ -5995,6 +6051,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       refclose: () => refClose(),
       bedit: () => blockEdit(),
       bsave: () => { if (!view || !blockEditorOf(view.file)) { cad.say('BSAVE  Not in the block editor (BEDIT opens a block in it).'); return; } blockSave(); },
+      bsaveas: () => blockSaveAs(),
       bclose: () => blockClose(),
       find: () => { if (!view) { cad.say('FIND  Open a drawing first.'); return; } setFindAsk({ step: 'what' }); cad.say('FIND  Find what (in the texts, notes, attributes and dimension texts drawn here):'); input.current?.focus(); },
       quickMeasure: () => {
@@ -7049,7 +7106,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   /** Esc: the step, then the tool, then what is picked (the history or command list, and a menu, close first). */
   function cancel() {
     const rec = recording();
-    if (rec && !RECORD_VIEW_TOOLS.includes(tool) && (tool !== 'none' || renaming || renamingLayout || roomAsk || findAsk || propAsk || attDispAsk || pickStyleAsk || beClose || reClose || cmp || vpClip || mv || edNote || mtAsk)) rec.push(recordCancel());
+    if (rec && !RECORD_VIEW_TOOLS.includes(tool) && (tool !== 'none' || renaming || renamingLayout || roomAsk || findAsk || propAsk || attDispAsk || pickStyleAsk || beClose || bsaveAsAsk || reClose || cmp || vpClip || mv || edNote || mtAsk)) rec.push(recordCancel());
     setCmd(''); input.current?.blur(); setPromptMenu(null);
     if (vpClip) { setVpClip(null); cad.say('VPCLIP  Cancelled.'); return; }
     if (mv) { setMv(false); cad.say('MVIEW  Cancelled.'); return; }
@@ -7057,11 +7114,11 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (edNote) { const mlNew = !!edNote.ml; setEdNote(null); cad.say('*Cancel*'); if (tool === 'mtext') cad.setTool('none'); if (mlNew) { setPoints([]); cad.say(PROMPT.mleader); } }
     else if (points.length || objectMode || cad.textAt || mtAsk) { setPoints([]); setObjectMode(false); cad.setTextAt(null); setTextAsk(null); setEdAsk(null); setMtAsk(null); cad.say('*Cancel*'); }
     else if (edStep || edAsk === 'radius' || edAsk === 'd1' || edAsk === 'd2') { setEdStep(null); setEdAsk(null); cad.say('*Cancel*'); cad.say(tool === 'offset' ? PROMPT.offset : editPrompt(tool, edSet)); }
-    else if (renaming || roomAsk || findAsk || propAsk || attDispAsk || pickStyleAsk || beClose || reClose || cmp) { setRenaming(null); setRoomAsk(null); setFindAsk(null); setPropAsk(null); setAttDispAsk(false); setPickStyleAsk(false); setBeClose(false); setReClose(false); setCmp(null); cad.say('*Cancel*'); } else if (tool !== 'none') cad.setTool('none'); else { setResult(null); cad.setSelected(null); setPicked([]); }
+    else if (renaming || roomAsk || findAsk || propAsk || attDispAsk || pickStyleAsk || beClose || bsaveAsAsk || reClose || cmp) { setRenaming(null); setRoomAsk(null); setFindAsk(null); setPropAsk(null); setAttDispAsk(false); setPickStyleAsk(false); setBeClose(false); setBsaveAsAsk(false); setReClose(false); setCmp(null); cad.say('*Cancel*'); } else if (tool !== 'none') cad.setTool('none'); else { setResult(null); cad.setSelected(null); setPicked([]); }
   }
   /** What Space does in the command line: types a space in text (a name, TEXT contents, a leader's text); at TEXT's
    * height and rotation, where a word is the text, ends only an empty input or a number; else ends a whole word. */
-  const spaceMode: SpaceMode = renaming || renamingLayout || roomAsk || findAsk || propAsk === 'color' || propAsk === 'linetype' || (tool === 'text' && cad.textAt && !textAsk?.step) || (tool === 'leader' && points.length >= 2) || ((tool === 'tprefix' || tool === 'tsuffix') && edPhase === 'points')
+  const spaceMode: SpaceMode = renaming || renamingLayout || roomAsk || findAsk || bsaveAsAsk || (tool === 'attsync' && attSyncName) || propAsk === 'color' || propAsk === 'linetype' || (tool === 'text' && cad.textAt && !textAsk?.step) || (tool === 'leader' && points.length >= 2) || ((tool === 'tprefix' || tool === 'tsuffix') && edPhase === 'points')
     || (tool === 'tcount' && (tc?.step === 'prefix' || tc?.step === 'suffix')) || (tool === 'lbl' && lw?.step === 'text') || (tool === 'keynote' && kn?.step === 'text') ? 'text'
     : (tool === 'text' && cad.textAt) || propAsk === 'lweight' || propAsk === 'ltscale' || (tool === 'donut' && !!donutState && donutState.step !== 'centre') ? 'value' : 'command';
   /** Numbers typed go to the command line (or the box at the cursor) rather than the view's keys (0 fits, − zooms out):
@@ -7355,7 +7412,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
 
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
   const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
-            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} attDisp={attDisp} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!, defsAll, attDisp)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} linetypes={project.cadLinetypes} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
+            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} attDisp={attDisp} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} sketchSnap={sketchSnap} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!, defsAll, attDisp)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} linetypes={project.cadLinetypes} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
               numbersTyped={valuesTyped} dtagMarks={dtagInfo} swGone={swGone} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || tool === 'group' || tool === 'ungroup' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
               onGripEnd={(k, at, moved) => {

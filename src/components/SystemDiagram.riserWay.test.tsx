@@ -8,6 +8,8 @@ import { evaluateProject } from '../calc/electrical';
 import { DEWA_EXTRA_Y, layoutSystem } from '../diagram/layout';
 import { boardSheetSvg } from '../diagram/boardSheet';
 import { addG10RiserMockup } from '../model/riserMockup';
+import { legendEntries } from '../diagram/IecSymbols';
+import type { DrawnProject } from '../diagram/separateBoards';
 import SystemDiagram from './SystemDiagram';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -92,7 +94,7 @@ describe('SystemDiagram busbar riser outgoing way', () => {
     const frameRect = srcBoardGroup.querySelector('.panel-frame rect.frame-ln')!;
     const sumBox = srcBoardGroup.querySelector('.panel-frame rect.sum-box')!;
     const busLine = srcBoardGroup.querySelector('line.bus')!;
-    const buswayRect = busways[0].querySelector('rect.sum-box')!;
+    const buswayRect = busways[0].querySelector('rect.bus-hit')!;
     const frameBottom = Number(frameRect.getAttribute('y')) + Number(frameRect.getAttribute('height'));
     const buswayTop = Number(buswayRect.getAttribute('y'));
     expect(frameBottom).toBeLessThan(buswayTop - 40);
@@ -104,6 +106,11 @@ describe('SystemDiagram busbar riser outgoing way', () => {
     expect(Number(busLine.getAttribute('x1'))).toBeGreaterThan(0);
     expect(sumBottom).toBeLessThan(busY);
     expect(sumRight).toBeLessThan(incomerX);
+
+    // The trunking, its flange and end cap, and each tap-off unit with its breaker come from the symbol library.
+    expect(busways[0].querySelectorAll('[data-lib="busduct"]')).toHaveLength(1);
+    expect([...busways[0].querySelectorAll('[data-sym]')].map((s) => s.getAttribute('data-sym'))).toEqual(['flange', 'endcap']);
+    for (const t of taps) expect([...t.querySelectorAll('[data-sym]')].slice(0, 2).map((s) => s.getAttribute('data-sym'))).toEqual(['tapoff', 'cb']);
 
     // 7. Busway data sits directly under the busway title near the left end, not at the far right.
     const titleEl = busways[0].querySelector('text.dev')!;
@@ -232,5 +239,14 @@ describe('SystemDiagram busbar riser outgoing way', () => {
     expect(a).toBe(b);
     expect(a).not.toContain('data-riser-busway');
     expect(a).not.toContain('data-tap-off');
+  });
+
+  it('lists the trunking and the tap-off once in a legend, on a joined SLD and on a set that also has the riser sheet', () => {
+    const { project: p, sourceBoardId: src } = addG10RiserMockup(sampleProject);
+    for (const q of [p, { ...p, riserUp: src, pitsToo: [] } as unknown as DrawnProject]) {
+      const keys = legendEntries(q).map((e) => e.key);
+      for (const k of ['busduct', 'tapoff']) expect(keys.filter((x) => x === k), k).toHaveLength(1);
+    }
+    expect(legendEntries({ ...p, busRisers: [] }).map((e) => e.key)).not.toContain('busduct');
   });
 });
