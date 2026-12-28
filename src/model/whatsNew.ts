@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.719', date: '2026-12-28',
+    items: [
+      { title: 'Load assessment: LV panels', text: 'A new LV panels tab beside Substations suggests the main LV panel of each substation, its LV panels and an essential board, and places every load line on them. Change any panel, incomer or place; close the substations and boards you are not working on. Create boards on the SLD makes them with their substation, RMU, loads and standby transformer, and pressing it again updates only those boards.' }
+    ]
+  },
+  {
     version: '2.717', date: '2026-12-28',
     items: [
       { title: 'Sheets: Compare with project', text: 'The new Review tab lists every value you typed beside the project value, with what it does to the circuit. Tick the lines to apply or discard. A typed length or load is now checked before you apply it too.', action: 'sheets', actionLabel: 'Open Sheets' }

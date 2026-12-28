@@ -2852,6 +2852,18 @@ input.cad-dlg-ali{width:64px}
 .lg-res td.u{color:var(--mut);width:60px}
 .lg-res td.v .bi-num{width:80px;text-align:right}
 .lg-res tr.hi td{background:color-mix(in srgb,var(--acc) 20%,var(--panel));font-weight:700}
+.lv-h{display:flex;align-items:center;gap:var(--space-2);margin:14px 0 6px;font-weight:600}
+.lv-h .m{font-weight:400}
+.lv-show{margin-left:auto;display:flex;gap:var(--space-1);align-items:center;font-weight:400}
+.lv-tw{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;background:none;color:var(--acc);vertical-align:middle}
+.lv-x{display:inline-flex;padding:2px;border:0;background:none;color:var(--mut);vertical-align:middle}
+.lg-sum td:has(>.lv-x){padding:0;text-overflow:clip}
+.lv-x:hover{color:var(--bad)}
+.lg-sum td.lv-1{padding-left:8px;white-space:nowrap}
+.lg-sum td.lv-2{padding-left:34px;white-space:nowrap}
+.lg-table tr.lv-main td,.lg-table tr.lv-main .bi-text{font-weight:600}
+.lg-cells td.lv-open{background:color-mix(in srgb,var(--warn) 18%,var(--panel))}
+.lv-open .bi-sel{color:var(--warn);font-weight:600}
 .lg-hint{color:var(--mut);font-size:var(--fs-xs);margin:var(--space-2) 0 0}
 
 /* Start screen (components/Launchpad): recent projects, what to start, what's new and help */

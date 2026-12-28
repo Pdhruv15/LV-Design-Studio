@@ -59,6 +59,10 @@ export function assessmentFeeders(a: LoadAssessment): LaFeederItem[] {
 
 /** Board.generated of the MDBs this command makes. */
 export const LA_MDB = 'la:mdb';
+/** Board.generated of the boards made from the LV panels tab: this and their reference there (src/model/laBoards.ts). */
+export const LA_LV = 'la:lv:';
+/** A board the load assessment made. */
+export const isLaBoard = (b: { generated?: string }): boolean => b.generated === LA_MDB || !!b.generated?.startsWith(LA_LV);
 
 const isLife = (it: LaFeederItem) => !!it.life || it.key === 'fire' || it.key === 'jockey' || it.key.startsWith('stair');
 const demandKw = (xs: LaFeederItem[]) => xs.reduce((s, x) => s + x.kw * x.demandFactor, 0);

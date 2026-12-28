@@ -19,5 +19,14 @@ double-click opens a tabbed dialog); settings are rows of a Basis table, not sep
 - Q4 Defaults in the Basis tables: 3 transformers per room, 65 kA LV board rating (placeholders, editable).
 - Q5 Lines are per group and substation; a services group can be split by item with a tick.
 
+## Stage 4 as approved ("build it as drawn", 2026-12-28)
+Mockups: `docs/mockups/load-assessment-lv-panels-mockup.png` and `load-assessment-lv-panels-result-mockup.png`; all figures are made up.
+- One main LV panel per substation, with a busbar section (a main board in the app) per duty transformer.
+- The standby transformer has no board of its own: a normally open, interlocked breaker to each section.
+- The normal and the essential part of a line have their own panels; a line can be divided into equal parts.
+- Substations, main boards and load lines open and close; a closed row keeps its totals and warnings.
+- "Create boards on the SLD" again updates only the boards it made; your own feeders stay.
+- Next: double-click window per row, and Export to Excel as one workbook with live formulas (Q2).
+
 ## Still left out
 Group quantities following Building information, shared services between buildings, removing the old building-type inputs.
