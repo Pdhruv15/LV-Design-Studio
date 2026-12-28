@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.716', date: '2026-12-28',
+    items: [
+      { title: 'Sheets: Compare with project', text: 'The new Review tab lists every value you typed beside the project value, with what it does to the circuit. Tick the lines to apply or discard. A typed length or load is now checked before you apply it too.', action: 'sheets', actionLabel: 'Open Sheets' }
+    ]
+  },
+  {
     version: '2.710', date: '2026-12-28',
     items: [
       { title: 'Revision cloud from an object, and reversed arcs', text: 'REVCLOUD can turn a drawn rectangle, closed polyline, circle or ellipse into a revision cloud (Object), and asks whether to reverse the arcs inward.', action: 'cad', actionLabel: 'Open Design CAD' }
