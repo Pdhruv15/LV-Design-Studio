@@ -25,6 +25,24 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.713', date: '2026-12-28',
+    items: [
+      { title: 'Specification settings in one panel', text: 'On the Specification tab, choose a topic at the left: document, cover and contents, page, header and footer, styles or design parameters. The pages at the right show each change as you make it. Header and footer boxes now show the names of their fields, with Insert field to add more.' }
+    ]
+  },
+  {
+    version: '2.712', date: '2026-12-28',
+    items: [
+      { title: 'Dimensions saved as real dimensions', text: 'DWG and DXF files now carry dimensions drawn in Design CAD as dimension objects, not loose lines and text. Arc length and jogged radius stay as lines.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.711', date: '2026-12-28',
+    items: [
+      { title: 'Copy and reference for Rotate and Scale, Break on circles', text: 'ROTATE and SCALE now offer Copy and Reference at their prompt. BREAK also works on drawn circles and arcs.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.710', date: '2026-12-28',
     items: [
       { title: 'Revision cloud from an object, and reversed arcs', text: 'REVCLOUD can turn a drawn rectangle, closed polyline, circle or ellipse into a revision cloud (Object), and asks whether to reverse the arcs inward.', action: 'cad', actionLabel: 'Open Design CAD' }

@@ -295,14 +295,16 @@ describe('CAD engine (Rust, WebAssembly)', () => {
     expect(dxf.slice(dxf.indexOf('$PDSIZE'), dxf.indexOf('$PDSIZE') + 40)).toMatch(/-5/);
   });
 
-  it('saves radius and angular dimensions as their lines, an arc and their text, in DXF and DWG', async () => {
+  it('saves radius and angular dimensions as DIMENSION entities with their lines, arc and text, in DXF and DWG', async () => {
     const look = { arrow: 'closed' as const, size: 90, off: 20, ext: 50, unit: 'm' as const, decimals: 2 };
     const items: SketchItem[] = [
       { id: 'r', kind: 'dim', dimKind: 'radius', layer: 'LV-ANNO', pts: [[1000, 1000], [1500, 1000], [1200, 1000]], h: 90, look },
       { id: 'a', kind: 'dim', dimKind: 'angular', layer: 'LV-ANNO', pts: [[3000, 3000], [4000, 3000], [3000, 4000], [3300, 3300]], h: 90, look }
     ];
     const shapes = shapesOut(items, 0.001);
-    expect(shapes.filter((x) => x.kind === 'arc').length).toBe(1);
+    expect(shapes.map((x) => [x.kind, x.dim?.form])).toEqual([['dim', 'radius'], ['dim', 'angular']]);
+    const blockItems = shapes.flatMap((x) => x.items ?? []);
+    expect(blockItems.filter((x) => x.kind === 'arc').length).toBe(1);
     for (const as of ['dxf', 'dwg'] as const) {
       const saved = await openDrawing(`dims.${as}`, await drawingWithDevices(gf, [], shapes, as));
       expect(saved.info.texts.map((t) => t.s), as).toEqual(expect.arrayContaining(['R0.50', '90.00°']));
@@ -310,7 +312,7 @@ describe('CAD engine (Rust, WebAssembly)', () => {
       const anno = saved.info.layers.findIndex((l) => l.name === 'LV-ANNO');
       let n = 0;
       for (let i = 0; i < saved.segLayers.length; i += 1) if (saved.segLayers[i] === anno) n += 1;
-      expect(n, as).toBeGreaterThanOrEqual(shapes.filter((x) => x.kind === 'line').length + 8);
+      expect(n, as).toBeGreaterThanOrEqual(blockItems.filter((x) => x.kind === 'line').length + 8);
       saved.close();
     }
   });
