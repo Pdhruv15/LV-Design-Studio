@@ -4,7 +4,9 @@ import { DEFAULT_ROOM_TYPES } from './building';
 import {
   BUILDING_TYPES,
   EXTRA_ROOM_TYPES,
+  buildingTypesFromRows,
   buildingTypesOf,
+  buildingTypesToRows,
   findBuildingType,
   newBuildingOfType,
   partShown,
@@ -124,7 +126,7 @@ describe('partShown', () => {
     expect(partShown(unknown, 'equipment')).toBe(false);
   });
 
-  it('follows priority: user override > existing data > type parts', () => {
+  it('follows priority: existing data > user choice > type parts', () => {
     expect(partShown(baseVilla, 'units')).toBe(false);
     expect(partShown(baseVilla, 'riser')).toBe(false);
     expect(partShown(baseVilla, 'equipment')).toBe(false);
@@ -134,12 +136,13 @@ describe('partShown', () => {
       levels: [{ ...baseVilla.levels[0], units: [{ unitTypeId: 'U1', count: 2 }] }]
     };
     expect(partShown(withUnits, 'units')).toBe(true);
-    expect(partShown({ ...withUnits, parts: { units: false } }, 'units')).toBe(false);
+    expect(partShown({ ...withUnits, parts: { units: false } }, 'units')).toBe(true); // data is never hidden
 
     const withRiser: ProjectBuilding = { ...baseVilla, riser: { horizontalM: 0 } };
     expect(partShown(withRiser, 'riser')).toBe(true);
     expect(partShown({ ...baseVilla, riser: {} }, 'riser')).toBe(false);
-    expect(partShown({ ...withRiser, parts: { riser: false } }, 'riser')).toBe(false);
+    expect(partShown({ ...withRiser, parts: { riser: false } }, 'riser')).toBe(true);
+    expect(partShown({ ...baseVilla, typeId: 'hosp', parts: { riser: false } }, 'riser')).toBe(false);
 
     expect(partShown({ ...baseVilla, parts: { equipment: true } }, 'equipment')).toBe(true);
 
@@ -299,5 +302,31 @@ describe('validateBuildingType', () => {
       expect(res.type).toBeUndefined();
       expect(res.errors.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('BuildingTypes.xlsx rows', () => {
+  const mosque: BuildingType = {
+    id: 'mosque', label: 'Mosque', parts: ['riser'], laTypeId: 'office', roomTypes: ['toilet', 'prayer-hall'],
+    levels: [{ name: 'Ground', kind: 'ground', heightM: 5 }, { name: 'Upper', kind: 'typical', heightM: 4, count: 2 }],
+    ownRooms: [{ id: 'prayer-hall', label: 'Prayer hall', wPerM2: 0, demandFactor: 0.8 }]
+  };
+  const read = (rows: Record<string, unknown>[]) => { const bad: string[] = []; return { types: buildingTypesFromRows(rows.map((r, i) => ({ _row: i + 2, ...r })), [], (_r, why) => bad.push(why)), bad }; };
+
+  it('reads back what it wrote, a value not set staying not set', () => {
+    const rows = buildingTypesToRows([mosque]);
+    expect(rows.length).toBe(4);
+    expect(rows[3]).toMatchObject({ name: 'Prayer hall', wPerM2: '', demandFactor: 0.8 });
+    const { types, bad } = read(rows);
+    expect(bad).toEqual([]);
+    expect(types[0]).toMatchObject({ label: 'Mosque', parts: ['riser'], laTypeId: 'office', roomTypes: mosque.roomTypes, ownRooms: [{ id: 'prayer-hall', wPerM2: 0, demandFactor: 0.8 }] });
+    expect(types[0].levels).toMatchObject(mosque.levels);
+  });
+
+  it('says what is wrong with a row and keeps the good types', () => {
+    const { types, bad } = read([...buildingTypesToRows([mosque]), { type: 'Kiosk', row: 'Shelf', name: 'x' }, { type: 'Depot', row: 'Level', name: 'Ground', kind: 'Ground', heightM: 0 }]);
+    expect(types.map((t) => t.label)).toEqual(['Mosque']);
+    expect(bad.length).toBe(2);
+    expect(bad[1]).toContain('Depot');
   });
 });

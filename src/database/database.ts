@@ -6,6 +6,7 @@ import { breakerRateAed, CABLE_RATE_PER_M, setBreakerPrices } from '../data/rate
 import { BUILT_IN_CABLES, cableBuildText, cableKey } from '../model/cableRefs';
 import { EMPTY_CATALOG, RULES, setCatalog, type Catalog, type CatalogBusbar } from './catalog';
 import { DEFAULT_ROOM_TYPES } from '../calc/building';
+import { buildingTypesFromRows } from '../calc/buildingTypes';
 import { DEFAULT_SPACES, LA_LOCATIONS } from '../calc/loadAssessment';
 import { DEFAULT_RULES } from '../calc/buildingDesign';
 import { LUMINAIRES } from '../calc/roomLighting';
@@ -203,7 +204,7 @@ const opt = (v: unknown) => { const n = num(v); return n !== undefined && !Numbe
 function parseCatalog(raw: RawDatabase, bad: (file: string, row: unknown, why: string) => void): Catalog {
   const rowsOf = (id: string) => raw.books[id]?.rows ?? [];
   const fileOf = (id: string) => raw.books[id]?.file ?? id;
-  const c: Catalog = { transformers: [], generators: [], busbar: [], equipment: [], roomTypes: [], spaceStandards: [], luminaires: [], unitTypes: [], priceLists: [], rules: {}, cableRefs: [] };
+  const c: Catalog = { transformers: [], generators: [], busbar: [], equipment: [], roomTypes: [], spaceStandards: [], luminaires: [], unitTypes: [], buildingTypes: [], priceLists: [], rules: {}, cableRefs: [] };
   for (const r of rowsOf('transformers')) {
     const kva = pos(r.kva);
     if (!kva) { bad(fileOf('transformers'), r._row, 'Rating (kVA) must be a positive number'); continue; }
@@ -269,6 +270,7 @@ function parseCatalog(raw: RawDatabase, bad: (file: string, row: unknown, why: s
     units.set(id, u);
   }
   c.unitTypes = [...units.values()];
+  c.buildingTypes = buildingTypesFromRows(rowsOf('buildingTypes'), c.roomTypes, (row, why) => bad(fileOf('buildingTypes'), row, why));
   const lists = new Map<string, PriceList>();
   for (const r of rowsOf('prices')) {
     const list = str(r.list), key = str(r.key), rate = opt(r.rate);
@@ -346,6 +348,7 @@ export function databaseSeeds(): Record<string, (string | number)[][]> {
     spaceDensities: DEFAULT_SPACES.map((x) => ['Starting figures', x.id, x.label, LA_LOCATIONS.find((l) => l.value === x.location)?.label ?? '', x.ltg, x.pwr, x.clg, '', x.dwelling ? 'Yes' : '', 'Placeholder — replace with your own']),
     luminaires: LUMINAIRES.map((l) => [l.id, l.label, l.lumens, l.watts, l.shrMax ?? '', '']),
     unitTypes: [['2BR apartment', 'Living / dining', 'living', 35, ''], ['2BR apartment', 'Bedroom 1', 'bedroom', 16, ''], ['2BR apartment', 'Bedroom 2', 'bedroom', 14, ''], ['2BR apartment', 'Kitchen', 'kitchen', 10, ''], ['2BR apartment', 'Bathroom 1', 'bathroom', 5, ''], ['2BR apartment', 'Bathroom 2', 'bathroom', 4, '']],
+    buildingTypes: [],
     prices: [],
     rules: RULES.map((r) => [r.label, '', r.unit, r.key]),
     cableSchedule: BUILT_IN_CABLES.map((c) => [c.ref, `${c.build.runs > 1 ? `${c.build.runs}x` : ''}${c.build.cores}C`, c.build.csa, c.build.type, c.build.ecc ?? '', '', c.note ?? ''])

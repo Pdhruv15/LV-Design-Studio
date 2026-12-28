@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.723', date: '2026-12-28',
+    items: [
+      { title: 'Building information in tabs', text: 'Levels show with the roof at the top beside a section sketch. Rooms, flats, room types and checks each have their own tab, and Checks shows how many items need a look.' },
+      { title: 'Building types', text: 'Choose villa, tower, school, warehouse and others to start with the usual levels and room types, or add your own with + New type. Your types are kept in BuildingTypes.xlsx for every project.' }
+    ]
+  },
+  {
     version: '2.719', date: '2026-12-28',
     items: [
       { title: 'Fence, polygon, previous and last selection', text: 'At any Select objects prompt, type F for a fence, WP or CP for a window or crossing polygon, P for the previous selection or L for the last drawn object.', action: 'cad', actionLabel: 'Open Design CAD' }
