@@ -1,4 +1,5 @@
 import { boardVoltageV, breakerSideRatio, feederVoltageV } from './boardVoltage';
+import { meshCutsAll, meshGridOf, meshGroupMinZ, meshIntakeOf } from './mvMeshLevels';
 import { boardDiversity, boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
 import { ambientCorrectionFactor, cables, getCable, methodOf, resolveCable } from './cableTable';
@@ -516,6 +517,8 @@ export function gridFaultMvaMin(src: GridSource): number | undefined {
 
 /** Grid source feeding a main board's transformer: the one its RMU names, else the project's first. */
 export function gridSourceOf(project: Project, board: Board): GridSource | undefined {
+  const onMesh = meshIntakeOf(project, board.rmu);
+  if (onMesh) return onMesh;
   const list = project.gridSources ?? [];
   if (!list.length) return undefined;
   const name = board.rmu?.trim();
@@ -526,6 +529,7 @@ export function gridSourceOf(project: Project, board: Board): GridSource | undef
 /** MV network impedance referred to the LV side, ZQt = cQ · U²LV ÷ S″kQ (IEC 60909-0 eq. 3 with
  * tr = UnQ ÷ ULV), split by the network X/R. Undefined without a fault level (infinite network). */
 export function gridImpedance(g: GridSource | undefined, voltageV: number): Impedance | undefined {
+  if ((g as LevelSource | undefined)?.dead) return OPEN_SUPPLY_Z;
   const s = g && gridFaultMva(g);
   return s ? gridZ(g, C_MV, s, voltageV) : undefined;
 }
@@ -533,13 +537,19 @@ export function gridImpedance(g: GridSource | undefined, voltageV: number): Impe
 /** MV network impedance referred to the LV side for the minimum fault currents: c min (1.0) · U²LV ÷ S″kQ min, so the
  * minimum level is met exactly at the MV point. Without a minimum level: as gridImpedance (the maximum level). */
 export function gridImpedanceMin(g: GridSource | undefined, voltageV: number): Impedance | undefined {
+  const level = g as LevelSource | undefined;
+  if (level?.dead || level?.noMin) return OPEN_SUPPLY_Z; // no supply, or no level to work a minimum on: never infinite
   const s = g && gridFaultMvaMin(g);
-  return s ? gridZ(g, C_MV_MIN, s, voltageV) : gridImpedance(g, voltageV);
+  return s ? gridZ(g, C_MV_MIN, s, voltageV, (g as LevelSource).xrMin) : gridImpedance(g, voltageV);
 }
 
-function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedance {
+/** A supply that stands for the level at a point of the network (an RMU of the MV mesh): its minimum level may have an
+ * X/R of its own. Never saved. */
+export type LevelSource = GridSource & { xrMin?: number; /** No running supply. */ dead?: boolean; /** Why it has no highest or lowest level. */ noMax?: string; noMin?: string };
+
+function gridZ(g: GridSource, c: number, mva: number, voltageV: number, xrOwn?: number): Impedance {
   const z = (c * voltageV * voltageV) / (mva * 1e6);
-  const xr = gridXr(g);
+  const xr = xrOwn ?? gridXr(g);
   const r = z / Math.sqrt(1 + xr * xr);
   return { r, x: r * xr };
 }
@@ -615,6 +625,8 @@ export function pickSupply(project: Pick<Project, 'mvSources' | 'gridSources'>, 
 /** The grid source a main board's transformer is worked from on its own: the normal one, or with a primary selective
  * changeover to another supply (calc/mvAlternate) the stronger (`max`) or the weaker (`min`). */
 export function supplyFor(project: Project, board: Board, mode: 'max' | 'min'): GridSource | undefined {
+  const mesh = meshGridOf(project, board.rmu);
+  if (mesh) return mesh;
   const both = changeoverSources(project, board);
   return both ? pickSupply(project, both, mode) : gridSourceOf(project, board);
 }
@@ -622,6 +634,19 @@ export function supplyFor(project: Project, board: Board, mode: 'max' | 'min'): 
 /** The impedance of transformers joined in parallel, each on the grid source `pick` gives it; those on one source share
  * its impedance. */
 function joinedImpedance(project: Project, boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): Impedance {
+  // Coupled transformers on several mesh RMUs share the mesh behind them: the lowest level is worked on them together.
+  if (mode === 'min' && !grid) {
+    const ordinary = boards.filter((b) => !(pick(b) as LevelSource | undefined)?.id.startsWith('mesh:'));
+    const onMesh = boards.filter((b) => !ordinary.includes(b));
+    // Only with an ordinary supply that runs: else the mesh transformers are what is left.
+    if (ordinary.some((b) => mvNetworkImpedance(project, pick(b), v, mode) !== OPEN_SUPPLY_Z) && meshCutsAll(project, onMesh.map((b) => b.rmu!))) return joinedImpedance(project, ordinary, v, mode, pick);
+    const mesh = boards.filter((b) => { const g = pick(b) as LevelSource | undefined; return g?.id.startsWith('mesh:') && !g.dead && !g.noMin; });
+    if (new Set(mesh.map((b) => b.rmu!.trim())).size > 1) {
+      const together = meshGroupMinZ(project, mesh.map((b) => ({ rmu: b.rmu, z: transformerZ(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr, b.sourcePkKw, mode) })), v);
+      const rest = boards.filter((b) => !mesh.includes(b));
+      if (together) return rest.length ? parallelZ([together, joinedImpedance(project, rest, v, mode, pick)]) : together;
+    }
+  }
   const bySource = new Map<string, { zq?: Impedance; zt: Impedance[] }>();
   for (const b of boards) {
     const g = pick(b);
@@ -658,7 +683,7 @@ function changeoverClasses(project: Project, boards: Board[]): { g: GridSource; 
 
 const arrangements = (classes: { ids: string[] }[]): number => classes.reduce((n, c) => n * (c.ids.length + 1), 1);
 
-const normalSupply = (project: Project) => (b: Board) => changeoverSources(project, b)?.normal ?? gridSourceOf(project, b);
+const normalSupply = (project: Project) => (b: Board) => meshGridOf(project, b.rmu) ?? changeoverSources(project, b)?.normal ?? gridSourceOf(project, b);
 
 /** Each supply with the coupled transformers `pick` puts on it. */
 function transformersBySupply(boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined): { g: GridSource; zt: Impedance[] }[] {

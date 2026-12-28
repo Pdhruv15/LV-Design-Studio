@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { meshLevelNote } from '../calc/mvMeshLevels';
 import { faultPointResults, type FaultPointResult } from '../calc/faultPoints';
 import { autoCases, casesOf, faultByCase, runningSources, type CaseFigures } from '../calc/runningCases';
 import { scArrangementNote } from '../calc/scFromSld';
@@ -50,7 +51,7 @@ function RunningCaseDialog({ project, edit, onSave, onDelete, onClose }: { proje
  * chips edits the cases. */
 export function FaultPointsTable({ project, selectedId, onSelect, onChange }: { project: Project; selectedId: string | null; onSelect: (id: string) => void; onChange?: (p: Project) => void }) {
   const sc = isShortCircuit(project);
-  const note = useMemo(() => scArrangementNote(project), [project]);
+  const note = useMemo(() => [scArrangementNote(project), meshLevelNote(project)].filter(Boolean).join(' · '), [project]);
   const rows = useMemo(() => faultPointResults(project), [project]);
   const figs = useMemo(() => (sc ? faultByCase(project) : {}), [project, sc]);
   const cases = useMemo(() => (sc ? casesOf(project) : []), [project, sc]);

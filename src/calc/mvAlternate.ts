@@ -5,7 +5,7 @@ import { mvIslandFormed } from './mvSources';
  * from the calculation modules that use it (of theirs it takes only the island test). */
 
 /** One incoming (ring) way, as `rmuWays` counts them. */
-const oneWay = (config?: string) => !!config && [...config.toUpperCase()].filter((x) => x === 'R').length < 2;
+const oneWay = (config?: string) => !!config && [...config.toUpperCase()].filter((x) => x === 'R' || x === 'V').length < 2;
 
 export type AlternateProblem = 'same' | 'rt' | 'not-radial' | 'kv' | 'supply-off';
 export interface Alternate {

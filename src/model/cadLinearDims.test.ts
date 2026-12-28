@@ -72,8 +72,10 @@ describe('linear dimensions (DLI)', () => {
     expect(textRows('dim').some((x) => x.key === 'measured')).toBe(true);
     expect(propValue(d, 'measured', 0.001)).toBeCloseTo(3, 6);
     const out = shapesOut([d], 0.001);
-    expect(out.find((s) => s.kind === 'text')!.text).toBe('3.00');
-    expect(out.filter((s) => s.kind === 'line')).toHaveLength(dimOf(d, 0.001).lines.length);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: 'dim', layer: 'LV-ANNO', dim: { form: 'linear', dir: H } });
+    expect(out[0].items!.find((s) => s.kind === 'text')!.text).toBe('3.00');
+    expect(out[0].items!.filter((s) => s.kind === 'line')).toHaveLength(dimOf(d, 0.001).lines.length);
   });
 });
 

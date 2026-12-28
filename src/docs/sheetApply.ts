@@ -131,7 +131,12 @@ export function mdKit(link: SheetLink): Kit<SheetEdit, MdSheet> {
   };
 }
 
-function run(project: Project, sheet: Sheet): Run {
+/** The name of one typed value (row key and column) and of one new row, for applying only some of them. */
+export const typedId = (key: string, letters: string) => `${key}|${letters}`;
+export const newRowId = (a: number) => `new:${a}`;
+
+/** Apply on a trial: the project and the sheet as they would be, with every refusal. `take`: only these typed values and new rows; the others stay in the sheet. */
+export function runTyped(project: Project, sheet: Sheet, take: (id: string) => boolean = () => true): Run {
   const none: Run = { project, sheet, changed: 0, added: 0, rejected: [], refs: [], newKeys: {} };
   const link = sheet.link, boardId = link?.boardId, board = project.boards.find((b) => b.id === boardId);
   if (!link || !boardId || !board) return none;
@@ -145,8 +150,8 @@ function run(project: Project, sheet: Sheet): Run {
   // Board rows.
   let p = project;
   const tbl0 = kit.build(project, boardId), done: Record<string, Set<string>> = {}, edits: unknown[] = [], afters: ((q: Project) => Project)[] = [];
-  for (const [key, typed] of Object.entries(pend)) {
-    const at = link.rows.indexOf(key);
+  for (const [key, all] of Object.entries(pend)) {
+    const at = link.rows.indexOf(key), typed = Object.fromEntries(Object.entries(all).filter(([l]) => take(typedId(key, l))));
     if (at < 0) continue;
     const r = kit.prepare(project, tbl0, key, typed, (l) => `${l}${link.firstRow + at}`, reject);
     done[key] = r.ok;
@@ -159,7 +164,7 @@ function run(project: Project, sheet: Sheet): Run {
   // New rows, each made on a trial first: a row with a value that fails is not made.
   const made: Record<number, string> = {};
   news.forEach((o, a) => {
-    if (!hasText(o)) return;
+    if (!hasText(o) || !take(newRowId(a))) return;
     const at = link.rows.indexOf(`new:${a}`), sheetRow = link.firstRow + (at >= 0 ? at : link.rows.filter((k) => !k.startsWith('new:')).length + a);
     if (!kit.wants(o)) { reject({ row: a, text: `Row ${sheetRow}: give ${kit.need}` }); return; }
     const trial = kit.add(p, boardId);
@@ -189,23 +194,29 @@ function run(project: Project, sheet: Sheet): Run {
   return { project: p, sheet: out, changed: changedKeys.length, added: addedN, rejected, refs, newKeys: made };
 }
 
-/** Turns what was typed in a linked sheet into edits of the project. The same objects back when there is nothing to apply. */
-export function applyLinked(project: Project, sheet: Sheet): { project: Project; sheet: Sheet; changed: number; added: number; rejected: string[] } {
-  const { refs: _r, newKeys: _n, ...r } = run(project, sheet);
+/** Turns what was typed in a linked sheet into edits of the project. The same objects back when there is nothing to apply. `take`: only these (typedId, newRowId). */
+export function applyLinked(project: Project, sheet: Sheet, take?: (id: string) => boolean): { project: Project; sheet: Sheet; changed: number; added: number; rejected: string[] } {
+  const { refs: _r, newKeys: _n, ...r } = runTyped(project, sheet, take);
   return r;
 }
 
+/** Why a circuit of a DB needs a check, by its key; nothing when it does not. */
+export function circuitChecks(project: Project, boardId: string): (key: string) => string[] {
+  const { rows } = loadScheduleRows(project, boardId);
+  return (key) => { const row = rows.find((x) => keyOf(x.f) === key); return row && (row.status !== 'ok' || row.belowMin) ? rowReasons(project, row) : []; };
+}
+
 /** One mark for each typed cell that is not applied yet, from a dry run of Apply: refused (with the reason), check (the circuit
- * would need a check after Apply, for a typed MCB, cable or earth; DB only) or pending. */
+ * would need a check after Apply, for a typed MCB, cable, earth, length or load; DB only) or pending. */
 export function pendingMarks(project: Project, sheet: Sheet): Record<string, { kind: 'pending' | 'check' | 'refused'; text: string }> {
   const link = sheet.link, boardId = link?.boardId, marks: Record<string, { kind: 'pending' | 'check' | 'refused'; text: string }> = {};
   if (!link || !boardId) return marks;
-  const r = run(project, sheet);
-  const rows = link.category === 'md' ? [] : loadScheduleRows(r.project, boardId).rows; // a panel schedule has no check kind in this step
-  const checkOf = (key: string) => { const row = rows.find((x) => keyOf(x.f) === key); const why = row && (row.status !== 'ok' || row.belowMin) ? rowReasons(r.project, row) : []; return why.length ? `After Apply this circuit needs a check: ${why.join('; ')}` : undefined; };
+  const r = runTyped(project, sheet);
+  const checks = link.category === 'md' ? undefined : circuitChecks(r.project, boardId); // a panel schedule has no check kind in this step
+  const checkOf = (key: string) => { const why = checks?.(key) ?? []; return why.length ? `After Apply this circuit needs a check: ${why.join('; ')}` : undefined; };
   const mark = (cell: string, field: string, key: string | undefined, a?: number) => {
     const ref = r.refs.find((x) => x.cell === cell || (a !== undefined && x.row === a));
-    const text = ref ? undefined : key && link.category !== 'md' && ['row.mcb', 'row.wire', 'row.ecc'].includes(field) ? checkOf(key) : undefined;
+    const text = ref ? undefined : key && link.category !== 'md' && ['row.mcb', 'row.wire', 'row.ecc', 'row.length', 'row.watts'].includes(field) ? checkOf(key) : undefined;
     marks[cell] = ref ? { kind: 'refused', text: ref.text } : text ? { kind: 'check', text } : { kind: 'pending', text: 'Typed, not applied yet' };
   };
   for (const [key, typed] of Object.entries(link.pending ?? {})) {

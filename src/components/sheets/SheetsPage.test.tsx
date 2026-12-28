@@ -158,7 +158,7 @@ describe('Sheets page', () => {
     // Apply to project works now: greyed only while nothing is typed in a linked sheet.
     expect(tool('Apply to project').disabled).toBe(true);
     expect(tool('Apply to project').title).toBe('Apply to project');
-    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Formulas', 'Data', 'Review']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Formulas', 'Data']);
   });
 
   it('Merge cells is greyed for one plain cell; it merges a selection and takes it apart again', () => {
@@ -342,7 +342,7 @@ describe('Sheets page — Link columns', () => {
     expect(tool('Apply to project').disabled).toBe(true);
     expect(tool('Refresh from project').disabled).toBe(true);
     expect(tool('Add circuit').disabled).toBe(true);
-    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Formulas', 'Data', 'Review']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Formulas', 'Data']);
   });
 
   it('Link columns opens and closes the panel', () => {
@@ -456,6 +456,42 @@ describe('Sheets page — Link columns', () => {
       expect(changes).toBe(before);
       expect(status[status.length - 1]).toBe('Nothing applied: F6: "3" is not a valid cable size');
       expect(waits()).toBe('1 typed value waits for Apply to project.');
+    });
+
+    it('Review, Compare with project: lines with both values, ticked apply and discard, and a click goes to the cell', () => {
+      render(office());
+      linkIt();
+      click('C6'); type('Hall lights');
+      click('E7'); type('16');
+      click('F6'); type('3');
+      press('Review');
+      expect(tool('Apply ticked').disabled).toBe(true);
+      expect(tool('Comments').disabled).toBe(true);
+      press('Compare with project');
+      const box = (cell: string) => [...document.querySelectorAll<HTMLInputElement>('.shl-cmp input')].find((b) => b.getAttribute('aria-label')!.startsWith(`Take ${cell} `));
+      expect(panel()!.textContent).toContain('3 typed values differ from the project.');
+      expect(panel()!.textContent).toContain('Refused: "3" is not a valid cable size');
+      expect([box('C6')!.checked, box('E7')!.checked, box('F6')!.checked]).toEqual([true, true, false]);
+      act(() => button('E7').click());
+      expect(td('E7').className).toContain('shx-act');
+      act(() => box('E7')!.click());
+      const mcb = feederOf('DB-GF1-Y1').breakerRatingA, before = changes;
+      act(() => button('Apply ticked (1)').click());
+      expect(changes).toBe(before + 1);
+      expect(feederOf('DB-GF1-R1').room).toBe('Hall lights');
+      expect(feederOf('DB-GF1-Y1').breakerRatingA).toBe(mcb);
+      expect(box('C6')).toBeUndefined();
+      act(() => box('F6')!.click());
+      act(() => button('Discard ticked (2)').click());
+      expect(panel()!.textContent).toContain('Nothing typed is waiting');
+      expect(status[status.length - 1]).toBe('2 typed values discarded.');
+      expect(last.sheets!.sheets[0].link!.pending).toBeUndefined();
+    });
+
+    it('Compare with project on a sheet that is not linked says what to do', () => {
+      render(office());
+      press('Review'); press('Compare with project');
+      expect(panel()!.textContent).toContain('Link this sheet to a board');
     });
 
     it('Refresh from project drops what was not applied', () => {

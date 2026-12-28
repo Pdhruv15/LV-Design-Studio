@@ -264,11 +264,12 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     const ways = config ? rmuWays(config) : undefined;
     const ring = ways ? Math.max(1, ways.ring) : 2;
     const tOff = Math.max(ways?.tOff ?? 0, tees, 1);
-    const code = 'R'.repeat(ring) + 'T'.repeat(tOff);
+    const breakers = ways?.breakers ?? 0, switches = ring - breakers;
+    const code = 'R'.repeat(switches) + 'V'.repeat(breakers) + 'T'.repeat(tOff);
     const vcb = rec?.tOff === 'vcb';
     const ins = rec?.insulation && RMU_INSULATION[rec.insulation] ? rec.insulation : undefined;
     add('D', `rmu:${kv}kV${code === 'RRT' ? '' : `:${code}`}${vcb ? ':vcb' : ''}${ins ? `:${ins}` : ''}`,
-      `${kv} kV ring main unit (RMU): ${ring} × ring load-break switch + ${tOff} × T-off ${vcb ? 'circuit breaker with protection relay' : 'switch-fuse'}, ${ins ? RMU_INSULATION[ins] : 'SF6 / solid insulated'}, with earthing switches`,
+      `${kv} kV ring main unit (RMU): ${[switches ? `${switches} × ring load-break switch` : '', breakers ? `${breakers} × line circuit breaker with protection` : ''].filter(Boolean).join(' + ')} + ${tOff} × T-off ${vcb ? 'circuit breaker with protection relay' : 'switch-fuse'}, ${ins ? RMU_INSULATION[ins] : 'SF6 / solid insulated'}, with earthing switches`,
       'no', 1, who, { supplyBy: 'others', installBy: 'others' });
   };
   for (const [key, { txs, tees, kv, named }] of rmus) {

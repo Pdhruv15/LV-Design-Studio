@@ -43,9 +43,9 @@ Terms used below: *store* = the project object kept in memory and saved to the `
 | `src/components/docs/RiserFormView.tsx` | screen | `RiserFormView` | On-screen busbar riser connected-load / MD form. |
 | `src/components/SldExportDialog.tsx` | screen/report | `SldExportDialog`, `currentSvg`, `run` (:39) | Exports the SLD as on screen (PDF, SVG, DXF, DWG) with the project-level title block. |
 | `src/components/PaperPreview.tsx` | screen | `pageOf`, `PaperPreview` | Paper preview of report HTML (used by Documents / Study reports). |
-| `src/diagram/riserLayout.ts` | calc (layout) | `riserLayout` (:58), `U`, `ROW_H` | Busbar-trunking / cable-chain riser geometry. |
+| `src/diagram/riserLayout.ts` | calc (layout) | `riserLayout` (:58), `U`, `ROW_H` | Busbar-trunking / cable-chain riser geometry. A collapsed typical row (over 14 floors) has one symbol per group fed the same way (`groupKey`: riser or cable size, kind, rating, boards below). |
 | `src/diagram/RiserDiagram.tsx` | screen/report | `RiserDiagram`, `RiserSym`, `RISER_LEGEND`, `RiserLegendSvg` | Draws `riserLayout`. |
-| `src/diagram/feederRiserLayout.ts` | calc (layout) | `feederRiserLayout`, `leafSymbol` | Riser with one breaker and cable per fed board. |
+| `src/diagram/feederRiserLayout.ts` | calc (layout) | `feederRiserLayout`, `leafSymbol` | Riser with one breaker and cable per fed board; a busway going both ways has a branch down beside the enclosure (`FRBusway.from`). |
 | `src/diagram/FeederRiserDiagram.tsx` | screen/report | `FeederRiserDiagram`, `FEEDER_RISER_LEGEND` | Draws `feederRiserLayout`. |
 | `src/diagram/dbRiserDrawing.ts` | report | `dbRiserDrawing` (:127), `dbRiserLegend` (:408), `dbRiserSheetNos` (:416) | Printable B&W SVG of each DB riser page. |
 | `src/diagram/boardSheet.ts` | report | `boardSheetSvg` (:91) | String-SVG circuit diagram of one board (board-wise export only); a first board without a transformer draws its supply point from `diagram/supplyPoint.ts` (`supplyPoint`) with the symbol from `diagram/sourceSymbol.tsx` (`sourceSymSvg`), black only: the title built by `sheetSupplyTitle` keeps the typed name's case, all lines but the reference are printed (15 pitch, 13 for six rows). |

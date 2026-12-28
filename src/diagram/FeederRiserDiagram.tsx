@@ -92,6 +92,7 @@ export default function FeederRiserDiagram({ project, buildingId, layout: given 
           return (
             <g key={b.id}>
               {RiserSym.bus(b.x, b.y1, b.y2)}
+              {b.from !== undefined && <g className="riser-bus"><line x1={b.from} y1={b.y1 - 0.18 * U} x2={b.x + 0.18 * U} y2={b.y1 - 0.18 * U} /><line x1={b.from} y1={b.y1 + 0.18 * U} x2={b.x - 0.18 * U} y2={b.y1 + 0.18 * U} /></g>}
               <text x={b.x - 0.45 * U} y={mid} textAnchor="middle" transform={`rotate(-90 ${b.x - 0.45 * U} ${mid})`} className="m">{b.label}</text>
               {b.taps.map((t, i) => (
                 <g key={i}>

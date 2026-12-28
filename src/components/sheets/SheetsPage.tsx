@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowDownToLine, Baseline, BetweenHorizontalStart, BetweenVerticalStart, Bold, Check, ClipboardPaste, ClipboardType,
-  Copy, Dot, Eye, FilePlus2, FolderOpen, Grid2x2, Hash, Italic, LayoutTemplate, Link2, ListFilter, MoveHorizontal, PaintBucket, Paintbrush, Pencil, Percent, Plus, RefreshCw, RotateCw, Ruler, Save, Scissors, Search,
-  Sigma, TableCellsMerge, Trash2, Underline, Undo2, Upload, WrapText, type LucideIcon
+  Copy, Diff, Dot, Eye, FilePlus2, FolderOpen, Grid2x2, Hash, History, Italic, LayoutTemplate, Link2, ListFilter, Lock, MessageSquare, MoveHorizontal, PaintBucket, Paintbrush, Pencil, Percent, Plus, RefreshCw, RotateCw, Ruler, Save, Scissors, Search,
+  Sigma, TableCellsMerge, Trash2, Underline, Undo2, Upload, WrapText, X, type LucideIcon
 } from 'lucide-react';
 import type { Project } from '../../types';
 import { cellAt, cellName, colName } from '../../calc/sheetFormula';
@@ -12,7 +12,9 @@ import {
 } from '../../model/sheets';
 import { addCircuitRow, discardPending, fillLinked, linkAt, linkFields, linkMode, pendingCount, typeLinked, typeRefusal } from '../../docs/sheetLink';
 import { applyLinked, pendingMarks } from '../../docs/sheetApply';
+import { applyLines, compareLines, discardLines } from '../../docs/sheetCompare';
 import { parseClipboard, toClipboard } from '../grid/excelGrid';
+import ComparePanel from './ComparePanel';
 import FormatsPanel from './FormatsPanel';
 import LinkPanel from './LinkPanel';
 import { safeFileName, saveBinary } from '../../util/files';
@@ -80,7 +82,7 @@ const CSS = `
 .shx-note { font-size: 12px; color: var(--mut); margin: 0; }
 `;
 
-type Tab = 'file' | 'home' | 'electrical';
+type Tab = 'file' | 'home' | 'electrical' | 'review';
 interface Clip { text: string; rows: string[][]; from: { r: number; c: number } }
 const EMPTY_BOOK = (): SheetBook => ({ sheets: [newSheet()] });
 
@@ -104,7 +106,9 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
   const stored = book.sheets.find((s) => s.id === sheetId) ?? book.sheets[0];
   /** The shown sheet is live: a linked sheet is filled from the project, and saving stores the filled sheet. */
   const sheet = useMemo(() => fillLinked(project, stored), [project, stored]);
-  const [panel, setPanel] = useState<'link' | 'formats' | null>(null);
+  const [panel, setPanel] = useState<'link' | 'formats' | 'compare' | null>(null);
+  /** Lines of Compare with project the user ticked or unticked by hand, on one sheet; the others are ticked unless refused. */
+  const [ticks, setTicks] = useState<{ sheet: string; on: Record<string, boolean> }>({ sheet: '', on: {} });
   const [showLinks, setShowLinks] = useState(true);
   const [tab, setTab] = useState<Tab>('home');
   const [act, setAct] = useState({ r: 1, c: 1 });
@@ -144,9 +148,19 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
   const waiting = pendingCount(sheet);
   const editableLink = linkMode(sheet.link) === 'linked';
   const marks = useMemo(() => (pendingCount(sheet) ? pendingMarks(project, sheet) : {}), [project, sheet]);
-  const apply = () => {
+  const byHand = ticks.sheet === sheet.id ? ticks.on : {};
+  const ticked = (id: string, refused: boolean) => byHand[id] ?? !refused;
+  const lines = useMemo(() => (panel === 'compare' && editableLink ? compareLines(project, sheet, ticked) : []), [panel, editableLink, project, sheet, ticks]); // eslint-disable-line react-hooks/exhaustive-deps -- ticked reads ticks
+  const chosen = lines.filter((l) => ticked(l.id, l.kind === 'refused')), going = chosen.filter((l) => l.kind !== 'refused');
+  const applyTicked = () => { apply(new Set(going.map((l) => l.id))); setTicks({ sheet: '', on: {} }); };
+  const discardTicked = () => {
+    save(discardLines(sheet, new Set(chosen.map((l) => l.id))));
+    setTicks({ sheet: '', on: {} });
+    onStatus?.(`${chosen.length} typed ${chosen.length === 1 ? 'value' : 'values'} discarded.`);
+  };
+  const apply = (only?: ReadonlySet<string>) => {
     if (!editableLink) { onStatus?.('This is an output-only template. Change Template use to Linked editing before applying values.'); return; }
-    const r = applyLinked(project, sheet), more = r.rejected.length > 1 ? ` and ${r.rejected.length - 1} more` : '';
+    const r = only ? applyLines(project, sheet, only) : applyLinked(project, sheet), more = r.rejected.length > 1 ? ` and ${r.rejected.length - 1} more` : '';
     if (!r.changed && !r.added) { if (r.rejected.length) onStatus?.(`Nothing applied: ${r.rejected[0]}${more}`); return; }
     onChange({ ...r.project, sheets: { ...book, sheets: book.sheets.map((x) => (x.id === r.sheet.id ? r.sheet : x)) } }, true);
     onStatus?.(`Applied to ${sheet.link?.boardId}: ${r.changed} ${r.changed === 1 ? 'circuit' : 'circuits'} changed, ${r.added} added.${r.rejected.length ? ` Not applied: ${r.rejected[0]}${more}` : ''}`);
@@ -315,7 +329,8 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
           <button type="button" role="tab" className="shx-tab" aria-selected={tab === 'file'} onClick={() => setTab('file')}>File</button>
           <button type="button" role="tab" className="shx-tab" aria-selected={tab === 'home'} onClick={() => setTab('home')}>Home</button>
           <button type="button" role="tab" className="shx-tab" aria-selected={tab === 'electrical'} onClick={() => setTab('electrical')}>Electrical</button>
-          {['Formulas', 'Data', 'Review'].map((t) => <button key={t} type="button" role="tab" className="shx-tab" aria-selected={false} disabled title={LATER}>{t}</button>)}
+          {['Formulas', 'Data'].map((t) => <button key={t} type="button" role="tab" className="shx-tab" aria-selected={false} disabled title={LATER}>{t}</button>)}
+          <button type="button" role="tab" className="shx-tab" aria-selected={tab === 'review'} onClick={() => setTab('review')}>Review</button>
         </div>
         {tab === 'file' ? (
           <div className="shx-body">
@@ -338,7 +353,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
               <Big icon={Link2} label="Link columns" onClick={() => setPanel(panel === 'link' ? null : 'link')} pressed={panel === 'link'} />
               <div className="shx-col">
                 <Small icon={Eye} label="Show linked cells" onClick={() => setShowLinks(!showLinks)} pressed={showLinks} />
-                <Small icon={Upload} label="Apply to project" onClick={apply} disabled={!editableLink || !waiting} title={!editableLink ? 'Output-only template' : waiting ? `Apply to project — ${waiting} typed ${waiting === 1 ? 'value' : 'values'}` : undefined} />
+                <Small icon={Upload} label="Apply to project" onClick={() => apply()} disabled={!editableLink || !waiting} title={!editableLink ? 'Output-only template' : waiting ? `Apply to project — ${waiting} typed ${waiting === 1 ? 'value' : 'values'}` : undefined} />
                 <Small icon={RefreshCw} label="Refresh from project" onClick={() => { save(discardPending(sheet)); onStatus?.('Typed values that were not applied are removed.'); }} disabled={!waiting && !sheet.link?.added?.length} />
               </div>
             </Group>
@@ -347,6 +362,23 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
             </Group>
             <Group name="Sheets for a board">
               <Big icon={LayoutTemplate} label="My formats" onClick={() => setPanel(panel === 'formats' ? null : 'formats')} pressed={panel === 'formats'} />
+            </Group>
+          </div>
+        ) : tab === 'review' ? (
+          <div className="shx-body">
+            <Group name="Project">
+              <Big icon={Diff} label="Compare with project" onClick={() => setPanel(panel === 'compare' ? null : 'compare')} pressed={panel === 'compare'} />
+              <div className="shx-col">
+                <Small icon={Check} label="Apply ticked" onClick={applyTicked} disabled={!going.length} />
+                <Small icon={X} label="Discard ticked" onClick={discardTicked} disabled={!chosen.length} />
+              </div>
+            </Group>
+            <Group name="Later">
+              <div className="shx-col">
+                <Small icon={History} label="Changes since last revision" />
+                <Small icon={MessageSquare} label="Comments" />
+                <Small icon={Lock} label="Lock linked columns" />
+              </div>
             </Group>
           </div>
         ) : (
@@ -408,7 +440,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
               </div>
             </Group>
             <Group name="Project">
-              <Big icon={Check} label="Apply to project" onClick={apply} disabled={!editableLink || !waiting} title={!editableLink ? 'Output-only template' : undefined} />
+              <Big icon={Check} label="Apply to project" onClick={() => apply()} disabled={!editableLink || !waiting} title={!editableLink ? 'Output-only template' : undefined} />
             </Group>
           </div>
         )}
@@ -463,6 +495,8 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
       {panel === 'link' && <LinkPanel project={project} sheet={sheet} sheets={book.sheets} active={act} onSheet={(next) => save(next)} onStatus={onStatus} onClose={() => setPanel(null)} onFormats={() => setPanel('formats')}
         onPush={(next, pushed) => onChange({ ...next, sheets: { ...book, sheets: book.sheets.map((x) => (x.id === pushed.id ? pushed : x)) } }, true)}
         onAddSheets={(made) => onChange({ ...project, sheets: { ...book, sheets: [...book.sheets, ...made] } }, true)} />}
+      {panel === 'compare' && <ComparePanel linked={editableLink && !!sheet.link?.boardId} lines={lines} ticked={(l) => ticked(l.id, l.kind === 'refused')} going={going.length} chosen={chosen.length}
+        onTick={(id, on) => setTicks({ sheet: sheet.id, on: { ...byHand, [id]: on } })} onGo={(cell) => { const at = cellAt(cell); if (at) move(at.row, at.col); }} onApply={applyTicked} onDiscard={discardTicked} onClose={() => setPanel(null)} />}
       {panel === 'formats' && <FormatsPanel project={project} sheets={book.sheets} onStatus={onStatus} onClose={() => setPanel(null)} onProject={(next) => onChange(next, true)}
         onAddSheets={(made) => { onChange({ ...project, sheets: { ...book, sheets: [...book.sheets, ...made] } }, true); setSheetId(made[made.length - 1].id); setEdit(null); }} />}
       </div>
