@@ -21,15 +21,13 @@ const show = (project: Project, over: Partial<Parameters<typeof ProjectDashboard
 const text = () => document.body.textContent ?? '';
 const button = (name: string) => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === name); if (!b) throw new Error(`no button ${name}`); return b; };
 const click = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-const fold = (title: string) => [...document.querySelectorAll('details')].find((d) => d.querySelector('summary b')?.textContent === title) as HTMLDetailsElement;
-const toggle = (d: HTMLDetailsElement, open: boolean) => act(() => { d.open = open; d.dispatchEvent(new Event('toggle')); });
+const section = (title: string) => document.querySelector(`.ov-body[aria-label="${title}"]`);
 
 describe('Overview', () => {
   it('a project with loads: one next step, the figures and the charts', () => {
     const { onRun } = show(sampleProject);
     expect(document.querySelectorAll('.ov-next').length).toBe(1);
-    expect(document.querySelectorAll('.chip.primary').length).toBe(1); // one accented button on the page
-    click(button('Run calculations'));
+    click(document.querySelector('.ov-next')!); // the whole card is the button
     expect(onRun).toHaveBeenCalledTimes(1);
     for (const t of ['Maximum demand', 'Transformers', 'Generators', 'Panels', 'Total area', 'Load by type', 'Transformer loading', 'To do']) expect(text(), t).toContain(t);
     expect(document.querySelector('.ov-start')).toBeNull();
@@ -48,7 +46,7 @@ describe('Overview', () => {
   it('a study project offers no start page it hides', () => {
     show({ ...newProject('S'), purpose: 'shortCircuit' });
     expect(document.querySelector('.ov-start')).toBeNull();
-    expect(button('Open SLD')).toBeTruthy();
+    expect(document.querySelector('.ov-next')!.getAttribute('title')).toBe('Open SLD');
   });
 
   it('each stage shows its own checklist, and the stage is issued or taken back from here', () => {
@@ -63,16 +61,26 @@ describe('Overview', () => {
     expect(onStepBack).toHaveBeenCalledTimes(1);
   });
 
-  it('the other sections are folded, and what was opened stays open next time', () => {
+  it('the other sections open below their buttons, and what was opened stays open next time', () => {
     show(sampleProject);
-    for (const t of ['Scope and deliverables', 'Project folder', 'More figures']) expect(fold(t).open, t).toBe(false);
-    toggle(fold('More figures'), true);
+    for (const t of ['Scope and deliverables', 'Project folder', 'More figures']) expect(section(t), t).toBeNull();
+    click(button('More figures'));
     act(() => root.unmount()); document.body.innerHTML = ''; mount();
     show(sampleProject);
-    expect(fold('More figures').open).toBe(true);
-    expect(fold('Project folder').open).toBe(false);
-    for (const t of ['Studies', 'Connected load (TCL)', 'Power density', 'Capacitors', 'Cables']) expect(fold('More figures').textContent, t).toContain(t);
-    toggle(fold('More figures'), false);
+    expect(button('More figures').getAttribute('aria-expanded')).toBe('true');
+    expect(section('Project folder')).toBeNull();
+    for (const t of ['Studies', 'Connected load (TCL)', 'Power density', 'Capacitors', 'Cables']) expect(section('More figures')!.textContent, t).toContain(t);
+    click(button('More figures'));
+    expect(section('More figures')).toBeNull();
     expect(localStorage.getItem('lvds.overviewOpen')).toBe('[]');
+  });
+
+  it('the status card shows saved and calculated, and opens the details', () => {
+    const { onOpen } = show(sampleProject, { run: runCalculations(sampleProject), saved: true });
+    const status = document.querySelector('.launch-side [aria-label="Status"]')!.textContent;
+    expect(status).toContain('✓ Saved');
+    expect(status).toContain('✓ Calculated');
+    click(button('Edit details'));
+    expect(onOpen).toHaveBeenCalledWith('settings');
   });
 });

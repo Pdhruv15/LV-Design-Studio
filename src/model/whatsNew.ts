@@ -18,9 +18,53 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.718', date: '2026-12-28',
+    version: '2.719', date: '2026-12-28',
     items: [
       { title: 'Fence, polygon, previous and last selection', text: 'At any Select objects prompt, type F for a fence, WP or CP for a window or crossing polygon, P for the previous selection or L for the last drawn object.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.718', date: '2026-12-28',
+    items: [
+      { title: 'OVERKILL cleans up arcs too', text: 'OVERKILL now removes duplicate arcs and arcs lying on a circle, merges overlapping or touching arcs, and handles curved polyline segments.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.717', date: '2026-12-28',
+    items: [
+      { title: 'Sheets: Compare with project', text: 'The new Review tab lists every value you typed beside the project value, with what it does to the circuit. Tick the lines to apply or discard. A typed length or load is now checked before you apply it too.', action: 'sheets', actionLabel: 'Open Sheets' }
+    ]
+  },
+  {
+    version: '2.716', date: '2026-12-28',
+    items: [
+      { title: 'Overview in three columns, like the start screen', text: 'The design stage and its checklist are at the left, the next step, figures and To do in the middle, and the status and load charts at the right. Scope and deliverables, Project folder and More figures open from buttons under To do.' }
+    ]
+  },
+  {
+    version: '2.715', date: '2026-12-28',
+    items: [
+      { title: 'MV mesh: cable links between any two RMUs', text: 'Enter a mesh fed from two or more intakes as a list of links (Grid & generators, MV LINKS; it appears once an RMU has a breaker way V, such as VVT). The app gives the current in every link, the worst with one link or one intake out, the voltage and the maximum and minimum fault level at every RMU, and checks RMU and intake switchboard ratings.' },
+      { title: 'LV studies behind a mesh RMU', text: 'Fault levels, earth faults and breaker checks use the mesh level at that RMU, maximum and minimum. The system diagram draws the mesh, and a sample is in docs/samples/mv-networks (06-mesh).' }
+    ]
+  },
+  {
+    version: '2.714', date: '2026-12-28',
+    items: [
+      { title: 'Busbar riser drawing: busbar and cable feeders on typical floors', text: 'In a building of more than 14 floors, the floors fed by busbar and the floors fed by cable from the same panel are now counted apart, and a floor with another cable size or board rating has its own symbol. Before, the cable feeders of typical floors could be left out and their floors counted on the busbar, and board names were drawn over each other. Check Busbar riser sheets of tall buildings already issued.' },
+      { title: 'Riser drawings: a busbar to the basements', text: 'On the Busbar riser and Individual feeders drawings, a busbar that goes down, or both up and down, now joins its panel and every tap-off. The load box of a riser no longer covers a cable-fed board above it.' }
+    ]
+  },
+  {
+    version: '2.713', date: '2026-12-28',
+    items: [
+      { title: 'Specification settings in one panel', text: 'On the Specification tab, choose a topic at the left: document, cover and contents, page, header and footer, styles or design parameters. The pages at the right show each change as you make it. Header and footer boxes now show the names of their fields, with Insert field to add more.' }
+    ]
+  },
+  {
+    version: '2.712', date: '2026-12-28',
+    items: [
+      { title: 'Dimensions saved as real dimensions', text: 'DWG and DXF files now carry dimensions drawn in Design CAD as dimension objects, not loose lines and text. Arc length and jogged radius stay as lines.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

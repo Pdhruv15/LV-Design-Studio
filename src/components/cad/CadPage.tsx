@@ -6504,8 +6504,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       default: return PROMPT[tool];
     }
   };
-  /** What a click picks in the first step: lines (OVERKILL), texts (TSUM, TXT2MTXT). */
-  const ckPickable = (it: SketchItem) => (tool === 'overkill' ? (it.kind === 'line' || it.kind === 'pline') && !it.tray && !it.cable : it.kind === 'text');
+  /** What a click picks in the first step: lines, arcs and circles (OVERKILL), texts (TSUM, TXT2MTXT). */
+  const ckPickable = (it: SketchItem) => (tool === 'overkill' ? (it.kind === 'line' || it.kind === 'pline' || it.kind === 'arc' || it.kind === 'circle') && !it.tray && !it.cable : it.kind === 'text');
   /** The tool starts: what is picked already is taken; else the first step asks. */
   function ckStart() {
     const name = CK_NAME[tool]!;

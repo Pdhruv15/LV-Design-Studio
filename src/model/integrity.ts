@@ -1,3 +1,4 @@
+import { intakeOfEnd, mvLinksOf } from './mvMesh';
 import type { Project } from '../types';
 import { keepStandbys } from './standbyTx';
 
@@ -65,6 +66,12 @@ export function checkReferences(p: Project): RefIssue[] {
     need(grids, r.sourceId, `RMU ${r.name}`, 'Grid source');
     need(loops, r.loopId, `RMU ${r.name}`, 'MV loop');
     need(loops, r.altLoopId, `RMU ${r.name}`, 'MV loop (alternate)');
+  }
+  const rmuNames = new Set([...(p.rmus ?? []).map((r) => r.name), ...p.boards.map((b) => b.rmu?.trim() ?? '')]);
+  for (const l of mvLinksOf(p)) for (const end of [l.from, l.to]) {
+    const intake = intakeOfEnd(end);
+    if (intake) need(grids, intake.gridId, `MV link ${l.name}`, 'Grid source');
+    else if (end) need(rmuNames, end, `MV link ${l.name}`, 'RMU');
   }
   for (const s of p.mvSources ?? []) need(grids, s.gridSourceId, `MV source ${s.name || s.id}`, 'Grid source');
   for (const id of p.studyReport?.boards ?? []) need(boards, id, 'Study report', 'Selected panel');

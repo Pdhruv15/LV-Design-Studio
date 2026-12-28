@@ -595,8 +595,27 @@ export interface MvLoopSection {
   xOhmPerKm?: number;
 }
 
-/** RMU switching ways: R ring load-break switch, T transformer tee-off. */
-export const RMU_CONFIGS = ['RRT', 'RRTT', 'RRRT', 'RT', 'RRTTT'];
+/** One cable link of an MV mesh (src/calc/mvMesh.ts). `from` and `to` are an RMU name, or `grid:<id>` for an intake
+ * (`grid:<id>:B` for its bus section B). A link is closed with breakers and line differential protection at both ends
+ * unless it says otherwise. */
+export interface MvLink {
+  name: string;
+  from: string;
+  to: string;
+  lengthM?: number;
+  csaMm2?: number;
+  metal?: 'cu' | 'al';
+  ratedA?: number;
+  /** Typed over the size's values, ohm/km (R at 20 °C). */
+  rOhmPerKm?: number;
+  xOhmPerKm?: number;
+  ends?: 'directional' | 'switches';
+  /** The end kept normally open; absent = closed. */
+  openEnd?: 'from' | 'to';
+}
+
+/** RMU switching ways: R ring load-break switch, V breaker cable way, T transformer tee-off. */
+export const RMU_CONFIGS = ['RRT', 'RRTT', 'RRRT', 'RT', 'RRTTT', 'VVT', 'VVVT', 'VVVVT'];
 /** Ring main unit details, by the name main boards carry in `Board.rmu`. */
 export interface Rmu {
   name: string;
@@ -1058,6 +1077,10 @@ export interface Project {
   mvLoops?: MvLoop[];
   /** RMU details by name (main boards name their RMU in `Board.rmu`). */
   rmus?: Rmu[];
+  /** MV mesh: cable links between RMUs and intakes, apart from the loops. */
+  mvLinks?: MvLink[];
+  /** The network operator has confirmed that the intakes of the mesh may run in parallel. */
+  mvLinksParallel?: boolean;
   earthingPlan?: EarthingPlan; // earthing schematic: pits per equipment, links, measured values
   earthPitIds?: Record<string, string[]>; // persistent pit IDs; retired slots stay reserved
   spacePlan?: SpacePlan; // areas → panels → transformers → RMUs (power density planning)

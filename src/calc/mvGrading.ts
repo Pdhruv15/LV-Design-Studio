@@ -3,6 +3,7 @@ import { onMvSide } from '../diagram/mvArrangement';
 import { boardVoltageV } from './boardVoltage';
 import { faultWithUnits, impedanceToBoard, sourceAssumed } from './electrical';
 import { gridFaultKa, rmuRecord, rmuSource } from './hvSupply';
+import { meshGap, meshGridOf } from './mvMeshLevels';
 import { minFaultAtBoardKa } from './minFault';
 import { mvBusCases, type MvCheck } from './mvChecks';
 import { scBoardFault, scNeedsSolver } from './scFromSld';
@@ -297,7 +298,9 @@ export function mvGradingChains(
     const { lvMaxKa, lvMinKa } = lvBusFaultsKa(project, board, results);
     const lvMaxKaAtMv = lvMaxKa !== undefined ? lvMaxKa * (lvKv / mvKv) : undefined;
     const lvMinKaAtMv = lvMinKa !== undefined ? lvMinKa * (lvKv / mvKv) : undefined;
-    const mvBusMaxKa = mvBusMaxKaOf(project, grid);
+    // On a mesh the level at the RMU is the mesh's own.
+    const mesh = meshGridOf(project, rmuName);
+    const mvBusMaxKa = mesh ? finitePos(gridFaultKa(mesh)) : mvBusMaxKaOf(project, grid);
 
     const teeRelay = rmu.tOff === 'vcb' ? rmu.relay : undefined;
     const teeIsRelay = rmu.tOff === 'vcb' && hasPhaseRelay(teeRelay);
@@ -377,7 +380,12 @@ export function mvGradingChains(
     const upRelay = grid?.upstreamRelay;
     const hasUp = hasPhaseRelay(upRelay);
 
-    if (mvBusMaxKa !== undefined) {
+    // On a mesh the current through these pairs depends on the path: they are not graded.
+    const notGraded = (label: string, device: string) => checks.push({ label, device, at: '—', value: 'not graded on a mesh', limit: '—', status: 'warn', text: 'not graded on a mesh' });
+    if (mesh) {
+      if (hasInc && teeKind) notGraded('G4 Grading (incomer / tee-off)', `${incDev} / ${teeDev}`);
+      if (hasUp && (hasInc || teeKind)) notGraded(hasInc ? 'G4 Grading (upstream / incomer)' : 'G4 Grading (upstream / tee-off)', `${upDev} / ${hasInc ? incDev : teeDev}`);
+    } else if (mvBusMaxKa !== undefined) {
       const iMv = mvBusMaxKa * 1000;
       if (hasInc && teeKind) {
         const margin = teeKind === 'fuse' ? settings.gradingMarginFuseS : settings.gradingMarginRelayS;
@@ -411,6 +419,7 @@ export function mvGradingChains(
       }
     }
 
+    const gap = meshGap(mesh, 'min'), minGap = gap ? `; minimum fault not checked: ${gap}` : '';
     // G5 Pick-up (relays): pickupA ≥ 1.2 × FLC and lvMinKaAtMv × 1000 ≥ 1.5 × pickupA.
     if (rmu.tOff === 'vcb' && pos(teeRelay?.pickupA)) {
       const pickup = teeRelay!.pickupA!;
@@ -436,8 +445,8 @@ export function mvGradingChains(
           at: `I> ${fmtA(pickup)} A`,
           value: `${fmtNum(pickup / flcMvA)} × FLC`,
           limit: '≥ 1.2 ×',
-          status: loadOk ? 'ok' : 'bad',
-          text: `I> ${fmtA(pickup)} A (${loadOk ? '≥' : '<'} ${fmtA(minPickup)} A [1.2 × FLC])`
+          status: !loadOk ? 'bad' : minGap ? 'warn' : 'ok',
+          text: `I> ${fmtA(pickup)} A (${loadOk ? '≥' : '<'} ${fmtA(minPickup)} A [1.2 × FLC])${minGap}`
         });
       }
     }
@@ -466,8 +475,8 @@ export function mvGradingChains(
           at: `I> ${fmtA(pickup)} A`,
           value: `${fmtNum(pickup / sumFlc)} × FLC`,
           limit: '≥ 1.2 ×',
-          status: loadOk ? 'ok' : 'bad',
-          text: `I> ${fmtA(pickup)} A (${loadOk ? '≥' : '<'} ${fmtA(minPickup)} A [1.2 × FLC])`
+          status: !loadOk ? 'bad' : minGap ? 'warn' : 'ok',
+          text: `I> ${fmtA(pickup)} A (${loadOk ? '≥' : '<'} ${fmtA(minPickup)} A [1.2 × FLC])${minGap}`
         });
       }
     }

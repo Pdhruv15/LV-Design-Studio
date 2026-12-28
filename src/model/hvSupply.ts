@@ -1,5 +1,6 @@
 import type { GridIntakeTx, GridSource, MvSource, MvSourceKind, Project, Rmu } from '../types';
 import { gridSourceOf } from '../calc/electrical';
+import { dropGridFromLinks } from './mvMesh';
 import { INTAKE_TX_KVA, typicalImpedancePct } from '../calc/sizeLists';
 
 /** Edits of the MV supply (grid sources) and the RMU records. */
@@ -63,7 +64,7 @@ export function removeGridSource(project: Project, id: string): Project {
   const rmus = (project.rmus ?? []).map((r) => (r.sourceId === id ? clean({ ...r, sourceId: undefined }) : r));
   const mvLoops = (project.mvLoops ?? []).map((l) => (l.sourceId === id ? clean({ ...l, sourceId: undefined }) : l));
   const mvSources = (project.mvSources ?? []).map((s) => (s.gridSourceId === id ? clean({ ...s, gridSourceId: undefined }) : s));
-  const { gridSources: _g, rmus: _r, mvLoops: _l, mvSources: _m, ...rest } = project;
+  const { gridSources: _g, rmus: _r, mvLoops: _l, mvSources: _m, ...rest } = dropGridFromLinks(project, id);
   return {
     ...rest,
     ...(gridSources.length ? { gridSources } : {}),

@@ -1,5 +1,6 @@
 import type { SketchItem } from '../types';
 import { noteFromText } from './cadMtext';
+import { bulgeArc, sweepOf } from './cadSketch';
 import { anchorFor, textWidth } from './cadText';
 
 /** Design CAD → clean-up and text tools (OVERKILL, TSUM, TXT2MTXT, JUMP, SWLINK): pure functions on the drawn objects.
@@ -8,15 +9,97 @@ type Pt = [number, number];
 type Seg = [Pt, Pt];
 type Plain = Omit<SketchItem, 'id'>;
 
+const TAU = 2 * Math.PI;
 const L2 = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const normAngle = (a: number): number => {
+  const t = a % TAU;
+  const u = t < 0 ? t + TAU : t;
+  return u > TAU - 1e-12 ? 0 : u;
+};
+const angDist = (a: number, b: number): number => {
+  const d = Math.abs(normAngle(a) - normAngle(b));
+  return Math.min(d, TAU - d);
+};
 const noArcs = (it: SketchItem) => !it.bulges?.some((b) => b);
-/** Plain lines and polylines OVERKILL works on: never trays, routes, links, leaders, construction lines or arcs. */
-const plainPath = (it: SketchItem) => (it.kind === 'line' || it.kind === 'pline') && !it.tray && !it.cable && !it.swlink && !it.leader && !it.infinite && !it.hatch && it.layer !== 'E-TRAY' && it.layer !== 'E-CABLE' && noArcs(it);
+const plainBase = (it: SketchItem) => !it.tray && !it.cable && !it.swlink && !it.leader && !it.infinite && !it.hatch && !it.cloud && !it.mask && it.layer !== 'E-TRAY' && it.layer !== 'E-CABLE';
+/** Plain lines and polylines OVERKILL works on: never trays, routes, links, leaders, construction lines, hatches, clouds or masks. */
+const plainPath = (it: SketchItem) => (it.kind === 'line' || it.kind === 'pline') && plainBase(it);
+const plainArc = (it: SketchItem) => it.kind === 'arc' && plainBase(it) && it.pts.length > 0 && (it.r ?? 0) > 0;
+const plainCircle = (it: SketchItem) => it.kind === 'circle' && plainBase(it) && it.pts.length > 0 && (it.r ?? 0) > 0;
+const sameProps = (a: SketchItem, b: SketchItem): boolean =>
+  a.layer.toLowerCase() === b.layer.toLowerCase()
+  && (a.color ?? '').toLowerCase() === (b.color ?? '').toLowerCase()
+  && (a.lt ?? '') === (b.lt ?? '')
+  && (a.ltName ?? '').toLowerCase() === (b.ltName ?? '').toLowerCase()
+  && a.lw === b.lw;
 const segsOf = (it: SketchItem): Seg[] => {
   const pts = it.closed && it.pts.length > 2 ? [...it.pts, it.pts[0]] : it.pts, out: Seg[] = [];
   for (let i = 0; i + 1 < pts.length; i += 1) out.push([pts[i], pts[i + 1]]);
   return out;
 };
+
+interface ArcSeg {
+  item: SketchItem;
+  c: Pt;
+  r: number;
+  a0: number;
+  sw: number;
+  arcLen: number;
+  order: number;
+  full?: boolean;
+  fromBulge?: boolean;
+}
+type PathSeg = { kind: 'line'; seg: Seg; order: number } | { kind: 'bulge'; arc: ArcSeg };
+
+const sameCircle = (a: { c: Pt; r: number }, b: { c: Pt; r: number }, tol: number) =>
+  L2(a.c, b.c) <= tol && Math.abs(a.r - b.r) <= tol;
+const angTolOf = (r: number, tol: number) => Math.min(Math.PI, tol / Math.max(r, 1e-12)) + 1e-9;
+const arcAt = (g: ArcSeg, u: number): Pt => {
+  const th = g.a0 + u * g.sw;
+  return [g.c[0] + g.r * Math.cos(th), g.c[1] + g.r * Math.sin(th)];
+};
+function sameArcAngles(a0: number, swA: number, b0: number, swB: number, at: number): boolean {
+  if (swA >= TAU - at && swB >= TAU - at) return true;
+  return angDist(a0, b0) <= at && angDist(a0 + swA, b0 + swB) <= at && Math.abs(swA - swB) <= 2 * at;
+}
+function sameArc(a: ArcSeg, b: ArcSeg, tol: number): boolean {
+  if (sameCircle(a, b, tol)) return sameArcAngles(a.a0, a.sw, b.a0, b.sw, angTolOf(Math.min(a.r, b.r), tol));
+  if (a.fromBulge || b.fromBulge) {
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) if (L2(arcAt(a, u), arcAt(b, u)) > tol) return false;
+    return true;
+  }
+  return false;
+}
+function arcsTouchOrOverlap(a: ArcSeg, b: ArcSeg, at: number): boolean {
+  if (a.sw >= TAU - at || b.sw >= TAU - at) return true;
+  const dAB = normAngle(b.a0 - a.a0);
+  if (dAB <= a.sw + at || TAU - dAB <= at) return true;
+  const dBA = normAngle(a.a0 - b.a0);
+  return dBA <= b.sw + at || TAU - dBA <= at;
+}
+function unionArcs(comp: ArcSeg[], at: number): { full: true } | { full: false; a0: number; a1: number; sw: number } {
+  const segs: [number, number][] = [];
+  for (const a of comp) {
+    if (a.sw >= TAU - at) return { full: true };
+    if (a.a0 + a.sw <= TAU) segs.push([a.a0, a.a0 + a.sw]);
+    else { segs.push([a.a0, TAU]); segs.push([0, a.a0 + a.sw - TAU]); }
+  }
+  segs.sort((x, y) => x[0] - y[0]);
+  const merged: [number, number][] = [];
+  for (const [s, e] of segs) {
+    const last = merged[merged.length - 1];
+    if (last && s <= last[1] + at) last[1] = Math.max(last[1], e);
+    else merged.push([s, e]);
+  }
+  const first = merged[0], last = merged[merged.length - 1];
+  let bestGap = (TAU - last[1]) + first[0], gapStart = last[1], gapEnd = first[0];
+  for (let i = 0; i + 1 < merged.length; i += 1) {
+    const g = merged[i + 1][0] - merged[i][1];
+    if (g > bestGap) { bestGap = g; gapStart = merged[i][1]; gapEnd = merged[i + 1][0]; }
+  }
+  if (bestGap <= at) return { full: true };
+  return { full: false, a0: normAngle(gapEnd), a1: normAngle(gapStart), sw: TAU - bestGap };
+}
 
 /** What lies on a segment: the stretches [from, to] (chainage from its start) that segments dominating it cover. A
  * segment dominates another that lies on it when it is longer, or as long (within tol) and earlier. */
@@ -48,32 +131,188 @@ function uncovered(len: number, spans: [number, number][], tol: number): [number
   return out;
 }
 
-/** OVERKILL: lines lying on others are removed (the same ends within tol, or a line wholly on a longer one) and a line
- * partly on another is cut back to what is not covered. The earlier of two equal lines stays. A polyline is only
- * removed, whole, when every segment is covered; otherwise it is left as it is. `ids`: the objects worked on, or 'all'.
- * `removed`: duplicates taken away; `cut`: overlaps (a line on a longer one, or one cut back). */
-export function overkill(items: readonly SketchItem[], ids: readonly string[] | 'all', tol: number, newId: () => string = () => `K${Math.random().toString(36).slice(2, 8)}`): { items: SketchItem[]; removed: number; cut: number } {
-  const work = items.filter((it) => plainPath(it) && (ids === 'all' || ids.includes(it.id)));
-  const all: { seg: Seg; order: number }[] = [];
-  const mine = new Map<string, { seg: Seg; order: number }[]>();
-  let order = 0;
-  for (const it of work) {
-    const list = segsOf(it).filter((s) => L2(s[0], s[1]) > tol).map((seg) => ({ seg, order: order++ }));
-    mine.set(it.id, list); all.push(...list);
-  }
-  let removed = 0, cut = 0;
-  const out: SketchItem[] = [];
-  for (const it of items) {
-    const list = mine.get(it.id);
-    if (!list) { out.push(it); continue; }
-    const cov = list.map((x) => ({ x, c: covered(x.seg, x.order, all, tol) }));
-    const whole = (c: { spans: [number, number][] }, x: { seg: Seg }) => uncovered(L2(x.seg[0], x.seg[1]), c.spans, tol).length === 0;
-    if (it.kind === 'pline') {
-      if (cov.length && cov.every(({ x, c }) => whole(c, x))) { if (cov.every(({ c }) => c.equal)) removed += 1; else cut += 1; } else out.push(it);
+/** Whether a circular arc or bulged segment is wholly covered by dominating arcs, bulged segments or circles. */
+function coveredArc(
+  target: ArcSeg,
+  others: readonly ArcSeg[],
+  tol: number,
+  checkProps: (o: ArcSeg) => boolean
+): { covered: boolean; equal: boolean; longer: boolean } {
+  const at = angTolOf(target.r, tol);
+  const spans: [number, number][] = [];
+  let equal = false, longer = false;
+  for (const o of others) {
+    if (o.order === target.order || o.item.id === target.item.id) continue;
+    if (checkProps(o) && !sameProps(target.item, o.item)) continue;
+    const isEqual = !o.full && sameArc(target, o, tol);
+    if (isEqual) {
+      if (o.order < target.order) { spans.push([0, target.sw]); equal = true; }
       continue;
     }
-    if (!cov.length) { out.push(it); continue; }
-    const { x, c } = cov[0], len = L2(x.seg[0], x.seg[1]), left = uncovered(len, c.spans, tol);
+    if (!sameCircle(target, o, tol)) continue;
+    const dominates = o.full || o.arcLen > target.arcLen + tol || (Math.abs(o.arcLen - target.arcLen) <= tol && o.order < target.order);
+    if (!dominates) continue;
+    if (o.full) {
+      spans.push([0, target.sw]);
+      if (target.sw >= TAU - at) equal = true; else longer = true;
+      continue;
+    }
+    const d = normAngle(o.a0 - target.a0);
+    for (const shift of [0, -TAU]) {
+      const u0 = Math.max(0, d + shift), u1 = Math.min(target.sw, d + o.sw + shift);
+      if (u1 - u0 > at) {
+        spans.push([u0, u1]);
+        if (u0 <= at && u1 >= target.sw - at) { if (Math.abs(o.arcLen - target.arcLen) <= tol) equal = true; else longer = true; }
+      }
+    }
+  }
+  return { covered: uncovered(target.sw, spans, at).length === 0, equal, longer };
+}
+
+/** OVERKILL: lines lying on others are removed (the same ends within tol, or a line wholly on a longer one) and a line
+ * partly on another is cut back to what is not covered; drawn arcs are deduplicated, merged when overlapping or
+ * touching on the same centre, radius, layer and properties (a full turn becomes a circle), or removed when lying on a
+ * circle. The earlier of two equal objects stays. A polyline (straight or bulged) is only removed, whole, when every
+ * segment is covered; otherwise it is left as it is. `ids`: the objects worked on, or 'all'.
+ * `removed`: duplicates taken away; `cut`: overlaps (a line on a longer one, one cut back, or merged/circle-covered arcs). */
+export function overkill(items: readonly SketchItem[], ids: readonly string[] | 'all', tol: number, newId: () => string = () => `K${Math.random().toString(36).slice(2, 8)}`): { items: SketchItem[]; removed: number; cut: number } {
+  const inScope = (it: SketchItem) => ids === 'all' || ids.includes(it.id);
+  const allLines: { seg: Seg; order: number }[] = [];
+  const bulgeSegs: ArcSeg[] = [];
+  const arcList: ArcSeg[] = [];
+  const circles: ArcSeg[] = [];
+  const mine = new Map<string, PathSeg[]>();
+  let order = 0;
+
+  for (const it of items) {
+    if (!inScope(it)) continue;
+    if (plainPath(it)) {
+      const list: PathSeg[] = [];
+      const n = it.pts.length;
+      const m = it.closed && (n > 2 || (n === 2 && it.kind === 'pline' && Math.abs(it.bulges?.[1] ?? 0) > 1e-12)) ? n : Math.max(0, n - 1);
+      for (let i = 0; i < m; i += 1) {
+        const a = it.pts[i], b = it.pts[(i + 1) % n], k = it.kind === 'pline' ? it.bulges?.[i] ?? 0 : 0;
+        if (Math.abs(k) > 1e-12) {
+          if (L2(a, b) <= 1e-12) continue;
+          const q = bulgeArc(a, b, k), sw = 4 * Math.atan(Math.abs(k)), arcLen = q.r * sw;
+          if (arcLen <= tol) continue;
+          const arc: ArcSeg = { item: it, c: q.c, r: q.r, a0: normAngle(q.a0), sw, arcLen, order: order++, fromBulge: true };
+          list.push({ kind: 'bulge', arc }); bulgeSegs.push(arc);
+        } else if (L2(a, b) > tol) {
+          const entry = { seg: [a, b] as Seg, order: order++ };
+          list.push({ kind: 'line', ...entry }); allLines.push(entry);
+        }
+      }
+      mine.set(it.id, list);
+    } else if (plainArc(it)) {
+      const r = it.r!, a0 = normAngle(it.a0 ?? 0), sw = sweepOf(it.a0 ?? 0, it.a1 ?? 0);
+      arcList.push({ item: it, c: it.pts[0], r, a0, sw, arcLen: r * sw, order: order++ });
+    } else if (plainCircle(it)) {
+      const r = it.r!;
+      circles.push({ item: it, c: it.pts[0], r, a0: 0, sw: TAU, arcLen: TAU * r, order: order++, full: true });
+    }
+  }
+
+  let removed = 0, cut = 0;
+  const arcAction = new Map<string, SketchItem | null>();
+  const survivingArcs: ArcSeg[] = [];
+
+  // Drawn arcs lying on a circle of the same centre, radius, layer and properties.
+  const freeArcs: ArcSeg[] = [];
+  for (const a of arcList) {
+    if (circles.some((c) => sameProps(a.item, c.item) && sameCircle(a, c, tol))) {
+      arcAction.set(a.item.id, null);
+      if (a.sw >= TAU - angTolOf(a.r, tol)) removed += 1; else cut += 1;
+    } else freeArcs.push(a);
+  }
+
+  // Group remaining drawn arcs by layer/properties, centre and radius; merge overlapping/touching components.
+  const groups: ArcSeg[][] = [];
+  for (const a of freeArcs) {
+    const g = groups.find((grp) => sameProps(grp[0].item, a.item) && sameCircle(grp[0], a, tol));
+    if (g) g.push(a); else groups.push([a]);
+  }
+  for (const g of groups) {
+    const at = angTolOf(g[0].r, tol);
+    const parent = g.map((_, i) => i);
+    const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    for (let i = 0; i < g.length; i += 1) {
+      for (let j = i + 1; j < g.length; j += 1) {
+        if (arcsTouchOrOverlap(g[i], g[j], at)) parent[find(j)] = find(i);
+      }
+    }
+    const compMap = new Map<number, ArcSeg[]>();
+    for (let i = 0; i < g.length; i += 1) {
+      const root = find(i), list = compMap.get(root);
+      if (list) list.push(g[i]); else compMap.set(root, [g[i]]);
+    }
+    for (const comp of compMap.values()) {
+      if (comp.length === 1) { survivingArcs.push(comp[0]); continue; }
+      const distinct: ArcSeg[] = [];
+      for (const a of comp) {
+        if (distinct.some((d) => sameArcAngles(a.a0, a.sw, d.a0, d.sw, at))) {
+          arcAction.set(a.item.id, null); removed += 1;
+        } else distinct.push(a);
+      }
+      if (distinct.length === 1) { survivingArcs.push(distinct[0]); continue; }
+      const u = unionArcs(distinct, at);
+      cut += distinct.length - 1;
+      if (u.full) {
+        const keep = distinct[0];
+        const { a0: _a0, a1: _a1, ...base } = keep.item;
+        const next: SketchItem = { ...base, kind: 'circle' };
+        arcAction.set(keep.item.id, next);
+        for (let i = 1; i < distinct.length; i += 1) arcAction.set(distinct[i].item.id, null);
+        survivingArcs.push({ ...keep, item: next, a0: 0, sw: TAU, arcLen: TAU * keep.r, full: true });
+      } else {
+        const wholeIdx = distinct.findIndex((d) => sameArcAngles(d.a0, d.sw, u.a0, u.sw, at));
+        if (wholeIdx >= 0) {
+          const keep = distinct[wholeIdx];
+          for (let i = 0; i < distinct.length; i += 1) if (i !== wholeIdx) arcAction.set(distinct[i].item.id, null);
+          survivingArcs.push(keep);
+        } else {
+          const keep = distinct[0];
+          const next: SketchItem = { ...keep.item, a0: u.a0, a1: u.a1 };
+          arcAction.set(keep.item.id, next);
+          for (let i = 1; i < distinct.length; i += 1) arcAction.set(distinct[i].item.id, null);
+          survivingArcs.push({ ...keep, item: next, a0: u.a0, sw: u.sw, arcLen: keep.r * u.sw });
+        }
+      }
+    }
+  }
+
+  // Drawn arcs wholly covered by a dominating bulged polyline segment of the same properties.
+  const finalArcs: ArcSeg[] = [];
+  for (const a of survivingArcs) {
+    if (!a.full && bulgeSegs.length) {
+      const c = coveredArc(a, bulgeSegs, tol, () => true);
+      if (c.covered) {
+        arcAction.set(a.item.id, null);
+        if (c.equal && !c.longer) removed += 1; else cut += 1;
+        continue;
+      }
+    }
+    finalArcs.push(a);
+  }
+
+  const allCurves: ArcSeg[] = [...circles, ...finalArcs, ...bulgeSegs];
+  const out: SketchItem[] = [];
+  for (const it of items) {
+    if (arcAction.has(it.id)) { const next = arcAction.get(it.id); if (next) out.push(next); continue; }
+    const list = mine.get(it.id);
+    if (!list) { out.push(it); continue; }
+    if (it.kind === 'pline') {
+      if (!list.length) { out.push(it); continue; }
+      const cov = list.map((s) => {
+        if (s.kind === 'bulge') return coveredArc(s.arc, allCurves, tol, (o) => !o.fromBulge);
+        const c = covered(s.seg, s.order, allLines, tol);
+        return { covered: uncovered(L2(s.seg[0], s.seg[1]), c.spans, tol).length === 0, equal: c.equal, longer: c.longer };
+      });
+      if (cov.every((c) => c.covered)) { if (cov.every((c) => c.equal)) removed += 1; else cut += 1; } else out.push(it);
+      continue;
+    }
+    if (!list.length || list[0].kind !== 'line') { out.push(it); continue; }
+    const x = list[0], c = covered(x.seg, x.order, allLines, tol), len = L2(x.seg[0], x.seg[1]), left = uncovered(len, c.spans, tol);
     if (!c.spans.length) { out.push(it); continue; }
     if (!left.length) { if (c.equal && !c.longer) removed += 1; else cut += 1; continue; }
     const [a] = x.seg, ux = (x.seg[1][0] - a[0]) / len, uy = (x.seg[1][1] - a[1]) / len, at = (t: number): Pt => [a[0] + ux * t, a[1] + uy * t];

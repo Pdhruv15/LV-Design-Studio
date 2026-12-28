@@ -5,12 +5,12 @@ import {
 } from 'lucide-react';
 import type { Project } from '../../types';
 import {
-  addClause, addDetail, addSection, fieldUses, indentClause, lineText, maxLevel, missingText, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, withClause, withContents, withCover, withDetail,
-  withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecBlock, type SpecClause, type SpecDoc, type SpecKind, type SpecLine, type SpecLogoPlace, type SpecMargins, type SpecMark, type SpecPaper, type SpecParam, type SpecRun, type SpecSchedule, type SpecSetup, type SpecSlots, type SpecStyle
+  addClause, addDetail, addSection, indentClause, lineText, maxLevel, missingText, withAppendix, moveClause, moveSection, removeClause, removeSection, slotText, specFields, specSetup, specView, withClause, withContents, withCover,
+  withSectionIncluded, withSectionTitle, withSetup, fieldKeys, captionText, type SpecBlock, type SpecClause, type SpecDoc, type SpecKind, type SpecLine, type SpecMark, type SpecRun, type SpecSchedule, type SpecSetup, type SpecStyle
 } from '../../model/specDoc';
-import { fontsHere, headingPt, loadOfficeStyle, sameStyle, saveOfficeStyle, setStyle, specStyle, withStyle, STYLE_STANDARD } from '../../model/specStyle';
-import { addParam, fieldClauses, paramNameError, removeParam, withParam, PARAM_NAMES, PROJECT_PARAMS } from '../../model/specParams';
+import { headingPt, specStyle } from '../../model/specStyle';
 import { refKey, refTarget, refUses, usedIds } from '../../model/specRefs';
+import { SpecSettings, type SpecTopic } from './SpecSettings';
 import { cleanMarks, clearFormat, formatOf, hasMark, moveMarks, replaceRange, toggleMark, withFormat, type ClauseFormat, type MarkKey, type TextRange } from '../../model/specFormat';
 import { findInSpec, replaceHits, type SpecHit } from '../../model/specSearch';
 import { starterSpec } from '../../model/specStarter';
@@ -65,7 +65,8 @@ const CSS = `${RIBBON_CSS}
 .spx-pn { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid; padding-top: 8px; margin-top: 14px; opacity: .75; }
 .spx-pn button { border: 0; padding: 4px 0; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; } .spx-pn button:hover { text-decoration: underline; }
 .spx-paper { background: #fff; color: #1a1a1a; border: 1px solid var(--line); padding: 40px 48px; font-family: var(--spx-font, Arial, Helvetica, sans-serif); font-size: var(--spx-text, 13px); line-height: var(--spx-line, 1.55); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.spx-head { display: flex; justify-content: space-between; gap: 12px; border-bottom: 2px solid #1a1a1a; padding-bottom: 6px; font-size: 11px; }
+.spx-paper .spx-head { display: flex; justify-content: space-between; gap: 12px; border-bottom: 2px solid #1a1a1a; padding-bottom: 6px; font-size: 11px; }
+.spx-paper .spx-head span { flex: 1; } .spx-paper .spx-head span:nth-child(2) { text-align: center; } .spx-paper .spx-head span:nth-child(3) { text-align: right; }
 .spx-paper h5 { margin: 6px 0 2px; font-size: var(--spx-sec, 17px); }
 .spx-line { display: grid; grid-template-columns: var(--spx-no, 52px) 1fr; gap: 6px; padding: 3px 4px; border-radius: 3px; cursor: text; border: 1px solid transparent; }
 .spx-line.h { font-weight: 700; font-size: var(--spx-head, 13.5px); margin-top: 6px; }
@@ -106,21 +107,12 @@ const CSS = `${RIBBON_CSS}
 .spx-field { display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 12.5px; min-height: 26px; align-items: center; color: var(--mut); }
 .spx-field b { color: var(--tx); font-weight: 400; }
 .spx-field .bad { color: var(--bad); font-weight: 600; }
-.spx-foot { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #1a1a1a; padding-top: 6px; margin-top: 14px; font-size: 11px; }
-.spx-head span, .spx-foot span { flex: 1; } .spx-head span:nth-child(2), .spx-foot span:nth-child(2) { text-align: center; } .spx-head span:nth-child(3), .spx-foot span:nth-child(3) { text-align: right; }
 .spx-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
 .spx-form { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px 12px; align-items: center; font-size: 12.5px; }
 .spx-form label { color: var(--mut); }
-.spx-form input, .spx-form select, .spx-det input { box-sizing: border-box; width: 100%; height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
-.spx-det { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 36px; gap: 8px; align-items: center; }
-.spx-det button { width: 36px; height: 36px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.spx-key { grid-column: 1 / -1; font-size: 11px; color: var(--mut); margin-top: -4px; }
+.spx-form input, .spx-form select { box-sizing: border-box; width: 100%; height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
 .spx-tick { display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 12.5px; }
 .spx-tick input { width: 16px; height: 16px; accent-color: var(--acc); flex: none; }
-.spx-sub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; padding-left: 26px; }
-.spx-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.spx-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.spx-logo { max-height: 40px; max-width: 160px; background: #fff; padding: 4px; border-radius: 4px; }
 .spx-insert { box-sizing: border-box; height: 40px; max-width: 220px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
 .spx-line.j > span:last-child, .spx-line.j .spx-prev { text-align: justify; }
 .spx-prev { margin-top: 4px; font-size: 12.5px; opacity: .85; }
@@ -157,43 +149,13 @@ const CSS = `${RIBBON_CSS}
 .spx-secs .spx-ref-note { flex: none; margin: 0 0 8px; }
 .spx-ref-go { flex: none; gap: 8px; border-top: 0; padding: 0 0 10px; }
 .spx-ref-go button { flex: 1 1 auto; width: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .spx-ref-go button:last-child { flex: none; }
-.spx-par-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 36px; align-items: start; }
-@media (max-width: 1100px) { .spx-par-cols { grid-template-columns: 1fr; } }
-.spx-par-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.spx-par h5 { margin: 0; font-size: 12.5px; color: var(--tx); }
-.spx-par-tb { border-collapse: collapse; width: 100%; min-width: 0; font-size: 12.5px; }
-.spx-par-tb th, .spx-par-tb td { border-bottom: 1px solid var(--line); padding: 6px 8px 6px 0; text-align: left; vertical-align: middle; }
-.spx-par-tb th:last-child, .spx-par-tb td:last-child { padding-right: 0; }
-.spx-par-tb th { color: var(--mut); font-weight: 600; font-size: 11.5px; }
-.spx-par-tb .spx-par-num { text-align: right; color: var(--mut); width: 52px; padding-right: 10px; }
-.spx-par-tb th:empty { width: 32px; }
-.spx-par-bad { color: var(--bad); font-weight: 600; }
-.spx-par-tb input { box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
-.spx-par-tb input.spx-par-empty { border-color: var(--bad); }
-.spx-par-val { width: 110px; }
-.spx-par-unit { width: 76px; }
-.spx-par-rm { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.spx-sty-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 36px; align-items: start; }
-@media (max-width: 1100px) { .spx-sty-cols { grid-template-columns: 1fr; } }
-.spx-sty-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.spx-sty-sample { padding: 24px 28px; }
-.spx-sty-sample .spx-line { cursor: default; } .spx-sty-sample .spx-tb th, .spx-paper.spx-sty-th .spx-tb th { color: inherit; }
 .spx-paper.spx-sty-cap h5 { text-transform: uppercase; letter-spacing: .03em; border-bottom: 1px solid currentColor; padding-bottom: 5px; margin-bottom: 8px; }
 .spx-paper h5.spx-sty-sn { display: grid; grid-template-columns: var(--spx-no, 52px) 1fr; gap: 6px; padding-left: 4px; }
-.spx-paper.spx-sty-th .spx-tb th { background: color-mix(in srgb, currentColor 15%, transparent); }
+.spx-paper.spx-sty-th .spx-tb th { color: inherit; background: color-mix(in srgb, currentColor 15%, transparent); }
 `;
 
 type Tab = 'file' | 'home' | 'setup' | 'insert' | 'review';
-const LOGO_PLACES: [SpecLogoPlace, string][] = [['none', 'Not shown'], ['header-left', 'Header, left'], ['header-right', 'Header, right'], ['footer-left', 'Footer, left'], ['footer-right', 'Footer, right']];
 const LOGO_MAX = 400_000; // bytes: the logo is kept in the project file
-const SIDES = ['left', 'centre', 'right'] as const;
-const MARGINS: (keyof SpecMargins)[] = ['top', 'right', 'bottom', 'left'];
-const STYLE_TEXT_PTS = [9, 9.5, 10, 10.5, 11, 12] as const;
-const STYLE_LINES = [1.2, 1.3, 1.4, 1.45, 1.5, 1.6, 1.8, 2] as const;
-const STYLE_HEAD_PTS = [10, 10.5, 11, 12, 13] as const;
-const STYLE_NO_MMS = [12, 14, 15, 16, 18, 20, 25] as const;
-const numOptions = (list: readonly number[], cur: number | undefined): number[] =>
-  cur === undefined || list.includes(cur) ? [...list] : [...list, cur].sort((a, b) => a - b);
 const PX_PER_PT = 13 / 10.5, PX_PER_MM = 52 / 12.17;
 const px = (v: number) => `${Number(v.toFixed(1))}px`;
 
@@ -215,12 +177,6 @@ function paperStyle(s: SpecStyle): { className: string; style?: CSSProperties } 
   if (s.noMm !== undefined) vars['--spx-no'] = px(s.noMm * PX_PER_MM);
   const cls = `spx-paper${s.title === 'capitals-line' ? ' spx-sty-cap' : ''}${s.tableHead === 'grey' ? ' spx-sty-th' : ''}`;
   return Object.keys(vars).length ? { className: cls, style: vars as CSSProperties } : { className: cls };
-}
-
-/** A text box that saves when left (or on Enter), so one change is one undo step. */
-function Entry({ label, value, placeholder, onSave, type, list, className }: { label: string; value: string; placeholder?: string; onSave: (v: string) => boolean | void; type?: 'number'; list?: string; className?: string }) {
-  return <input key={value} type={type ?? 'text'} aria-label={label} defaultValue={value} placeholder={placeholder} list={list} className={className} {...(type === 'number' ? { min: 5, max: 60, step: 1 } : {})}
-    onBlur={(e) => { if (e.currentTarget.value !== value && onSave(e.currentTarget.value) === false) e.currentTarget.value = value; }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 const KIND_CLASS: Record<SpecKind, string> = { heading: 'h', clause: '', note: 'n', table: 'blk', image: 'blk' };
 const FIELD_RE = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
@@ -358,27 +314,16 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance' | 'params' | 'styles'>(null);
+  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance'>(null);
+  const [topic, setTopic] = useState<SpecTopic>('document');
   const docStyle = useMemo(() => specStyle(doc), [doc]);
   const paperSty = useMemo(() => paperStyle(docStyle), [docStyle]);
-  const [officeStyle, setOfficeStyle] = useState<SpecStyle | undefined>(() => loadOfficeStyle());
-  useEffect(() => { if (panel === 'styles') setOfficeStyle(loadOfficeStyle()); }, [panel]);
   const hasPageSetup = Boolean(doc.setup && Object.entries(doc.setup).some(([k, v]) => k !== 'logo' && k !== 'style' && v !== undefined));
   const resetPageSetup = () => {
     const kept: SpecSetup = { ...(doc.setup?.logo ? { logo: doc.setup.logo } : {}), ...(doc.setup?.style ? { style: doc.setup.style } : {}) };
     if (Object.keys(kept).length) save({ ...doc, setup: kept });
     else { const { setup: _s, ...rest } = doc; save(rest); }
   };
-  const paramsCard = useRef<HTMLElement>(null);
-  const focusParamId = useRef<string | null>(null);
-  useEffect(() => {
-    const id = focusParamId.current;
-    if (!id || panel !== 'params' || tab !== 'setup') return;
-    focusParamId.current = null;
-    const input = paramsCard.current?.querySelector<HTMLInputElement>(`input[aria-label="Parameter ${id} name"]`);
-    input?.focus();
-    input?.select();
-  }, [doc.params, panel, tab]);
   /** The tab of the left panel. */
   const [side, setSide] = useState<'sections' | 'refs'>('sections');
   const [refQuery, setRefQuery] = useState('');
@@ -697,8 +642,6 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const isBlock = clause?.kind === 'table' || clause?.kind === 'image';
   const setTable = (c: SpecClause, table: NonNullable<SpecClause['table']>) => save(withClause(doc, section!.id, c.id, { table }));
   const info = doc.info ?? {};
-  const setSlot = (edge: 'header' | 'footer', i: number, v: string) => { const next = [...setup[edge]] as SpecSlots; next[i] = v; save(withSetup(doc, { [edge]: next })); };
-  const setMargin = (side: keyof SpecMargins, v: string) => { const n = Number(v); if (Number.isFinite(n)) save(withSetup(doc, { marginsMm: { ...setup.marginsMm, [side]: Math.min(60, Math.max(5, n)) } })); };
   const readLogo = (file: File | undefined) => {
     if (!file) return;
     if (!/^image\/(png|jpeg)$/.test(file.type)) { onStatus?.('Logo: choose a PNG or JPEG picture'); return; }
@@ -707,17 +650,6 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     r.onload = () => { save(withSetup(doc, { logo: String(r.result), ...(setup.logoPlace === 'none' ? { logoPlace: 'header-left' as const } : {}) })); onStatus?.('Logo: set for this specification'); };
     r.readAsDataURL(file);
   };
-  const dropDetail = (id: string) => { const n = fieldUses(doc, `detail.${id}`); save(removeDetail(doc, id)); if (n) onStatus?.(`Detail removed — ${n} clause${n === 1 ? '' : 's'} used it and now show DATA REQUIRED (undo to bring it back)`); };
-  const addNewParam = () => { const next = addParam(doc); focusParamId.current = next.params![next.params!.length - 1].id; save(next); };
-  const renameParam = (pr: SpecParam, raw: string): boolean | void => {
-    const err = paramNameError(doc, pr.id, raw);
-    if (err) { onStatus?.(err); return false; }
-    const name = raw.trim();
-    const hit = !pr.unit?.trim() ? PARAM_NAMES.find((x) => x.name.toLowerCase() === name.toLowerCase()) : undefined;
-    if (name === pr.name && !hit) return false;
-    save(withParam(doc, pr.id, { name, ...(hit ? { unit: hit.unit } : {}) }));
-  };
-  const dropParam = (id: string) => { const n = fieldClauses(doc, `param.${id}`); save(removeParam(doc, id)); if (n) onStatus?.(`Parameter removed — ${n} clause${n === 1 ? '' : 's'} used it and now show DATA REQUIRED (undo to bring it back)`); };
   const pick = (id: string | null) => { toRefCard.current = false; setClauseId(id); setChoosing(false); caret.current = null; selRef.current = null; restoreSel.current = null; setSelRange(null); };
   const commitText = (id: string, text: string) => { const c = section.clauses.find((x) => x.id === id); if (c && c.text !== text) save(withClause(doc, section.id, id, { text })); };
   const add = (kind: SpecKind) => {
@@ -1069,24 +1001,24 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         ) : tab === 'setup' ? (
           <>
             <Group name="Design">
-              <button type="button" className="prb-big" onClick={() => setPanel(panel === 'params' ? null : 'params')} aria-pressed={panel === 'params'} title="Design parameters"><SlidersHorizontal size={26} aria-hidden /><span>Design parameters</span></button>
+              <button type="button" className="prb-big" onClick={() => setTopic('params')} aria-pressed={topic === 'params'} title="Design parameters"><SlidersHorizontal size={26} aria-hidden /><span>Design parameters</span></button>
             </Group>
             <Group name="Information">
-              <Big icon={ListPlus} label="Add detail" onClick={() => save(addDetail(doc))} />
+              <Big icon={ListPlus} label="Add detail" onClick={() => { save(addDetail(doc)); setTopic('document'); }} />
             </Group>
             <Group name="Logo">
-              <Big icon={ImagePlus} label="Choose logo" onClick={() => logoFile.current?.click()} />
-              <Big icon={ImageMinus} label="Use project logo" onClick={() => save(withSetup(doc, { logo: undefined }))} disabled={!doc.setup?.logo} />
+              <Big icon={ImagePlus} label="Choose logo" onClick={() => { setTopic('header'); logoFile.current?.click(); }} />
+              <Big icon={ImageMinus} label="Use project logo" onClick={() => { save(withSetup(doc, { logo: undefined })); setTopic('header'); }} disabled={!doc.setup?.logo} />
             </Group>
             <Group name="Pages">
               <Rows>
-                <Small icon={BookOpen} label="Cover page" onClick={() => save(withCover(doc, { on: !setup.cover.on }))} pressed={setup.cover.on} />
-                <Small icon={TableOfContents} label="Contents page" onClick={() => save(withContents(doc, { on: !setup.contents.on }))} pressed={setup.contents.on} />
+                <Small icon={BookOpen} label="Cover page" onClick={() => { save(withCover(doc, { on: !setup.cover.on })); setTopic('cover'); }} pressed={setup.cover.on} />
+                <Small icon={TableOfContents} label="Contents page" onClick={() => { save(withContents(doc, { on: !setup.contents.on })); setTopic('cover'); }} pressed={setup.contents.on} />
               </Rows>
             </Group>
             <Group name="Page">
-              <button type="button" className="prb-big" onClick={() => setPanel(panel === 'styles' ? null : 'styles')} aria-pressed={panel === 'styles'} title="Document styles"><Type size={26} aria-hidden /><span>Document styles</span></button>
-              <Big icon={RotateCcw} label="Default page setup" onClick={resetPageSetup} disabled={!hasPageSetup} />
+              <button type="button" className="prb-big" onClick={() => setTopic('styles')} aria-pressed={topic === 'styles'} title="Document styles"><Type size={26} aria-hidden /><span>Document styles</span></button>
+              <Big icon={RotateCcw} label="Default page setup" onClick={() => { resetPageSetup(); setTopic('page'); }} disabled={!hasPageSetup} />
             </Group>
             <Group name="Output">
               <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
@@ -1461,231 +1393,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </>
         )
       ) : tab === 'setup' ? (
-        <>
-        {panel === 'styles' && (() => {
-          const isStandard = sameStyle(docStyle, {});
-          const styleChoice = isStandard ? 'standard' : officeStyle !== undefined && sameStyle(docStyle, officeStyle) ? 'office' : 'custom';
-          const hereFonts = fontsHere();
-          const curFont = docStyle.font ?? STYLE_STANDARD.font;
-          const missingFont = docStyle.font && !hereFonts.includes(docStyle.font) ? docStyle.font : undefined;
-          const saveOffice = () => {
-            if (saveOfficeStyle(docStyle)) {
-              setOfficeStyle(docStyle);
-              onStatus?.('Saved as your office style — choose it under Style in any project');
-            } else {
-              onStatus?.('Office style: this computer’s storage did not take it (it may be full)');
-            }
-          };
-          return (
-            <section className="spx-card spx-sty" aria-label="Document styles" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
-              <h4>Document styles</h4>
-              <p className="spx-note">The look of the printed specification. The PDF and the Word file both follow it.</p>
-              <div className="spx-sty-cols">
-                <div className="spx-sty-col">
-                  <div className="spx-form">
-                    <label>Style</label>
-                    <select aria-label="Style" value={styleChoice} onChange={(e) => { if (e.target.value === 'standard') save(setStyle(doc, undefined)); else if (e.target.value === 'office' && officeStyle !== undefined) save(setStyle(doc, officeStyle)); }}>
-                      <option value="standard">Standard</option>
-                      <option value="office" disabled={officeStyle === undefined}>My office style</option>
-                      <option value="custom" disabled>This specification only</option>
-                    </select>
-                    <label>Font</label>
-                    <select aria-label="Font" value={curFont} onChange={(e) => save(withStyle(doc, { font: e.target.value }))}>
-                      {hereFonts.map((f) => <option key={f} value={f}>{f}</option>)}
-                      {missingFont && <option value={missingFont}>{`${missingFont} (not on this computer)`}</option>}
-                    </select>
-                    <label>Text size</label>
-                    <select aria-label="Text size" value={String(docStyle.textPt ?? STYLE_STANDARD.textPt)} onChange={(e) => save(withStyle(doc, { textPt: Number(e.target.value) }))}>
-                      {numOptions(STYLE_TEXT_PTS, docStyle.textPt).map((v) => <option key={v} value={String(v)}>{`${v} pt`}</option>)}
-                    </select>
-                    <label>Line spacing</label>
-                    <select aria-label="Line spacing" value={String(docStyle.line ?? STYLE_STANDARD.line)} onChange={(e) => save(withStyle(doc, { line: Number(e.target.value) }))}>
-                      {numOptions(STYLE_LINES, docStyle.line).map((v) => <option key={v} value={String(v)}>{String(v)}</option>)}
-                    </select>
-                    <label>Section title</label>
-                    <select aria-label="Section title" value={docStyle.title ?? ''} onChange={(e) => save(withStyle(doc, { title: e.target.value === 'capitals-line' ? 'capitals-line' : undefined }))}>
-                      <option value="">Plain</option>
-                      <option value="capitals-line">Capitals, line under</option>
-                    </select>
-                    <label>Clause headings</label>
-                    <select aria-label="Clause headings" value={String(docStyle.headPt ?? STYLE_STANDARD.headPt)} onChange={(e) => save(withStyle(doc, { headPt: Number(e.target.value) }))}>
-                      {numOptions(STYLE_HEAD_PTS, docStyle.headPt).map((v) => <option key={v} value={String(v)}>{`Bold, ${v} pt`}</option>)}
-                    </select>
-                    <label>Number column</label>
-                    <select aria-label="Number column" value={docStyle.noMm !== undefined ? String(docStyle.noMm) : ''} onChange={(e) => save(withStyle(doc, { noMm: e.target.value ? Number(e.target.value) : undefined }))}>
-                      <option value="">Standard</option>
-                      {numOptions(STYLE_NO_MMS, docStyle.noMm).map((v) => <option key={v} value={String(v)}>{`${v} mm`}</option>)}
-                    </select>
-                    <label>Table heading</label>
-                    <select aria-label="Table heading" value={docStyle.tableHead ?? ''} onChange={(e) => save(withStyle(doc, { tableHead: e.target.value === 'grey' ? 'grey' : undefined }))}>
-                      <option value="">Plain</option>
-                      <option value="grey">Grey</option>
-                    </select>
-                  </div>
-                  {missingFont && <p className="spx-note">{`The PDF prints in Arial on this computer. The Word file keeps ${missingFont}.`}</p>}
-                </div>
-                <div className="spx-sty-col">
-                <div className={`${paperSty.className} spx-sty-sample`} aria-label="Sample of the style" style={paperSty.style}>
-                  {docStyle.title === 'capitals-line' ? <h5 className="spx-sty-sn"><span>4</span><span>LV switchboards</span></h5> : <h5>4 LV switchboards</h5>}
-                  <div className="spx-line h"><span>4.1</span><span>General</span></div>
-                  <div className="spx-line"><span>4.1.1</span><span>Every device shall be labelled with its circuit reference, and live parts shall be guarded when a door is open.</span></div>
-                  <div className="spx-line blk">
-                    <table className="spx-tb">
-                      <thead><tr><th>Item</th><th>Required</th></tr></thead>
-                      <tbody><tr><td>Frequency</td><td>50 Hz</td></tr></tbody>
-                    </table>
-                  </div>
-                </div>
-                  <div className="spx-blk-tools">
-                    <button type="button" onClick={saveOffice}>Save as my office style</button>
-                    <button type="button" disabled={isStandard} onClick={() => save(setStyle(doc, undefined))}>Standard (as today)</button>
-                    <button type="button" onClick={() => setPanel(null)}>Close</button>
-                  </div>
-                  <p className="spx-note">An office style is kept on this computer and offered in every project.</p>
-                </div>
-              </div>
-            </section>
-          );
-        })()}
-        {panel === 'params' && (() => {
-          const projectRows = PROJECT_PARAMS.flatMap((key) => {
-            const f = fields.find((x) => x.key === key);
-            if (!f) return [];
-            const uses = fieldClauses(doc, key);
-            return f.value !== undefined || uses > 0 ? [{ key, label: f.label, value: f.value, uses }] : [];
-          });
-          const ownParams = doc.params ?? [];
-          return (
-            <section ref={paramsCard} className="spx-card spx-par" aria-label="Design parameters" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
-              <h4>Design parameters</h4>
-              <p className="spx-note">Set these once, before writing. In a clause, choose one from Insert field on the Insert tab: every clause that uses it follows when the value changes.</p>
-              <div className="spx-par-cols">
-                <div className="spx-par-col">
-                  <h5>From the project settings</h5>
-                  <table className="spx-par-tb">
-                    <thead><tr><th>Parameter</th><th>Value</th><th className="spx-par-num">Clauses</th></tr></thead>
-                    <tbody>
-                      {projectRows.map((row) => (
-                        <tr key={row.key}>
-                          <td>{row.label}</td>
-                          <td>{row.value !== undefined ? row.value : <span className="spx-par-bad">Not set</span>}</td>
-                          <td className="spx-par-num">{row.uses}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <p className="spx-note">Read only here. Change them in the project settings, so the specification and the calculations always agree.</p>
-                </div>
-                <div className="spx-par-col">
-                  <h5>Set for this specification</h5>
-                  {ownParams.length === 0 ? (
-                    <p className="spx-note">None yet. Use Add parameter for a value the project does not hold, such as the outdoor temperature.</p>
-                  ) : (
-                    <table className="spx-par-tb">
-                      <thead><tr><th>Parameter</th><th className="spx-par-val">Value</th><th className="spx-par-unit">Unit</th><th className="spx-par-num">Clauses</th><th /></tr></thead>
-                      <tbody>
-                        {ownParams.map((pr) => (
-                          <tr key={pr.id}>
-                            <td><Entry label={`Parameter ${pr.id} name`} value={pr.name} list="spx-par-names" onSave={(v) => renameParam(pr, v)} /></td>
-                            <td className="spx-par-val"><Entry label={`Parameter ${pr.id} value`} value={pr.value} placeholder="Not set" className={pr.value.trim() ? undefined : 'spx-par-empty'} onSave={(v) => save(withParam(doc, pr.id, { value: v }))} /></td>
-                            <td className="spx-par-unit"><Entry label={`Parameter ${pr.id} unit`} value={pr.unit ?? ''} onSave={(v) => save(withParam(doc, pr.id, { unit: v }))} /></td>
-                            <td className="spx-par-num">{fieldClauses(doc, `param.${pr.id}`)}</td>
-                            <td><button type="button" className="spx-par-rm" aria-label={`Remove parameter ${pr.name || pr.id}`} title="Remove this parameter" onClick={() => dropParam(pr.id)}><Trash2 size={16} aria-hidden /></button></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                  <datalist id="spx-par-names">{PARAM_NAMES.map((x) => <option key={x.name} value={x.name} />)}</datalist>
-                  <div className="spx-blk-tools">
-                    <button type="button" onClick={addNewParam}>Add parameter</button>
-                    <button type="button" onClick={() => setPanel(null)}>Close</button>
-                  </div>
-                </div>
-              </div>
-            </section>
-          );
-        })()}
-        <div className="spx-setup">
-          <section className="spx-card" aria-label="Document and parties">
-            <h4>Document and parties</h4>
-            <div className="spx-form">
-              <label>Document title</label><Entry label="Document title" value={doc.title} onSave={(v) => save(withTitle(doc, v))} />
-              <label>Document number</label><Entry label="Document number" value={info.number ?? ''} onSave={(v) => save(withInfo(doc, { number: v }))} />
-              <label>Status</label><Entry label="Status" value={info.status ?? ''} placeholder="e.g. For tender" onSave={(v) => save(withInfo(doc, { status: v }))} />
-              {SPEC_PARTIES.map((x) => { const from = x.from(project)?.trim(); return [<label key={`${x.key}l`}>{x.label}</label>, <Entry key={x.key} label={x.label} value={info[x.key] ?? ''} placeholder={from ? `From the project: ${from}` : undefined} onSave={(v) => save(withInfo(doc, { [x.key]: v }))} />]; })}
-            </div>
-            <p className="spx-note">A party left blank is read from the project information where the project has it. Each of these is a field you can put in a clause, the header or the footer.</p>
-          </section>
-
-          <section className="spx-card" aria-label="Additional details">
-            <h4>Additional details</h4>
-            {(info.details ?? []).length === 0 && <p className="spx-note">None yet. Use Add detail for anything else the document needs — plot number, contract number, authority, a second consultant.</p>}
-            {(info.details ?? []).map((d) => (
-              <div key={d.id} className="spx-det">
-                <Entry label={`Detail ${d.id} name`} value={d.name} placeholder="Name" onSave={(v) => save(withDetail(doc, d.id, { name: v }))} />
-                <Entry label={`Detail ${d.id} value`} value={d.value} placeholder="Value" onSave={(v) => save(withDetail(doc, d.id, { value: v }))} />
-                <button type="button" aria-label={`Remove detail ${d.name || d.id}`} title="Remove this detail" onClick={() => dropDetail(d.id)}><Trash2 size={16} aria-hidden /></button>
-                <span className="spx-key">Field: {'{{'}detail.{d.id}{'}}'}</span>
-              </div>
-            ))}
-            <p className="spx-note">Details with a value print under the title on the first page, after the parties.</p>
-          </section>
-
-          <section className="spx-card" aria-label="Cover page and contents page">
-            <h4>Cover page and contents page</h4>
-            <label className="spx-tick"><input type="checkbox" checked={setup.cover.on} onChange={(e) => save(withCover(doc, { on: e.target.checked }))} /> Cover page</label>
-            <div className="spx-sub">
-              {([['logo', 'Logo'], ['parties', 'Parties'], ['details', 'Additional details'], ['revisions', 'Revision table']] as const).map(([k, l]) => (
-                <label key={k} className="spx-tick"><input type="checkbox" disabled={!setup.cover.on} checked={setup.cover[k]} aria-label={`Cover: ${l}`} onChange={(e) => save(withCover(doc, { [k]: e.target.checked }))} /> {l}</label>
-              ))}
-            </div>
-            <div className="spx-form"><label>Note on the cover</label><Entry label="Note on the cover" value={doc.setup?.cover?.note ?? ''} placeholder="Blank for none" onSave={(v) => save(withCover(doc, { note: v.trim() || undefined }))} /></div>
-            <label className="spx-tick"><input type="checkbox" checked={setup.contents.on} onChange={(e) => save(withContents(doc, { on: e.target.checked }))} /> Contents page</label>
-            <div className="spx-sub">
-              <label className="spx-tick"><input type="checkbox" disabled={!setup.contents.on} checked={setup.contents.headings} onChange={(e) => save(withContents(doc, { headings: e.target.checked }))} /> List the clause headings</label>
-              <label className="spx-tick"><input type="checkbox" disabled={!setup.contents.on} checked={setup.contents.pageNumbers} onChange={(e) => save(withContents(doc, { pageNumbers: e.target.checked }))} /> Page numbers</label>
-            </div>
-            <p className="spx-note">The cover shows the title, the project, the document number, status and revision, with no header or footer. The revision table lists the project’s issued revisions ({specRevisionRows(project).length || 'none yet'}) until the specification has revisions of its own. In the Word file the contents page numbers are Word fields: Word fills them in when the file is opened.</p>
-          </section>
-
-          <section className="spx-card" aria-label="Page setup">
-            <h4>Page setup</h4>
-            <div className="spx-form">
-              <label>Paper</label>
-              <select aria-label="Paper" value={setup.paper} onChange={(e) => save(withSetup(doc, { paper: e.target.value as SpecPaper }))}><option value="A4">A4</option><option value="A3">A3</option></select>
-              <label>Orientation</label>
-              <select aria-label="Orientation" value={setup.landscape ? 'landscape' : 'portrait'} onChange={(e) => save(withSetup(doc, { landscape: e.target.value === 'landscape' }))}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select>
-              <label>Margins, mm</label>
-              <div className="spx-four">{MARGINS.map((m) => <Entry key={m} type="number" label={`Margin ${m}`} value={String(setup.marginsMm[m])} onSave={(v) => setMargin(m, v)} />)}</div>
-            </div>
-            <p className="spx-note">Margins in the order top, right, bottom, left; each between 5 and 60 mm. The header and footer print inside the top and bottom margins.</p>
-          </section>
-
-          <section className="spx-card" aria-label="Header, footer, logo and watermark">
-            <h4>Header, footer, logo and watermark</h4>
-            <div className="spx-form">
-              <label>Header</label>
-              <div className="spx-three">{SIDES.map((side, i) => <Entry key={side} label={`Header ${side}`} value={setup.header[i]} placeholder={side} onSave={(v) => setSlot('header', i, v)} />)}</div>
-              <label>Footer</label>
-              <div className="spx-three">{SIDES.map((side, i) => <Entry key={side} label={`Footer ${side}`} value={setup.footer[i]} placeholder={side} onSave={(v) => setSlot('footer', i, v)} />)}</div>
-              <label>Logo</label>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', minWidth: 0 }}>
-                {setup.logo ? <img className="spx-logo" src={setup.logo} alt="Logo" /> : <span className="spx-note">No logo — use Choose logo</span>}
-                {setup.logo && <span className="spx-note">{doc.setup?.logo ? 'This specification’s own' : 'The project’s company logo'}</span>}
-              </div>
-              <label>Logo position</label>
-              <select aria-label="Logo position" value={setup.logoPlace} onChange={(e) => save(withSetup(doc, { logoPlace: e.target.value as SpecLogoPlace }))}>{LOGO_PLACES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-              <label>Watermark</label><Entry label="Watermark" value={doc.setup?.watermark ?? ''} placeholder="e.g. DRAFT — blank for none" onSave={(v) => save(withSetup(doc, { watermark: v.trim() || undefined }))} />
-            </div>
-            <p className="spx-note">Left, centre and right. Use any field, and {'{{'}page{'}}'} and {'{{'}pages{'}}'} for page numbers — the default footer is “{SPEC_SETUP.footer[2]}”. The logo takes the place of the text at its position. The watermark prints light grey behind the text of every page.</p>
-            <div className={paperSty.className} aria-label="Header and footer as printed" style={paperSty.style ? { ...paperSty.style, padding: '14px 18px' } : { padding: '14px 18px' }}>
-              <div className="spx-head">{setup.header.map((x, i) => <span key={i}>{setup.logo && setup.logoPlace === `header-${['left', 'center', 'right'][i]}` ? '[logo]' : slotText(x, doc, project)}</span>)}</div>
-              <div className="spx-foot" style={{ marginTop: 6 }}>{setup.footer.map((x, i) => <span key={i}>{setup.logo && setup.logoPlace === `footer-${['left', 'center', 'right'][i]}` ? '[logo]' : slotText(x, doc, project)}</span>)}</div>
-            </div>
-          </section>
-        </div>
-        </>
+        <SpecSettings topic={topic} onTopic={setTopic} doc={doc} project={project} view={view} save={save} onStatus={onStatus} onChooseLogo={() => logoFile.current?.click()} />
       ) : (
       <div className="spx-cols">
         <section ref={refCard} className="spx-card spx-secs" aria-label={refOpen ? 'Clause reference' : 'Sections'} onKeyDown={(e) => { if (refOpen && e.key === 'Escape') setSide('sections'); }}>

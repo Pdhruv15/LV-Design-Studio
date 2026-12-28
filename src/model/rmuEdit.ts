@@ -2,6 +2,7 @@ import type { Project, Rmu } from '../types';
 import { rmuRecord, rmuWays } from '../calc/hvSupply';
 import { updateRmu } from './hvSupply';
 import { assignRmuLoop, setLoopNormallyOpen } from './mvLoops';
+import { dropRmuFromLinks, renameRmuInLinks } from './mvMesh';
 import { rmuUsed } from './substations';
 import { mainBoards, rmuNames } from './transformers';
 
@@ -41,9 +42,11 @@ export function renameRmu(project: Project, from: string, to: string): { project
       ? `${k.slice(0, k.length - oldName.length)}${nextName}`
       : k;
   const rekey = <T,>(o: Record<string, T> | undefined) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [earthKey(k), v])) : o);
+  // Link ends left over from a removed RMU of the new name would come back with it.
+  const links = renameRmuInLinks(dropRmuFromLinks(project, nextName), oldName, nextName);
   return {
     project: {
-      ...project,
+      ...links,
       boards: project.boards.map((b) => (b.rmu?.trim() === oldName ? { ...b, rmu: nextName } : b)),
       ...(project.faultPoints
         ? { faultPoints: project.faultPoints.map((fp) => (fp.rmuName?.trim() === oldName ? { ...fp, rmuName: nextName } : fp)) }
