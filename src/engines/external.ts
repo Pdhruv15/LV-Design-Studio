@@ -47,6 +47,7 @@ function pythonEngine(id: EngineRequest['engine'], name: string): CalcEngine {
     },
     async run(project): Promise<StudyResults> {
       if (!hasBridge()) throw new Error('External engines are only available in the desktop app.');
+      if (project.mvLinks?.length) throw new Error('This comparison does not cover an MV mesh (links between RMUs): the engine reads the MV supplies only, so its figures would not compare.');
       const res = await window.lvds.engines.run(engineRequest(id, project));
       if ('error' in res) throw new Error(res.error);
       return res;

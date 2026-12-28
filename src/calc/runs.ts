@@ -73,7 +73,9 @@ function mvInputs(project: Project, key: StudyKey): unknown[] {
   if (key === 'vd') return [];
   return [
     ...(project.gridSources?.length ? [[project.gridSources, project.rmus ?? null, project.boards.map((b) => b.rmu ?? null)]] : []),
-    ...(project.mvSources?.length ? [project.mvSources] : [])
+    ...(project.mvSources?.length ? [project.mvSources] : []),
+    ...(project.mvLinks?.length ? [project.mvLinks] : []),
+    ...(project.mvLinksParallel ? [{ mvLinksParallel: true }] : [])
   ];
 }
 

@@ -76,7 +76,9 @@ describe('dimension arrows and text placement', () => {
     expect(scaleLook(l, 2)).toMatchObject({ size: 500, gap: 120, dle: 200 });
     expect(scaled(dim(l), [0, 0], 0.5).look).toMatchObject({ gap: 30, dle: 50 });
     // Written to the DXF and drawn as they show.
-    expect(shapesOut([dim(l)], 0.001).filter((s) => s.kind === 'line')).toHaveLength(g.lines.length);
+    const [out] = shapesOut([dim(l)], 0.001);
+    expect(out).toMatchObject({ kind: 'dim', dim: { hideExt1: true, dle: 100, gap: 60, textPos: 'above' } });
+    expect(out.items!.filter((s) => s.kind === 'line')).toHaveLength(g.lines.length);
     expect(segmentsOf(dim(l), 0.001)).toEqual(g.lines);
   });
 });
