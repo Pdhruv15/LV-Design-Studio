@@ -1,3 +1,4 @@
+import { standbyAsBoard, standbysOn, withStandbyUnits } from '../model/standbyTx';
 import { lvSupplied, type Board, type GridSource, type MvLoop, type Project, type Rmu } from '../types';
 import { gridLabel, rmuRecord, rmuSource, rmuWays, txRatio } from '../calc/hvSupply';
 import { mvSourcesOf } from '../calc/mvSources';
@@ -753,7 +754,10 @@ export function mvLeads(project: Project, plan: MvPlan, roots: { id: string; x: 
  * with their tee-offs and stubs, its substation titles and transformer numbers. The sheet's fingerprint (drawingSet
  * sheetHash, version 4) follows it, so a change elsewhere in the project that the sheet shows flags it as changed.
  * Undefined when the ring arrangement is not drawn. */
-export function mvSheetKey(project: Project, drawn: Board[]): unknown {
+export function mvSheetKey(whole: Project, onSheet: Board[]): unknown {
+  // A standby transformer is on the sheets that draw a section it feeds.
+  const project = withStandbyUnits(whole), here = new Set(onSheet.map((b) => b.id));
+  const drawn = [...onSheet, ...(standbysOn(whole, here) ?? []).map(standbyAsBoard)];
   if (!mvRingOn(project)) {
     const hvGrid = project.gridSources?.[0];
     if (!mvSourcesForGrid(project, hvGrid).length || !drawn.some(onMvSide)) return undefined;

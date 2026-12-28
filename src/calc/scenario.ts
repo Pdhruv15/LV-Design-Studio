@@ -1,5 +1,6 @@
 import { boardDemandKva, standbyBoards } from './sizing';
 import { designCurrentA, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, standbyMaxZ, standbyXdPct } from './electrical';
+import { boardVoltageV } from './boardVoltage';
 import { isMotor, motorStartDipPct, startingKva } from './motor';
 
 export { GENERATOR_XD_TRANSIENT_PCT, MOTOR_START_DIP_LIMIT_PCT, motorStartDipPct } from './motor';
@@ -96,14 +97,17 @@ export interface OutageScenario {
     /** The tie that closed, with the current through it; undefined when
      * the failed board has no tie (then its network is off). */
     tie?: { id: string; fromId: string; currentA: number; ratingA: number; loadingPct: number };
+    /** The standby transformer that took over the failed board, with the current through its breaker. */
+    standby?: { id: string; kva: number; demandKva: number; loadingPct: number; currentA: number; ratingA: number };
+    /** The transformers still running (the standby is given apart). */
     transformers: TransformerRun[];
   };
 }
 
-/** The network with one main board's transformer out: if a bus tie links
+/** The network with one main board's transformer out: a standby transformer on its panel takes it over; else if a bus tie links
  * it to another transformer-fed main board, the tie closes and that
  * transformer carries both; otherwise the failed board's network is off. */
-export function transformerOutage(project: Project, failedId: string): OutageScenario {
+export function transformerOutage(project: Project, failedId: string, useStandby = true): OutageScenario {
   const failed = project.boards.find((b) => b.id === failedId && !b.upstreamId);
   const tie = (project.ties ?? []).find((t) => {
     if (t.a !== failedId && t.b !== failedId) return false;
@@ -121,7 +125,24 @@ export function transformerOutage(project: Project, failedId: string): OutageSce
   let scenario: Project;
   let energized: Set<string>;
   let tieRun: OutageScenario['outage']['tie'];
-  if (failed && tie) {
+  const sb = useStandby && failed ? project.standbyTxs?.find((s) => s.boards.includes(failedId)) : undefined;
+  let standby: OutageScenario['outage']['standby'];
+  if (failed && sb) {
+    // The standby's data in place of the failed transformer's. It never runs in parallel: a closed coupler to this board opens.
+    scenario = {
+      ...project,
+      boards: project.boards.map((b) => {
+        if (b.id !== failedId) return b;
+        const { sourceXr: _xr, sourcePkKw: _pk, sourceTapPct: _tap, ...rest } = b;
+        return { ...rest, sourceKva: sb.sourceKva, sourceImpedancePct: sb.sourceImpedancePct ?? b.sourceImpedancePct, vectorGroup: sb.vectorGroup ?? b.vectorGroup, sourcePrimaryKv: sb.sourcePrimaryKv ?? b.sourcePrimaryKv, rmu: sb.rmu };
+      }),
+      ...(project.ties ? { ties: project.ties.map((t) => { if (t.a !== failedId && t.b !== failedId) return t; const { closed: _closed, ...open } = t; return open; }) } : {})
+    };
+    energized = new Set(project.boards.map((b) => b.id));
+    const demandKva = boardDemandKva(scenario, failedId);
+    const currentA = (demandKva * 1000) / (Math.sqrt(3) * boardVoltageV(project, failedId));
+    standby = { id: sb.id, kva: sb.sourceKva, demandKva, loadingPct: (demandKva / sb.sourceKva) * 100, currentA, ratingA: sb.ratingA };
+  } else if (failed && tie) {
     const fromId = tie.a === failedId ? tie.b : tie.a;
     const coupler: Feeder = {
       id: tie.id, boardId: fromId, name: 'Bus coupler', feedsBoardId: failedId,
@@ -147,10 +168,10 @@ export function transformerOutage(project: Project, failedId: string): OutageSce
     energized = new Set(scenario.boards.map((b) => b.id));
   }
   const transformers = scenario.boards
-    .filter((b) => !b.upstreamId && b.sourceKva)
+    .filter((b) => !b.upstreamId && b.sourceKva && !(standby && b.id === failedId))
     .map((b) => {
       const demandKva = boardDemandKva(scenario, b.id);
       return { boardId: b.id, kva: b.sourceKva!, demandKva, loadingPct: (demandKva / b.sourceKva!) * 100 };
     });
-  return { project: scenario, energized, generators: [], outage: { failedId, tie: tieRun, transformers } };
+  return { project: scenario, energized, generators: [], outage: { failedId, tie: tieRun, ...(standby ? { standby } : {}), transformers } };
 }

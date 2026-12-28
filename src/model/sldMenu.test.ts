@@ -147,11 +147,11 @@ describe('supply menu', () => {
     const m = menu({ kind: 'supply', boardId: 'MDB-1' });
     expect(m.head).toEqual({ icon: 'transformer', title: 'TX-1', detail: '1000 kVA · 5 % · feeds MDB-1' });
     expect(labels(m.items)).toEqual(['Edit transformer…', 'Transformer & generator sizing', 'Scenario', 'Fault point', 'Add', 'MV supply and RMUs…', '-', 'Substation', 'RMU', '-', 'Zoom to MDB-1', 'Show TX-1 only', '-', 'Properties']);
-    expect(labels(sub(m.items, 'Add'))).toEqual(['Generator + ATS', 'Generator + interlocked ACBs']);
+    expect(labels(sub(m.items, 'Add'))).toEqual(['Generator + ATS', 'Generator + interlocked ACBs', 'Standby transformer']);
   });
   it('Bus coupler is offered when there is another main board to tie to', () => {
     const m = menu({ kind: 'supply', boardId: 'MDB-1' }, state(withTwoTx));
-    expect(labels(sub(m.items, 'Add'))).toEqual(['Generator + ATS', 'Generator + interlocked ACBs', 'Bus coupler / tie']);
+    expect(labels(sub(m.items, 'Add'))).toEqual(['Generator + ATS', 'Generator + interlocked ACBs', 'Bus coupler / tie', 'Standby transformer']);
   });
   it('the scenario list marks the current one and disables the generator without one', () => {
     const list = (s: SldMenuState) => sub(menu({ kind: 'supply', boardId: 'MDB-1' }, s).items, 'Scenario') as CtxItem[];

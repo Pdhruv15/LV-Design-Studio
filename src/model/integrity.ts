@@ -1,4 +1,5 @@
 import type { Project } from '../types';
+import { keepStandbys } from './standbyTx';
 
 /** A reference inside the project that points at something that does not exist (a panel, circuit, sheet or
  * building that was renamed or removed without the reference being updated). */
@@ -49,6 +50,7 @@ export function checkReferences(p: Project): RefIssue[] {
     need(compIds, f.componentId, `Circuit ${f.id}`, 'Own component it was made from');
   }
   for (const t of p.ties ?? []) { need(boards, t.a, `Bus coupler ${t.id}`, 'Panel A'); need(boards, t.b, `Bus coupler ${t.id}`, 'Panel B'); }
+  for (const s of p.standbyTxs ?? []) for (const b of s.boards) need(boards, b, `Standby transformer ${s.id}`, 'Main board it feeds');
   for (const u of p.upsSystems ?? []) need(boards, u.boardId, `UPS ${u.name || u.id}`, 'UPS panel', 'ups');
   for (const r of p.busRisers ?? []) need(boards, r.sourceBoardId, `Busbar riser ${r.name || r.id}`, 'Source panel', 'busbar');
   const grids = new Set((p.gridSources ?? []).map((g) => g.id));
@@ -110,6 +112,7 @@ export function removeDanglingReferences(p: Project): Project {
     };
   }
   if (p.ties) next.ties = p.ties.filter((t) => boards.has(t.a) && boards.has(t.b));
+  if (p.standbyTxs) next.standbyTxs = keepStandbys(p.standbyTxs, (id) => boards.has(id));
   if (p.studyReport) next.studyReport = { ...p.studyReport, boards: keep(p.studyReport.boards) };
   // Earthing settings kept for equipment of a panel that is gone (the retired pit IDs stay reserved on purpose).
   if (p.earthingPlan) {

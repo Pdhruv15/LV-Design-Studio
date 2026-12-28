@@ -2,6 +2,7 @@ import type { Board, Project } from '../types';
 import { txTag } from '../model/transformers';
 import { supplyPoint } from './supplyPoint';
 import { offMvSide, mvPlan, mvRingOn, onMvSide, spareRmus, substationTitle } from './mvArrangement';
+import { standbysOn } from '../model/standbyTx';
 
 /** Show (SLD ribbon → View → Show; proposal 2026-11-18, part 2): the part of the network the system diagram draws. The
  * whole network; the MV overview (the MV side only, each main board as its name); a substation, an RMU or a transformer
@@ -125,7 +126,8 @@ export function partProject(project: Project, part: SldPart): Project {
     ...project,
     boards: project.boards.filter((b) => ids.has(b.id)),
     feeders: project.feeders.filter((f) => ids.has(f.boardId)),
-    ties: (project.ties ?? []).filter((t) => ids.has(t.a) && ids.has(t.b))
+    ties: (project.ties ?? []).filter((t) => ids.has(t.a) && ids.has(t.b)),
+    standbyTxs: standbysOn(project, ids)
   };
 }
 

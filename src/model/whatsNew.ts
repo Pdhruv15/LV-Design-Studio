@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.707', date: '2026-12-28',
+    items: [
+      { title: 'Standby transformer on the main LV panel', text: 'Right-click a transformer on the SLD, Add, Standby transformer. It has no board of its own: it stands in the same panel with a normally open, interlocked breaker to each busbar section, and is counted in the BOQ, the RMU and the transformer schedule. Click it to change its size or remove it. Scenario, Transformer of … failed shows it feeding the section, with its load.' }
+    ]
+  },
+  {
     version: '2.702', date: '2026-12-27',
     items: [
       { title: 'System diagram: Incomer details on or off', text: 'One switch beside Values on the SLD ribbon, also in Drawings, Drawing style: ammeters, lamps, protection, check meter, power meter, voltmeter and surge device at the main panel incomers. Off leaves the breaker with its rating and setting, and the interlock, on the screen, the sheets and the PDF. The BOQ keeps counting what the panel has. Issued sheets keep the setting they were issued with.' },

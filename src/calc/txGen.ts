@@ -81,6 +81,8 @@ export interface TxRow {
   checks?: TxChecks;
   /** Bus coupler: the other transformer out, this one carries both. */
   outage?: { with: string; kva: number; pctOfRecommended?: number; ok: boolean };
+  /** Standby transformer: this board's transformer out, the standby carries its demand. */
+  standby?: { id: string; kva: number; demandKva: number; pct: number; ok: boolean };
   /** One level down: what the demand is made of. */
   /** Fire-only loads below: the load in a fire (kVA) and its share of the rating (recommended, else installed), %. */
   fire?: { fireKw: number; kva: number; pct?: number; ok: boolean };
@@ -143,6 +145,8 @@ export function sizeTransformers(project: Project, plan: TxGenPlan = txGenPlanOf
       const cap2 = (recommendedKva ?? installedKva ?? 0) * (plan.emergencyLoadingPct / 100);
       outage = { with: other, kva: both, pctOfRecommended: recommendedKva ? (both / recommendedKva) * 100 : undefined, ok: cap2 > 0 && both <= cap2 + 1e-6 };
     }
+    const sb = project.standbyTxs?.find((x) => x.boards.includes(b.id));
+    const standby: TxRow['standby'] = sb ? { id: sb.id, kva: sb.sourceKva, demandKva, pct: (demandKva / sb.sourceKva) * 100, ok: demandKva <= sb.sourceKva + 1e-6 } : undefined;
     // A fire: the fire-only loads in full on top of the normal demand (nothing is taken as shed), against the full rating.
     const f = fireLoad(project, b.id);
     const fireKva = Math.hypot(p + f.p, q + f.q), ratedKva = (recommendedKva ?? installedKva ?? 0) * (recommendedKva ? split : 1);
@@ -172,7 +176,7 @@ export function sizeTransformers(project: Project, plan: TxGenPlan = txGenPlanOf
       // proposal for new transformers, never a count of installed ones.
       adequate: installedKva ? installedKva >= designKva - 1e-6 : undefined,
       checks: checkKva ? transformerChecks(project, b, checkKva, demandKva / split, pf, checkKva === installedKva && b.sourceImpedancePct ? b.sourceImpedancePct : typicalImpedancePct(checkKva), parallelWith) : undefined,
-      outage, fire, breakdown: breakdown.sort((x, y) => y.kva - x.kva)
+      outage, ...(standby ? { standby } : {}), fire, breakdown: breakdown.sort((x, y) => y.kva - x.kva)
     };
   });
 }

@@ -6,6 +6,7 @@ import { BOARD_RATING, panelKindOf } from './addPanel';
 import { below } from './moveBoard';
 import { allIds, newBoard, uniqueId, type DropResult } from './sldEdit';
 import { hasSupplyValues, losesValues, setFedFrom } from './supplyEdit';
+import { standbyFor } from './standbyTx';
 
 /** Growing a project upward: a first board gets the board that feeds it ("Add upstream board…"), or is joined to a
  * board already in the project ("Connect to…"). The typed incoming cable becomes a real way, the values given
@@ -36,6 +37,8 @@ export function growBlocked(project: Project, boardId: string): string | undefin
   if (supplyMode(b) === 'transformer') return `${b.id} has its own transformer`;
   const tie = (project.ties ?? []).find((t) => t.a === b.id || t.b === b.id);
   if (tie) return `Remove bus coupler ${tie.id} first`;
+  const standby = standbyFor(project, b.id);
+  if (standby) return `Remove standby transformer ${standby.id} first`;
   return undefined;
 }
 

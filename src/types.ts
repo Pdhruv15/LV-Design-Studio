@@ -1048,6 +1048,7 @@ export interface Project {
   revisions?: Revision[]; // issued revisions, oldest first (A, B, C…)
   drawing?: DrawingInfo; // SLD drawing title block
   ties?: BusTie[]; // bus couplers between main boards (normally open unless closed)
+  standbyTxs?: StandbyTx[]; // standby transformers on main LV panels, off until a transformer is out
   /** Authority MV supplies feeding the RMUs (Panels → Transformers → MV supply and RMUs). */
   gridSources?: GridSource[];
   /** MV generation and storage sources on the MV switchboards. */
@@ -1538,6 +1539,21 @@ export interface BusTie {
   b: string;
   ratingA: number;
   closed?: boolean; // normally closed: transformers in parallel (default normally open)
+}
+
+/** Standby transformer on a main LV panel: no board of its own, and no load in normal running. It has a normally open
+ * breaker to each busbar section it can feed (`boards`: main boards with a transformer), interlocked with that section's
+ * incomer: it takes over one section whose transformer is out, never in parallel and never two sections at once. */
+export interface StandbyTx {
+  id: string; // its name on the SLD, e.g. TX-1S
+  boards: string[]; // main board ids, one per busbar section
+  sourceKva: number;
+  sourceImpedancePct?: number;
+  vectorGroup?: string;
+  sourcePrimaryKv?: number;
+  ratingA: number; // each of its breakers
+  rmu?: string;
+  substation?: string;
 }
 
 /** Title block of the SLD drawing. */

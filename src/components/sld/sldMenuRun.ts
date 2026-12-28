@@ -107,7 +107,7 @@ const ADD_PRESETS: Record<string, Partial<Feeder>> = {
 };
 
 const SUPPLY_ITEMS: Record<string, PaletteItem> = {
-  generator: { kind: 'generator' }, 'generator-acb': { kind: 'generator', changeover: 'ACB' }, tie: { kind: 'tie' }, transformer: { kind: 'transformer' }, mc: { kind: 'board', board: 'MC' }
+  generator: { kind: 'generator' }, 'generator-acb': { kind: 'generator', changeover: 'ACB' }, tie: { kind: 'tie' }, standby: { kind: 'standbyTx' }, transformer: { kind: 'transformer' }, mc: { kind: 'board', board: 'MC' }
 };
 
 /** The rows of the several-picked menu (the drawing itself does Zoom, Deselect and the Move to list). */
