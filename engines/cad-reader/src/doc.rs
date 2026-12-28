@@ -534,9 +534,606 @@ impl<'a> Builder<'a> {
                 let children: Vec<&EntityType> = self.doc.entities_in_block(&name).collect();
                 for child in children { self.entity(child, t, (l, rgb), depth + 1); }
             }
+            EntityType::Leader(x) => self.draw_leader(x, t, l, rgb),
+            EntityType::MultiLeader(x) => self.draw_multileader(x, t, l, rgb, depth),
+            EntityType::Table(x) => self.draw_table(x, t, l, rgb, depth),
+            EntityType::Wipeout(x) => self.draw_wipeout(x, t, l, rgb),
             _ => {}
         }
     }
+
+    /// Resolves a sub-element's colour inside a composite entity (leader, multileader, table): ByLayer uses the
+    /// entity's layer, ByBlock/None inherits the entity's resolved colour (which already applied any insert override).
+    fn sub_color(&self, color: &Color, l: u16, entity_rgb: u32) -> u32 {
+        match color {
+            Color::ByLayer => self.layer_rgb[l as usize],
+            Color::ByBlock | Color::None => entity_rgb,
+            c => rgb_of(c).unwrap_or(entity_rgb),
+        }
+    }
+
+    /// Draws a closed filled arrowhead triangle with its tip at `tip`, pointing away from `next`, of length `size`.
+    fn arrowhead(&mut self, t: &Affine, tip: (f64, f64), next: (f64, f64), size: f64, l: u16, rgb: u32) {
+        if !size.is_finite() || size <= 0.0 { return; }
+        let (dx, dy) = (next.0 - tip.0, next.1 - tip.1);
+        let len = dx.hypot(dy);
+        if len < 1e-12 { return; }
+        let (ux, uy) = (dx / len, dy / len);
+        let (px, py) = (-uy, ux);
+        let half = size / 6.0;
+        let base = (tip.0 + ux * size, tip.1 + uy * size);
+        let a = (base.0 + px * half, base.1 + py * half);
+        let b = (base.0 - px * half, base.1 - py * half);
+        let prev_lt = self.lt;
+        self.lt = 0;
+        let start = self.loop_start();
+        self.seg(t, tip, a, l, rgb, false);
+        self.seg(t, a, b, l, rgb, false);
+        self.seg(t, b, tip, l, rgb, false);
+        let end = self.loop_start();
+        self.lt = prev_lt;
+        if end > start {
+            self.out.fills.push(Fill { layer: l, rgb, solid: true, loops: vec![[start, end]], lines: vec![] });
+        }
+    }
+
+    /// Draws a leader path (straight segments or spline through vertices) and returns the first point after `pts[0]`
+    /// for orienting the arrowhead.
+    fn leader_path(&mut self, t: &Affine, pts: &[(f64, f64)], spline: bool, l: u16, rgb: u32) -> Option<(f64, f64)> {
+        if pts.len() < 2 {
+            if let Some(&p) = pts.first() { self.snap(t, p, NODE, l); }
+            return None;
+        }
+        if spline && pts.len() >= 3 {
+            let curve = leader_spline(pts);
+            for w in curve.windows(2) { self.seg(t, w[0], w[1], l, rgb, false); }
+            self.snap(t, pts[0], ENDPOINT, l);
+            self.snap(t, *pts.last().unwrap(), ENDPOINT, l);
+            return curve.iter().skip(1).copied().find(|q| (q.0 - pts[0].0).hypot(q.1 - pts[0].1) > 1e-12);
+        }
+        for w in pts.windows(2) {
+            self.seg(t, w[0], w[1], l, rgb, true);
+            self.snap(t, ((w[0].0 + w[1].0) / 2.0, (w[0].1 + w[1].1) / 2.0), MIDPOINT, l);
+        }
+        for &p in pts { self.snap(t, p, ENDPOINT, l); }
+        pts.iter().skip(1).copied().find(|q| (q.0 - pts[0].0).hypot(q.1 - pts[0].1) > 1e-12)
+    }
+
+    fn leader_arrow_size(&self, x: &acadrust::entities::Leader) -> f64 {
+        if x.arrow_size > 0.0 && x.arrow_size.is_finite() { return x.arrow_size; }
+        if let Some(ds) = self.doc.dim_styles.get(&x.dimension_style).or_else(|| self.doc.dim_styles.get("Standard")) {
+            let scale = if ds.dimscale > 0.0 && ds.dimscale.is_finite() { ds.dimscale } else { 1.0 };
+            if ds.dimasz > 0.0 && ds.dimasz.is_finite() { return ds.dimasz * scale; }
+        }
+        if x.text_height > 0.0 && x.text_height.is_finite() { return x.text_height; }
+        0.18
+    }
+
+    fn draw_leader(&mut self, x: &acadrust::entities::Leader, t: &Affine, l: u16, rgb: u32) {
+        let pts: Vec<(f64, f64)> = x.vertices.iter().map(|v| (v.x, v.y)).collect();
+        let spline = x.path_type == acadrust::entities::LeaderPathType::Spline;
+        let next = self.leader_path(t, &pts, spline, l, rgb);
+        if x.arrow_enabled {
+            if let Some(q) = next {
+                let sz = self.leader_arrow_size(x);
+                self.arrowhead(t, pts[0], q, sz, l, rgb);
+            }
+        }
+    }
+
+    fn block_name_by_handle(&self, handle: acadrust::types::Handle) -> Option<String> {
+        self.doc.block_records.iter().find(|r| r.handle == handle).map(|r| r.name.clone())
+    }
+
+    fn arrow_is_none(&self, h: Option<acadrust::types::Handle>) -> bool {
+        h.and_then(|bh| self.block_name_by_handle(bh))
+            .map_or(false, |name| name.eq_ignore_ascii_case("_None"))
+    }
+
+    fn draw_multileader(&mut self, x: &acadrust::entities::MultiLeader, t: &Affine, l: u16, rgb: u32, depth: u32) {
+        use acadrust::entities::{
+            HorizontalAlignment as AH, LeaderContentType, LeaderLinePropertyOverrideFlags as LOF,
+            MultiLeaderPathType, TextAttachmentPointType, VerticalAlignment as AV,
+        };
+        use acadrust::objects::ObjectType;
+        let style = x.style_handle.and_then(|h| match self.doc.objects.get(&h) {
+            Some(ObjectType::MultiLeaderStyle(s)) => Some(s),
+            _ => None,
+        });
+        let scale = if x.context.scale_factor > 0.0 && x.context.scale_factor.is_finite() {
+            x.context.scale_factor
+        } else if x.scale_factor > 0.0 && x.scale_factor.is_finite() {
+            x.scale_factor
+        } else {
+            1.0
+        };
+        let base_line_rgb = if matches!(x.line_color, Color::ByBlock) {
+            style.map_or(rgb, |s| self.sub_color(&s.line_color, l, rgb))
+        } else {
+            self.sub_color(&x.line_color, l, rgb)
+        };
+        let default_arrow_none = self.arrow_is_none(x.arrowhead_handle) || (x.arrowhead_handle.is_none() && self.arrow_is_none(style.and_then(|s| s.arrowhead_handle)));
+        let base_arrow_sz = if x.context.arrowhead_size > 0.0 && x.context.arrowhead_size.is_finite() {
+            x.context.arrowhead_size
+        } else if x.arrowhead_size > 0.0 && x.arrowhead_size.is_finite() {
+            x.arrowhead_size * scale
+        } else {
+            style.map_or(0.0, |s| if s.arrowhead_size > 0.0 { s.arrowhead_size * scale } else { 0.0 })
+        };
+
+        for root in &x.context.leader_roots {
+            let knee = (root.connection_point.x, root.connection_point.y);
+            if x.path_type != MultiLeaderPathType::Invisible && x.enable_landing && x.enable_dogleg && root.landing_distance > 1e-12 {
+                let dlen = root.direction.x.hypot(root.direction.y);
+                if dlen > 1e-12 {
+                    let end = (knee.0 + root.direction.x / dlen * root.landing_distance, knee.1 + root.direction.y / dlen * root.landing_distance);
+                    self.seg(t, knee, end, l, base_line_rgb, true);
+                    self.snap(t, knee, ENDPOINT, l);
+                    self.snap(t, end, ENDPOINT, l);
+                    self.snap(t, ((knee.0 + end.0) / 2.0, (knee.1 + end.1) / 2.0), MIDPOINT, l);
+                }
+            }
+            for line in &root.lines {
+                let path_type = if line.override_flags.contains(LOF::PATH_TYPE) { line.path_type } else { x.path_type };
+                if path_type == MultiLeaderPathType::Invisible { continue; }
+                let lrgb = if line.override_flags.contains(LOF::LINE_COLOR) || !matches!(line.line_color, Color::ByBlock) {
+                    self.sub_color(&line.line_color, l, base_line_rgb)
+                } else {
+                    base_line_rgb
+                };
+                let mut pts: Vec<(f64, f64)> = line.points.iter().map(|p| (p.x, p.y)).collect();
+                if pts.is_empty() { continue; }
+                let last = *pts.last().unwrap();
+                let dist_last = (knee.0 - last.0).hypot(knee.1 - last.1);
+                let dist_first = (knee.0 - pts[0].0).hypot(knee.1 - pts[0].1);
+                if (pts.len() == 1 && dist_first > 1e-9) || (pts.len() >= 2 && dist_last > 1e-9 && dist_first > 1e-9) {
+                    pts.push(knee);
+                }
+                let next = self.leader_path(t, &pts, path_type == MultiLeaderPathType::Spline, l, lrgb);
+                let line_arrow_none = if line.override_flags.contains(LOF::ARROWHEAD) {
+                    self.arrow_is_none(line.arrowhead_handle)
+                } else {
+                    default_arrow_none
+                };
+                if !line_arrow_none {
+                    let sz = if line.override_flags.contains(LOF::ARROWHEAD_SIZE) && line.arrowhead_size > 0.0 && line.arrowhead_size.is_finite() {
+                        line.arrowhead_size
+                    } else {
+                        base_arrow_sz
+                    };
+                    if let Some(q) = next { self.arrowhead(t, pts[0], q, sz, l, lrgb); }
+                }
+            }
+        }
+
+        let is_block = x.content_type == LeaderContentType::Block || (!x.context.has_text_contents && x.context.has_block_contents);
+        if is_block {
+            if depth >= MAX_DEPTH { return; }
+            let bh = x.context.block_content_handle.or(x.block_content_handle).or_else(|| style.and_then(|s| s.block_content_handle));
+            let Some(block_name) = bh.and_then(|h| self.block_name_by_handle(h)) else { return };
+            let brgb = if !matches!(x.context.block_content_color, Color::ByBlock) {
+                self.sub_color(&x.context.block_content_color, l, rgb)
+            } else if !matches!(x.block_content_color, Color::ByBlock) {
+                self.sub_color(&x.block_content_color, l, rgb)
+            } else {
+                style.map_or(rgb, |s| self.sub_color(&s.block_content_color, l, rgb))
+            };
+            let base = self.blocks.get(&block_name.to_uppercase()).copied().unwrap_or((0.0, 0.0));
+            let sx = if x.context.block_content_scale.x.abs() > 1e-12 { x.context.block_content_scale.x } else if x.block_scale.x.abs() > 1e-12 { x.block_scale.x * scale } else { 1.0 };
+            let sy = if x.context.block_content_scale.y.abs() > 1e-12 { x.context.block_content_scale.y } else if x.block_scale.y.abs() > 1e-12 { x.block_scale.y * scale } else { 1.0 };
+            let rot = if x.context.block_rotation.abs() > 1e-12 { x.context.block_rotation } else { x.block_rotation };
+            let loc = x.context.block_content_location;
+            let t0 = if x.context.block_content_normal.z < -0.5 { t.then(&Affine::scale(-1.0, 1.0)) } else { *t };
+            let local = Affine::translate(loc.x, loc.y)
+                .then(&Affine::rotate(rot))
+                .then(&Affine::scale(sx, sy))
+                .then(&Affine::translate(-base.0, -base.1));
+            let tt = t0.then(&local);
+            let children: Vec<&EntityType> = self.doc.entities_in_block(&block_name).collect();
+            let mut att_idx = 0usize;
+            for child in children {
+                if let EntityType::AttributeDefinition(ad) = child {
+                    if ad.common.invisible || ad.flags.invisible { continue; }
+                    let val = x.block_attributes.iter()
+                        .find(|ba| ba.attribute_definition_handle == Some(ad.common.handle))
+                        .or_else(|| x.block_attributes.iter().filter(|ba| ba.attribute_definition_handle.is_none()).nth(att_idx))
+                        .map(|ba| ba.text.as_str())
+                        .unwrap_or(ad.default_value.as_str());
+                    if !ad.flags.constant { att_idx += 1; }
+                    if val.trim().is_empty() { continue; }
+                    let (al, argb) = self.style(&ad.common.layer, &ad.common.color, (l, brgb));
+                    let plain = (matches!(ad.horizontal_alignment, AH::Left) && matches!(ad.vertical_alignment, AV::Baseline))
+                        || matches!(ad.horizontal_alignment, AH::Fit | AH::Aligned);
+                    let (at, align) = if plain {
+                        ((ad.insertion_point.x, ad.insertion_point.y), 0)
+                    } else {
+                        let p = ad.alignment_point;
+                        let down = match ad.vertical_alignment {
+                            AV::Top => ad.height,
+                            AV::Middle => ad.height / 2.0,
+                            _ => if matches!(ad.horizontal_alignment, AH::Middle) { ad.height / 2.0 } else { 0.0 },
+                        };
+                        let (sin, cos) = ad.rotation.sin_cos();
+                        ((p.x + down * sin, p.y - down * cos), match ad.horizontal_alignment { AH::Left => 0, AH::Right => 2, _ => 1 })
+                    };
+                    self.text(&tt, at, ad.height, ad.rotation, val.to_string(), al, argb, align, 0.0);
+                } else {
+                    self.entity(child, &tt, (l, brgb), depth + 1);
+                }
+            }
+        } else if x.content_type == LeaderContentType::MText || x.context.has_text_contents {
+            if !x.context.has_text_contents || x.context.text_string.is_empty() { return; }
+            let plain = parse_mtext(&x.context.text_string, true).to_plain_text();
+            let lines: Vec<&str> = plain.lines().collect();
+            if lines.is_empty() { return; }
+            let trgb = if !matches!(x.context.text_color, Color::ByBlock) {
+                self.sub_color(&x.context.text_color, l, rgb)
+            } else if !matches!(x.text_color, Color::ByBlock) {
+                self.sub_color(&x.text_color, l, rgb)
+            } else {
+                style.map_or(rgb, |s| self.sub_color(&s.text_color, l, rgb))
+            };
+            let h = if x.context.text_height > 0.0 && x.context.text_height.is_finite() {
+                x.context.text_height
+            } else if x.text_height > 0.0 && x.text_height.is_finite() {
+                x.text_height * scale
+            } else {
+                style.map_or(2.5, |s| if s.text_height > 0.0 { s.text_height * scale } else { 2.5 })
+            };
+            let rot = if x.context.text_rotation.abs() > 1e-12 {
+                x.context.text_rotation
+            } else if x.context.text_direction.x.hypot(x.context.text_direction.y) > 1e-12 {
+                x.context.text_direction.y.atan2(x.context.text_direction.x)
+            } else {
+                0.0
+            };
+            let align = match x.context.text_attachment_point {
+                TextAttachmentPointType::Left => 0,
+                TextAttachmentPointType::Center => 1,
+                TextAttachmentPointType::Right => 2,
+            };
+            let lsp = if x.context.line_spacing_factor > 0.0 && x.context.line_spacing_factor.is_finite() { x.context.line_spacing_factor } else { 1.0 };
+            let step = h * 1.66 * lsp;
+            let total_h = h + (lines.len() - 1) as f64 * step;
+            let (sin, cos) = rot.sin_cos();
+            let loc = x.context.text_location;
+            for (i, line) in lines.iter().enumerate() {
+                let dy = total_h / 2.0 - h - i as f64 * step;
+                let at = (loc.x - dy * sin, loc.y + dy * cos);
+                self.text(t, at, h, rot, (*line).to_string(), l, trgb, align, 0.0);
+            }
+            let frame = x.text_frame || style.map_or(false, |s| s.text_frame);
+            if frame {
+                let max_chars = lines.iter().map(|s| s.chars().count()).max().unwrap_or(0);
+                let w = if x.context.text_width > 0.0 { x.context.text_width } else { CHAR_W * h * max_chars as f64 };
+                if w > 0.0 {
+                    let pad = h * 0.25;
+                    let (lx0, lx1) = match align { 1 => (-w / 2.0 - pad, w / 2.0 + pad), 2 => (-w - pad, pad), _ => (-pad, w + pad) };
+                    let (ly0, ly1) = (-total_h / 2.0 - pad, total_h / 2.0 + pad);
+                    let to_w = |u: f64, v: f64| (loc.x + u * cos - v * sin, loc.y + u * sin + v * cos);
+                    let c = [to_w(lx0, ly0), to_w(lx1, ly0), to_w(lx1, ly1), to_w(lx0, ly1)];
+                    for i in 0..4 { self.seg(t, c[i], c[(i + 1) % 4], l, trgb, true); }
+                }
+            }
+        }
+    }
+
+    fn draw_table(&mut self, x: &acadrust::entities::Table, t: &Affine, l: u16, rgb: u32, depth: u32) {
+        use acadrust::entities::table::{BorderPropertyFlags, CellStyle, CellStylePropertyFlags, TableCellContentType};
+        use acadrust::objects::{ObjectType, TableFlowDirection};
+        let nrows = x.rows.len();
+        let ncols = x.columns.len();
+        if nrows == 0 || ncols == 0 {
+            if depth >= MAX_DEPTH { return; }
+            let name = if !x.block_name.is_empty() {
+                Some(x.block_name.clone())
+            } else {
+                x.block_record_handle.and_then(|h| self.block_name_by_handle(h))
+            };
+            if let Some(name) = name {
+                let tt = t.then(&Affine::translate(x.insertion_point.x, x.insertion_point.y));
+                let children: Vec<&EntityType> = self.doc.entities_in_block(&name).collect();
+                for child in children { self.entity(child, &tt, (l, rgb), depth + 1); }
+            }
+            return;
+        }
+        let table_style = x.table_style_handle.and_then(|h| match self.doc.objects.get(&h) {
+            Some(ObjectType::TableStyle(s)) => Some(s),
+            _ => None,
+        });
+        let flow_up = x.legacy_style_override.as_ref().and_then(|o| o.flow_direction).map(|d| d == 1)
+            .or_else(|| table_style.map(|s| s.flow_direction == TableFlowDirection::Up))
+            .unwrap_or(false);
+        let hx = x.horizontal_direction.x;
+        let hy = x.horizontal_direction.y;
+        let angle = if hx.hypot(hy) > 1e-12 { hy.atan2(hx) } else { 0.0 };
+        let y_sign = (if flow_up { 1.0 } else { -1.0 }) * (if x.normal.z < -0.5 { -1.0 } else { 1.0 });
+        let tt = t.then(&Affine::translate(x.insertion_point.x, x.insertion_point.y)).then(&Affine::rotate(angle));
+
+        let mut col_x = Vec::with_capacity(ncols + 1);
+        col_x.push(0.0);
+        for col in &x.columns { col_x.push(col_x.last().unwrap() + col.width.max(0.0)); }
+        let mut row_y = Vec::with_capacity(nrows + 1);
+        row_y.push(0.0);
+        for row in &x.rows { row_y.push(row_y.last().unwrap() + row.height.max(0.0)); }
+
+        let merges = table_merged_ranges(x);
+        let merge_of = |r: usize, c: usize| -> Option<(usize, usize, usize, usize)> {
+            merges.iter().copied().find(|&(tr, lc, br, rc)| r >= tr && r <= br && c >= lc && c <= rc)
+        };
+        let cell_at = |r: usize, c: usize| x.rows.get(r).and_then(|row| row.cells.get(c));
+        let layer_rgb = self.layer_rgb[l as usize];
+        let border_vis_col = |b: Option<&acadrust::entities::table::CellBorder>| -> (bool, Option<u32>) {
+            let Some(b) = b else { return (true, None) };
+            let vis = !(b.override_flags.contains(BorderPropertyFlags::INVISIBILITY) && b.invisible);
+            let col = if b.override_flags.contains(BorderPropertyFlags::COLOR) || !matches!(b.color, Color::ByBlock) {
+                Some(match &b.color {
+                    Color::ByLayer => layer_rgb,
+                    Color::ByBlock | Color::None => rgb,
+                    c => rgb_of(c).unwrap_or(rgb),
+                })
+            } else { None };
+            (vis, col)
+        };
+
+        // Horizontal grid lines (coalescing adjacent visible segments of the same colour).
+        for r in 0..=nrows {
+            let y = y_sign * row_y[r];
+            let mut run: Option<(usize, u32)> = None;
+            for c in 0..ncols {
+                let suppressed = r > 0 && r < nrows && merge_of(r, c).map_or(false, |(tr, _, _, _)| tr < r);
+                let (v1, c1) = if r > 0 { border_vis_col(cell_at(r - 1, c).and_then(|cell| cell.style.as_ref()).map(|s| &s.bottom_border)) } else { (true, None) };
+                let (v2, c2) = if r < nrows { border_vis_col(cell_at(r, c).and_then(|cell| cell.style.as_ref()).map(|s| &s.top_border)) } else { (true, None) };
+                let visible = !suppressed && v1 && v2;
+                let er = c1.or(c2).unwrap_or(rgb);
+                match (visible, run) {
+                    (true, Some((start_c, cur_rgb))) if cur_rgb == er => { let _ = start_c; }
+                    (true, Some((start_c, cur_rgb))) => {
+                        self.seg(&tt, (col_x[start_c], y), (col_x[c], y), l, cur_rgb, true);
+                        self.snap(&tt, (col_x[start_c], y), ENDPOINT, l);
+                        self.snap(&tt, (col_x[c], y), ENDPOINT, l);
+                        run = Some((c, er));
+                    }
+                    (true, None) => run = Some((c, er)),
+                    (false, Some((start_c, cur_rgb))) => {
+                        self.seg(&tt, (col_x[start_c], y), (col_x[c], y), l, cur_rgb, true);
+                        self.snap(&tt, (col_x[start_c], y), ENDPOINT, l);
+                        self.snap(&tt, (col_x[c], y), ENDPOINT, l);
+                        run = None;
+                    }
+                    (false, None) => {}
+                }
+            }
+            if let Some((start_c, cur_rgb)) = run {
+                self.seg(&tt, (col_x[start_c], y), (col_x[ncols], y), l, cur_rgb, true);
+                self.snap(&tt, (col_x[start_c], y), ENDPOINT, l);
+                self.snap(&tt, (col_x[ncols], y), ENDPOINT, l);
+            }
+        }
+
+        // Vertical grid lines (coalescing adjacent visible segments of the same colour).
+        for c in 0..=ncols {
+            let gx = col_x[c];
+            let mut run: Option<(usize, u32)> = None;
+            for r in 0..nrows {
+                let suppressed = c > 0 && c < ncols && merge_of(r, c).map_or(false, |(_, lc, _, _)| lc < c);
+                let (v1, c1) = if c > 0 { border_vis_col(cell_at(r, c - 1).and_then(|cell| cell.style.as_ref()).map(|s| &s.right_border)) } else { (true, None) };
+                let (v2, c2) = if c < ncols { border_vis_col(cell_at(r, c).and_then(|cell| cell.style.as_ref()).map(|s| &s.left_border)) } else { (true, None) };
+                let visible = !suppressed && v1 && v2;
+                let er = c1.or(c2).unwrap_or(rgb);
+                match (visible, run) {
+                    (true, Some((start_r, cur_rgb))) if cur_rgb == er => { let _ = start_r; }
+                    (true, Some((start_r, cur_rgb))) => {
+                        self.seg(&tt, (gx, y_sign * row_y[start_r]), (gx, y_sign * row_y[r]), l, cur_rgb, true);
+                        run = Some((r, er));
+                    }
+                    (true, None) => run = Some((r, er)),
+                    (false, Some((start_r, cur_rgb))) => {
+                        self.seg(&tt, (gx, y_sign * row_y[start_r]), (gx, y_sign * row_y[r]), l, cur_rgb, true);
+                        run = None;
+                    }
+                    (false, None) => {}
+                }
+            }
+            if let Some((start_r, cur_rgb)) = run {
+                self.seg(&tt, (gx, y_sign * row_y[start_r]), (gx, y_sign * row_y[nrows]), l, cur_rgb, true);
+            }
+        }
+
+        // Cell text (and block content).
+        let title_row = table_style.map_or(false, |s| !s.title_suppressed);
+        let header_row = table_style.map_or(false, |s| !s.header_suppressed);
+        for (r, row) in x.rows.iter().enumerate() {
+            let row_style = table_style.map(|s| {
+                if title_row && r == 0 { &s.title_row_style }
+                else if header_row && r == usize::from(title_row) { &s.header_row_style }
+                else { &s.data_row_style }
+            });
+            for c in 0..ncols {
+                let Some(cell) = row.cells.get(c) else { continue };
+                let (tr, lc, br, rc) = merge_of(r, c).unwrap_or((r, c, r, c));
+                if r != tr || c != lc { continue; }
+                let (x0, x1) = (col_x[lc], col_x[rc + 1]);
+                let (ya, yb) = (y_sign * row_y[tr], y_sign * row_y[br + 1]);
+                let (y_min, y_max) = (ya.min(yb), ya.max(yb));
+                let (cell_w, cell_h) = (x1 - x0, y_max - y_min);
+                if cell_w <= 0.0 || cell_h <= 0.0 { continue; }
+                let col = &x.columns[c];
+
+                // Block content in a cell (e.g. electrical legend symbol).
+                if depth < MAX_DEPTH {
+                    for content in &cell.contents {
+                        if content.content_type != TableCellContentType::Block { continue; }
+                        let Some(bh) = content.block_handle.or(cell.value_handle) else { continue };
+                        let Some(bname) = self.block_name_by_handle(bh) else { continue };
+                        let brgb = if !matches!(content.color, Color::ByBlock) { self.sub_color(&content.color, l, rgb) } else { rgb };
+                        let base = self.blocks.get(&bname.to_uppercase()).copied().unwrap_or((0.0, 0.0));
+                        let sc = if content.scale > 0.0 { content.scale } else if cell.block_scale > 0.0 { cell.block_scale } else { 1.0 };
+                        let local = Affine::translate((x0 + x1) / 2.0, (y_min + y_max) / 2.0)
+                            .then(&Affine::rotate(content.rotation + cell.rotation))
+                            .then(&Affine::scale(sc, sc))
+                            .then(&Affine::translate(-base.0, -base.1));
+                        let bt = tt.then(&local);
+                        let children: Vec<&EntityType> = self.doc.entities_in_block(&bname).collect();
+                        for child in children { self.entity(child, &bt, (l, brgb), depth + 1); }
+                    }
+                }
+
+                let text_parts = table_cell_text(cell);
+                if text_parts.is_empty() { continue; }
+                let joined = text_parts.join("\n");
+                let lines: Vec<&str> = joined.lines().collect();
+                if lines.is_empty() { continue; }
+                let first = cell.contents.iter().find(|ct| ct.content_type != TableCellContentType::Block);
+                let style_h = |s: Option<&CellStyle>| s.filter(|st| st.sets(CellStylePropertyFlags::TEXT_HEIGHT) && st.text_height > 0.0).map(|st| st.text_height);
+                let h = first.filter(|ct| ct.sets(CellStylePropertyFlags::TEXT_HEIGHT) && ct.text_height > 0.0).map(|ct| ct.text_height)
+                    .or_else(|| style_h(cell.style.as_ref()))
+                    .or_else(|| style_h(row.style.as_ref()))
+                    .or_else(|| style_h(col.style.as_ref()))
+                    .or_else(|| style_h(x.base_style.as_ref()))
+                    .or_else(|| first.filter(|ct| ct.text_height > 0.0 && (ct.text_height - 0.18).abs() > 1e-9).map(|ct| ct.text_height))
+                    .or_else(|| row_style.filter(|rs| rs.text_height > 0.0).map(|rs| rs.text_height))
+                    .unwrap_or_else(|| (cell_h * 0.45).max(0.01));
+                let style_col = |s: Option<&CellStyle>| s.filter(|st| st.sets(CellStylePropertyFlags::CONTENT_COLOR) || !matches!(st.content_color, Color::ByBlock)).map(|st| st.content_color);
+                let raw_col = first.filter(|ct| ct.sets(CellStylePropertyFlags::CONTENT_COLOR) || !matches!(ct.color, Color::ByBlock)).map(|ct| ct.color)
+                    .or_else(|| style_col(cell.style.as_ref()))
+                    .or_else(|| style_col(row.style.as_ref()))
+                    .or_else(|| style_col(col.style.as_ref()))
+                    .or_else(|| style_col(x.base_style.as_ref()))
+                    .or_else(|| row_style.map(|rs| rs.text_color))
+                    .unwrap_or(Color::ByBlock);
+                let trgb = self.sub_color(&raw_col, l, rgb);
+                let style_align = |s: Option<&CellStyle>| s.filter(|st| st.alignment >= 1 && st.alignment <= 9).map(|st| st.alignment);
+                let ca = first.filter(|ct| ct.alignment >= 1 && ct.alignment <= 9).map(|ct| ct.alignment)
+                    .or_else(|| style_align(cell.style.as_ref()))
+                    .or_else(|| style_align(row.style.as_ref()))
+                    .or_else(|| style_align(col.style.as_ref()))
+                    .or_else(|| style_align(x.base_style.as_ref()))
+                    .or_else(|| row_style.map(|rs| rs.alignment as i32))
+                    .unwrap_or(5);
+                let mx = (cell_w * 0.08).min(h * 0.5);
+                let my = (cell_h * 0.08).min(h * 0.5);
+                let (tx, align) = match (ca - 1) % 3 {
+                    0 => (x0 + mx, 0u8),
+                    2 => (x1 - mx, 2u8),
+                    _ => ((x0 + x1) / 2.0, 1u8),
+                };
+                let step = h * 1.4;
+                let th = h + (lines.len() - 1) as f64 * step;
+                let top_y = match (ca - 1) / 3 {
+                    0 => y_max - my,
+                    2 => y_min + my + th,
+                    _ => (y_min + y_max + th) / 2.0,
+                };
+                for (i, line) in lines.iter().enumerate() {
+                    let ty = top_y - h - i as f64 * step;
+                    self.text(&tt, (tx, ty), h, cell.rotation, (*line).to_string(), l, trgb, align, 0.0);
+                }
+            }
+        }
+    }
+
+    /// Wipeout: emitted as its closed outline (CadFill / CadCanvas draws fills under lines and contrast-adjusts them
+    /// against the canvas background, so background-coloured masking fills are not supported by the existing display).
+    fn draw_wipeout(&mut self, x: &acadrust::entities::Wipeout, t: &Affine, l: u16, rgb: u32) {
+        let pts = wipeout_outline(x);
+        if pts.len() < 3 { return; }
+        let v: Vec<(f64, f64, f64)> = pts.into_iter().map(|(a, b)| (a, b, 0.0)).collect();
+        self.polyline(t, &v, true, l, rgb);
+    }
+}
+
+/// Smooth Catmull-Rom curve passing through every point of a spline leader (`pts.len() >= 3`).
+fn leader_spline(pts: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    const STEPS: usize = 8;
+    let n = pts.len();
+    let mut out = Vec::with_capacity((n - 1) * STEPS + 1);
+    out.push(pts[0]);
+    for i in 0..n - 1 {
+        let p1 = pts[i];
+        let p2 = pts[i + 1];
+        let p0 = if i == 0 { (2.0 * p1.0 - p2.0, 2.0 * p1.1 - p2.1) } else { pts[i - 1] };
+        let p3 = if i + 2 < n { pts[i + 2] } else { (2.0 * p2.0 - p1.0, 2.0 * p2.1 - p1.1) };
+        for s in 1..=STEPS {
+            let u = s as f64 / STEPS as f64;
+            let u2 = u * u;
+            let u3 = u2 * u;
+            let x = 0.5 * (2.0 * p1.0 + (-p0.0 + p2.0) * u + (2.0 * p0.0 - 5.0 * p1.0 + 4.0 * p2.0 - p3.0) * u2 + (-p0.0 + 3.0 * p1.0 - 3.0 * p2.0 + p3.0) * u3);
+            let y = 0.5 * (2.0 * p1.1 + (-p0.1 + p2.1) * u + (2.0 * p0.1 - 5.0 * p1.1 + 4.0 * p2.1 - p3.1) * u2 + (-p0.1 + 3.0 * p1.1 - 3.0 * p2.1 + p3.1) * u3);
+            out.push((x, y));
+        }
+    }
+    out
+}
+
+/// World-space 2D outline vertices of a wipeout (rectangular or polygonal clip boundary, or its four corners).
+fn wipeout_outline(x: &acadrust::entities::Wipeout) -> Vec<(f64, f64)> {
+    use acadrust::entities::WipeoutClipType;
+    let to_world = |vx: f64, vy: f64| {
+        let p = x.insertion_point + x.u_vector * (vx + x.size.x * 0.5) + x.v_vector * (x.size.y * 0.5 - vy);
+        (p.x, p.y)
+    };
+    let mut pts = if x.clipping_enabled && x.clip_type == WipeoutClipType::Polygonal && x.clip_boundary_vertices.len() >= 3 {
+        let mut out: Vec<(f64, f64)> = x.clip_boundary_vertices.iter().map(|v| to_world(v.x, v.y)).collect();
+        if out.len() > 1 && (out[0].0 - out.last().unwrap().0).hypot(out[0].1 - out.last().unwrap().1) < 1e-9 {
+            out.pop();
+        }
+        out
+    } else if x.clipping_enabled && x.clip_type == WipeoutClipType::Rectangular && x.clip_boundary_vertices.len() >= 2 {
+        let (a, b) = (x.clip_boundary_vertices[0], x.clip_boundary_vertices[1]);
+        vec![to_world(a.x, a.y), to_world(b.x, a.y), to_world(b.x, b.y), to_world(a.x, b.y)]
+    } else {
+        x.corners().into_iter().map(|p| (p.x, p.y)).collect()
+    };
+    pts.retain(|p| p.0.is_finite() && p.1.is_finite());
+    pts
+}
+
+/// Merged cell ranges `(top_row, left_col, bottom_row, right_col)` of a table from both `merged_ranges` and per-cell spans.
+fn table_merged_ranges(x: &acadrust::entities::Table) -> Vec<(usize, usize, usize, usize)> {
+    let (nrows, ncols) = (x.rows.len(), x.columns.len());
+    if nrows == 0 || ncols == 0 { return vec![]; }
+    let mut out = Vec::new();
+    for r in &x.merged_ranges {
+        if r.top_row < nrows && r.left_col < ncols && r.top_row <= r.bottom_row && r.left_col <= r.right_col {
+            let b = r.bottom_row.min(nrows - 1);
+            let rc = r.right_col.min(ncols - 1);
+            if b > r.top_row || rc > r.left_col { out.push((r.top_row, r.left_col, b, rc)); }
+        }
+    }
+    for (r, row) in x.rows.iter().enumerate() {
+        for (c, cell) in row.cells.iter().take(ncols).enumerate() {
+            let mh = cell.merge_height.max(1) as usize;
+            let mw = cell.merge_width.max(1) as usize;
+            if mh > 1 || mw > 1 {
+                let range = (r, c, (r + mh - 1).min(nrows - 1), (c + mw - 1).min(ncols - 1));
+                if !out.contains(&range) { out.push(range); }
+            }
+        }
+    }
+    out
+}
+
+/// Plain text strings from a table cell's non-block contents (MTEXT formatting stripped).
+fn table_cell_text(cell: &acadrust::entities::table::TableCell) -> Vec<String> {
+    use acadrust::entities::table::{CellValueType, TableCellContentType};
+    let mut out = Vec::new();
+    for content in &cell.contents {
+        if content.content_type == TableCellContentType::Block { continue; }
+        let raw = content.value.display();
+        let owned;
+        let s = if !raw.is_empty() {
+            raw
+        } else if matches!(content.value.value_type, CellValueType::Double | CellValueType::Long) {
+            owned = content.value.numeric_value.to_string();
+            owned.as_str()
+        } else {
+            ""
+        };
+        let plain = parse_mtext(s, true).to_plain_text();
+        if !plain.trim().is_empty() { out.push(plain); }
+    }
+    out
 }
 
 /// Points along a spline: its B-spline evaluated (de Boor, rational with weights), else its fit or control points.
@@ -667,6 +1264,29 @@ fn describe(e: &EntityType) -> ObjInfo {
             for a in &x.attributes { o.attrs.insert(a.tag.clone(), a.value.clone()); }
         }
         EntityType::Dimension(x) => { o.kind = "Dimension"; o.length = Some(x.base().actual_measurement); }
+        EntityType::Leader(x) => {
+            o.kind = "Leader"; o.vertices = Some(x.vertices.len());
+            let v: Vec<_> = x.vertices.iter().map(|p| (p.x, p.y, 0.0)).collect();
+            o.length = Some(poly_measure(&v, false).0);
+        }
+        EntityType::MultiLeader(x) => {
+            o.kind = "Multileader";
+            if x.context.has_text_contents {
+                let s = parse_mtext(&x.context.text_string, true).to_plain_text();
+                if !s.trim().is_empty() { o.text = Some(s); }
+            }
+        }
+        EntityType::Table(_) => { o.kind = "Table"; }
+        EntityType::Wipeout(x) => {
+            o.kind = "Wipeout"; o.closed = true;
+            let pts = wipeout_outline(x);
+            if pts.len() >= 3 {
+                o.vertices = Some(pts.len());
+                let v: Vec<_> = pts.iter().map(|&(a, b)| (a, b, 0.0)).collect();
+                let (len, area) = poly_measure(&v, true);
+                o.length = Some(len); o.area = Some(area);
+            }
+        }
         _ => { o.kind = "Other"; }
     }
     o
@@ -2428,6 +3048,328 @@ mod tests {
         assert!(j_vis.get("inv").is_none());
         assert_eq!(j_hid["att"], true);
         assert_eq!(j_hid["inv"], true);
+    }
+
+    /// Helper: builds a CadDocument containing a block `CALLOUT` (circle + ATTDEF), a Leader, two MultiLeaders
+    /// (one MText, one Block with attribute), a Table (with merged header and cell texts), and two Wipeouts
+    /// (rectangular and polygonal), each on its own layer/colour.
+    fn rich_annotation_doc() -> CadDocument {
+        use acadrust::entities::{
+            AttributeDefinition, BlockAttribute, CellRange, Circle, Leader, LeaderPathType, MultiLeader,
+            Table, Wipeout,
+        };
+        use acadrust::tables::{BlockRecord, Layer};
+        use acadrust::types::{Color, Vector2, Vector3};
+        use std::sync::Arc;
+
+        let mut doc = CadDocument::new();
+        for (name, color) in [
+            ("L-LDR", Color::Rgb { r: 255, g: 0, b: 0 }),
+            ("L-MLD", Color::Rgb { r: 0, g: 128, b: 255 }),
+            ("L-TBL", Color::Rgb { r: 0, g: 200, b: 0 }),
+            ("L-WPO", Color::Rgb { r: 200, g: 100, b: 0 }),
+        ] {
+            let mut layer = Layer::new(name);
+            layer.color = color;
+            doc.layers.add(layer).unwrap();
+        }
+        if let Some(ds) = doc.dim_styles.get_mut("Standard") {
+            ds.dimasz = 2.0;
+            ds.dimscale = 1.5;
+        }
+
+        // Block used as MultiLeader block content: circle r=5 + ATTDEF tag "TAG".
+        let mut rec = BlockRecord::new("CALLOUT");
+        rec.handle = doc.allocate_handle();
+        rec.block_entity_handle = doc.allocate_handle();
+        rec.block_end_handle = doc.allocate_handle();
+        let mut c = Circle::new();
+        c.radius = 5.0;
+        c.common.layer = "0".into();
+        c.common.color = Color::ByBlock;
+        let ch = doc.allocate_handle();
+        c.common.handle = ch;
+        c.common.owner_handle = rec.handle;
+        rec.entity_handles.push(ch);
+        doc.restore_entity_arc(Arc::new(EntityType::Circle(c)));
+        let mut ad = AttributeDefinition::new("TAG".into(), "Tag".into(), "DEF".into());
+        ad.height = 3.0;
+        ad.common.layer = "0".into();
+        ad.common.color = Color::ByBlock;
+        let adh = doc.allocate_handle();
+        ad.common.handle = adh;
+        ad.common.owner_handle = rec.handle;
+        rec.entity_handles.push(adh);
+        doc.restore_entity_arc(Arc::new(EntityType::AttributeDefinition(ad)));
+        let callout_handle = rec.handle;
+        doc.block_records.add(rec).unwrap();
+
+        // 1. Leader: 3 vertices, arrow enabled (arrow size from dimstyle = 2.0 * 1.5 = 3.0).
+        let mut ldr = Leader::with_landing(Vector3::new(0.0, 0.0, 0.0), Vector3::new(10.0, 10.0, 0.0), 15.0);
+        ldr.common.layer = "L-LDR".into();
+        ldr.path_type = LeaderPathType::StraightLine;
+        doc.add_entity(EntityType::Leader(ldr)).unwrap();
+
+        // 2. MultiLeader with MText content, 2 leader lines + dogleg.
+        let mut mld_txt = MultiLeader::new();
+        mld_txt.common.layer = "L-MLD".into();
+        mld_txt.set_text_content("{\\fArial;DB-1}\\P250A", Vector3::new(50.0, 20.0, 0.0));
+        mld_txt.context.text_height = 4.0;
+        mld_txt.context.arrowhead_size = 3.0;
+        let root = mld_txt.add_leader_root();
+        root.connection_point = Vector3::new(40.0, 20.0, 0.0);
+        root.direction = Vector3::new(1.0, 0.0, 0.0);
+        root.landing_distance = 6.0;
+        root.create_line(vec![Vector3::new(20.0, 0.0, 0.0)]);
+        root.create_line(vec![Vector3::new(25.0, 5.0, 0.0), Vector3::new(35.0, 15.0, 0.0)]);
+        doc.add_entity(EntityType::MultiLeader(Box::new(mld_txt))).unwrap();
+
+        // 3. MultiLeader with Block content (`CALLOUT`) and attribute value "A1".
+        let mut mld_blk = MultiLeader::new();
+        mld_blk.common.layer = "L-MLD".into();
+        mld_blk.common.color = Color::Rgb { r: 255, g: 255, b: 0 };
+        mld_blk.set_block_content(callout_handle, Vector3::new(90.0, 20.0, 0.0));
+        mld_blk.context.arrowhead_size = 2.5;
+        let root2 = mld_blk.add_leader_root();
+        root2.connection_point = Vector3::new(80.0, 20.0, 0.0);
+        root2.direction = Vector3::new(1.0, 0.0, 0.0);
+        root2.landing_distance = 5.0;
+        root2.create_line(vec![Vector3::new(70.0, 0.0, 0.0)]);
+        let mut ba = BlockAttribute::new("A1");
+        ba.attribute_definition_handle = Some(adh);
+        mld_blk.block_attributes.push(ba);
+        doc.add_entity(EntityType::MultiLeader(Box::new(mld_blk))).unwrap();
+
+        // 4. Table: 3 rows x 2 cols, row 0 merged across both cols.
+        let mut tbl = Table::new(Vector3::new(0.0, 60.0, 0.0), 3, 2);
+        tbl.common.layer = "L-TBL".into();
+        tbl.set_uniform_row_height(10.0);
+        tbl.set_uniform_column_width(25.0);
+        tbl.merge_cells(CellRange::new(0, 0, 0, 1));
+        tbl.set_cell_text(0, 0, "SCHEDULE");
+        tbl.set_cell_text(1, 0, "CKT");
+        tbl.set_cell_text(1, 1, "LOAD");
+        tbl.set_cell_text(2, 0, "L1");
+        tbl.set_cell_text(2, 1, "2.4 kW");
+        doc.add_entity(EntityType::Table(Box::new(tbl))).unwrap();
+
+        // 5. Wipeouts: one rectangular, one polygonal (triangle).
+        let mut w_rect = Wipeout::rectangular(Vector3::new(100.0, 0.0, 0.0), 20.0, 10.0);
+        w_rect.common.layer = "L-WPO".into();
+        doc.add_entity(EntityType::Wipeout(w_rect)).unwrap();
+
+        let mut w_poly = Wipeout::polygonal(
+            &[Vector2::new(130.0, 0.0), Vector2::new(150.0, 0.0), Vector2::new(140.0, 15.0)],
+            0.0,
+        );
+        w_poly.common.layer = "L-WPO".into();
+        w_poly.common.color = Color::Rgb { r: 10, g: 20, b: 30 };
+        doc.add_entity(EntityType::Wipeout(w_poly)).unwrap();
+
+        doc
+    }
+
+    #[test]
+    fn leaders_multileaders_tables_and_wipeouts_display() {
+        let bytes = acadrust::DxfWriter::new(&rich_annotation_doc()).write_to_vec().unwrap();
+        let d = CadDoc::new(bytes).unwrap();
+        let layer_idx = |name: &str| d.layers.iter().position(|l| l.name == name).unwrap() as u16;
+        let obj = |kind: &str| d.objects.iter().find(|o| o.kind == kind).unwrap_or_else(|| panic!("missing {kind}"));
+
+        // Leader: 2 path segments + 3 arrowhead triangle segments = 5 segments, 1 solid arrowhead fill on L-LDR (red).
+        let ldr = obj("Leader");
+        let l_ldr = layer_idx("L-LDR");
+        assert_eq!(ldr.layer, l_ldr);
+        assert_eq!(ldr.seg_end - ldr.seg_start, 5);
+        assert!((ldr.seg_start..ldr.seg_end).all(|i| d.seg_layer[i as usize] == l_ldr && d.seg_rgb[i as usize] == 0xFF0000));
+        let ldr_fills: Vec<&Fill> = d.fills.iter().filter(|f| f.layer == l_ldr && f.solid).collect();
+        assert_eq!(ldr_fills.len(), 1, "leader arrowhead solid fill");
+        assert_eq!(ldr_fills[0].rgb, 0xFF0000);
+        // Arrowhead tip is at (0, 0), length 3.0 along (1, 1)/sqrt(2).
+        let [a0, a1] = ldr_fills[0].loops[0];
+        assert_eq!(a1 - a0, 3);
+        let (tx, ty, _, _) = d.seg_at(a0 as usize);
+        assert!(tx.abs() < 1e-6 && ty.abs() < 1e-6);
+
+        // MultiLeader with MText: 2 leader lines + dogleg + 2 arrowhead triangles + 2 text lines ("DB-1", "250A").
+        let mlds: Vec<&ObjInfo> = d.objects.iter().filter(|o| o.kind == "Multileader").collect();
+        assert_eq!(mlds.len(), 2);
+        let l_mld = layer_idx("L-MLD");
+        assert!(mlds[0].seg_end > mlds[0].seg_start);
+        assert!(d.texts.iter().any(|t| t.s == "DB-1" && t.layer == l_mld && t.rgb == 0x0080FF));
+        assert!(d.texts.iter().any(|t| t.s == "250A" && t.layer == l_mld && t.rgb == 0x0080FF));
+
+        // MultiLeader with Block content: leader + arrowhead + circle of CALLOUT at (90, 20) + ATTDEF value "A1" in yellow.
+        assert!(mlds[1].seg_end - mlds[1].seg_start > 10, "leader + arrowhead + tessellated CALLOUT circle");
+        assert!((mlds[1].seg_start..mlds[1].seg_end).all(|i| d.seg_layer[i as usize] == l_mld && d.seg_rgb[i as usize] == 0xFFFF00));
+        assert!(d.texts.iter().any(|t| t.s == "A1" && t.layer == l_mld && t.rgb == 0xFFFF00 && (t.x - 90.0).abs() < 1e-6 && (t.y - 20.0).abs() < 1e-6));
+        // 2 arrowheads on MText mleader + 1 arrowhead on Block mleader = 3 solid fills on L-MLD.
+        assert_eq!(d.fills.iter().filter(|f| f.layer == l_mld && f.solid).count(), 3);
+
+        // Table: 4 horizontal grid lines + 3 vertical grid lines (middle vertical skipped across merged row 0) + 5 cell texts.
+        let tbl = obj("Table");
+        let l_tbl = layer_idx("L-TBL");
+        assert_eq!(tbl.layer, l_tbl);
+        assert_eq!(tbl.seg_end - tbl.seg_start, 7, "4 horizontal + 3 vertical grid segments (row 0 merged)");
+        assert!((tbl.seg_start..tbl.seg_end).all(|i| d.seg_layer[i as usize] == l_tbl && d.seg_rgb[i as usize] == 0x00C800));
+        // Verify merged header cell text sits centered across full width (x = 25, y in row 0: 50..60) and no divider crosses row 0 at x = 25.
+        for i in tbl.seg_start..tbl.seg_end {
+            let (x1, y1, x2, y2) = d.seg_at(i as usize);
+            let is_mid_v = (x1 - 25.0).abs() < 1e-6 && (x2 - 25.0).abs() < 1e-6;
+            if is_mid_v { assert!(y1.max(y2) <= 50.0 + 1e-6, "merged row 0 must have no middle vertical line"); }
+        }
+        for expected in ["SCHEDULE", "CKT", "LOAD", "L1", "2.4 kW"] {
+            assert!(d.texts.iter().any(|t| t.s == expected && t.layer == l_tbl && t.rgb == 0x00C800), "table text {expected}");
+        }
+        let sched = d.texts.iter().find(|t| t.s == "SCHEDULE").unwrap();
+        assert!((sched.x - 25.0).abs() < 1e-6 && sched.y > 50.0 && sched.y < 60.0);
+
+        // Wipeouts: emitted as closed outlines (4 segments for rect, 3 for triangle) with NO fills.
+        let wpos: Vec<&ObjInfo> = d.objects.iter().filter(|o| o.kind == "Wipeout").collect();
+        let l_wpo = layer_idx("L-WPO");
+        assert_eq!(wpos.len(), 2);
+        assert_eq!(wpos[0].seg_end - wpos[0].seg_start, 4);
+        assert_eq!(wpos[1].seg_end - wpos[1].seg_start, 3);
+        assert!(wpos[0].closed && wpos[1].closed);
+        assert!((wpos[0].area.unwrap() - 200.0).abs() < 1e-6);
+        assert!((wpos[1].area.unwrap() - 150.0).abs() < 1e-6);
+        assert!((wpos[0].seg_start..wpos[0].seg_end).all(|i| d.seg_rgb[i as usize] == 0xC86400));
+        assert!((wpos[1].seg_start..wpos[1].seg_end).all(|i| d.seg_rgb[i as usize] == 0x0A141E));
+        assert_eq!(d.fills.iter().filter(|f| f.layer == l_wpo).count(), 0, "wipeout emits outline only (no background fill in CadFill)");
+    }
+
+    #[test]
+    fn leader_spline_no_arrow_and_rotated_table() {
+        use acadrust::entities::{Leader, LeaderPathType, Table};
+        use acadrust::types::Vector3;
+        let mut doc = CadDocument::new();
+
+        // Spline leader without arrowhead.
+        let mut sp = Leader::from_vertices(vec![Vector3::new(0.0, 0.0, 0.0), Vector3::new(10.0, 10.0, 0.0), Vector3::new(20.0, 5.0, 0.0)]);
+        sp.path_type = LeaderPathType::Spline;
+        sp.arrow_enabled = false;
+        doc.add_entity(EntityType::Leader(sp)).unwrap();
+
+        // Table rotated 90 degrees CCW: horizontal = (0, 1), down = (1, 0).
+        let mut tbl = Table::new(Vector3::new(100.0, 0.0, 0.0), 1, 1);
+        tbl.horizontal_direction = Vector3::new(0.0, 1.0, 0.0);
+        tbl.set_uniform_row_height(10.0);
+        tbl.set_uniform_column_width(20.0);
+        tbl.set_cell_text(0, 0, "ROT");
+        doc.add_entity(EntityType::Table(Box::new(tbl))).unwrap();
+
+        let bytes = acadrust::DxfWriter::new(&doc).write_to_vec().unwrap();
+        let d = CadDoc::new(bytes).unwrap();
+        let ldr = d.objects.iter().find(|o| o.kind == "Leader").unwrap();
+        assert_eq!(ldr.seg_end - ldr.seg_start, 16, "2 spline spans x 8 steps, no arrowhead");
+        assert!(d.fills.is_empty(), "arrow_enabled=false emits no arrowhead fill");
+        let rot = d.texts.iter().find(|t| t.s == "ROT").unwrap();
+        assert!((rot.rot - PI / 2.0).abs() < 1e-6);
+        assert!(rot.x > 100.0 && rot.x < 110.0 && rot.y > 0.0 && rot.y < 20.0);
+    }
+
+    #[test]
+    fn leader_multileader_table_and_wipeout_inside_block_insert() {
+        use acadrust::entities::{Insert, Leader, MultiLeader, Table, Wipeout};
+        use acadrust::tables::{BlockRecord, Layer};
+        use acadrust::types::{Color, Vector3};
+        use std::sync::Arc;
+
+        let mut doc = CadDocument::new();
+        let mut layer = Layer::new("E-DETAIL");
+        layer.color = Color::Rgb { r: 0x11, g: 0x22, b: 0x33 };
+        doc.layers.add(layer).unwrap();
+
+        let mut rec = BlockRecord::new("DETAIL_BLK");
+        rec.handle = doc.allocate_handle();
+        rec.block_entity_handle = doc.allocate_handle();
+        rec.block_end_handle = doc.allocate_handle();
+        let add_child = |doc: &mut CadDocument, rec: &mut BlockRecord, mut e: EntityType| {
+            let h = doc.allocate_handle();
+            e.common_mut().layer = "0".into();
+            e.common_mut().color = Color::ByBlock;
+            e.as_entity_mut().set_handle(h);
+            e.common_mut().owner_handle = rec.handle;
+            rec.entity_handles.push(h);
+            doc.restore_entity_arc(Arc::new(e));
+        };
+        let mut ldr = Leader::two_point(Vector3::new(0.0, 0.0, 0.0), Vector3::new(10.0, 0.0, 0.0));
+        ldr.arrow_size = 2.0;
+        add_child(&mut doc, &mut rec, EntityType::Leader(ldr));
+
+        let mut mld = MultiLeader::with_text("NOTE", Vector3::new(15.0, 5.0, 0.0), vec![Vector3::new(0.0, 5.0, 0.0)]);
+        mld.context.text_height = 2.0;
+        mld.context.arrowhead_size = 2.0;
+        add_child(&mut doc, &mut rec, EntityType::MultiLeader(Box::new(mld)));
+
+        let mut tbl = Table::new(Vector3::new(0.0, 20.0, 0.0), 1, 1);
+        tbl.set_uniform_row_height(5.0);
+        tbl.set_uniform_column_width(10.0);
+        tbl.set_cell_text(0, 0, "CELL");
+        add_child(&mut doc, &mut rec, EntityType::Table(Box::new(tbl)));
+
+        let wpo = Wipeout::rectangular(Vector3::new(0.0, -10.0, 0.0), 10.0, 5.0);
+        add_child(&mut doc, &mut rec, EntityType::Wipeout(wpo));
+        doc.block_records.add(rec).unwrap();
+
+        // Insert scaled x2, translated by (100, 50), on E-DETAIL with explicit purple colour.
+        let mut ins = Insert::new("DETAIL_BLK", Vector3::new(100.0, 50.0, 0.0)).with_uniform_scale(2.0);
+        ins.common.layer = "E-DETAIL".into();
+        ins.common.color = Color::Rgb { r: 0xAA, g: 0x00, b: 0xFF };
+        doc.add_entity(EntityType::Insert(ins)).unwrap();
+
+        let bytes = acadrust::DxfWriter::new(&doc).write_to_vec().unwrap();
+        let d = CadDoc::new(bytes).unwrap();
+        let l_det = d.layers.iter().position(|l| l.name == "E-DETAIL").unwrap() as u16;
+        assert!(d.seg_layer.len() >= 15, "all four entities emitted through insert");
+        assert!(d.seg_layer.iter().all(|&l| l == l_det), "layer 0 children inherit insert layer");
+        assert!(d.seg_rgb.iter().all(|&c| c == 0xAA00FF), "ByBlock children inherit insert colour");
+        assert_eq!(d.fills.len(), 2, "leader + multileader arrowheads inside block");
+        assert!(d.fills.iter().all(|f| f.layer == l_det && f.rgb == 0xAA00FF));
+        let note = d.texts.iter().find(|t| t.s == "NOTE").unwrap();
+        assert_eq!((note.layer, note.rgb), (l_det, 0xAA00FF));
+        assert!((note.x - 130.0).abs() < 1e-6 && (note.h - 4.0).abs() < 1e-6, "scaled x2 and translated");
+        let cell = d.texts.iter().find(|t| t.s == "CELL").unwrap();
+        assert_eq!((cell.layer, cell.rgb), (l_det, 0xAA00FF));
+        assert!((cell.x - 110.0).abs() < 1e-6 && cell.y > 80.0 && cell.y < 90.0);
+    }
+
+    #[test]
+    fn saving_preserves_leaders_multileaders_tables_and_wipeouts_without_duplication() {
+        let orig_bytes = acadrust::DxfWriter::new(&rich_annotation_doc()).write_to_vec().unwrap();
+        let before_view = CadDoc::new(orig_bytes.clone()).unwrap();
+        let added = r#"[{"layer":"LV-SKETCH","kind":"line","pts":[[0,-20],[50,-20]]}]"#;
+
+        for (label, saved) in [
+            ("dxf-unchanged", export_dxf(orig_bytes.clone(), "[]", "[]", "[]", "").unwrap()),
+            ("dxf-with-line", export_dxf(orig_bytes.clone(), "[]", added, "[]", "").unwrap()),
+            ("dwg-unchanged", dwg_bytes(orig_bytes.clone(), "[]", "[]", "[]", "").unwrap()),
+            ("dwg-with-line", dwg_bytes(orig_bytes.clone(), "[]", added, "[]", "").unwrap()),
+        ] {
+            let (doc, _) = read(saved.clone()).unwrap_or_else(|e| panic!("{label}: read failed: {e}"));
+            let mut counts = (0usize, 0usize, 0usize, 0usize, 0usize);
+            for e in doc.model_space_entities() {
+                match e {
+                    EntityType::Leader(_) => counts.0 += 1,
+                    EntityType::MultiLeader(_) => counts.1 += 1,
+                    EntityType::Table(_) => counts.2 += 1,
+                    EntityType::Wipeout(_) => counts.3 += 1,
+                    EntityType::Line(_) => counts.4 += 1,
+                    other => panic!("{label}: unexpected extra entity {:?}", describe(other).kind),
+                }
+            }
+            let expected_lines = if label.ends_with("with-line") { 1 } else { 0 };
+            assert_eq!(counts, (1, 2, 1, 2, expected_lines), "{label}: original entities neither lost nor duplicated");
+
+            // Check the saved drawing still opens and displays all four entity kinds identically.
+            let after_view = CadDoc::new(saved).unwrap();
+            assert_eq!(after_view.fills.len(), before_view.fills.len(), "{label}: arrowhead fills");
+            assert_eq!(after_view.texts.len(), before_view.texts.len(), "{label}: texts");
+            assert_eq!(after_view.seg_layer.len(), before_view.seg_layer.len() + expected_lines, "{label}: segments");
+            for expected in ["DB-1", "250A", "A1", "SCHEDULE", "CKT", "LOAD", "L1", "2.4 kW"] {
+                assert!(after_view.texts.iter().any(|t| t.s == expected), "{label}: missing text {expected}");
+            }
+        }
     }
 
     /// Times read, tessellate and info for the drawings kept by tests/performance/cadOpen.perf.ts (CAD_BENCH_DUMP=<folder>),

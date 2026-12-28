@@ -41,7 +41,7 @@ describe('printed SLD colours', () => {
     for (const [v] of tokens) document.documentElement.style.removeProperty(v);
   });
 
-  it('prints muted lines black and way numbers solid black, keeping panel frames and muted texts grey', () => {
+  it('prints muted lines black and way numbers solid black, frames too, keeping muted texts grey', () => {
     document.documentElement.style.setProperty('--mut', 'rgb(1, 2, 3)');
     const muted = getComputedStyle(Object.assign(document.createElement('span'), { style: 'color: var(--mut)' })).color;
     document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">
@@ -52,7 +52,7 @@ describe('printed SLD colours', () => {
     const out = printableSvg(document.querySelector('svg')!, 100, 50);
     const doc = new DOMParser().parseFromString(out, 'image/svg+xml');
     expect(doc.querySelector('.ln')?.getAttribute('style')).toContain('stroke:#000000');
-    expect(doc.querySelector('.frame-ln')?.getAttribute('style')).toContain('stroke:#444444');
+    expect(doc.querySelector('.frame-ln')?.getAttribute('style')).toContain('stroke:#000000');
     const way = doc.querySelector('.way-no')?.getAttribute('style');
     expect(way).toContain('fill:#000000');
     expect(way).toContain('opacity:1');

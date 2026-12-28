@@ -235,9 +235,11 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   const foot = frameH, spread = (W - 24 - waysAt - list.reduce((a, w) => a + w.w, 0)) / Math.max(1, list.length);
   let at = waysAt;
   for (const w of list) { const pitch = w.w + Math.min(40, Math.max(0, spread)); w.draw(at + 14 + (w.w - WAY_MIN) / 2 + 20, foot, B0); at += pitch; }
-  low.push(line(IN_X, endIn, IN_X, foot));
-  supply(low, project, b, IN_X, foot, o.fedFrom);
-  if (gen) low.push(line(genX, endIn, genX, foot), symSvg('gen', genX, foot + 21, SYM_SCALE.source), text(genX + 28, foot + 19, 'STANDBY GENERATOR', 10, true), text(genX + 28, foot + 31, `${gen.kva} kVA`, 9));
+  // The sources stand clear of the frame.
+  const src = foot + 8;
+  low.push(line(IN_X, endIn, IN_X, src));
+  supply(low, project, b, IN_X, src, o.fedFrom);
+  if (gen) low.push(line(genX, endIn, genX, src), symSvg('gen', genX, src + 21, SYM_SCALE.source), text(genX + 28, src + 19, 'STANDBY GENERATOR', 10, true), text(genX + 28, src + 31, `${gen.kva} kVA`, 9));
 
   // Low parts are drawn from the frame's top.
   for (const [key, r] of anchors) if (ways.ways.some((e) => e.kind === 'feeder' && (key === `f:${e.feeder.id}` || key === e.toBoard?.id))) anchors.set(key, { ...r, y: r.y + F0 });

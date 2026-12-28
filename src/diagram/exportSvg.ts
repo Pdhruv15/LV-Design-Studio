@@ -18,8 +18,6 @@ const PRINT_BLACK = '.rev-cloud path, .cable-ref-c, .ln.warn, .ln.bad, .load.war
 /** Fills tinted on screen with a mix of two theme colours, which the palette cannot map (the RMU box): white on paper. */
 const PRINT_WHITE = '.rmu-box';
 const HALO: Record<string, string> = { 'paint-order': 'stroke', 'stroke-linejoin': 'round', stroke: '#ffffff', 'stroke-width': '3px' };
-/** Lines in the muted colour that stay grey on paper (the dashed panel frames); every other muted line prints black. */
-const PRINT_GREY = '.frame-ln';
 /** Colours shown on screen only (Colour by → Supply): taken off while the styles are read, so the drawing prints as drawn. */
 const SCREEN_ONLY = '.screen-c, .screen-c *';
 const KEEP_FILL = new Set(['none', '#ffffff', 'rgba(0, 0, 0, 0)']);
@@ -72,8 +70,8 @@ function printableSvgDark(live: SVGSVGElement, width: number, height: number): s
     const style = STYLE_PROPS.map((p) => {
       let v = cs.getPropertyValue(p);
       if (!v) return '';
-      // Feeder lines, breakers and load boxes are muted on screen; on paper only muted texts and panel frames stay grey.
-      const mutedLine = p === 'stroke' && !!muted && v === muted && !el.matches(PRINT_GREY);
+      // Feeder lines, breakers and load boxes are muted on screen; on paper only muted texts stay grey.
+      const mutedLine = p === 'stroke' && !!muted && v === muted;
       if (p === 'stroke' || p === 'fill') v = palette.get(v) ?? v;
       if (p === 'stroke' && (black || mutedLine)) v = '#000000';
       if (p === 'fill' && black && !KEEP_FILL.has(v)) v = '#000000';

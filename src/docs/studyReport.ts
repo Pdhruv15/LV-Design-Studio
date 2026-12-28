@@ -54,7 +54,7 @@ import { cableSchedule } from './schedules';
 import { fmtUpTo } from '../util/format';
 import { mvMinNetworkText, mvNetworkText, rmuSource } from '../calc/hvSupply';
 import { onMvSide } from '../diagram/mvArrangement';
-import { mvBusCases, mvSourceChecks, mvSwitchgearCheck } from '../calc/mvChecks';
+import { mvBusCases, mvSourceChecks, mvSwitchgearCases, mvSwitchgearCheck } from '../calc/mvChecks';
 import { mvGradingChains, type MvGradingChain } from '../calc/mvGrading';
 import { gradingChartSvg, mvGradingChart } from '../calc/mvGradingChart';
 import { mvFirmKva, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from '../calc/mvSources';
@@ -318,9 +318,9 @@ function mvFaultsTable(p: Project, grids: GridSource[]): Table | undefined {
   const anySwb = grids.some((g) => typeof g.mvSwbKa === 'number' && Number.isFinite(g.mvSwbKa) && g.mvSwbKa > 0);
   const rows: Cell[][] = [];
   for (const g of grids) {
-    const cases = mvBusCases(p, g);
-    if (!cases.length) continue;
     const swg = mvSwitchgearCheck(p, g);
+    const cases = swg ? mvSwitchgearCases(p, g) : mvBusCases(p, g);
+    if (!cases.length) continue;
     const gLabel = `${g.name} · ${+g.kv.toFixed(3)} kV`;
     for (const c of cases) {
       rows.push([

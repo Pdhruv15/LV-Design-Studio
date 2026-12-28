@@ -3,6 +3,7 @@ import { INK, SNAP, SNAP_NAMES, type CadView } from '../../engines/cad/cadEngine
 import type { ErasedParts } from '../../model/cadErased';
 import { ortho as orthoFrom } from '../../model/cadMeasure';
 import { DRAFT_DEFAULTS, otrack, pickRadiusPx, polarAngles, polarTrack, snapToSpacing, type CursorMode, type DraftSettings } from '../../model/cadDraft';
+import { snapRank, type SketchSnapper } from '../../model/cadSnap';
 import { constructionSegment, dimOf, segmentsOf, trayLabel, trayLine, TRAY_TEXT_MM } from '../../model/cadSketch';
 import { textBaseAt, textCorners } from '../../model/cadText';
 import { SYMBOL_R_MM } from '../../model/cadAnnotate';
@@ -114,7 +115,7 @@ export function gridStep(scale: number): number {
 /** The drawing in a CAD model space: lines by layer and colour, texts at their height, a crosshair cursor with the snap
  * point under it, live coordinates. Wheel zooms at the cursor (two-finger scroll pans, pinch zooms), the middle button
  * or Space + drag pans, a middle double-click fits. */
-export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = false, fitKey, onCursor, onClick, marks, highlight, devices = [], wiring = [], sketch: sketchIn = [], selectedSketch, extraSnaps = [], preview = [], unitsPerMm = 1, ltScale = 1, linetypes, labels = {}, covers = [], gaps, numbersTyped = false, dtagMarks, swGone, windowSelect = false, onWindow, onContext, panLeft = false, overlay, grips = [], hotGrip: hotGripIn = -1, pickedObjects, onGripStart, onGripEnd, layerStyle = {}, refs = [], refSnap, fitBox, fixed = false, onView, extents, draft = DRAFT_DEFAULTS, zoom, onZoomMenu, onDouble, pointStyle = POINT_STYLE_DEFAULT, blocks = [], attDisp = 'normal', onDrop, fadeExcept, cursorMode = 'ready', hover, cutAway, meets, shadowDevices, movingPoints }: {
+export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = false, fitKey, onCursor, onClick, marks, highlight, devices = [], wiring = [], sketch: sketchIn = [], selectedSketch, extraSnaps = [], sketchSnap, preview = [], unitsPerMm = 1, ltScale = 1, linetypes, labels = {}, covers = [], gaps, numbersTyped = false, dtagMarks, swGone, windowSelect = false, onWindow, onContext, panLeft = false, overlay, grips = [], hotGrip: hotGripIn = -1, pickedObjects, onGripStart, onGripEnd, layerStyle = {}, refs = [], refSnap, fitBox, fixed = false, onView, extents, draft = DRAFT_DEFAULTS, zoom, onZoomMenu, onDouble, pointStyle = POINT_STYLE_DEFAULT, blocks = [], attDisp = 'normal', onDrop, fadeExcept, cursorMode = 'ready', hover, cutAway, meets, shadowDevices, movingPoints }: {
   view: CadView;
   /** Objects of the drawing erased in the app (CROP): their lines, texts and fills are not drawn. */
   hidden?: ErasedParts;
@@ -181,6 +182,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   /** Zoom extents in place of the drawing's (frozen layers left out, src/model/cadLayerState.ts). */
   extents?: [number, number, number, number];
   extraSnaps?: { x: number; y: number; kind: number }[];
+  /** Best snap on drawn objects within `r` (drawing units, absolute) for the active snap bits and last picked point. */
+  sketchSnap?: SketchSnapper;
   /** References under the plan (src/model/cadRefs.ts): their lines (drawing units, absolute) with each line's layer,
    * the screen colour of each layer, and how faded they show (%). Drawn under the drawing; never picked. */
   refs?: { segs: Float64Array; segLayers: Uint16Array; colours: (string | number)[]; fade: number }[];
@@ -287,6 +290,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   useEffect(() => () => { if (resting.current) clearTimeout(resting.current.timer); }, []);
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  const sketchSnapRef = useRef(sketchSnap);
+  sketchSnapRef.current = sketchSnap;
   const modeRef = useRef(cursorMode);
   modeRef.current = cursorMode;
   const hoverRef = useRef(hover);
@@ -1094,18 +1099,26 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     let snap: { p: Pt; kind: number } | undefined;
     let guide: Landing['guide'];
     const ds = draftRef.current;
+    const from = lastPicked();
     if (toggles.osnap) {
       const r = aperture(v);
-      if (s?.length === 3) snap = { p: [s[0], s[1]], kind: s[2] };
-      const rs = refSnap?.(raw[0], raw[1], r);
-      if (rs && (!snap || Math.hypot(rs.p[0] - raw[0], rs.p[1] - raw[1]) < Math.hypot(snap.p[0] - raw[0], snap.p[1] - raw[1]))) snap = rs;
-      // Points on what was drawn in the app snap too; the nearer one wins.
-      for (const e of extraSnaps) {
-        const d = Math.hypot(e.x - raw[0], e.y - raw[1]);
-        if (d <= r && (!snap || d < Math.hypot(snap.p[0] - raw[0], snap.p[1] - raw[1]))) snap = { p: [e.x, e.y], kind: e.kind };
+      let bestScore = Infinity;
+      if (s?.length === 3) {
+        snap = { p: [s[0], s[1]], kind: s[2] };
+        bestScore = Math.hypot(s[0] - raw[0], s[1] - raw[1]) + snapRank(s[2], r);
       }
+      const take = (p: Pt, kind: number) => {
+        const d = Math.hypot(p[0] - raw[0], p[1] - raw[1]);
+        const score = d + snapRank(kind, r);
+        if (d <= r && score < bestScore) { bestScore = score; snap = { p, kind }; }
+      };
+      const rs = refSnap?.(raw[0], raw[1], r);
+      if (rs) take(rs.p, rs.kind);
+      // Points and curves drawn in the app snap too, using the same aperture, bits and kind priority.
+      const sk = sketchSnapRef.current?.(raw[0], raw[1], r, ds.osnap, from);
+      if (sk) take(sk.p, sk.kind);
+      for (const e of extraSnaps) if (e.kind & ds.osnap) take([e.x, e.y], e.kind);
     }
-    const from = lastPicked();
     const angles = polarAngles(ds.polarInc, ds.polarExtra);
     if (snap) at = snap.p;
     else {
