@@ -61,8 +61,9 @@ describe('drawing in the CAD view', () => {
     expect(itemAt(items, [2000, 400], 50)).toBeUndefined();
     expect(snapPoints(items)).toContainEqual({ x: 2000, y: 0, kind: 2 });
     const out = shapesOut(items, 0.001);
-    expect(out.filter((s) => s.layer === 'LV-ANNO' && s.kind === 'text')[0].text).toBe('4.00');
-    expect(out.filter((s) => s.layer === 'LV-ANNO' && s.kind === 'line').length).toBe(5);
+    const dim = out.find((s) => s.layer === 'LV-ANNO' && s.kind === 'dim')!;
+    expect(dim.items!.filter((s) => s.kind === 'text')[0].text).toBe('4.00');
+    expect(dim.items!.filter((s) => s.kind === 'line').length).toBe(5);
   });
 
   it('clips, picks, snaps and writes construction lines and rays as infinite CAD entities', () => {
@@ -96,7 +97,10 @@ describe('drawing in the CAD view', () => {
       { id: 'angular', kind: 'dim', dimKind: 'angular', layer: 'LV-ANNO', pts: [[3000, 3000], [4000, 3000], [3000, 4000], [3300, 3300]], h: 90, look }
     ];
     for (const it of dims) {
-      const d = dimOf(it, 0.001), text = shapesOut([it], 0.001).filter((s) => s.kind === 'text');
+      const d = dimOf(it, 0.001), out = shapesOut([it], 0.001);
+      expect(out, it.id).toHaveLength(1);
+      expect(out[0].kind, it.id).toBe('dim');
+      const text = out[0].items!.filter((s) => s.kind === 'text');
       expect(text, it.id).toHaveLength(1);
       expect(text[0], it.id).toMatchObject({ pts: [d.text], h: d.h, rot: d.angle, just: 'C' });
     }

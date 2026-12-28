@@ -792,8 +792,163 @@ export function itemAt(items: SketchItem[], at: Pt, tol: number, defs: CadBlockD
   return best?.it;
 }
 
+/** Native DIMENSION entity metadata carried on a `kind: 'dim'` pseudo-shape for the Rust DXF/DWG writer. */
+export interface DimShapeOut {
+  form: 'linear' | 'aligned' | 'radius' | 'diameter' | 'angular' | 'ordinate';
+  dir?: number;
+  textAt: Pt;
+  textUser?: boolean;
+  textRot?: number;
+  measure: number;
+  leader?: number;
+  arrowSize: number;
+  tick?: boolean;
+  off: number;
+  ext: number;
+  gap: number;
+  dle?: number;
+  hideExt1?: boolean;
+  hideExt2?: boolean;
+  textPos?: 'above' | 'centered' | 'below';
+  textAlong?: 'first' | 'second';
+  textFlat?: boolean;
+  lfac: number;
+  decimals: number;
+  round?: number;
+  trimZeros?: boolean;
+  comma?: boolean;
+  post?: string;
+}
+
+/** Emits a drawn dimension as a `kind: 'dim'` pseudo-shape (carrying both semantic DIMENSION fields and its exact
+ * `*D` block geometry in `items`) for forms supported natively across DXF (including R12/WBLOCK) and DWG: aligned,
+ * linear, radius, diameter, angular and ordinate. Arc-length (`arclen`) and jogged radius (`jogged`) fall back to
+ * loose lines, arcs and text because `ARC_DIMENSION` / `LARGE_RADIAL_DIMENSION` are class-registered entities absent
+ * from R12 DXF and not auto-declared in the DWG class table by the crate. */
+function dimShapeOut(it: SketchItem, metresPerUnit: number): ShapeOut[] {
+  const d = dimOf(it, metresPerUnit);
+  // A dimension of a style is written as measured now (in its unit and decimals) unless typed over; one drawn
+  // before styles as the length in metres. Its text is centred on the middle of its baseline, as it is drawn.
+  const blockText = it.look || it.dimKind || it.text?.includes(MEASURED) ? d.label : `${(d.length * metresPerUnit).toFixed(2)}`;
+  const pieces: ShapeOut[] = [
+    ...d.lines.map((l): ShapeOut => ({ layer: it.layer, kind: 'line', pts: l })),
+    ...d.arcs.map((a): ShapeOut => ({ layer: it.layer, kind: 'arc', pts: [a.c], r: a.r, a0: a.a0, a1: a.a1 })),
+    { layer: it.layer, kind: 'text', pts: [d.text], text: blockText, h: d.h, rot: d.angle, just: 'C' }
+  ];
+  if (it.dimKind === 'arclen' || it.dimKind === 'jogged') return pieces;
+  const textAt: Pt = [d.text[0] - Math.sin(d.angle) * (d.h / 2), d.text[1] + Math.cos(d.angle) * (d.h / 2)];
+  const look = it.look;
+  const arrowSize = look ? look.size
+    : it.dimKind === 'angular' ? angularArc(it).r * 0.1
+    : it.dimKind === 'ordinate' ? 100
+    : it.dimKind ? (dist(it.pts[0], it.pts[1]) || 1e-9) * 0.1
+    : d.length * 0.03 * Math.SQRT2;
+  const tick = !look || look.arrow === 'tick' || look.arrow === 'archTick';
+  const off = look ? look.off : 0;
+  const ext = look ? look.ext : it.dimKind === 'angular' ? angularArc(it).r * 0.05 : it.dimKind ? 0 : d.length * 0.02;
+  const gap = look?.gap ?? arrowSize * 0.25;
+  const dle = look?.dle ?? 0;
+  const lfac = metresPerUnit * UNIT_PER_M[look?.unit ?? 'm'] * (look?.scale && look.scale > 0 ? look.scale : 1);
+  const decimals = Math.max(0, Math.min(4, Math.round(look?.decimals ?? 2)));
+  const post = look?.prefix || look?.suffix ? `${look.prefix ?? ''}<>${look.suffix ?? ''}` : '';
+
+  let form: DimShapeOut['form'];
+  let dimPts: Pt[];
+  let dir: number | undefined;
+  let measure: number;
+  let leader = 0;
+  let textUser = false;
+
+  if (!it.dimKind) {
+    if (it.pts.length < 3) return pieces;
+    const [p1, p2, at] = it.pts;
+    if (it.dir === undefined) {
+      form = 'aligned';
+      const len = dist(p1, p2) || 1e-9, ux = (p2[0] - p1[0]) / len, uy = (p2[1] - p1[1]) / len;
+      const nx = -uy, ny = ux, o = (at[0] - p1[0]) * nx + (at[1] - p1[1]) * ny;
+      dimPts = [p1, p2, [p2[0] + nx * o, p2[1] + ny * o]];
+      measure = dist(p1, p2);
+    } else {
+      form = 'linear';
+      dir = it.dir;
+      let ux = Math.cos(it.dir), uy = Math.sin(it.dir);
+      if ((p2[0] - p1[0]) * ux + (p2[1] - p1[1]) * uy < 0) { ux = -ux; uy = -uy; }
+      const nx = -uy, ny = ux, t2 = (p2[0] - p1[0]) * nx + (p2[1] - p1[1]) * ny;
+      const o = (at[0] - p1[0]) * nx + (at[1] - p1[1]) * ny;
+      dimPts = [p1, p2, [p2[0] + nx * (o - t2), p2[1] + ny * (o - t2)]];
+      measure = dimMeasure(it);
+    }
+    textUser = it.pts.length >= 4;
+  } else if (it.dimKind === 'radius' || it.dimKind === 'diameter') {
+    if (it.pts.length < 3) return pieces;
+    const [c, p, at] = it.pts, r = dist(c, p), da = dist(at, c);
+    const [ux, uy] = da > 1e-9 ? [(at[0] - c[0]) / da, (at[1] - c[1]) / da]
+      : r > 1e-9 ? [(p[0] - c[0]) / r, (p[1] - c[1]) / r] : [1, 0];
+    const q: Pt = [c[0] + ux * r, c[1] + uy * r];
+    if (it.dimKind === 'radius') {
+      form = 'radius';
+      dimPts = [c, q];
+      measure = r;
+    } else {
+      form = 'diameter';
+      dimPts = [[c[0] - ux * r, c[1] - uy * r], q];
+      measure = 2 * r;
+    }
+    leader = Math.max(0, da - r);
+    textUser = true;
+  } else if (it.dimKind === 'angular') {
+    if (it.pts.length < 4) return pieces;
+    form = 'angular';
+    dimPts = [it.pts[0], it.pts[1], it.pts[2], it.pts[3]];
+    measure = angularArc(it).sweep;
+  } else {
+    if (it.pts.length < 2) return pieces;
+    form = 'ordinate';
+    dir = it.dir ?? 0;
+    dimPts = [it.pts[0], it.pts[1], it.pts[2] ?? [0, 0]];
+    measure = Math.abs(ordinateValue(it));
+  }
+
+  const overrideText = it.look || it.dimKind
+    ? it.text ?? (it.dimKind === 'ordinate' && ordinateValue(it) < -1e-9 ? d.label : '')
+    : it.text && it.text !== blockText ? it.text : '';
+
+  return [{
+    layer: it.layer,
+    kind: 'dim',
+    pts: dimPts,
+    name: it.dimStyle ?? 'Standard',
+    ...(overrideText ? { text: overrideText } : {}),
+    h: d.h,
+    dim: {
+      form,
+      ...(dir !== undefined ? { dir } : {}),
+      textAt,
+      ...(textUser ? { textUser: true } : {}),
+      ...(it.rot !== undefined ? { textRot: it.rot } : {}),
+      measure,
+      ...(leader > 0 ? { leader } : {}),
+      arrowSize,
+      ...(tick ? { tick: true } : {}),
+      off, ext, gap,
+      ...(dle > 0 ? { dle } : {}),
+      ...(look?.hideExt1 ? { hideExt1: true } : {}),
+      ...(look?.hideExt2 ? { hideExt2: true } : {}),
+      ...(look?.textPos ? { textPos: look.textPos } : {}),
+      ...(look?.textAlong ? { textAlong: look.textAlong } : {}),
+      ...(look?.textFlat ? { textFlat: true } : {}),
+      lfac, decimals,
+      ...(look?.round && look.round > 0 ? { round: look.round } : {}),
+      ...(look?.trimZeros ? { trimZeros: true } : {}),
+      ...(look?.comma ? { comma: true } : {}),
+      ...(post ? { post } : {})
+    },
+    items: pieces
+  }];
+}
+
 /** Drawn items as the engine writes them into a DXF (drawing units). */
-export interface ShapeOut { layer: string; kind: 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'text' | 'mtext' | 'hatch' | 'point' | 'pointstyle' | 'insbase' | 'insert' | 'blockdef' | 'attdef' | 'group' | 'layer'; pts: Pt[]; mode?: number; name?: string; sc?: number; units?: number; items?: ShapeOut[]; tag?: string; prompt?: string; flags?: { invisible?: boolean; constant?: boolean; verify?: boolean; preset?: boolean; lock?: boolean }; atts?: ShapeOut[]; closed?: boolean; bulges?: number[]; r?: number; a0?: number; a1?: number; axis?: Pt; ratio?: number; text?: string; h?: number; rot?: number; just?: string; w?: number; lsp?: number; loops?: Pt[][]; solid?: boolean; lines?: { angle: number; base: Pt; offset: Pt; dashes: number[] }[]; id?: string; srcs?: string[]; hangle?: number; hscale?: number; color?: string; lt?: string; ltdash?: number[]; ltscale?: number; lw?: number; on?: boolean; freeze?: boolean; lock?: boolean; plot?: boolean }
+export interface ShapeOut { layer: string; kind: 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'text' | 'mtext' | 'hatch' | 'point' | 'pointstyle' | 'insbase' | 'insert' | 'blockdef' | 'attdef' | 'group' | 'layer' | 'dim'; pts: Pt[]; mode?: number; name?: string; sc?: number; units?: number; items?: ShapeOut[]; tag?: string; prompt?: string; flags?: { invisible?: boolean; constant?: boolean; verify?: boolean; preset?: boolean; lock?: boolean }; atts?: ShapeOut[]; closed?: boolean; bulges?: number[]; r?: number; a0?: number; a1?: number; axis?: Pt; ratio?: number; text?: string; h?: number; rot?: number; just?: string; w?: number; lsp?: number; loops?: Pt[][]; solid?: boolean; lines?: { angle: number; base: Pt; offset: Pt; dashes: number[] }[]; id?: string; srcs?: string[]; hangle?: number; hscale?: number; color?: string; lt?: string; ltdash?: number[]; ltscale?: number; lw?: number; on?: boolean; freeze?: boolean; lock?: boolean; plot?: boolean; dim?: DimShapeOut }
 export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadBlockDef[] = [], ltScale = 1, linetypes?: readonly CustomLinetype[]): ShapeOut[] {
   const unitsPerMm = 0.001 / metresPerUnit;
   const kLt = Number.isFinite(ltScale) && ltScale > 0 ? ltScale : 1;
@@ -807,13 +962,7 @@ export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadB
       const tip = (t: number): Pt => [a[0] - hd * Math.cos(ang + t), a[1] - hd * Math.sin(ang + t)];
       return [...one(line), { layer: it.layer, kind: 'hatch', pts: [], loops: [[a, tip(-0.3), tip(0.3)]], solid: true }];
     }
-    if (it.kind === 'dim') {
-      const d = dimOf(it, metresPerUnit);
-      // A dimension of a style is written as measured now (in its unit and decimals) unless typed over; one drawn
-      // before styles as the length in metres. Its text is centred on the middle of its baseline, as it is drawn.
-      return [...d.lines.map((l): ShapeOut => ({ layer: it.layer, kind: 'line', pts: l })), ...d.arcs.map((a): ShapeOut => ({ layer: it.layer, kind: 'arc', pts: [a.c], r: a.r, a0: a.a0, a1: a.a1 })),
-        { layer: it.layer, kind: 'text', pts: [d.text], text: it.look || it.dimKind ? d.label : `${(d.length * metresPerUnit).toFixed(2)}`, h: d.h, rot: d.angle, just: 'C' }];
-    }
+    if (it.kind === 'dim') return dimShapeOut(it, metresPerUnit);
     if (it.tray) {
       // A single line broken at the middle for its label "CT 300 POWER" (with its route once assigned).
       const h = TRAY_TEXT_MM * unitsPerMm, { pieces, textAt } = trayLine(it, h), l = trayLabel(it);
