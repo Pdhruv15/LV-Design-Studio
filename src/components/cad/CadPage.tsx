@@ -62,6 +62,7 @@ import { addSketch, addSketchBatch, withSketchItems, pointStyleOut, insBaseOut, 
 import { canConvertToCloud, cloudSourceLabel, convertObjectToCloud, parseReverseChoice, REVCLOUD_OBJECT_PROMPT, REVCLOUD_PROMPT, REVCLOUD_REVERSE_PROMPT, reverseCloud, type CloudAsk } from '../../model/cadRevcloud';
 import { sketchSnapper } from '../../model/cadSnap';
 import { expandPickable, groupItems, groupOfItem, groupsOf, groupsOut, parsePickStyleInput, pickStylePrompt, toggleGroupSelection, ungroupItems, withCopiedGroups } from '../../model/cadGroups';
+import { devicesBySelection, drawingObjectsBySelection, lastPickableSketch, parseSelectionMode, prevSelectionTracker, resolvePreviousSelection, selectionBounds, selectionLabel, selectionPreview, selectionPrompt, sketchBySelection, stepSelectionMode, type ActiveSelectionMode } from '../../model/cadSelection';
 import { routeSettings, sizeRoute, trayPlanOf } from '../../calc/cableTray';
 import { fittingCounts, trayFittings, type TrayFitting } from '../../model/cadTrayFittings';
 import type { DtagShow, SketchItem } from '../../types';
@@ -782,6 +783,9 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const [angPick, setAngPick] = useState<{ seg1?: [Pt, Pt]; at1?: Pt; v?: Pt; p1?: Pt; p2?: Pt; vertex?: true } | null>(null);
   const [ssOpts, setSsOpts] = useState<SimilarOpts>({ colour: false, linetype: false });
   const [ssAsk, setSsAsk] = useState(false);
+  // Typed selection modes (F, WP, CP, P, L) at any "Select objects" prompt.
+  const [selMode, setSelMode] = useState<ActiveSelectionMode | null>(null);
+  const prevSelRef = useRef(prevSelectionTracker());
   // Layer palette shown, and the object Match properties copies from.
   const [showLM, setShowLM] = useState(false);
   // The properties palette (Ctrl/Cmd+1): shown while a drawing is open, unless hidden.
@@ -815,7 +819,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const [copying, setCopying] = useState(false);
   const [xDraft, setXDraft] = useState<CadRef | null>(null);
   const [xClip, setXClip] = useState<{ name: string; outline: boolean } | null>(null);
-  if (pickedOn !== view) { setPickedOn(view); setResult(null); setPoints([]); setObjectMode(false); setLuxRoom(null); setSockRoom(null); setSockSkip([]); setSockOff([]); setRoomTemplateRoom(null); setContainmentSegment(null); setEm({ routes: [], points: [], rooms: [] }); setLvRoutePlan(null); setLvRouteSelected(0); setPicked([]); }
+  if (pickedOn !== view) { setPickedOn(view); setResult(null); setPoints([]); setObjectMode(false); setLuxRoom(null); setSockRoom(null); setSockSkip([]); setSockOff([]); setRoomTemplateRoom(null); setContainmentSegment(null); setEm({ routes: [], points: [], rooms: [] }); setLvRoutePlan(null); setLvRouteSelected(0); setPicked([]); setSelMode(null); }
   const input = useRef<HTMLInputElement>(null);
   const last = rememberedDrawing(project.id);
   const units = planScale(project, view?.file, view?.info.units);
@@ -924,7 +928,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     setDlg((d) => (DIALOG_TOOLS.includes(tool as EditTool) ? 'edit' : tool === 'table' ? 'table' : d === 'edit' || d === 'table' ? null : d)); setTbl(null);
     if (tool !== 'none' && tool !== 'xattach' && tool !== 'xclip' && tool !== 'count') { const label = PROMPT[tool].split(' ')[0]; setRecent((r) => [{ label, tool }, ...r.filter((x) => x.label !== label)].slice(0, 8)); }
     setCrop(tool === 'crop' ? cropNext.current ?? { step: 'pick' } : null); cropNext.current = null;
-    setRadPick(null); setClFirst(null); setAngPick(null); setArcPick(null); setJogPick(null); setOrdPick(tool === 'dimord' ? {} : null); setSsAsk(false); setEdText(null);
+    setRadPick(null); setClFirst(null); setAngPick(null); setArcPick(null); setJogPick(null); setOrdPick(tool === 'dimord' ? {} : null); setSsAsk(false); setSelMode(null); setEdText(null);
     // HATCHEDIT with hatches picked first: they are edited at once; BOUNDARY starts with islands on.
     const he = heNext.current; heNext.current = null;
     const preHatches = tool === 'hatchedit' ? (pickedSk.length ? pickedSk : selSketch ? [selSketch] : []).filter((x) => x.hatch).map((x) => x.id) : [];
@@ -1209,6 +1213,24 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const dwHighlight = useMemo(() => pickedDw.map((o): [number, number] => [o.seg_start, o.seg_end]), [pickedDw]);
   const pickedKeys = new Set([...pickedItems.map((d) => d.key), ...pickedSk.map((it) => `sk:${it.id}`), ...pickedDw.map((o) => `dw:${o.handle}`)]);
   const many = pickedItems.length + pickedSk.length > 1;
+  // True whenever the active tool is waiting at a "Select objects" prompt (F, WP, CP, P, L apply).
+  const atSelectPrompt =
+    (PICK_FIRST.includes(tool) && edPhase === 'pick') || tool === 'group' || tool === 'ungroup' || (tool === 'selsim' && !ssAsk)
+    || ((tool === 'move' || tool === 'copy' || tool === 'rotate') && !points.length && !selSketch && !selectedItem && !many && !pickedDw.length)
+    || ((tool === 'laycur' || tool === 'copytolayer') && lh?.step === 'pick')
+    || ((tool === 'overkill' || tool === 'tsum' || tool === 'txt2mtxt') && ck?.step === 'pick')
+    || (tool === 'rescale' && ck?.step === 'rsSel')
+    || (tool === 'block' && blk?.step === 'objects') || (tool === 'blockpick' && blockDlg?.picking === 'objects')
+    || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick')
+    || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick')
+    || (tool === 'dimbreak' && dq?.step === 'by')
+    || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick')
+    || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')
+    || (tool === 'swlink' && ck?.step === 'lights');
+  useEffect(() => {
+    if (!view) return;
+    prevSelRef.current.sync(view.file, atSelectPrompt, { deviceKeys: pickedItems.map((d) => d.key), sketchIds: pickedSk.map((it) => it.id), dwHandles: pickedDw.map((o) => o.handle) });
+  }, [view, atSelectPrompt, pickedItems, pickedSk, pickedDw]);
   // Objects of the opened drawing picked stand in as drawn objects (ids `dw:<handle>:<n>`, not in the project): read from the
   // drawing with the engine's explode (about 30 ms on a drawing of 260 000 lines), so the menu, toolbar, Properties and the
   // grips work on them as on drawn ones. The first edit takes them over.
@@ -1431,7 +1453,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   // The cursor's shape, and what a click would pick, marked before the click (what is picked already is green: it is
   // only flagged, for the − a Shift-click would take it off with).
   // Devices and drawn objects are found at once; objects of the opened drawing ask the engine once the cursor rests 40 ms.
-  const cursorMode = cursorModeOf(tool, cad.history[cad.history.length - 1], grip !== null);
+  const cursorMode = cursorModeOf(tool, cad.history[cad.history.length - 1], grip !== null || !!selMode);
   const [hover, setHover] = useState<CadHover | undefined>();
   useEffect(() => {
     const at = cursor.at, px = cursor.pixel;
@@ -2784,6 +2806,91 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     pick(devs ? items : [], expSk, dws);
     const n = (devs ? items.length : 0) + expSk.length + dws.length;
     cad.say(n ? `SEL  ${picks(n)}${inDw.truncated ? ' (the first 20 000)' : ''}${tool !== 'none' ? ' — Enter when done' : ''}` : 'SEL  Nothing in the window.');
+  }
+  /** Applies objects found by a typed selection mode (F, WP, CP, P, L) to the active "Select objects" prompt. */
+  function applySelectionMode(foundDevs: PlacedItem[], foundSk: SketchItem[], foundDw: CadObject[], truncated: boolean, emptyMsg: string) {
+    const cmd = (PROMPT[tool]?.split(' ')[0] || tool.toUpperCase());
+    if (tool === 'ungroup') {
+      if (!foundSk.length) { cad.say(`UNGROUP  ${emptyMsg} Select a group:`); return; }
+      commitUngroup(foundSk); return;
+    }
+    if (tool === 'dimbreak' && dq?.step === 'by') {
+      const by = dq.by ?? { sk: [], dw: [] };
+      const addSk = foundSk.map((x) => x.id).filter((id) => !pickedKeys.has(`sk:${id}`) && !by.sk.includes(id));
+      const addDw = foundDw.filter((o) => !by.dw.some((x) => x.handle === o.handle));
+      if (!addSk.length && !addDw.length) { cad.say(`DIMBREAK  ${emptyMsg} ${BRK_BY.slice(10)}`); return; }
+      const next = { sk: [...by.sk, ...addSk], dw: [...by.dw, ...addDw] };
+      setDq({ ...dq, by: next }); cad.say(`DIMBREAK  ${next.sk.length + next.dw.length} object${next.sk.length + next.dw.length === 1 ? '' : 's'} to break at — Enter when done`); return;
+    }
+    if (tool === 'swlink' && ck?.step === 'lights') {
+      const lights = foundDevs.filter((d) => d.what === 'lv' && project.lvPoints?.find((p) => p.id === d.id)?.type === 'ltg');
+      const keys = [...new Set([...(ck.lights ?? []), ...lights.map((d) => d.key)])];
+      if (!lights.length) { cad.say(`SWLINK  ${emptyMsg} Select the lights it controls, then Enter:`); return; }
+      setCk({ ...ck, lights: keys }); pick(placed.filter((x) => keys.includes(x.key) || x.key === ck.sw));
+      cad.say(`SWLINK  ${keys.length} light${keys.length === 1 ? '' : 's'} — Enter when done`); return;
+    }
+    const wantDevs = tool === 'dtag' || tool === 'move' || tool === 'copy' || tool === 'rotate';
+    const wantDw = (PICK_FIRST.includes(tool) && edPhase === 'pick') || (tool === 'qdim' && dq?.step === 'pick') || tool === 'selsim' || tool === 'move' || tool === 'copy' || tool === 'rotate';
+    const items = wantDevs ? [...pickedItems, ...foundDevs.filter((d) => !pickedKeys.has(d.key))] : [];
+    const sks = tool === 'dtag' ? [] : [...pickedSk, ...foundSk.filter((it) => !pickedKeys.has(`sk:${it.id}`))];
+    const expSk = tool === 'dtag' ? [] : expandPickable(sks, pickable, groups, groupSelect);
+    const dws = wantDw ? [...pickedDw, ...foundDw.filter((o) => !pickedKeys.has(`dw:${o.handle}`))] : [];
+    if (tool === 'group') {
+      if (!foundSk.length) { cad.say(foundDevs.length || foundDw.length ? 'GROUP  Only drawn objects can be grouped. Select objects:' : `GROUP  ${emptyMsg} Select objects:`); return; }
+      pick([], expSk, []); cad.say(`GROUP  ${picks(expSk.length)}${foundDevs.length ? ' (devices ignored)' : ''} — Enter when done`); return;
+    }
+    const foundN = (wantDevs ? foundDevs.length : 0) + (tool === 'dtag' ? 0 : foundSk.length) + (wantDw ? foundDw.length : 0);
+    if (!foundN) { cad.say(`${cmd}  ${emptyMsg}`); return; }
+    pick(items, expSk, dws);
+    const n = items.length + expSk.length + dws.length;
+    if (tool === 'move' || tool === 'copy' || tool === 'rotate') {
+      if (dws.length && tool !== 'copy') { setToolTick((k) => k + 1); return; }
+      cad.say(tool === 'rotate' && items.length === 1 && !expSk.length && !dws.length ? 'ROTATE  Click where it faces:' : `${cmd}  ${picks(n)} — specify base point:`); return;
+    }
+    cad.say(`${cmd}  ${picks(n)}${truncated ? ' (the first 20 000)' : ''} — Enter when done`);
+  }
+  /** Evaluates a completed Fence (F), Window Polygon (WP) or Crossing Polygon (CP) selection. */
+  async function finishSelectionMode(mode: ActiveSelectionMode) {
+    const foundSk = sketchBySelection(pickable, mode.pts, mode.kind, defs);
+    const wantDevs = tool === 'dtag' || tool === 'swlink' || tool === 'move' || tool === 'copy' || tool === 'rotate';
+    const foundDevs = wantDevs ? devicesBySelection(shownPlaced, mode.pts, mode.kind, units.factor, rUnits) : [];
+    const wantDw = (PICK_FIRST.includes(tool) && edPhase === 'pick') || (tool === 'qdim' && dq?.step === 'pick') || (tool === 'dimbreak' && dq?.step === 'by') || tool === 'selsim' || tool === 'move' || tool === 'copy' || tool === 'rotate';
+    let foundDw: CadObject[] = [], truncated = false;
+    if (wantDw && view) {
+      const b = selectionBounds(mode.pts);
+      if (b) {
+        const cand = await view.pickWindow([b[0], b[1]], [b[2], b[3]], mode.kind !== 'wp', pickOn);
+        truncated = cand.truncated;
+        foundDw = drawingObjectsBySelection(cand.objects, view.segs, view.info.origin, view.info.texts, mode.pts, mode.kind);
+      }
+    }
+    applySelectionMode(foundDevs, foundSk, foundDw, truncated, `Nothing selected by ${selectionLabel(mode.kind).toLowerCase()}.`);
+  }
+  /** Handles typed selection modes (F, WP, CP, P, L) and points/Enter/Undo while Fence, WP or CP is active. */
+  function selModeTyped(raw: string, c: string): boolean {
+    if (selMode) {
+      const step = stepSelectionMode(selMode, raw, c, cursor.at);
+      if (step.kind === 'finish') { setSelMode(null); void finishSelectionMode(step.mode); return true; }
+      if (step.kind === 'tooFew') { setSelMode(null); cad.say(step.message); return true; }
+      if (step.kind === 'update') { setSelMode(step.mode); cad.say(step.message); return true; }
+      cad.say(step.message); return true;
+    }
+    if (!atSelectPrompt || !view) return false;
+    const mode = parseSelectionMode(c);
+    if (!mode) return false;
+    if (mode === 'fence' || mode === 'wp' || mode === 'cp') {
+      const next: ActiveSelectionMode = { kind: mode, pts: [] };
+      setSelMode(next); cad.say(selectionPrompt(next)); return true;
+    }
+    if (mode === 'last') {
+      const last = lastPickableSketch(pickable);
+      applySelectionMode([], last ? [last] : [], [], false, 'No pickable drawn object.'); return true;
+    }
+    const snap = prevSelRef.current.get(view.file);
+    if (!snap) { cad.say('No previous selection.'); return true; }
+    const erased = new Set([...erasedOf(project, view.file), ...(dwHide?.file === view.file ? dwHide.handles : [])]);
+    const prev = resolvePreviousSelection(snap, shownPlaced, pickable, dwObjects.current, view.file, erased, pickOn);
+    applySelectionMode(prev.devices, prev.sketch, prev.dw, false, 'Previous selection has no pickable objects.'); return true;
   }
   /** TEXTEDIT (ED, a double-click on the object, Edit text on its right-click menu): the box over a drawn text or
    * dimension to type over it (S5 of the Design CAD 2D gap plan). One on a locked layer is refused. */
@@ -4361,9 +4468,10 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const rec = recording();
     // MOVE, COPY and ROTATE pick their object by this click while nothing is picked: kept as the pick comment below.
     const picking = (tool === 'move' || tool === 'copy' || tool === 'rotate') && !points.length && !selSketch && !selectedItem && !many && !pickedDw.length;
-    if (rec && pixel !== 1e-9 && tool !== 'none' && !RECORD_VIEW_TOOLS.includes(tool) && !picking && !(PICK_FIRST.includes(tool) && edPhase === 'pick') && !(tool === 'qdim' && dq?.step === 'pick')) rec.push(recordPoint(at, units.unit));
+    if (rec && pixel !== 1e-9 && tool !== 'none' && !RECORD_VIEW_TOOLS.includes(tool) && !picking && !selMode && !(PICK_FIRST.includes(tool) && edPhase === 'pick') && !(tool === 'qdim' && dq?.step === 'pick')) rec.push(recordPoint(at, units.unit));
     setPromptMenu(null);
     if (snapOnce) setSnapOnce(null);
+    if (selMode) { const next: ActiveSelectionMode = { ...selMode, pts: [...selMode.pts, at] }; setSelMode(next); cad.say(selectionPrompt(next)); return; }
     const last = points[points.length - 1];
     if (tool === 'xattach') { if (xDraft) setXDraft({ ...xDraft, at }); cad.setTool('none'); return; }
     if (tool === 'copybase') { copyClip(at); cad.setTool('none'); return; }
@@ -5383,11 +5491,11 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const c = typedC === 'PP' || typedC === 'PRINT' ? 'PLOT' : typedC;
     // SCRIPT paused for picks: Enter ends the pick as usual and the script goes on (a recorded Enter after the pause is that Enter).
     const paused = scrRef.current?.paused ? scrRef.current : null;
-    if (paused && !raw) { paused.paused = false; if (paused.lines[paused.i]?.text === '' && paused.lines[paused.i].pick === undefined) paused.i += 1; setScrStep((x) => x + 1); }
+    if (paused && !raw && !selMode) { paused.paused = false; if (paused.lines[paused.i]?.text === '' && paused.lines[paused.i].pick === undefined) paused.i += 1; setScrStep((x) => x + 1); }
     // RECORD keeps the line (or, at the Enter that ends a pick, the number of objects picked and that Enter).
     const rec = recording();
     if (rec && !RECORD_VIEW_TOOLS.includes(tool)) {
-      const nPicked = PICK_FIRST.includes(tool) && edPhase === 'pick' && !raw ? pickedSk.length + pickedDw.length : 0;
+      const nPicked = PICK_FIRST.includes(tool) && edPhase === 'pick' && !raw && !selMode ? pickedSk.length + pickedDw.length : 0;
       if (nPicked) rec.push(recordPicked(nPicked), '');
       else { const kept = recordTyped(raw, aliases, tool === 'none'); if (kept !== undefined) rec.push(kept); }
     }
@@ -5523,6 +5631,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       try { change(renameBoard(project, id, raw), `${id} renamed ${raw} · ⌘Z to undo`); } catch (e) { cad.say(`RENAME  ${e instanceof Error ? e.message : String(e)}`); }
       return;
     }
+    if (selModeTyped(raw, c)) return;
     if (tool === 'crop' && crop && cropTyped(c, raw)) return;
     if (tool === 'xclip' && (c === '' || c === 'C')) { finishClip(points); return; }
     if (tool === 'xclip' && c === 'O' && xClip) { setXClip({ ...xClip, outline: true }); setPoints([]); cad.say('XCLIP  Click inside a closed outline (a closed polyline, or a room):'); return; }
@@ -6395,8 +6504,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       default: return PROMPT[tool];
     }
   };
-  /** What a click picks in the first step: lines (OVERKILL), texts (TSUM, TXT2MTXT). */
-  const ckPickable = (it: SketchItem) => (tool === 'overkill' ? (it.kind === 'line' || it.kind === 'pline') && !it.tray && !it.cable : it.kind === 'text');
+  /** What a click picks in the first step: lines, arcs and circles (OVERKILL), texts (TSUM, TXT2MTXT). */
+  const ckPickable = (it: SketchItem) => (tool === 'overkill' ? (it.kind === 'line' || it.kind === 'pline' || it.kind === 'arc' || it.kind === 'circle') && !it.tray && !it.cable : it.kind === 'text');
   /** The tool starts: what is picked already is taken; else the first step asks. */
   function ckStart() {
     const name = CK_NAME[tool]!;
@@ -7182,6 +7291,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (rec && !RECORD_VIEW_TOOLS.includes(tool) && (tool !== 'none' || renaming || renamingLayout || roomAsk || findAsk || propAsk || attDispAsk || pickStyleAsk || beClose || bsaveAsAsk || reClose || cmp || vpClip || mv || edNote || mtAsk)) rec.push(recordCancel());
     setCmd(''); input.current?.blur(); setPromptMenu(null);
     if (vpClip) { setVpClip(null); cad.say('VPCLIP  Cancelled.'); return; }
+    if (selMode) { setSelMode(null); cad.say('*Cancel*'); return; }
     if (mv) { setMv(false); cad.say('MVIEW  Cancelled.'); return; }
     if (tool === 'hatchedit' && hePhase) { setHePhase(null); cad.say('*Cancel*'); cad.say(hatchEditSay(null, heIds.length)); return; }
     if (edNote) { const mlNew = !!edNote.ml; setEdNote(null); cad.say('*Cancel*'); if (tool === 'mtext') cad.setTool('none'); if (mlNew) { setPoints([]); cad.say(PROMPT.mleader); } }
@@ -7489,8 +7599,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
 
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
   const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
-            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} attDisp={attDisp} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} sketchSnap={sketchSnap} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!, defsAll, attDisp)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} linetypes={project.cadLinetypes} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
-              numbersTyped={valuesTyped} dtagMarks={dtagInfo} swGone={swGone} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || tool === 'group' || tool === 'ungroup' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
+            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} attDisp={attDisp} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} sketchSnap={sketchSnap} preview={[...preview, ...selectionPreview(selMode, cur), ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!, defsAll, attDisp)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} linetypes={project.cadLinetypes} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
+              numbersTyped={valuesTyped} dtagMarks={dtagInfo} swGone={swGone} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={!selMode && (tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || tool === 'group' || tool === 'ungroup' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick'))} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
               onGripEnd={(k, at, moved) => {
                 setGrip(null);

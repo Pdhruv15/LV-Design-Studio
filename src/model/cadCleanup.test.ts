@@ -5,6 +5,8 @@ import { textWidth } from './cadText';
 
 type Pt = [number, number];
 const line = (id: string, a: Pt, b: Pt, extra: Partial<SketchItem> = {}): SketchItem => ({ id, kind: 'line', layer: 'LV-SKETCH', pts: [a, b], ...extra });
+const arc = (id: string, c: Pt, r: number, a0: number, a1: number, extra: Partial<SketchItem> = {}): SketchItem => ({ id, kind: 'arc', layer: 'LV-SKETCH', pts: [c], r, a0, a1, ...extra });
+const circle = (id: string, c: Pt, r: number, extra: Partial<SketchItem> = {}): SketchItem => ({ id, kind: 'circle', layer: 'LV-SKETCH', pts: [c], r, ...extra });
 const text = (id: string, s: string, at: Pt, extra: Partial<SketchItem> = {}): SketchItem => ({ id, kind: 'text', layer: 'LV-ANNO', pts: [at], text: s, h: 250, ...extra });
 
 describe('OVERKILL', () => {
@@ -55,6 +57,134 @@ describe('OVERKILL', () => {
     expect(overkill([...base, pl('P', [[0, 0], [100, 0], [100, 100]])], 'all', 1).items.map((x) => x.id)).toEqual(['A', 'B']);
     expect(overkill([...base, pl('P', [[0, 0], [100, 0], [200, 50]])], 'all', 1).items.map((x) => x.id)).toEqual(['A', 'B', 'P']);
     expect(overkill([...base, { ...pl('Q', [[0, 0], [100, 0]]), bulges: [0.5] }], 'all', 1).items.map((x) => x.id)).toEqual(['A', 'B', 'Q']);
+  });
+  it('removes duplicate arcs within tolerance and keeps the earlier one', () => {
+    const a = arc('A', [0, 0], 100, -Math.PI / 2, Math.PI / 2);
+    const b = arc('B', [0.4, 0], 100.3, (3 * Math.PI) / 2, Math.PI / 2);
+    const c = arc('C', [0, 0], 100, (3 * Math.PI) / 2, Math.PI / 2);
+    const r = overkill([a, b, c], 'all', 1);
+    expect(r.items.map((x) => x.id)).toEqual(['A']);
+    expect([r.removed, r.cut]).toEqual([2, 0]);
+    // Respects selection ids and tolerance.
+    expect(overkill([a, b, c], ['A', 'B'], 1).items.map((x) => x.id)).toEqual(['A', 'C']);
+    const shifted = [arc('A', [0, 0], 100, 0, Math.PI / 2), arc('B', [3, 0], 100, 0, Math.PI / 2)];
+    expect(overkill(shifted, 'all', 1).items).toHaveLength(2);
+    expect(overkill(shifted, 'all', 5).items).toHaveLength(1);
+  });
+  it('merges overlapping or touching arcs of the same centre, radius, layer and properties', () => {
+    const r = overkill([
+      arc('A', [0, 0], 100, 0, (2 * Math.PI) / 3),
+      arc('B', [0, 0], 100, Math.PI / 3, Math.PI)
+    ], 'all', 1);
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0]).toMatchObject({ id: 'A', kind: 'arc', r: 100 });
+    expect(r.items[0].a0).toBeCloseTo(0, 6);
+    expect(r.items[0].a1).toBeCloseTo(Math.PI, 6);
+    expect([r.removed, r.cut]).toEqual([0, 1]);
+    // Chain of three touching arcs in non-sequential order, wrapping across 0.
+    const chain = overkill([
+      arc('A', [10, 20], 100, (3 * Math.PI) / 2, 0),
+      arc('C', [10, 20], 100, Math.PI / 2, Math.PI),
+      arc('B', [10, 20], 100, 0, Math.PI / 2)
+    ], 'all', 1);
+    expect(chain.items).toHaveLength(1);
+    expect(chain.items[0].a0).toBeCloseTo((3 * Math.PI) / 2, 6);
+    expect(chain.items[0].a1).toBeCloseTo(Math.PI, 6);
+    expect(chain.cut).toBe(2);
+    // Shorter arc wholly inside a longer arc keeps the longer one untouched regardless of order.
+    const nested = overkill([arc('S', [0, 0], 100, Math.PI / 4, (3 * Math.PI) / 4), arc('L', [0, 0], 100, 0, Math.PI)], 'all', 1);
+    expect(nested.items.map((x) => x.id)).toEqual(['L']);
+    expect([nested.removed, nested.cut]).toEqual([0, 1]);
+    // Disjoint arcs on the same circle stay separate while touching pairs merge independently.
+    const pairs = overkill([
+      arc('A1', [0, 0], 100, 0, Math.PI / 3),
+      arc('A2', [0, 0], 100, Math.PI / 6, Math.PI / 2),
+      arc('B1', [0, 0], 100, Math.PI, (4 * Math.PI) / 3),
+      arc('B2', [0, 0], 100, (4 * Math.PI) / 3, (5 * Math.PI) / 3)
+    ], 'all', 1);
+    expect(pairs.items.map((x) => x.id)).toEqual(['A1', 'B1']);
+    expect(pairs.cut).toBe(2);
+  });
+  it('turns merged arcs covering a full turn into a circle and leaves near-full gaps above tol as an arc', () => {
+    const full = overkill([
+      arc('A', [50, 60], 100, 0, Math.PI, { color: '#ff0000', lt: 'dashed', lw: 0.35 }),
+      arc('B', [50, 60], 100, Math.PI, 2 * Math.PI, { color: '#ff0000', lt: 'dashed', lw: 0.35 })
+    ], 'all', 1);
+    expect(full.items).toHaveLength(1);
+    expect(full.items[0]).toEqual({ id: 'A', kind: 'circle', layer: 'LV-SKETCH', pts: [[50, 60]], r: 100, color: '#ff0000', lt: 'dashed', lw: 0.35 });
+    expect([full.removed, full.cut]).toEqual([0, 1]);
+    // Three overlapping arcs wrapping across 0 also become a circle.
+    const tri = overkill([
+      arc('A', [0, 0], 100, 0, 2.3),
+      arc('B', [0, 0], 100, 2.1, 4.4),
+      arc('C', [0, 0], 100, 4.2, 0.2)
+    ], 'all', 1);
+    expect(tri.items).toHaveLength(1);
+    expect(tri.items[0].kind).toBe('circle');
+    expect(tri.cut).toBe(2);
+    // Gap <= tol (0.005 * 100 = 0.5 <= 1) closes to a circle; gap > tol (0.05 * 100 = 5 > 1) stays an arc.
+    const tinyGap = overkill([arc('A', [0, 0], 100, 0, Math.PI), arc('B', [0, 0], 100, Math.PI, 2 * Math.PI - 0.005)], 'all', 1);
+    expect(tinyGap.items[0].kind).toBe('circle');
+    const bigGap = overkill([arc('A', [0, 0], 100, 0, Math.PI), arc('B', [0, 0], 100, Math.PI, 2 * Math.PI - 0.05)], 'all', 1);
+    expect(bigGap.items[0].kind).toBe('arc');
+  });
+  it('never merges or removes arcs across different layers, colours, linetypes or lineweights', () => {
+    const base = arc('A', [0, 0], 100, 0, Math.PI);
+    const diffLayer = arc('B', [0, 0], 100, Math.PI / 2, (3 * Math.PI) / 2, { layer: 'E-LIGHT' });
+    const diffColor = arc('C', [0, 0], 100, 0, Math.PI, { color: '#ff0000' });
+    const diffLt = arc('D', [0, 0], 100, 0, Math.PI, { lt: 'dashed' });
+    const diffLw = arc('E', [0, 0], 100, 0, Math.PI, { lw: 0.5 });
+    const onTray = [arc('T1', [0, 0], 100, 0, Math.PI, { layer: 'E-TRAY' }), arc('T2', [0, 0], 100, 0, Math.PI, { layer: 'E-TRAY' })];
+    const r = overkill([base, diffLayer, diffColor, diffLt, diffLw, ...onTray], 'all', 1);
+    expect(r.items.map((x) => x.id)).toEqual(['A', 'B', 'C', 'D', 'E', 'T1', 'T2']);
+    expect([r.removed, r.cut]).toEqual([0, 0]);
+  });
+  it('removes arcs lying on a circle of the same layer and properties, never on hatches or different properties', () => {
+    const c = circle('C', [0, 0], 100);
+    const on1 = arc('A1', [0, 0], 100, 0, Math.PI);
+    const on2 = arc('A2', [0.3, 0], 100.2, Math.PI, 2 * Math.PI);
+    const diffLayer = arc('A3', [0, 0], 100, 0, Math.PI, { layer: 'E-LIGHT' });
+    const diffR = arc('A4', [0, 0], 110, 0, Math.PI);
+    const r = overkill([c, on1, on2, diffLayer, diffR], 'all', 1);
+    expect(r.items.map((x) => x.id)).toEqual(['C', 'A3', 'A4']);
+    expect([r.removed, r.cut]).toEqual([0, 2]);
+    // Circle hatch is never treated as a plain circle.
+    const hatchCircle = circle('H', [0, 0], 100, { hatch: { pattern: 'solid', scale: 1, angle: 0, origin: [0, 0] } });
+    expect(overkill([hatchCircle, on1], 'all', 1).items.map((x) => x.id)).toEqual(['H', 'A1']);
+    // Unselected circle does not remove a picked arc.
+    expect(overkill([c, on1], ['A1'], 1).items.map((x) => x.id)).toEqual(['C', 'A1']);
+  });
+  it('handles bulged polyline segments like duplicate lines (reversed, mixed, closed, and against arcs/circles)', () => {
+    const pl = (id: string, pts: Pt[], bulges: number[], extra: Partial<SketchItem> = {}): SketchItem => ({ id, kind: 'pline', layer: 'LV-SKETCH', pts, bulges, ...extra });
+    // Duplicate bulged polyline (same direction and reversed with negated bulge) removed; opposite bulge stays.
+    const p1 = pl('P1', [[0, 0], [100, 0]], [0.5]);
+    const p2 = pl('P2', [[0.2, 0], [100, 0]], [0.5]);
+    const pRev = pl('P3', [[100, 0], [0, 0]], [-0.5]);
+    const pOpp = pl('P4', [[0, 0], [100, 0]], [-0.5]);
+    const r1 = overkill([p1, p2, pRev, pOpp], 'all', 1);
+    expect(r1.items.map((x) => x.id)).toEqual(['P1', 'P4']);
+    expect([r1.removed, r1.cut]).toEqual([2, 0]);
+    // Flat bulged polyline within tolerance deduplicates cleanly despite large radius.
+    const flat = overkill([pl('F1', [[0, 0], [100, 0]], [0.01]), pl('F2', [[0.2, 0], [100, 0]], [0.01])], 'all', 1);
+    expect(flat.items.map((x) => x.id)).toEqual(['F1']);
+    expect(flat.removed).toBe(1);
+    // Mixed straight + bulged polyline goes only when every segment is covered.
+    const l = line('L', [100, 0], [100, 100]);
+    const a = arc('A', [50, 0], 50, Math.PI, 0); // same semicircle as [0,0]->[100,0] with bulge 1
+    const mixedCovered = pl('M1', [[0, 0], [100, 0], [100, 100]], [1, 0]);
+    const mixedPartial = pl('M2', [[0, 0], [100, 0], [200, 50]], [1, 0]);
+    const r2 = overkill([l, a, mixedCovered, mixedPartial], 'all', 1);
+    expect(r2.items.map((x) => x.id)).toEqual(['L', 'A', 'M2']);
+    expect(r2.removed).toBe(1);
+    // Closed 2-vertex bulged polyline (two semicircles): duplicate removed, and removed when on a circle.
+    const ring1 = pl('R1', [[0, 0], [100, 0]], [1, 1], { closed: true });
+    const ring2 = pl('R2', [[100, 0], [0, 0]], [-1, -1], { closed: true });
+    expect(overkill([ring1, ring2], 'all', 1).items.map((x) => x.id)).toEqual(['R1']);
+    expect(overkill([circle('C', [50, 0], 50), ring1], 'all', 1).items.map((x) => x.id)).toEqual(['C']);
+    // Revision clouds and masks are never touched.
+    const cloud: SketchItem = { id: 'CL', kind: 'pline', layer: 'LV-ANNO', pts: [[0, 0], [100, 0], [100, 100]], closed: true, cloud: 50 };
+    const cloud2: SketchItem = { ...cloud, id: 'CL2' };
+    expect(overkill([cloud, cloud2], 'all', 1).items.map((x) => x.id)).toEqual(['CL', 'CL2']);
   });
 });
 

@@ -18,16 +18,23 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.720', date: '2026-12-28',
+    version: '2.722', date: '2026-12-28',
     items: [
       { title: 'Concept design report by substation, transformer and main panel', text: 'A load assessment on group sheets now prints a landscape report: project summary, load by unit type, maximum demand and transformer selection, loads on each main panel, essential load and generators, space requirements, and a full load sheet per unit type in Appendix A. MD (no diversity) and Aggregate MD (after diversity) are shown apart, with the future load.' },
-      { title: 'Load assessment: generator sized in kVA and in kW', text: 'The standby generator must now carry the essential load in kW too (rated kW = 0.8 × kVA). It can come out larger than before.' }
+      { title: 'Load assessment: generator sized in kVA and in kW', text: 'The standby generator must now carry the essential load in kW too (rated kW = 0.8 × kVA). It can come out larger than before.' },
+      { title: 'Load assessment: LV panels', text: 'A new LV panels tab beside Substations suggests the main LV panel of each substation, its LV panels and an essential board, and places every load line on them. Change any panel, incomer or place; close the substations and boards you are not working on. Create boards on the SLD makes them with their substation, RMU, loads and standby transformer, and pressing it again updates only those boards.' }
     ]
   },
   {
     version: '2.719', date: '2026-12-28',
     items: [
-      { title: 'Load assessment: LV panels', text: 'A new LV panels tab beside Substations suggests the main LV panel of each substation, its LV panels and an essential board, and places every load line on them. Change any panel, incomer or place; close the substations and boards you are not working on. Create boards on the SLD makes them with their substation, RMU, loads and standby transformer, and pressing it again updates only those boards.' }
+      { title: 'Fence, polygon, previous and last selection', text: 'At any Select objects prompt, type F for a fence, WP or CP for a window or crossing polygon, P for the previous selection or L for the last drawn object.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.718', date: '2026-12-28',
+    items: [
+      { title: 'OVERKILL cleans up arcs too', text: 'OVERKILL now removes duplicate arcs and arcs lying on a circle, merges overlapping or touching arcs, and handles curved polyline segments.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
