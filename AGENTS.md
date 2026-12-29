@@ -51,7 +51,8 @@ LV Design Studio is an offline desktop app for LV electrical design and calculat
 - Other sessions share this folder. Start work from the latest main with `git fetch origin main && git checkout -b <topic> origin/main`.
 - Commit, push, and open a PR. Never merge; the user merges on GitHub.
 - Before deleting a branch, confirm that its PR is `MERGED`. Stop if it remains open.
-- For a release batch, bump the minor version in `package.json` (for example, 1.71 to 1.72).
+- Leave the version number alone in a normal PR: no edits to `package.json` or `package-lock.json` versions, the README version line or `src/model/whatsNew.ts`. A change that users will notice adds its own note file in `release-notes/` (format in `release-notes/README.md`); no version in the PR title.
+- A release is its own PR, only when the user asks for one: run `npm run release:prepare` on a branch from the latest main. It gathers the waiting notes into What's new, raises the minor version once, updates the README and deletes the notes it used.
 - If CI's security job fails on a new npm advisory, run `npm update` within range and commit the fix to the same PR.
 
 ## Future ideas

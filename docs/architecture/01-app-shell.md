@@ -22,7 +22,7 @@ Other modules own the screens themselves; this document only covers how the shel
 | `src/components/PreferencesDialog.tsx` | screen | `PreferencesDialog` | My details, New project defaults, Appearance & saving (theme, palette, CAD labels, recovery interval) |
 | `src/model/profile.ts` (shell use only) | store | `loadPrefs`, `savePrefs` (`localStorage['lvds.preferences']`), `applyDefaults`, `applyProfile` | Where preferences live; owned by 03 |
 | `src/components/WhatsNewDialog.tsx` | screen | `WhatsNewDialog` | What's new window with "Open …" buttons |
-| `src/model/whatsNew.ts` | model + store | `RELEASES`, `compareVersions`, `unseenReleases`, `pendingReleases`, `markSeen` (`localStorage['lvds.whatsNewSeen']`) | Release notes and "seen" bookkeeping |
+| `src/model/whatsNew.ts` | model + store | `RELEASES`, `compareVersions`, `unseenReleases`, `pendingReleases`, `markSeen` (`localStorage['lvds.whatsNewSeen']`) | Release notes and "seen" bookkeeping. New entries come from `release-notes/` through `scripts/release-notes.mjs` (`npm run release:prepare`) |
 | `src/model/appVersion.ts` | model | `displayVersion` | "2.83.0" → "2.083"; used by `vite.config.ts` to define `__APP_VERSION__` |
 | `src/components/WebBanner.tsx` | screen | `WebBanner` | Web-version strip: install, offline ready, new version → reload, desktop download |
 | `src/util/webApp.ts` | util | `isWebVersion`, `useWebApp`, `newerOffered`, `isLaterVersion`, `downloadProjectFile`, `chooseProjectFile`, `backupContents` | Service worker, install prompt, browser file open / download |
