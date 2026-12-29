@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import MvGridView from './MvGridView';
 import MvRmusView from './MvRmusView';
 import { mvSamples } from '../model/mvSamples';
+import type { MvRibbonTools } from './mvRibbon';
 import type { Project } from '../types';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -40,6 +41,22 @@ describe('MV mesh on the MV side', () => {
     const ring = mvSamples().find((s) => s.file === '04-closed-ring.lvds')!.project;
     act(() => root.render(<MvGridView project={ring} onChange={() => {}} onStatus={() => {}} />));
     expect(host.textContent).not.toContain('MV LINKS');
+  });
+
+  it('the ribbon Add menu starts a mesh: MV link adds the first link and shows the grid', () => {
+    const ring = mvSamples().find((s) => s.file === '04-closed-ring.lvds')!.project;
+    let tools: MvRibbonTools | undefined;
+    function Ring() {
+      const [p, set] = useState(ring);
+      return <MvGridView project={p} onChange={(n) => { latest = n; set(n); }} onStatus={() => {}} onRibbon={(r) => { tools = r; }} />;
+    }
+    act(() => root.render(<Ring />));
+    expect(tools!.add.menu!.map((m) => m.label)).toEqual(['Grid source', 'Genset', 'PV', 'BESS', 'Wind', 'Loop', 'MV link']);
+    act(() => tools!.onAdd('link'));
+    expect(latest.mvLinks).toHaveLength(1);
+    expect(latest.mvLoops).toEqual(ring.mvLoops);
+    expect(host.textContent).toContain('MV LINKS');
+    expect(host.textContent).toContain('L01: pick FROM and TO');
   });
 
   it('RMUs tab: the MESH RMUs table', () => {
