@@ -1,4 +1,4 @@
-import { buildingInfoOf, floorsOf } from '../calc/building';
+import { buildingCount, buildingInfoOf, floorsOf } from '../calc/building';
 import type { Project } from '../types';
 import { ELV_SYSTEMS, type ElvSystem } from './defaults';
 import { ELV_DEVICES, type ElvDeviceType } from './devices';
@@ -101,28 +101,29 @@ function deviceTable(p: Project, e: ElvEstimate): ScheduleTable {
   const total = used.map(() => 0);
   let totalM2 = 0;
   for (const b of info.buildings) {
+    const qty = buildingCount(b);
     for (const l of b.levels) {
       const rs = e.rooms.filter((r) => info.rooms.some((x) => x.id === r.roomId && x.buildingId === b.id && x.levelId === l.id));
       if (!rs.length) continue;
       const floors = Math.max(1, Math.round(l.count ?? 1));
       const ref = floorRef(tags.get(`${b.id}\0${l.id}`) ?? []);
-      const where = `${info.buildings.length > 1 ? `${b.name} · ` : ''}${l.name}${floors > 1 ? ` (${ref})` : ''}`;
+      const where = `${info.buildings.length > 1 || qty > 1 ? `${b.name}${qty > 1 ? ` (× ${qty})` : ''} · ` : ''}${l.name}${floors > 1 ? ` (${ref})` : ''}`;
       rows.push({ key: `${b.id}/${l.id}`, cells: [where, ...Array(used.length + 2).fill('')], kind: 'group' });
       const per = used.map(() => 0);
       let m2 = 0;
       for (const r of rs) {
-        const each = Math.max(1, Math.round(r.count / floors));
+        const each = Math.max(1, Math.round(r.count / floors / qty));
         const v = used.map((c) => c.of(r.devices) * each);
         v.forEach((n, i) => { per[i] += n; });
         m2 += r.areaM2 * each;
         rows.push({ key: r.roomId, cells: [r.name + (each > 1 ? ` × ${each}` : ''), r.placed?.length ? 'plan' : 'estimate', Math.round(r.areaM2 * each), ...v.map((n) => n || '')] });
       }
       rows.push({ key: `${b.id}/${l.id}/sum`, cells: [floors > 1 ? `Per floor (× ${floors}: ${ref})` : 'Level total', '', Math.round(m2), ...per.map((n) => n || '')], kind: 'sum' });
-      per.forEach((n, i) => { total[i] += n * floors; });
-      totalM2 += m2 * floors;
+      per.forEach((n, i) => { total[i] += n * floors * qty; });
+      totalM2 += m2 * floors * qty;
     }
   }
-  if (rows.length) rows.push({ key: 'total', cells: ['Building total', '', Math.round(totalM2), ...total.map((n) => n || '')], kind: 'sum' });
+  if (rows.length) rows.push({ key: 'total', cells: [info.buildings.some((b) => buildingCount(b) > 1) ? 'Total, all buildings' : 'Building total', '', Math.round(totalM2), ...total.map((n) => n || '')], kind: 'sum' });
   return {
     id: 'devices', title: 'ELV device schedule',
     columns: [{ label: 'Room' }, { label: 'From', title: 'plan = devices placed on the floor plan; estimate = room type × area' }, { label: 'm²', num: true }, ...used.map((c) => ({ label: c.code, title: c.title, num: true }))],
@@ -216,9 +217,11 @@ export function elvBoq(p: Project, settings: ElvSettings | undefined = p.elv, e:
   const units = (pred: (id: string) => boolean) => e.supplies.filter((x) => pred(x.id)).reduce((t, x) => t + x.units, 0);
   const count = (pred: (id: string) => boolean) => e.supplies.filter((x) => pred(x.id)).length;
   const s = elvSchedules(p, settings);
-  const placedLoops = s.buildings.flatMap((b) => b.loops);
+  // Placed devices, their loops and panels are those of one building: every identical building has the same.
+  const times = (id: string) => { const b = buildingInfoOf(p).buildings.find((x) => x.id === id); return b ? buildingCount(b) : 1; };
+  const placedLoops = s.buildings.flatMap((b) => b.loops.map((l) => ({ isolators: l.isolators * times(b.buildingId) })));
   const loopDevices = (['smokeDetector', 'heatDetector', 'multiDetector', 'callPoint', 'sounder', 'sounderBeacon', 'interfaceModule'] as const).reduce((t, k) => t + (tot[k] ?? 0), 0);
-  const fa = e.supplies.filter((x) => x.system === 'fire-alarm');
+  const fa = e.supplies.filter((x) => x.system === 'fire-alarm' && !x.copy);
   const lines: BoqLine[] = [];
   const add = (system: ElvSystem, key: string, description: string, qty: number) => { if (qty > 0) lines.push({ key, system, description, unit: 'no.', qty }); };
   const label = (t: ElvDeviceType) => ELV_DEVICES[t].label;
@@ -233,9 +236,9 @@ export function elvBoq(p: Project, settings: ElvSettings | undefined = p.elv, e:
   add('fire-alarm', 'isolator', 'Short-circuit isolator', placedLoops.length ? placedLoops.reduce((t, l) => t + l.isolators, 0) : Math.ceil(loopDevices / c.fireAlarm.isolatorMaxDevices));
   for (const x of fa) {
     const loops = Number(/(\d+) loops?/.exec(x.equipment)?.[1] ?? 0);
-    add('fire-alarm', `panel-${x.id}`, `Fire alarm control panel, ${c.fireAlarm.loopsPerPanel} loops${loops ? ` (${loops} used)` : ''}${fa.length > 1 ? `, ${x.equipment.split(', ').slice(1).join(', ').replace(/ \(.*$/, '')}` : ''}`, x.units);
+    add('fire-alarm', `panel-${x.id}`, `Fire alarm control panel, ${c.fireAlarm.loopsPerPanel} loops${loops ? ` (${loops} used)` : ''}${fa.length > 1 ? `, ${x.equipment.split(', ').slice(1).join(', ').replace(/ \(.*$/, '')}` : ''}`, x.units * times(x.buildingId));
     const ah = Number(/^(\d+) Ah/.exec(x.backup ?? '')?.[1] ?? 0) / x.units;
-    if (ah) add('fire-alarm', `battery-${x.id}`, `Standby battery 12 V ${STD_AH.find((s2) => s2 >= ah) ?? Math.ceil(ah)} Ah (pair per panel)`, 2 * x.units);
+    if (ah) add('fire-alarm', `battery-${x.id}`, `Standby battery 12 V ${STD_AH.find((s2) => s2 >= ah) ?? Math.ceil(ah)} Ah (pair per panel)`, 2 * x.units * times(x.buildingId));
   }
   add('cctv', 'camera', `IP camera, PoE`, tot.camera ?? 0);
   add('cctv', 'switch', `PoE switch for cameras (${c.cctv.switchPorts} ports used)`, units((id) => id.startsWith('CCTV-') && !id.startsWith('CCTV-NVR-')));

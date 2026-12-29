@@ -13,7 +13,7 @@ import type { CalcRun, StudyKey } from './runs';
 import { staleStudies, STUDY_LABEL } from './runs';
 import { boardsInSupplyOrder, boardSummary, supplyAllowedA, boardTotals, loadTypeOf, systemSummary } from './summary';
 import { boardDemandKva } from './sizing';
-import { summarizeBuilding, dbChecks } from './building';
+import { buildingCount, summarizeBuilding, dbChecks } from './building';
 import { sizeGeneratorByBoards, sizeTransformers } from './txGen';
 import { patchStatus } from './quickFix';
 import { planPfc } from './pfc';
@@ -100,9 +100,9 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   let area: Dashboard['area'];
   const bi = project.building;
   if (bi?.buildings.length) {
-    const sums = bi.buildings.map((b) => summarizeBuilding(bi, b));
-    const gfa = sums.reduce((a, x) => a + x.gfaM2, 0);
-    if (gfa > 0) area = { gfaM2: gfa, floors: Math.max(...sums.map((x) => x.floors)), buildings: sums.length, source: 'building' };
+    const sums = bi.buildings.map((b) => ({ s: summarizeBuilding(bi, b), qty: buildingCount(b) }));
+    const gfa = sums.reduce((a, x) => a + x.s.gfaM2 * x.qty, 0);
+    if (gfa > 0) area = { gfaM2: gfa, floors: Math.max(...sums.map((x) => x.s.floors)), buildings: sums.reduce((a, x) => a + x.qty, 0), source: 'building' };
   }
   if (!area && info.builtUpAreaM2) area = { gfaM2: info.builtUpAreaM2, floors: 0, buildings: 1, source: 'forms' };
   if (!area && project.spacePlan?.areas.length) {
@@ -146,8 +146,9 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   const levelBars: DashBar[] = [];
   if (bi?.buildings.length) {
     for (const b of bi.buildings) {
+      const qty = buildingCount(b);
       for (const l of summarizeBuilding(bi, b).levels) {
-        if (l.demandKw > 0) levelBars.push({ label: `${bi.buildings.length > 1 ? `${b.name} · ` : ''}${l.level.name}${l.count > 1 ? ` (×${l.count})` : ''}`, kw: l.demandKw, pct: 0 });
+        if (l.demandKw > 0) levelBars.push({ label: `${bi.buildings.length > 1 ? `${b.name} · ` : ''}${l.level.name}${l.count > 1 ? ` (×${l.count})` : ''}`, kw: l.demandKw * qty, pct: 0 });
       }
     }
   }

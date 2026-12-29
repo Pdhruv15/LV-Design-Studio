@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { buildingInfoOf } from '../calc/building';
+import { buildingCount, buildingInfoOf, copyTag } from '../calc/building';
 import type { BuildingLevel, BuildingRoom, Project, ProjectBuilding } from '../types';
 import { DEFAULT_ASSUMPTIONS, DEFAULT_CATALOGUE, DEFAULT_RULES, ELV_SYSTEMS, type Catalogue, type Density, type ElvSystem, type RoomRule } from './defaults';
 import { ELV_DEVICES, type DeviceLoad, type ElvDeviceType } from './devices';
@@ -56,7 +56,7 @@ const LOOP_DEVICES: [keyof DeviceCounts, ElvDeviceType][] = [
 
 export interface ElvRoomRow {
   roomId: string; building: string; level: string; name: string; type: string; areaM2: number;
-  count: number; // identical rooms × identical floors
+  count: number; // identical rooms × identical floors × identical buildings
   devices: DeviceCounts; // in one room
   placed?: ElvSystem[]; // systems counted from devices placed on the plan instead of the area rules
 }
@@ -71,6 +71,7 @@ export interface ElvSupply {
   buildingId: string;
   levelId?: string; // floor supplies
   floor?: number; // which floor of a typical level (1…n)
+  copy?: number; // which of the identical buildings, from the second on
   rooms: string[];
   devices: DeviceCounts;
   units: number; // panels, switches, controllers, amplifiers
@@ -173,6 +174,7 @@ export function estimateElv(project: Project, settings: ElvSettings | undefined 
   const warnings: string[] = [];
   const unknownTypes = new Set<string>();
   for (const b of info.buildings) {
+    const qty = buildingCount(b), first = supplies.length;
     const building: DeviceCounts = {};
     const buildingRooms: string[] = [];
     const floorLoopDevices: number[] = []; // fire alarm loop devices on each floor, bottom to top
@@ -187,7 +189,7 @@ export function estimateElv(project: Project, settings: ElvSettings | undefined 
         if (!rules[r.type]) unknownTypes.add(r.type);
         const devices = withPlaced(roomDevices(r, rules[r.type] ?? rules.default), countsOf(placed.byRoom.get(r.id)), placed.systems);
         const each = Math.max(1, Math.round(r.count ?? 1));
-        rows.push({ roomId: r.id, building: b.name, level: l.name, name: r.name, type: r.type, areaM2: r.areaM2, count: each * floors, devices, ...(designed.length ? { placed: designed } : {}) });
+        rows.push({ roomId: r.id, building: b.name, level: l.name, name: r.name, type: r.type, areaM2: r.areaM2, count: each * floors * qty, devices, ...(designed.length ? { placed: designed } : {}) });
         add(level, devices, each);
         ids.push(r.id);
       }
@@ -203,6 +205,9 @@ export function estimateElv(project: Project, settings: ElvSettings | undefined 
       for (let f = 1; f <= floors; f++) supplies.push(...floorSupplies(b, l, floors > 1 ? f : undefined, level, ids, on, c));
     }
     if (buildingRooms.length) supplies.push(...buildingSupplies(b, building, buildingRooms, on, c, warnings, floorLoopDevices));
+    // Identical buildings: each has its own equipment, under its own ID.
+    const one = supplies.slice(first);
+    for (let copy = 2; copy <= qty; copy++) supplies.push(...one.map((s) => ({ ...s, id: `${s.id}-C${copyTag(copy)}`, equipment: `${s.equipment}, ${b.name} ${copyTag(copy)}`, copy })));
   }
   if (!rows.length) warnings.push('No rooms in Building information: add buildings, levels and rooms (or import them) first.');
   if (unknownTypes.size) warnings.push(`No ELV rule for room type ${[...unknownTypes].sort().join(', ')}: the default rule is used.`);
