@@ -39,7 +39,7 @@ export const MAKE_CATEGORIES: MakeCategory[] = [
   { id: 'pv-bos', section: 'D', label: 'Solar PV mounting, DC cable and protection', prefixes: ['pv-mount', 'pv-dc-cable', 'pv-connector', 'pv-dc-isol', 'pv-dc-spd', 'pv-ac-isol'] },
   { id: 'cable', section: 'E', label: 'LV cables and wiring', prefixes: ['cable', 'wire-conductor', 'cpc', 'ecc', 'cpc-fr', 'ecc-fr'] },
   { id: 'accessory', section: 'F', label: 'Cable glands and lugs', prefixes: ['gland', 'lug'] },
-  { id: 'busway', section: 'G', label: 'Busbar trunking', prefixes: ['busway', 'busway-el', 'busway-end', 'busway-feed', 'busway-fix', 'busway-tap'] },
+  { id: 'busway', section: 'G', label: 'Busbar trunking', prefixes: ['busway', 'busway-el', 'busway-end', 'busway-feed', 'busway-fix', 'busway-tap', 'busway-tee'] },
   { id: 'tray', section: 'H', label: 'Cable tray and fittings', prefixes: ['tray', 'tray-bend', 'tray-cover', 'tray-cpl', 'tray-red', 'tray-riser', 'tray-sup', 'tray-tee'] },
   { id: 'earthing', section: 'I', label: 'Earthing materials', prefixes: ['earth-body', 'earth-feb', 'earth-link', 'earth-lv-cable', 'earth-panel-cpc', 'earth-pit', 'earth-riser-cable', 'met'] },
   { id: 'luminaire', section: 'J', label: 'Luminaires (types L1…)', prefixes: ['luminaire'] },

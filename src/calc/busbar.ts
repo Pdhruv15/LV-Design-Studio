@@ -183,6 +183,8 @@ export interface RiserResult {
   sections: RiserSection[];
   /** Drop at the last tap-off: the higher of the two ends when the busway runs both up and down. */
   vdTopPct: number;
+  /** The floor of that last tap-off. */
+  vdEndFloor?: string;
   lengthM: number; // feed + vertical (up and down)
   elements: number;
   weightKg?: number;
@@ -329,7 +331,7 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
     currentDensity: type ? designA / type.csaMm2 : undefined,
     feederBreakerA: inA,
     faultKa: fault, icwOk: fault !== undefined && type && !icwAssumed ? type.icwKa >= fault : undefined, ...(icwAssumed && { icwAssumed: true as const }),
-    floors: floorResults, heightsFrom, sections, vdTopPct: farthest?.vdPct ?? 0,
+    floors: floorResults, heightsFrom, sections, vdTopPct: farthest?.vdPct ?? 0, vdEndFloor: farthest?.name,
     lengthM, elements: Math.ceil(lengthM / Math.max(0.5, r.elementM)), weightKg: type ? type.kgPerM * lengthM : undefined,
     notes
   };
@@ -423,6 +425,7 @@ export interface RiserVd {
   distributedM: number; // first to last tap-off
   segments: RiserVdSegment[];
   exactTopPct: number; // floor by floor, source to the last tap-off (the higher of the two ends when it runs both ways)
+  vdEndFloor?: string; // the floor of that tap-off
   uniformTopPct: number; // uniformly distributed load: full current over L/2
   limitPct: number;
   status: 'ok' | 'warn' | 'bad';
@@ -457,7 +460,7 @@ export function riserVd(project: Project, r: BusRiser): RiserVd {
   const limitPct = project.vdLimitPct;
   return {
     riser: r, upstreamPct, designA: s.designA, zOhmPerM: z, concentratedM, distributedM, segments,
-    exactTopPct: cum, uniformTopPct, limitPct,
+    exactTopPct: cum, vdEndFloor: s.vdEndFloor, uniformTopPct, limitPct,
     status: !s.type || cum > limitPct ? 'bad' : cum > limitPct * 0.85 ? 'warn' : 'ok',
     noType: !s.type || undefined
   };
