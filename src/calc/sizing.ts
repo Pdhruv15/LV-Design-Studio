@@ -2,6 +2,7 @@ import { GENERATOR_KVA } from './sizeLists';
 import { boardVoltageV, breakerSideRatio } from './boardVoltage';
 import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultWithUnits, feederStartZ, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
 import { boardTotals, loadTypeOf } from './summary';
+import { switchedKvar } from './capSwitching';
 import { dutyOf, fireView, normalKw } from './circuitDuty';
 import { breakerTypeOf, evaluateEarthing } from './earthing';
 import { cables, cpcOf } from './cableTable';
@@ -198,7 +199,7 @@ export function sizePfc(project: Project, boardId: string): PfcSizing {
   const pfBefore = kvaBefore > 0 ? p / kvaBefore : 1;
   const requiredKvar = pfBefore >= target ? 0 : Math.max(0, q - p * Math.tan(Math.acos(target)));
   const bankKvar = Math.max(0, Math.ceil(requiredKvar / 25 - 1e-9)) * 25;
-  const qAfter = Math.max(0, q - bankKvar);
+  const qAfter = q - switchedKvar(p, q, bankKvar, bankKvar / 25, target); // the steps an automatic bank switches in
   const kvaAfter = Math.hypot(p, qAfter);
   const i = (kva: number) => (kva * 1000) / (SQRT3 * boardVoltageV(project, boardId));
   return {
