@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.724', date: '2026-12-29',
+    items: [
+      { title: 'Short circuit study: minimum grid level in kA', text: 'The network solver of the short circuit study now uses the minimum fault level of a grid source when it is typed in kA, as it did in MVA. Minimum fault currents can come out a little lower than before.' }
+    ]
+  },
+  {
     version: '2.720', date: '2026-12-29',
     items: [
       { title: 'Building information in tabs', text: 'Levels show with the roof at the top beside a section sketch. Rooms, flats, room types and checks each have their own tab, and Checks shows how many items need a look.' },
