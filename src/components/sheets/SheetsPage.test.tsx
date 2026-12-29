@@ -158,7 +158,55 @@ describe('Sheets page', () => {
     // Apply to project works now: greyed only while nothing is typed in a linked sheet.
     expect(tool('Apply to project').disabled).toBe(true);
     expect(tool('Apply to project').title).toBe('Apply to project');
-    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Formulas', 'Data']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Data']);
+  });
+
+  it('Insert function: a cell clicked in the sheet fills the box, the result shows first, and Insert writes the formula', () => {
+    render(book({ A1: '63', B1: '45', A2: '10', A3: '20' }));
+    const aside = () => document.querySelector<HTMLElement>('aside[aria-label="Insert function"]')!;
+    const inPanel = (text: string) => act(() => [...aside().querySelectorAll('button')].find((b) => b.textContent!.startsWith(text))!.click());
+    const box = (label: string) => aside().querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+    const fill = (label: string, value: string) => act(() => {
+      box(label).focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box(label), value);
+      box(label).dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    click('D4');
+    press('Formulas'); press('Electrical functions');
+    expect(aside().textContent).not.toContain('NVRTB');
+    inPanel('VD');
+    expect(document.activeElement).toBe(box('Current'));
+    expect(aside().textContent).toContain('Give Current');
+    click('A1');
+    expect(box('Current').value).toBe('A1');
+    act(() => box('Length').focus());
+    click('B1');
+    fill('Cable size', '16'); fill('Power factor', '0.9');
+    expect(box('Voltage').placeholder).toBe('400');
+    expect(aside().textContent).toContain('=VD(A1,B1,16,0.9)');
+    expect(aside().textContent).toMatch(/Result: 1\.57\d* %/);
+    expect(changes).toBe(0);
+    inPanel('Insert');
+    expect(cells().D4).toBe('=VD(A1,B1,16,0.9)');
+    expect(td('D4').className).toContain('shx-act');
+
+    // With the list open a click moves the active cell again; Shift makes a range in the box.
+    click('A4');
+    expect(td('A4').className).toContain('shx-act');
+    press('Maths and logic'); inPanel('SUM');
+    click('A2'); click('A3', true);
+    expect(box('Cells').value).toBe('A2:A3');
+    inPanel('Insert');
+    expect(td('A4').textContent).toBe('30');
+  });
+
+  it('Show formulas switches the grid to formulas and back, and changes nothing in the project', () => {
+    render(book({ A1: '2', A2: '=A1*3' }));
+    press('Formulas'); press('Show formulas');
+    expect([td('A1').textContent, td('A2').textContent]).toEqual(['2', '=A1*3']);
+    press('Show formulas');
+    expect(td('A2').textContent).toBe('6');
+    expect(changes).toBe(0);
   });
 
   it('Merge cells is greyed for one plain cell; it merges a selection and takes it apart again', () => {
@@ -342,7 +390,7 @@ describe('Sheets page — Link columns', () => {
     expect(tool('Apply to project').disabled).toBe(true);
     expect(tool('Refresh from project').disabled).toBe(true);
     expect(tool('Add circuit').disabled).toBe(true);
-    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Formulas', 'Data']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Data']);
   });
 
   it('Link columns opens and closes the panel', () => {
