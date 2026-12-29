@@ -1,6 +1,0 @@
-{
-  "title": "Sheets: Check sheet",
-  "text": "On the Electrical tab of Sheets, for a sheet linked to a DB: lists the circuits that fail or need a check, the phase imbalance and missing data. Click a line to go to its cell, or step with Next problem and Next board.",
-  "action": "sheets",
-  "actionLabel": "Open Sheets"
-}
