@@ -2,16 +2,18 @@ import { boardVoltageV } from './boardVoltage';
 import { busductZ } from './busduct';
 import { feederFamily } from './cableFamily';
 import { asNormallyFed, changeoverOfRmu } from './mvAlternate';
-import { cableImpedance, impedanceToBoard, pickSupply, runsOf, standbyMinSource, zMagnitude, type Impedance } from './electrical';
+import { cableImpedance, impedanceToBoard, gridFaultMvaMin, mainSourceImpedance, mvNetworkImpedance, OPEN_SUPPLY_Z, parallelGroup, referredZ, runsOf, standbyMinSource, supplyFor, supplySourceLevel, zMagnitude, type Impedance } from './electrical';
+import { supplyMinZ } from './minFault';
 import { isMotor, MOTOR_START_DIP_LIMIT_PCT, starterInfo, starterOf } from './motor';
 import { projectForCase, supplyKey } from './runningCases';
-import type { Board, Feeder, Project, StarterType } from '../types';
+import type { Board, Feeder, GridSource, Project, StarterType } from '../types';
 
 // Motor starting study (the SLD's Motor starting tab): the voltage dip when one motor starts, with the others running.
 //
 // The dip is worked from impedances, the same ones the fault study uses (`impedanceToBoard`, `cableImpedance`, `standbyMinSource`):
 //   Zs   source and transformer to the busbar of the motor's board (or the generator on its transient reactance X'd, then the
 //        cables below the generator's board),
+//        On the grid the supply is taken at its weakest: its minimum fault level when one is known (typed, or from the MV mesh),
 //   Zc   the motor's cable,
 //   Zm   the motor at standstill: |Zm| = U / (sqrt(3) * Ist), at the start power factor (so the angle is used).
 // The motor draws Ist through Zs + Zc + Zm, so the voltage left (against the voltage before the start) at the motor's terminals is
@@ -86,6 +88,12 @@ function subtreeOf(p: Project, rootId: string): Set<string> {
   return out;
 }
 
+/** The network impedance of an MV supply at its weakest: at its minimum fault level where one is given and it is the weaker. */
+const weakestZ = (project: Project, g: GridSource): number => {
+  const at = (mode: 'max' | 'min') => { const z = mvNetworkImpedance(project, g, 1000, mode); return z ? zMagnitude(z) : 0; };
+  return Math.max(at('max'), gridFaultMvaMin(g) ? at('min') : 0);
+};
+
 /** The project with each RMU that can change over on the weaker of its two supplies: there a start dips most. */
 function onWeakerSupply(project: Project): Project {
   if (!project.rmus?.some((r) => r.altLoopId)) return project;
@@ -93,7 +101,7 @@ function onWeakerSupply(project: Project): Project {
     ...project,
     rmus: project.rmus.map((r) => {
       const both = changeoverOfRmu(project, r.name);
-      return both ? { ...r, sourceId: (pickSupply(project, both, 'max', false) === both.normal ? both.other : both.normal).id } : r;
+      return both ? { ...r, sourceId: (weakestZ(project, both.normal) > weakestZ(project, both.other) ? both.normal : both.other).id } : r;
     })
   });
 }
@@ -111,6 +119,21 @@ function context(project: Project): Ctx {
   return { p, grid: gridCase, limits: startLimits(p), generators };
 }
 
+/** What the supply of a first board adds to its impedance at the minimum fault level, against the level the fault study's
+ * maximum uses: the transformer and MV network, or a typed minimum of an LV supply. Nothing when no minimum is known or it
+ * is not the weaker of the two. */
+function weakerBy(project: Project, board: Board): Impedance {
+  const none = { r: 0, x: 0 };
+  if (board.supplyOff) return none;
+  const tx = !!board.sourceKva && !!board.sourceImpedancePct;
+  const group = tx ? parallelGroup(project, board.id) : [];
+  const known = tx ? (group.length ? group : [board]).some((b) => { const g = supplyFor(project, b, 'min'); return !!g && !!gridFaultMvaMin(g); }) : pos(board.supply?.faultKaMin);
+  if (!known) return none;
+  const max = tx ? mainSourceImpedance(project, board) : supplySourceLevel(project, board).z;
+  const min = tx ? mainSourceImpedance(project, board, undefined, 'min') : supplyMinZ(project, board);
+  return zMagnitude(min) > zMagnitude(max) && min.r < OPEN_SUPPLY_Z.r / 2 ? sub(min, max) : none;
+}
+
 /** The busbars a motor on board `boardId` starts on, with the source impedance at each: the grid, and the nearest generator at or
  * above it (a generator backs up its board and the boards below it; the cables below it are those of the grid network). */
 function pathsFor(ctx: Ctx, boardId: string): { on: StartOn; source: string; zAt: (id: string) => Impedance; path: string[] }[] {
@@ -118,7 +141,8 @@ function pathsFor(ctx: Ctx, boardId: string): { on: StartOn; source: string; zAt
   const seen = new Set<string>();
   for (let b = ctx.grid.boards.find((x) => x.id === boardId); b && !seen.has(b.id); b = b.upstreamId ? ctx.grid.boards.find((x) => x.id === b!.upstreamId) : undefined) { seen.add(b.id); chain.push(b.id); }
   if (!chain.length) return [];
-  const out: ReturnType<typeof pathsFor> = [{ on: 'grid', source: START_ON_LABEL.grid, zAt: (id) => impedanceToBoard(ctx.grid, id), path: chain }];
+  const first = ctx.grid.boards.find((b) => b.id === chain[chain.length - 1])!, weaker = weakerBy(ctx.grid, first);
+  const out: ReturnType<typeof pathsFor> = [{ on: 'grid', source: START_ON_LABEL.grid, zAt: (id) => add(impedanceToBoard(ctx.grid, id), referredZ(ctx.grid, weaker, first.id, id)), path: chain }];
   const gen = chain.map((id) => ctx.generators.find((g) => g.board.id === id)).find((g) => !!g);
   if (gen) out.push({ on: 'generator', source: gen.label, zAt: (id) => add(gen.z, sub(impedanceToBoard(ctx.grid, id), gen.zAtBoard)), path: chain.slice(0, chain.indexOf(gen.board.id) + 1) });
   return out;
