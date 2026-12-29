@@ -60,11 +60,11 @@ export const fireRatedWarning = (project: Project, f: Feeder) => needsFireRated(
 
 /** The cable's two lines under the breaker: size and type, then the protective conductor and length. With cable
  * reference numbers the type goes to the cable schedule and the length prints smaller. */
-export function cableLines(project: Project, f: Feeder, cableRefs = false): [string, string] {
+export function cableLines(project: Project, f: Feeder, cableRefs = false, lengths = `${f.lengthM}`): [string, string] {
   const t = cableTypeOf(project, f), runs = runsOf(f) > 1 ? `${runsOf(f)}×` : '';
   return cableRefs
-    ? [`${runs}${f.cores}C ${f.cableCsaMm2}mm²${t.fireRated ? ' *' : ''}`, `${f.lengthM}m`]
-    : [`${runs}${f.cores}C ${f.cableCsaMm2}mm² CU/${t.code}`, `${t.armoured ? `+${runs}1C ${cpcOf(f)}mm² ECC · ` : ''}${f.lengthM}m`];
+    ? [`${runs}${f.cores}C ${f.cableCsaMm2}mm²${t.fireRated ? ' *' : ''}`, `${lengths}m`]
+    : [`${runs}${f.cores}C ${f.cableCsaMm2}mm² CU/${t.code}`, `${t.armoured ? `+${runs}1C ${cpcOf(f)}mm² ECC · ` : ''}${lengths}m`];
 }
 
 /** The only way of a DB drawn as its symbol, written under it: the load, its breaker, any earth leakage unit, its cable. */

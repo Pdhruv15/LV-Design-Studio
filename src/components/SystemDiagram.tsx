@@ -29,6 +29,7 @@ import { mvBusFaults, mvSwitchboardGeom, type MvSwitchboardGeom } from '../diagr
 import { partKey } from '../diagram/mvShow';
 import { panelSummary } from '../docs/mdSheet';
 import { cpcOf } from '../calc/cableTable';
+import { worstOfFeeders } from '../diagram/annotations';
 import type { Annotations, ResultLayers } from '../diagram/annotations';
 import { addsWay, canDrop, canMove, type DropTarget, type MoveItem, type PaletteItem } from '../model/sldEdit';
 import { cables } from '../calc/cableTable';
@@ -37,6 +38,7 @@ import { isMotor, starterInfo, starterOf } from '../calc/motor';
 import { sldDevices } from '../diagram/sldDevices';
 import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, flagReach, placeLines, wayPlace, type FeedFlag } from '../diagram/feedFlag';
 import { elsewhereOf, type DrawnProject } from '../diagram/separateBoards';
+import { drawnFor, groupEqualDbs } from '../diagram/dbGroups';
 import { ATS_GEN_DX, ATS_GEN_GAP, breakerText, GEN_NAME, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, busbarReach, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, aggregateLines, aggregateText, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { drawnIncomers, hasInstruments, panelItems } from '../model/incomerItems';
@@ -539,8 +541,8 @@ export default function SystemDiagram({
   wholeProject,
   stale = false,
   results,
-  selectedFeederId,
-  selectedBoardId,
+  selectedFeederId: feederPicked,
+  selectedBoardId: boardPicked,
   onSelectFeeder,
   onSelectBoard,
   onSelectNone,
@@ -556,7 +558,7 @@ export default function SystemDiagram({
   anchors,
   onOutline,
   onMoveToSheet,
-  focus,
+  focus: focusIn,
   onFixFeeder,
   arrows,
   fromSheet,
@@ -703,7 +705,16 @@ export default function SystemDiagram({
   ghostIds?: string[];
 }) {
   // Without the incomer details that are switched off (drawing or board).
-  const project = useMemo(() => drawnIncomers(projectIn), [projectIn]);
+  const each = useMemo(() => drawnIncomers(projectIn), [projectIn]);
+  // Equal DBs of one villa or flat type are one symbol; the study tabs keep every DB, as each has values of its own.
+  const failing = results.filter((r) => r.status === 'bad').map((r) => r.feeder.id).join('\n');
+  const project = useMemo(() => (study ? each : groupEqualDbs(each, wholeProject ?? each, () => new Set(failing.split('\n')))), [each, study, wholeProject, failing]);
+  const dbGroups = (project as DrawnProject).dbGroups;
+  /** The incomer or board drawn for one behind a group's symbol. */
+  const shownFor = useMemo(() => drawnFor(project), [project]);
+  const groupOf = (f: Feeder) => (f.feedsBoardId ? dbGroups?.[f.feedsBoardId] : undefined);
+  const selectedFeederId = feederPicked && shownFor(feederPicked), selectedBoardId = boardPicked && shownFor(boardPicked);
+  const focus = useMemo(() => focusIn && { ...focusIn, id: shownFor(focusIn.id) }, [focusIn, shownFor]);
   const ghostSet = useMemo(() => (ghostIds?.length ? new Set(ghostIds) : undefined), [ghostIds]);
   const ghostBoardCount = useMemo(
     () => (ghostSet ? project.boards.filter((b) => ghostSet.has(b.id)).length : 0),
@@ -727,9 +738,10 @@ export default function SystemDiagram({
   };
   const feederTags = (id: string): Tag[] => {
     // Earth fault loop colouring: Zs against its limit on every feeder.
-    const e = earthing?.get(id);
+    const f = dbGroups && project.feeders.find((x) => x.id === id), ids = (f && groupOf(f)?.feeders) || [id];
+    const e = ids.map((x) => earthing?.get(x)).reduce((m, x) => (x && (!m || x.zsOhm / x.maxZsOhm > m.zsOhm / m.maxZsOhm) ? x : m), undefined);
     const earthTag: Tag[] = e && !scTab ? [{ text: `Zs ${fmtFixed(e.zsOhm, 2)} / ${fmtFixed(e.maxZsOhm, 2)} Ω`, cls: e.status }] : [];
-    const a = annotations?.feeders[id];
+    const a = annotations && worstOfFeeders(ids.map((x) => annotations.feeders[x]));
     if (!a || !layers) return earthTag;
     const t: (Tag | false)[] = [
       layers.current && a.currentA !== undefined && { text: `${fmtFixed(a.currentA, 0)} A`, cls: 'r-cur' },
@@ -809,7 +821,7 @@ export default function SystemDiagram({
   // The Short circuit tab: the boards laid out and drawn as if they had no earth pits.
   const pitsProject = useMemo(() => (scTab ? withoutPits(project) : project), [project, scTab]);
   // Earth pit IDs (E1, E2 …) from the earthing plan, so the SLD and the earthing sheet agree.
-  const whole = wholeProject ?? project;
+  const whole = wholeProject ?? each;
   const earthPits = useMemo(() => plannedEarthPits(whole), [whole]);
   // A short circuit study prints each fault mark's Ik″ beside its flag, with the fault layer.
   const faultIk = useMemo(() => {
@@ -922,7 +934,7 @@ export default function SystemDiagram({
     for (const n of layout.feeders) (rows.get(n.busY) ?? rows.set(n.busY, []).get(n.busY)!).push(n);
     for (const row of rows.values()) {
       row.sort((a, b) => a.x - b.x);
-      row.forEach((n, i) => slots.set(n.feeder.id, row[i + 1] ? row[i + 1].x - n.x : LEAF_W));
+      row.forEach((n, i) => slots.set(n.feeder.id, n.slot ?? (row[i + 1] ? row[i + 1].x - n.x : LEAF_W)));
     }
     return slots;
   }, [layout]);
@@ -954,8 +966,9 @@ export default function SystemDiagram({
   };
   const [overOutline, setOverOutline] = useState<string | null>(null);
   // Way numbers along each busbar (DEWA style).
+  const wayNos = (project as DrawnProject).wayNos;
   const wayNo = useMemo(() => {
-    const m = new Map<string, number>(), c = new Map<string, number>();
+    const m = new Map<string, number | string>(), c = new Map<string, number>();
     const items = [
       ...layout.feeders.map((n) => ({ boardId: n.feeder.boardId, key: n.feeder.id, x: n.x })),
       ...layout.risers.map((r) => ({ boardId: r.boardId, key: `riser:${r.group.riser.id}`, x: r.x }))
@@ -963,10 +976,10 @@ export default function SystemDiagram({
     for (const it of items) {
       const k = (c.get(it.boardId) ?? 0) + 1;
       c.set(it.boardId, k);
-      m.set(it.key, k);
+      m.set(it.key, wayNos?.[it.key] ?? k);
     }
     return m;
-  }, [layout]);
+  }, [layout, wayNos]);
   const byFeeder = useMemo(() => new Map(results.map((r) => [r.feeder.id, r])), [results]);
   const feedersOn = useMemo(() => { const m = new Map<string, Feeder[]>(); for (const f of project.feeders) (m.get(f.boardId) ?? m.set(f.boardId, []).get(f.boardId)!).push(f); return m; }, [project.feeders]);
   // Board loading and voltage come from the network that is running: the
@@ -1275,6 +1288,8 @@ export default function SystemDiagram({
   const picked = useMemo(() => pickedRaw.filter((x) => (x.kind === 'board' ? project.boards.some((b) => b.id === x.id) : project.feeders.some((f) => f.id === x.id && !f.feedsBoardId))), [pickedRaw, project]);
   const pickedBoards = useMemo(() => new Set(picked.filter((x) => x.kind === 'board').map((x) => x.id)), [picked]);
   const pickedLoads = useMemo(() => new Set(picked.filter((x) => x.kind === 'feeder').map((x) => x.id)), [picked]);
+  /** The picks with every DB behind a group's symbol. */
+  const pickedAll = useMemo(() => picked.flatMap((x): PickItem[] => (x.kind === 'board' ? (dbGroups?.[x.id]?.ids ?? [x.id]).map((id) => ({ kind: 'board', id })) : [x])), [picked, dbGroups]);
   const boxedBoards = useMemo(() => new Set(layout.boards.filter((n) => n.boxed).map((n) => n.board.id)), [layout]);
   const pickPts = useMemo(() => pickPoints(layout, elcbRowOf), [layout, elcbRowOf]);
   const [win, setWin] = useState<Rect | null>(null); // the window being drawn, in pixels inside the drawing
@@ -1555,7 +1570,8 @@ export default function SystemDiagram({
     ow.addEventListener('blur', close);
     return () => { ow.removeEventListener('pointerdown', away, true); ow.removeEventListener('wheel', away, true); ow.removeEventListener('blur', close); };
   }, [menu, ow]);
-  const openMenu = (t: SldTarget, clientX: number, clientY: number) => {
+  const openMenu = (at: SldTarget, clientX: number, clientY: number) => {
+    const t = asGroup(at);
     const r = rootRef.current?.getBoundingClientRect();
     if (!r) return;
     setCard(null);
@@ -1576,7 +1592,7 @@ export default function SystemDiagram({
       // On one of two or more picked: the menu of all of them. On anything else the picks end.
       const f = hit.classList.contains('fd') ? project.feeders.find((x) => x.id === id) : undefined;
       const item: PickItem | undefined = hit.classList.contains('bd') ? { kind: 'board', id } : f ? (f.feedsBoardId ? { kind: 'board', id: f.feedsBoardId } : { kind: 'feeder', id }) : undefined;
-      if (item && picked.length >= 2 && picked.some((x) => x.kind === item.kind && x.id === item.id)) { openMenu({ kind: 'several', items: picked }, e.clientX, e.clientY); return; }
+      if (item && picked.length >= 2 && picked.some((x) => x.kind === item.kind && x.id === item.id)) { openMenu({ kind: 'several', items: pickedAll }, e.clientX, e.clientY); return; }
     }
     if (hit && picked.length) setPicked([]);
     let t: SldTarget = { kind: 'canvas' };
@@ -1591,6 +1607,19 @@ export default function SystemDiagram({
       if (f?.feedsBoardId) { t = { kind: 'board', id: f.feedsBoardId }; onSelectBoard(f.feedsBoardId); } else if (f) { t = { kind: 'feeder', id }; onSelectFeeder(id); }
     } else if (hit?.classList.contains('bd') && id) { t = { kind: 'board', id }; onSelectBoard(id); }
     openMenu(t, e.clientX, e.clientY);
+  }
+  /** A board drawn for several equal DBs is that group. */
+  function asGroup(t: SldTarget): SldTarget {
+    const group = t.kind === 'board' ? dbGroups?.[t.id] : undefined;
+    return group ? { kind: 'dbgroup', id: (t as { id: string }).id, group } : t;
+  }
+  /** Runs a menu row on the page. On a group, an edit is of the typical DB; what one DB alone can do waits until each is shown. */
+  function runMenu(at: SldTarget, a: string, v?: string) {
+    const t = asGroup(at);
+    if (t.kind !== 'dbgroup') { onMenu?.(t, a, v); return; }
+    if (a === 'edit' || a === 'schedule') onMenu?.({ kind: 'board', id: t.group.lead }, a, v);
+    else if (a === 'zoom' || a === 'properties') onMenu?.({ kind: 'board', id: t.id }, a, v);
+    else onStatus?.(`${t.group.label} are drawn as one: right-click, Show each DB first`);
   }
   /** What is selected, as a menu target (a board's incomer is the board). */
   function selectedTarget(): SldTarget | null {
@@ -1627,9 +1656,10 @@ export default function SystemDiagram({
     else if (a === 'move') startMove(m.t);
     else if ((a === 'supplyfrom' && m.t.kind === 'board') || (a === 'moveto' && m.t.kind === 'feeder')) { setMoveQ(''); setMoveList({ item: { kind: m.t.kind === 'board' ? 'board' : 'feeder', id: m.t.id }, x: m.x, y: m.y }); }
     else if (a === 'rename' && m.t.kind === 'board') setRenaming({ from: m.t.id, to: m.t.id, x: m.x, y: m.y });
-    else onMenu?.(m.t, a, v);
+    else if ((a === 'showdbs' || a === 'groupdbs') && v) { const open = (project.drawing?.openDbs ?? []).filter((k) => k !== v); onDrawing?.({ openDbs: a === 'showdbs' ? [...open, v] : open.length ? open : undefined }); }
+    else runMenu(m.t, a, v);
   }
-  const renameProblemsNow = renaming ? renameProblems(project, [{ from: renaming.from, to: renaming.to.trim() }]) : [];
+  const renameProblemsNow = renaming ? renameProblems(whole, [{ from: renaming.from, to: renaming.to.trim() }]) : [];
   const renameOk = !!renaming && renaming.to.trim() !== renaming.from && !renameProblemsNow.length;
 
   const click = (fn: () => void) => () => {
@@ -1651,7 +1681,7 @@ export default function SystemDiagram({
         if (e.key === 'Escape' && branchOf && !menu && !moveList && !(e.target as HTMLElement).closest('input,select,textarea')) { e.preventDefault(); e.stopPropagation(); setBranchOf(null); return; }
         if (menuFor && onMenu && !menu && picked.length >= 2 && !(e.target as HTMLElement).closest('input,select,textarea,button,[contenteditable="true"]')) {
           // Two or more picked: the keys act on all of them, and the app's single-item keys do not run.
-          const several: SldTarget = { kind: 'several', items: picked }, mod = e.ctrlKey || e.metaKey;
+          const several: SldTarget = { kind: 'several', items: pickedAll }, mod = e.ctrlKey || e.metaKey;
           if (!mod && !e.altKey && !e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); e.stopPropagation(); onMenu(several, 'delete'); return; }
           if (!mod && !e.altKey && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); zoomToPicked(picked); return; }
           if (mod && !e.altKey && !e.shiftKey && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); onMenu(several, 'duplicate'); return; }
@@ -1665,10 +1695,10 @@ export default function SystemDiagram({
           const sel = selectedTarget();
           if ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') { e.preventDefault(); openMenuAtSelection(); return; }
           if (sel && onMenu && !e.shiftKey) {
-            if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); onMenu(sel, 'zoom'); return; }
-            if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); onMenu(sel, 'order', e.key === 'ArrowLeft' ? 'left' : 'right'); return; }
-            if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); onMenu(sel, 'duplicate'); return; }
-            if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); startMove(sel); return; }
+            if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); runMenu(sel, 'zoom'); return; }
+            if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); runMenu(sel, 'order', e.key === 'ArrowLeft' ? 'left' : 'right'); return; }
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); runMenu(sel, 'duplicate'); return; }
+            if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); if (asGroup(sel).kind === 'dbgroup') runMenu(sel, 'move'); else startMove(sel); return; }
           }
         }
         // Keyboard zoom and pan while the drawing (or a board or circuit on it) has focus; not in text boxes or buttons.
@@ -2240,7 +2270,8 @@ export default function SystemDiagram({
           const f = n.feeder;
           const supplyC = supply && SUPPLY_COLOR[supply.feeder(f)];
           const r = byFeeder.get(f.id);
-          const status = r?.status ?? 'ok';
+          const grp = groupOf(f);
+          const status = grp ? worst(grp.feeders.map((id) => byFeeder.get(id)?.status)) : r?.status ?? 'ok';
           const sel = f.id === selectedFeederId || (f.feedsBoardId ? pickedBoards.has(f.feedsBoardId) && (!!n.panelBoardId || boxedBoards.has(f.feedsBoardId)) : pickedLoads.has(f.id));
           const y = n.busY;
           // Below the breaker's text rows everything hangs lower on a board with an ELCB row (IEC symbols).
@@ -2251,7 +2282,7 @@ export default function SystemDiagram({
           const cadSlot = cadSlots.get(f.id) ?? LEAF_W;
           const cadCableWidth = Math.max(1, cadSlot - (cableRefs ? 26 : 12) - 7);
           const cadDeviceWidth = Math.max(1, cadSlot - 26);
-          const cable = cableLines(whole, f, cableRefs);
+          const cable = cableLines(whole, f, cableRefs, grp?.lengths);
           const inlineTx = !!f.inlineTx && !!n.childBoardId; // short circuit study: a transformer on this incomer
           return (
             <g
@@ -2262,13 +2293,13 @@ export default function SystemDiagram({
               {...dnd({ type: 'feeder', feederId: f.id }, `fd:${f.id}`)}
               data-drop={`fd:${f.id}`}
               data-lv-id={`feeder:${f.id}`}
-              onPointerDown={startPick(n.childBoardId ? { kind: 'board', id: n.childBoardId } : { kind: 'feeder', id: f.id }, n.childBoardId ?? f.name ?? f.id)}
+              onPointerDown={grp ? undefined : startPick(n.childBoardId ? { kind: 'board', id: n.childBoardId } : { kind: 'feeder', id: f.id }, n.childBoardId ?? f.name ?? f.id)}
               onClick={itemClick(f.feedsBoardId ? { kind: 'board', id: f.feedsBoardId } : { kind: 'feeder', id: f.id }, () => onSelectFeeder(f.id))}
               onDoubleClick={edit(onEditFeeder, f.id)}
               tabIndex={0}
               onKeyDown={(e) => (e.key === 'Enter' ? onSelectFeeder(f.id) : e.key === 'F2' && edit(onEditFeeder, f.id)())}
             >
-              <title>{`${f.id} — double-click to edit`}</title>
+              <title>{grp ? `${grp.ids.join(', ')}: equal DBs drawn as one — right-click for Show each DB` : `${f.id} — double-click to edit`}</title>
               {sc ? <line x1={n.x} y1={y} x2={n.x} y2={y + 34} className="ln" /> : <line x1={n.x} y1={y} x2={n.x} y2={y + 10} className="ln" />}
               {!sc && <FeederSwitchSym x={n.x} y={y + 10} f={f} s={SYM_SCALE.switch} />}
               {!sc && todoOf.get(`o:${f.id}`) && <TodoMark x={n.x} y={y + 18} todo={todoOf.get(`o:${f.id}`)!} />}
@@ -2292,7 +2323,7 @@ export default function SystemDiagram({
                 </g>
               )}
               {(faultPoints ?? []).filter((p) => p.feederId === f.id).map((p) => <FaultMark key={p.id} point={p} left ik={faultIk?.[p.id]} sel={selectedFaultId === p.id} x={n.x} y={y + 34 + (f.lengthM > 0 ? Math.min(1, Math.max(0, faultPointDistanceM(p, f) / f.lengthM)) : 1) * (endY - y - 34)} />)}
-              {!sc && <text className="dev" x={n.x + 10} y={y + 26} data-dxf-max-width={cadDeviceWidth}>{breakerText(f, true)}</text>}
+              {!sc && <text className="dev" x={n.x + 10} y={y + 26} data-dxf-max-width={cadDeviceWidth}>{`${grp ? `${grp.ids.length} × ` : ''}${breakerText(f, true)}`}</text>}
               <text
                 className={`$"acc-t"${onPatchFeeder ? ' cable-lbl' : ''}`}
                 style={{ fontSize: 9 }}
@@ -2406,9 +2437,9 @@ export default function SystemDiagram({
                 // A sub-board drawn as one box: the panel symbol in the load's slot, with the board's name and demand.
                 const panel = n.panelBoardId ? project.boards.find((b) => b.id === n.panelBoardId) : undefined;
                 const sym = panel && panelSymbolOf(whole, panel);
-                const panelPlace = showPlace && panel ? placeOf(panel, 26) : undefined;
+                const panelPlace = showPlace && panel && !grp ? placeOf(panel, 26) : undefined;
                 // TCL and MD on one line when it fits the slot, else one per line (a neighbouring end board's text must not run into it).
-                const dem = panel && !scTab ? (() => { const p = panelSummary(whole, panel); return demandLines(fmtFixed(p.tclKw, 2), fmtFixed(p.mdlKw, 2), LEAF_W - 6); })() : undefined;
+                const dem = panel && !scTab ? (() => { const p = panelSummary(whole, panel); return grp ? [`TCL ${fmtFixed(p.tclKw, 2)} kW each`, `MD ${fmtFixed(p.mdlKw, 2)} kW each`] : demandLines(fmtFixed(p.tclKw, 2), fmtFixed(p.mdlKw, 2), LEAF_W - 6); })() : undefined;
                 // A way to a panel on another sheet: the panel, and the sheet's number on a line of its own under the load.
                 const away = panel ? undefined : elsewhereOf(project)?.[f.id];
                 const toSheet = panel ? undefined : wayPlace(f.name), placeAt = toSheet ? placeLines(toSheet.place) : [];
@@ -2425,8 +2456,8 @@ export default function SystemDiagram({
                   {panel && sym ? (
                     <>
                       <line x1={n.x} y1={y + 76 + ex} x2={n.x} y2={y + 94 - 16 * SYM_SCALE.load + ex} className={supplyC ? 'ln screen-c' : 'ln'} style={supplyC ? { stroke: supplyC } : undefined} />
-                      <g className="sched" onDoubleClick={(e) => { e.stopPropagation(); edit(onOpenSchedule, panel.id)(); }}>
-                        <title>{`${panel.id}: its final circuits are on the load schedule — double-click to open it`}</title>
+                      <g className="sched" onDoubleClick={(e) => { e.stopPropagation(); edit(onOpenSchedule, grp?.lead ?? panel.id)(); }}>
+                        <title>{`${grp?.lead ?? panel.id}: its final circuits are on the load schedule — double-click to open it`}</title>
                         <Sym id={sym} x={n.x} y={y + 94 + ex} s={SYM_SCALE.load} existing={!!panel.existing} tint={supply && supplyTint(supply.board(panel))} />
                       </g>
                     </>
@@ -2436,8 +2467,8 @@ export default function SystemDiagram({
                       {away ? <Sym id={away} x={n.x} y={y + 94 + ex} s={SYM_SCALE.load} /> : <LoadSym x={n.x} y={y + 94 + ex} type={loadTypeOf(f)} motor={isMotor(f)} fireFighting={loadTypeOf(f) === 'fire-pump'} />}
                     </>
                   )}
-                  <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? fed?.id ?? f.id, 16)}</text>
-                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel ? panel.name : fed ? (fed.name === fed.id ? '' : fed.name) : toSheet ? toSheet.to : f.name, NAME_CHARS)}</text>
+                  <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{grp?.label ?? trunc(panel?.id ?? fed?.id ?? f.id, 16)}</text>
+                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(grp ? grp.name : panel ? panel.name : fed ? (fed.name === fed.id ? '' : fed.name) : toSheet ? toSheet.to : f.name, NAME_CHARS)}</text>
                   {placeAt.map((t, i) => <text key={i} className="m" x={n.x} y={y + 173 + ex + i * 13} textAnchor="middle" data-fit-width={cadSlot - 6}>{t}</text>)}
                   {onlyText.map((t, i) => <text key={i} className="m" x={n.x} y={onlyY + i * 13} textAnchor="middle" data-fit-width={cadSlot - 6}>{t}</text>)}
                   {(!scTab || (!panel && (isMotor(f) || f.generation))) && <text x={n.x} y={y + 160 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>
@@ -2975,8 +3006,8 @@ export default function SystemDiagram({
         {(clouds ?? []).map((c, i) => {
           // A circuit's cloud goes round its breaker and cable, as its callout anchor.
           const boxes = [
-            boardsBox(c.boards, 12),
-            ...layout.feeders.filter((n) => c.feeders?.includes(n.feeder.id)).map((n) => ({ x: n.x - 22, y: n.busY - 4, w: 44, h: 108 })),
+            boardsBox(c.boards.map(shownFor), 12),
+            ...layout.feeders.filter((n) => c.feeders?.some((id) => shownFor(id) === n.feeder.id)).map((n) => ({ x: n.x - 22, y: n.busY - 4, w: 44, h: 108 })),
             ...layout.risers.flatMap((r) => r.taps.filter((t) => c.feeders?.includes(t.feeder.id)).map((t) => ({ x: t.x - 22, y: r.buswayY + 18, w: 44, h: 80 })))
           ].filter((b): b is NonNullable<typeof b> => !!b);
           if (!boxes.length) return null;
@@ -2993,7 +3024,7 @@ export default function SystemDiagram({
         {(arrows ?? []).map((a, i) => {
           let ax: number | undefined, ay: number | undefined;
           if (a.target.startsWith('f:')) {
-            const tid = a.target.slice(2);
+            const tid = shownFor(a.target.slice(2));
             const fn = layout.feeders.find((n) => n.feeder.id === tid);
             if (fn) { ax = fn.x; ay = fn.busY + 46; }
             else {
@@ -3003,7 +3034,7 @@ export default function SystemDiagram({
               }
             }
           } else {
-            const bn = layout.boards.find((n) => n.board.id === a.target);
+            const bn = layout.boards.find((n) => n.board.id === shownFor(a.target));
             const east = a.dir.endsWith('e');
             // A panel's box: its side. A framed board: its incoming line, or from the right its busbar, clear of the text beside the line.
             if (bn?.boxed) { ax = bn.x + (east ? 62 : -62); ay = bn.busY - 40; }

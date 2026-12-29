@@ -1617,6 +1617,7 @@ export interface DrawingInfo {
   borderByPaper?: Partial<Record<import('./model/titleBlock').Paper, string>>; // a drawn template that is the whole border of this paper's sheets (src/model/titleBlock.ts Border)
   notes?: string[]; // text notes on the SLD sheet; {Parameters} are filled in
   abbreviations?: boolean; // abbreviations table on the sheets (default on)
+  openDbs?: string[]; // groups of equal villa / flat DBs drawn one by one on the SLD (src/diagram/dbGroups.ts keys); the others are one symbol
   incomerDetails?: boolean; // meters, lamps, protection, PMU and SPD at the incomers of the SLD (default on)
 }
 
