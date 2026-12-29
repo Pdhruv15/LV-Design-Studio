@@ -51,7 +51,7 @@ export function buildingSummaryHtml(project: Project, ids: string[]): string {
   const sheets = ids.map((id) => buildingSheet(project, id)).filter((x): x is BuildingSheet => !!x);
   const page = (s: BuildingSheet) => `<section class="pg">
   <header><div><h1>${esc(s.name)} — building load summary</h1><div class="m">${esc(project.name)} · ${esc(revisionStamp(project))}${project.info?.plotNo ? ` · Plot ${esc(project.info.plotNo)}` : ''}</div>${s.count > 1 ? `<div>${s.count} identical buildings: the figures are for one</div>` : ''}</div></header>
-  <table class="kv"><tr><th>Use</th><td>${esc(s.use || '—')}</td><th>Floors</th><td>${esc(s.description || '—')} (${s.floors})</td><th>Height</th><td>${fig.fixed(s.heightM, 1)} m</td></tr>
+  <table class="kv"><tr><th>Use</th><td>${esc(s.use || '—')}</td><th>Floors</th><td>${esc(s.description || '—')} (${s.floors})</td><th>Height</th><td>${fig.fixed(s.heightM, 1)}&nbsp;m</td></tr>
   <tr><th>GFA</th><td>${fig.size(s.gfaM2)} m²</td><th>Built-up area</th><td>${fig.size(s.buaM2)} m²</td><th>Fed from</th><td>${esc(s.source ?? '—')}</td></tr></table>
   <h2>Load per floor</h2>
   <table><colgroup><col style="width:14mm"><col style="width:28mm"><col style="width:26mm"><col style="width:26mm"><col style="width:26mm"><col style="width:18mm"><col></colgroup><thead><tr><th>Floor</th><th>Level</th><th class="n">Gross area (m²)</th><th class="n">Connected (kW)</th><th class="n">Demand (kW)</th><th class="n">W/m²</th><th>DBs</th></tr></thead><tbody>

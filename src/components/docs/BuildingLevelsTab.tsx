@@ -35,7 +35,7 @@ export function BuildingTypeSelect({ b, types, label, onType, onNewType }: { b: 
 /** The type of one level: the building's, or its own in a mixed-use building. */
 function LevelTypeSelect({ l, types, onType, onNewType }: { l: BuildingLevel; types: BuildingType[]; onType: (t?: BuildingType) => void; onNewType: () => void }) {
   return (
-    <select className="bi-sel" aria-label={`Type of ${l.name}`} value={l.typeId ?? ''} onChange={(e) => { if (e.target.value === NEW_TYPE) onNewType(); else onType(types.find((x) => x.id === e.target.value)); }}>
+    <select className="bi-sel" style={{ minWidth: 140 }} aria-label={`Type of ${l.name}`} value={l.typeId ?? ''} onChange={(e) => { if (e.target.value === NEW_TYPE) onNewType(); else onType(types.find((x) => x.id === e.target.value)); }}>
       <option value="">Same as building</option>
       {l.typeId && !types.some((t) => t.id === l.typeId) && <option value={l.typeId}>{l.use || l.typeId}</option>}
       {types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
