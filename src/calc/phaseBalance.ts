@@ -18,7 +18,7 @@ import type { Status } from './electrical';
  * - current unbalance = largest deviation from the average phase current ÷ the
  *   average (the NEMA MG 1 form of the definition, applied to current);
  * - single-phase circuits with no phase set are spread evenly, which hides
- *   their unbalance: they are counted and flagged;
+ *   their unbalance: they are counted and flagged (not generation, which is left out);
  * - a board on a single-phase supply has nothing to balance: its unbalance is 0. */
 
 export const PHASE_UNBALANCE_CHECK_PCT = 10; // app default for flagging, not a standard's limit
@@ -31,7 +31,7 @@ export interface PhaseBalance {
   averageA: number;
   unbalancePct: number;
   singlePhase?: true; // the board is on a single-phase supply
-  unassigned: Feeder[]; // single-phase (2-core) circuits with no R / Y / B, in this board's subtree
+  unassigned: Feeder[]; // single-phase (2-core) load circuits with no R / Y / B, in this board's subtree
   status: Status; // ok; warn: unbalance above the check value or circuits without a phase
 }
 
@@ -55,7 +55,7 @@ export function phaseBalance(project: Project, boardId: string): PhaseBalance {
   const singlePhase = isSinglePhaseBoard(project, boardId);
   const unbalancePct = !singlePhase && averageA > 0 ? (Math.max(...phases.map((ph) => Math.abs(currentA[ph] - averageA))) / averageA) * 100 : 0;
   const ids = subtree(project, boardId);
-  const unassigned = project.feeders.filter((f) => ids.has(f.boardId) && !f.feedsBoardId && f.cores === 2 && (!f.phase || f.phase === 'RYB'));
+  const unassigned = project.feeders.filter((f) => ids.has(f.boardId) && !f.feedsBoardId && !f.generation && f.cores === 2 && (!f.phase || f.phase === 'RYB'));
   const status: Status = unbalancePct > PHASE_UNBALANCE_CHECK_PCT + 1e-9 || unassigned.length ? 'warn' : 'ok';
   return { boardId, currentA, kw, neutralA: Math.hypot(nx, ny), averageA, unbalancePct, ...(singlePhase ? { singlePhase } : {}), unassigned, status };
 }

@@ -63,6 +63,7 @@ import { canConvertToCloud, cloudSourceLabel, convertObjectToCloud, parseReverse
 import { sketchSnapper } from '../../model/cadSnap';
 import { expandPickable, groupItems, groupOfItem, groupsOf, groupsOut, parsePickStyleInput, pickStylePrompt, toggleGroupSelection, ungroupItems, withCopiedGroups } from '../../model/cadGroups';
 import { devicesBySelection, drawingObjectsBySelection, lastPickableSketch, parseSelectionMode, prevSelectionTracker, resolvePreviousSelection, selectionBounds, selectionLabel, selectionPreview, selectionPrompt, sketchBySelection, stepSelectionMode, type ActiveSelectionMode } from '../../model/cadSelection';
+import { angUndoState, isCommandUndo, OWNS_UNDO, pushItemsUndo, pushLineUndo, stepCommandUndo, type CommandUndoEntry } from '../../model/cadCommandUndo';
 import { routeSettings, sizeRoute, trayPlanOf } from '../../calc/cableTray';
 import { fittingCounts, trayFittings, type TrayFitting } from '../../model/cadTrayFittings';
 import type { DtagShow, SketchItem } from '../../types';
@@ -568,6 +569,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const [cmd, setCmd] = useState('');
   const [busy, setBusy] = useState(false);
   const [points, setPoints] = useState<Pt[]>([]);
+  const [cmdSteps, setCmdSteps] = useState<CommandUndoEntry[]>([]);
   const [objectMode, setObjectMode] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   // Another drawing showing (its tab, one opened or closed): what was picked or being drawn on the last one goes.
@@ -819,7 +821,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const [copying, setCopying] = useState(false);
   const [xDraft, setXDraft] = useState<CadRef | null>(null);
   const [xClip, setXClip] = useState<{ name: string; outline: boolean } | null>(null);
-  if (pickedOn !== view) { setPickedOn(view); setResult(null); setPoints([]); setObjectMode(false); setLuxRoom(null); setSockRoom(null); setSockSkip([]); setSockOff([]); setRoomTemplateRoom(null); setContainmentSegment(null); setEm({ routes: [], points: [], rooms: [] }); setLvRoutePlan(null); setLvRouteSelected(0); setPicked([]); setSelMode(null); }
+  if (pickedOn !== view) { setPickedOn(view); setResult(null); setPoints([]); setCmdSteps([]); setObjectMode(false); setLuxRoom(null); setSockRoom(null); setSockSkip([]); setSockOff([]); setRoomTemplateRoom(null); setContainmentSegment(null); setEm({ routes: [], points: [], rooms: [] }); setLvRoutePlan(null); setLvRouteSelected(0); setPicked([]); setSelMode(null); }
   const input = useRef<HTMLInputElement>(null);
   const last = rememberedDrawing(project.id);
   const units = planScale(project, view?.file, view?.info.units);
@@ -914,7 +916,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (tool === 'none') { if (takenRef.current?.seen) cancelTakeOver(); }
     else if (pickedDw.length && TAKE_OVER_TOOLS.includes(tool)) { takeOverForTool(); return; }
     const pre = preset.current;
-    setPoints(pointsNext.current ?? []); pointsNext.current = null; setObjectMode(false); setLuxRoom(luxNext.current); luxNext.current = null; setSockRoom(sockNext.current); sockNext.current = null; setSockSkip([]); setSockOff([]); setRoomTemplateRoom(null); setContainmentSegment(null); setLvRoutePlan(null); setLvRouteSelected(0); if (tool !== 'match') setMatchFrom(null); cad.setTextAt(null);
+    setPoints(pointsNext.current ?? []); pointsNext.current = null; setCmdSteps([]); setObjectMode(false); setLuxRoom(luxNext.current); luxNext.current = null; setSockRoom(sockNext.current); sockNext.current = null; setSockSkip([]); setSockOff([]); setRoomTemplateRoom(null); setContainmentSegment(null); setLvRoutePlan(null); setLvRouteSelected(0); if (tool !== 'match') setMatchFrom(null); cad.setTextAt(null);
     setCloudPoly(false); setCloudAsk(null); setEllAxis(false); setCircleDia(false);
     setDonutState(tool === 'donut' && view ? { step: 'inside', inside: donutLast.inside, outside: donutLast.outside ?? donutDefaultOutside(units.factor) } : null);
     setEdStep(pre); preset.current = null; setStretchBox(null); const mp = mpNext.current; mpNext.current = null; setMpFrom(mp);
@@ -1717,7 +1719,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const placeDonut = (at: Pt) => {
     if (!donutState) return;
     const item = donutItem(at, donutState.inside, donutState.outside, curLayer, newProps);
-    draw(item, donutState.inside > 0 ? `Donut ${formatDonutNumber(donutState.inside)} / ${formatDonutNumber(donutState.outside)}` : `Donut dot ${formatDonutNumber(donutState.outside)}`);
+    const id = draw(item, donutState.inside > 0 ? `Donut ${formatDonutNumber(donutState.inside)} / ${formatDonutNumber(donutState.outside)}` : `Donut dot ${formatDonutNumber(donutState.outside)}`);
+    if (id) setCmdSteps((s) => pushItemsUndo(s, [id]));
     cad.say(DONUT_CENTRE_PROMPT);
   };
   // Model and layouts (paper space, src/components/cad/CadLayouts.tsx): the level's layouts, the one showing, its
@@ -4292,7 +4295,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   function shift(dx: number, dy: number, copy: boolean) {
     if (!view || !floor && !selSketch) return;
     if (selSketch) {
-      if (copy) draw({ ...moved(selSketch, dx, dy), id: undefined } as Omit<SketchItem, 'id'>, 'Copied');
+      if (copy) { const id = draw({ ...moved(selSketch, dx, dy), id: undefined } as Omit<SketchItem, 'id'>, 'Copied'); if (id) setCmdSteps((s) => pushItemsUndo(s, [id])); }
       else change(updateSketch(project, view.file, moved(selSketch, dx, dy)), 'Moved · ⌘Z to undo');
       return;
     }
@@ -4687,6 +4690,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         const batch = addSketchBatch(r.project, fileOf(), pickedSk.map((it) => { const { id: _id, ...rest } = moved(it, ux, uy); return rest; }));
         const next = withCopiedGroups(batch.project, fileOf(), [{ sourceIds: pickedSk.map((it) => it.id), copiedIds: batch.ids }]);
         change(next, `${r.copied + pickedSk.length} object${r.copied + pickedSk.length === 1 ? '' : 's'} copied${r.copied ? ' — point counts updated' : ''} · Enter stops · ⌘Z to undo`);
+        if (!pickedItems.length) setCmdSteps((s) => pushItemsUndo(s, batch.ids));
       }
       return;
     }
@@ -4743,14 +4747,18 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       return;
     }
     if (tool === 'line') {
-      if (last) draw({ kind: 'line', layer: curLayer, pts: [last, at], ...newProps }, `Line ${m(toM(distance(last, at)))}`);
+      if (last) {
+        const id = draw({ kind: 'line', layer: curLayer, pts: [last, at], ...newProps }, `Line ${m(toM(distance(last, at)))}`);
+        if (id) setCmdSteps((s) => pushLineUndo(s, id, last));
+      }
       setPoints([at]); cad.say('LINE  Specify next point or Enter to stop:'); return;
     }
     if (tool === 'xline' || tool === 'ray') {
       const cmd = tool === 'xline' ? 'XLINE' : 'RAY';
       if (!last) { setPoints([at]); cad.say(`${cmd}  Specify through point:`); return; }
       if (distance(last, at) < 1e-9) { cad.say(`${cmd}  The through point must differ from the base point:`); return; }
-      draw({ kind: 'line', infinite: tool, layer: curLayer, pts: [last, at], ...newProps }, cmd === 'XLINE' ? 'Construction line' : 'Ray');
+      const id = draw({ kind: 'line', infinite: tool, layer: curLayer, pts: [last, at], ...newProps }, cmd === 'XLINE' ? 'Construction line' : 'Ray');
+      if (id) setCmdSteps((s) => pushItemsUndo(s, [id]));
       cad.say(`${cmd}  Specify through point or Enter to stop:`); return;
     }
     if (tool === 'cable' && routeService === 'elv') {
@@ -4819,7 +4827,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       const sks = pickedKeys.has(`sk:${sk.id}`) ? pickedSk.filter((x) => x.id !== sk.id) : [...pickedSk, sk];
       pick([], sks); cad.say(`BLOCK  ${picks(sks.length)} — Enter when done`); return;
     }
-    if (tool === 'point') { draw({ kind: 'point', layer: curLayer, pts: [at], ...newProps }, 'Point'); cad.say(PROMPT.point); return; }
+    if (tool === 'point') { const id = draw({ kind: 'point', layer: curLayer, pts: [at], ...newProps }, 'Point'); if (id) setCmdSteps((s) => pushItemsUndo(s, [id])); cad.say(PROMPT.point); return; }
     if (tool === 'divide' || tool === 'measure') {
       const ask = tool === 'divide' ? 'DIVIDE  Number of segments or [Block]:' : 'MEASURE  Segment length or [Block]:';
       if (divPick) { cad.say(ask); return; }
@@ -4991,7 +4999,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       if (!next) { cad.say(`${name}  That point measures nothing along the dimension line.`); return; }
       const len = dimMeasure(next);
       // One drawn before dimension styles carries its length as text: so does the next.
-      draw({ ...(next.look ? next : { ...next, text: toM(len).toFixed(2) }), layer: dimLayerNow }, `${tool === 'dimcont' ? 'Continued' : 'Baseline'} dimension ${m(toM(len))}`);
+      const id = draw({ ...(next.look ? next : { ...next, text: toM(len).toFixed(2) }), layer: dimLayerNow }, `${tool === 'dimcont' ? 'Continued' : 'Baseline'} dimension ${m(toM(len))}`);
+      if (id) setCmdSteps((s) => pushItemsUndo(s, [id]));
       cad.say(PROMPT[tool]); return;
     }
     if (tool === 'none') {
@@ -5484,6 +5493,66 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     scrRef.current = { name, lines, total, i: 0, echo: '', stepped: false };
     setScrStep((x) => x + 1);
   }
+  /** Steps back one point, segment, continued dimension or sub-step inside the active command (src/model/cadCommandUndo.ts). */
+  function runCommandUndo(): boolean {
+    const cableStartPrompt = tool === 'cable' && routeService === 'elv'
+      ? `ROUTE  ${SYSTEM_LABEL[elvRouteSystem]}: click the source point:`
+      : tool === 'cable' && lvRouteMode === 'optimal'
+        ? 'ROUTE  Click the LV route source point:'
+        : undefined;
+    const r = stepCommandUndo({
+      tool, points, steps: cmdSteps, objectMode, cloudPoly, cloudAskStep: cloudAsk?.step ?? null, ellAxis,
+      xClipOutline: xClip?.outline, cropStep: crop?.step ?? null,
+      donutStep: donutState?.step ?? null, donutInside: donutState?.inside, donutOutside: donutState?.outside,
+      radPick: !!radPick, arcPick: !!arcPick, jogPick: !!jogPick, jogHasOverride: !!jogPick?.o,
+      ordActive: !!(ordPick?.f || ordPick?.datum), angState: angUndoState(angPick), clFirst: !!clFirst,
+      edStep: !!edStep, edAsk, edScaleFactor: edSet.factor, stretchBox: !!stretchBox, rotOpt, scaleOpt,
+      mtAskStep: mtAsk?.step ?? null, angleSecond: tool === 'angle' && lh?.step === 'second',
+      mgState: mg ? (mg.mode === 'angle' && mg.first ? 'angleSecond' : mg.mode) : null,
+      startPrompt: editPrompt(tool, edSet), cableStartPrompt
+    });
+    if (!r.undone && !OWNS_UNDO.has(tool)) return false;
+    const p = r.patch;
+    if (p.points !== undefined) setPoints(p.points);
+    if (p.steps !== undefined) setCmdSteps(p.steps);
+    if (p.objectMode === false) setObjectMode(false);
+    if (p.clearCloudAsk) setCloudAsk(null);
+    if (p.clearCircleDia) setCircleDia(false);
+    if (p.clearXClipOutline) setXClip((x) => (x ? { ...x, outline: false } : x));
+    if (p.cropStep) setCrop((q) => (q ? { ...q, step: p.cropStep!, centre: undefined, outline: undefined } : q));
+    if (p.donutStep) setDonutState((d) => (d ? { ...d, step: p.donutStep! } : d));
+    if (p.clearRadPick) setRadPick(null);
+    if (p.clearArcPick) setArcPick(null);
+    if (p.jogBack === 'override') setJogPick((j) => (j ? { c: j.c, r: j.r } : null));
+    if (p.jogBack === 'all') setJogPick(null);
+    if (p.clearOrdPick) setOrdPick({});
+    if (p.angBack === 'p2') setAngPick((a) => (a ? { ...a, p2: undefined } : null));
+    if (p.angBack === 'p1') setAngPick((a) => (a ? { ...a, p1: undefined } : null));
+    if (p.angBack === 'v') setAngPick({ vertex: true });
+    if (p.angBack === 'all') setAngPick(null);
+    if (p.clearClFirst) setClFirst(null);
+    if (p.clearEdStep) setEdStep(null);
+    if (p.edAsk !== undefined) setEdAsk(p.edAsk);
+    if (p.clearStretchBox) setStretchBox(null);
+    if (p.rotOpt !== undefined) setRotOpt(p.rotOpt);
+    if (p.scaleOpt !== undefined) setScaleOpt(p.scaleOpt);
+    if (p.clearMtAsk) setMtAsk(null);
+    if (p.angleBack) setLh({ step: 'first' });
+    if (p.mgBack === 'first') setMg({ mode: 'angle' });
+    if (p.mgBack === 'choose') setMg({ mode: 'choose' });
+    if (p.removeIds?.length && view) {
+      const existing = new Set(sketch.map((x) => x.id));
+      const drop = p.removeIds.filter((id) => existing.has(id));
+      if (drop.length) {
+        let next = project;
+        for (const id of drop) next = removeSketch(next, view.file, id);
+        change(next, r.message);
+        return true;
+      }
+    }
+    cad.say(r.message);
+    return true;
+  }
   function run(text: string) {
     const raw = text.trim();
     const typedC = raw.toUpperCase().replace(/\s+/g, ' ');
@@ -5575,6 +5644,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       return;
     }
     if (tool === 'donut' && donutState && donutState.step !== 'centre') {
+      if (isCommandUndo(c)) { runCommandUndo(); return; }
       if (donutState.step === 'inside') {
         if (!raw) {
           const out = nextOutsideDefault(donutState.outside, donutState.inside, units.factor);
@@ -5719,6 +5789,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     }
     // MTEXT at the second corner: H, J or W, then the value asked for; a point typed is the corner.
     if (tool === 'mtext' && points.length === 1 && !edNote) {
+      if (mtAsk && isCommandUndo(c)) { runCommandUndo(); return; }
       if (mtAsk?.step === 'height') { const n = Number(c); if (c && !(n > 0)) { cad.say(`MTEXT  Height on paper (mm) <${mtMm()}>:`); return; } if (n > 0) setMtSet({ ...mtSet, mm: n }); setMtAsk(null); cad.say(MTEXT_CORNER); return; }
       if (mtAsk?.step === 'just') { const j = c ? parseAttach(c) : mtSet.just ?? 'TL'; if (!j) { cad.say(`MTEXT  "${c}" is not a justification. ${MTEXT_JUST(mtSet.just)}`); return; } setMtSet({ ...mtSet, just: j }); setMtAsk(null); cad.say(MTEXT_CORNER); return; }
       if (mtAsk?.step === 'width') { const n = Number(raw.replace(',', '.')); if (!(n > 0)) { cad.say('MTEXT  Width (m):'); return; } openNote(points[0], [points[0][0] + n / units.factor, points[0][1]]); return; }
@@ -5975,6 +6046,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (DQ_TOOLS.includes(tool) && dqTyped(c)) return;
     if (ML_TOOLS.includes(tool) && mlTyped(c)) return;
     if (tool === 'revcloud' && cloudAsk?.step === 'arc') {
+      if (isCommandUndo(c)) { runCommandUndo(); return; }
       if (!c) { setCloudAsk(null); cad.say(PROMPT.revcloud); return; }
       if (!isNumber(c) || !(Number(c) > 0)) { cad.say('REVCLOUD  Type an arc length greater than zero:'); return; }
       setCloudArc(Number(c)); setCloudAsk(null);
@@ -6015,7 +6087,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         if (pickedSk.length) commitUngroup(pickedSk);
         else cad.setTool('none');
       }
-      else if (tool === 'line') { setPoints([]); cad.say(PROMPT.line); }
+      else if (tool === 'line') { setPoints([]); setCmdSteps([]); cad.say(PROMPT.line); }
       else if (tool === 'xline' || tool === 'ray') { setPoints([]); cad.setTool('none'); cad.say(`${tool === 'xline' ? 'XLINE' : 'RAY'}  Ended.`); }
       else if (tool === 'leader') { if (points.length >= 2 && view) change(addSketch(project, view.file, leaderItems(points, '', textH)[0]).project, 'Leader · ⌘Z to undo'); setPoints([]); cad.say(PROMPT.leader); }
       else if (tool === 'copy') { setPoints([]); cad.setSelected(null); setResult(null); cad.setTool('none'); }
@@ -6023,6 +6095,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       else if (tool === 'none' && recent[0]) repeat(recent[0]);
       return;
     }
+    if (tool !== 'none' && isCommandUndo(c) && runCommandUndo()) return;
     if (tool === 'pline' && c === 'C' && points.length >= 3) { finishPline(true); return; }
     if (tool === 'circle' && points.length === 1 && isNumber(c)) { finishCircle(circleDia ? Number(c) / 2 : Number(c)); return; }
     if (tool === 'circled' && points.length === 1 && isNumber(c)) { finishCircle(Number(c) / 2); return; }
@@ -7064,6 +7137,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   }
   function mgInput(raw: string, c: string) {
     if (!mg || !view) return;
+    if (isCommandUndo(c)) { runCommandUndo(); return; }
     if (mg.mode === 'choose') {
       const opt = parseMeasureGeomOption(raw);
       if (!opt) { cad.say(`MEASUREGEOM  "${raw}" is not an option. ${MEASUREGEOM_PROMPT}`); return; }
@@ -7106,7 +7180,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const name = LH_NAME[tool]!, bad = () => cad.say(`${name}  "${raw}" is not an option. ${lhPrompt(lh)}`);
     switch (lh.step) {
       case 'point': { const p = typedPoint(raw, undefined, cursor.at); if (p) lhPoint(p); else if (!c) cad.setTool('none'); else cad.say(PROMPT.idpoint); return; }
-      case 'first': case 'second': if (!c) cad.setTool('none'); else cad.say(lhPrompt(lh)); return;
+      case 'first': case 'second': if (isCommandUndo(c)) runCommandUndo(); else if (!c) cad.setTool('none'); else cad.say(lhPrompt(lh)); return;
       case 'pick': if (c) { cad.say(PROMPT[tool]); return; } if (!pickedSk.length) cad.setTool('none'); else lhObjects(pickedSk.map((it) => it.id)); return;
       case 'layer': {
         if (c === 'P' || c === 'PICK') { const next: LayerHk = { ...lh, step: 'obj' }; setLh(next); cad.say(lhPrompt(next)); return; }
@@ -7295,7 +7369,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (mv) { setMv(false); cad.say('MVIEW  Cancelled.'); return; }
     if (tool === 'hatchedit' && hePhase) { setHePhase(null); cad.say('*Cancel*'); cad.say(hatchEditSay(null, heIds.length)); return; }
     if (edNote) { const mlNew = !!edNote.ml; setEdNote(null); cad.say('*Cancel*'); if (tool === 'mtext') cad.setTool('none'); if (mlNew) { setPoints([]); cad.say(PROMPT.mleader); } }
-    else if (points.length || objectMode || cad.textAt || mtAsk) { setPoints([]); setObjectMode(false); cad.setTextAt(null); setTextAsk(null); setEdAsk(null); setRotOpt(null); setScaleOpt(null); setMtAsk(null); cad.say('*Cancel*'); }
+    else if (points.length || objectMode || cad.textAt || mtAsk) { setPoints([]); setCmdSteps([]); setObjectMode(false); cad.setTextAt(null); setTextAsk(null); setEdAsk(null); setRotOpt(null); setScaleOpt(null); setMtAsk(null); cad.say('*Cancel*'); }
     else if (edStep || edAsk === 'radius' || edAsk === 'd1' || edAsk === 'd2') { setEdStep(null); setEdAsk(null); cad.say('*Cancel*'); cad.say(tool === 'offset' ? PROMPT.offset : editPrompt(tool, edSet)); }
     else if (renaming || roomAsk || findAsk || propAsk || attDispAsk || pickStyleAsk || beClose || bsaveAsAsk || reClose || cmp) { setRenaming(null); setRoomAsk(null); setFindAsk(null); setPropAsk(null); setAttDispAsk(false); setPickStyleAsk(false); setBeClose(false); setBsaveAsAsk(false); setReClose(false); setCmp(null); cad.say('*Cancel*'); } else if (tool !== 'none') cad.setTool('none'); else { setResult(null); cad.setSelected(null); setPicked([]); }
   }
