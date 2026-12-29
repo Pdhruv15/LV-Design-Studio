@@ -1,5 +1,5 @@
 /** What each release added, in plain words, for the What's new window shown once after an update (and from Help).
- * Add the new version at the top of RELEASES with each release batch, one line per feature. */
+ * `npm run release:prepare` adds the new version at the top of RELEASES from the notes in release-notes/, one line per feature. */
 import { SEEN_KEY } from './whatsNewSeen';
 
 export { markSeen } from './whatsNewSeen';
@@ -17,11 +17,6 @@ export interface WhatsNewItem {
 export interface Release { version: string; date: string; items: WhatsNewItem[] }
 
 export const RELEASES: Release[] = [
-  {
-    version: '2.724', date: '2026-12-28', items: [
-      { title: 'SLD sheets issued before take the new layout', text: 'Sheets you had already issued now use the same layouts as new sheets: separate boards, a DB with one way as a symbol, the busbar riser going up, and a long busbar in rows. Each sheet that draws differently is listed in the drawing checks and asks for a new revision, like a design change. If you drew markups on such a sheet, check that they are still in place. To keep the boards of a sheet joined, set Boards to “Joined by their feeders” on that sheet.' }
-    ]
-  },
   {
     version: '2.719', date: '2026-12-28',
     items: [

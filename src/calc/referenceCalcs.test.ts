@@ -4,6 +4,7 @@ import { evaluateEarthing } from './earthing';
 import { boardTotals } from './summary';
 import { pfCorrection, transformer } from './quick';
 import { transformerChecks } from './txGen';
+import { faultPointResult } from './faultPoints';
 import type { Feeder, Project } from '../types';
 
 /** Hand-calculated reference values. Every expected number below was worked
@@ -108,6 +109,20 @@ describe('short circuit — hand calculations (maximum Ik″: c max = 1.05, cabl
     // |Z| = √((0.0016888 + 0.2766)² + (0.008444 + 0.0054)²) = 0.27863 Ω → 1.05 × 239.60 / 0.27863 = 0.9029 kA
     const f = feeder({ loadKw: 3, powerFactor: 0.9, cableCsaMm2: 4, lengthM: 30, cores: 2, breakerRatingA: 20 });
     expect(evaluateFeeder(project([f]), f).endFaultKA).toBeCloseTo(0.9029, 3);
+  });
+
+  it('line-to-neutral fault below a sub-board: the neutral of the incomer counts too', () => {
+    // MDB → SMDB: 4C 95 mm², 80 m, each way R = 0.193 × 0.08 = 0.01544 Ω, X = 0.006 Ω; then 2C 4 mm², 30 m, each way 0.1383 + j0.0027 Ω
+    // Maximum: R = 0.0016888 + 2 × 0.01544 + 2 × 0.1383 = 0.30917 Ω, X = 0.008444 + 0.012 + 0.0054 = 0.025844 Ω
+    //   |Z| = 0.31025 Ω → 1.05 × 239.60 / 0.31025 = 0.8109 kA
+    // Minimum, cables at 80 °C: R = 0.0016888 + 1.24 × 0.30748 = 0.38296 Ω → |Z| = 0.38384 Ω → 0.95 × 239.60 / 0.38384 = 0.5930 kA
+    const inc = feeder({ id: 'INC', feedsBoardId: 'SMDB', cableCsaMm2: 95, lengthM: 80 });
+    const f = feeder({ boardId: 'SMDB', loadKw: 3, powerFactor: 0.9, cableCsaMm2: 4, lengthM: 30, cores: 2, breakerRatingA: 20 });
+    const p = project([inc, f], [{ id: 'SMDB', name: 'Sub', upstreamId: 'MDB' }]);
+    expect(evaluateFeeder(p, f).endFaultKA).toBeCloseTo(0.8109, 3);
+    const mark = faultPointResult(p, { id: 'F1', feederId: 'F1' });
+    expect(mark.ikKa).toBeCloseTo(0.8109, 3);
+    expect(mark.ikMinKa).toBeCloseTo(0.593, 3);
   });
 
   it('breaker breaking capacity check: Icu below the busbar fault fails', () => {
