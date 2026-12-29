@@ -1,4 +1,4 @@
-import type { BuildingInfo, BuildingLevel, BuildingRoom, LevelKind, Project, ProjectBuilding, RoomType } from '../types';
+import type { Board, BuildingInfo, BuildingLevel, BuildingRoom, LevelKind, Project, ProjectBuilding, RoomType } from '../types';
 import { boardTotals } from './summary';
 import { catalog } from '../database/catalog';
 import type { SpaceArea, SpacePlan } from '../types';
@@ -52,6 +52,19 @@ export const newBuilding = (id: string, name = 'Building'): ProjectBuilding => (
 });
 
 const countOf = (l: BuildingLevel) => Math.max(1, Math.round(l.count ?? 1));
+/** How many identical buildings this one stands for. */
+export const buildingCount = (b: ProjectBuilding): number =>
+  b.count !== undefined && Number.isFinite(b.count) ? Math.max(1, Math.round(b.count)) : 1;
+/** "02": how the copies of an identical building are named, in names, DB ids and generated tags. */
+export const copyTag = (copy: number): string => String(copy).padStart(2, '0');
+/** Which copy of its building a generated DB belongs to; 1 for every other board. */
+export function copyOfBoard(b: Board): number {
+  const at = b.level ? `${b.level.building}:` : '';
+  const m = at && b.generated?.startsWith(at) ? /^(\d{2,}):/.exec(b.generated.slice(at.length)) : null;
+  return m ? Number(m[1]) : 1;
+}
+/** Generated DBs of copies the building no longer has (its quantity was lowered): still in the project and its loads. */
+export const surplusDbs = (p: Project, b: ProjectBuilding): string[] => p.boards.filter((x) => x.level?.building === b.id && copyOfBoard(x) > buildingCount(b)).map((x) => x.id);
 
 export interface LevelInfo {
   level: BuildingLevel;
@@ -88,8 +101,18 @@ export interface RoomLoad {
   /** Room count × the level's identical floors. */
   total: number;
   areaM2: number; // all of them
+  equipmentKw: number; // total connected equipment, all the identical rooms and floors
   connectedKw: number;
   demandKw: number;
+}
+
+/** Equipment load of a room (one room): 0 kW when missing, negative or non-finite;
+ * demand factor 1 when missing or non-finite, else clamped to 0..1. */
+export function roomEquipment(r: BuildingRoom): { kw: number; demandFactor: number } {
+  const kw = r.equipmentKw !== undefined && Number.isFinite(r.equipmentKw) && r.equipmentKw > 0 ? r.equipmentKw : 0;
+  const df = r.equipmentDemand;
+  const demandFactor = df !== undefined && Number.isFinite(df) ? Math.min(1, Math.max(0, df)) : 1;
+  return { kw, demandFactor };
 }
 
 export function roomLoad(info: BuildingInfo, r: BuildingRoom): RoomLoad {
@@ -97,8 +120,14 @@ export function roomLoad(info: BuildingInfo, r: BuildingRoom): RoomLoad {
   const level = info.buildings.find((b) => b.id === r.buildingId)?.levels.find((l) => l.id === r.levelId);
   const total = Math.max(1, Math.round(r.count ?? 1)) * (level ? countOf(level) : 1);
   const areaM2 = r.areaM2 * total;
-  const connectedKw = (areaM2 * (type?.wPerM2 ?? 0)) / 1000;
-  return { room: r, type, total, areaM2, connectedKw, demandKw: connectedKw * (type?.demandFactor ?? 1) };
+  const areaKw = (areaM2 * (type?.wPerM2 ?? 0)) / 1000;
+  const eq = roomEquipment(r);
+  const equipmentKw = eq.kw * total;
+  return {
+    room: r, type, total, areaM2, equipmentKw,
+    connectedKw: areaKw + equipmentKw,
+    demandKw: areaKw * (type?.demandFactor ?? 1) + equipmentKw * eq.demandFactor
+  };
 }
 
 /** A room of a flat (unit type) placed on a level, with all its copies. */
@@ -185,7 +214,7 @@ export function builtUpAreaOf(p: Project): number | undefined {
   if (p.info?.builtUpAreaM2) return p.info.builtUpAreaM2;
   const info = p.building;
   if (!info?.buildings.length) return undefined;
-  const total = info.buildings.reduce((s, b) => s + summarizeBuilding(info, b).buaM2, 0);
+  const total = info.buildings.reduce((s, b) => s + summarizeBuilding(info, b).buaM2 * buildingCount(b), 0);
   return total > 0 ? Math.round(total) : undefined;
 }
 
@@ -227,7 +256,8 @@ export function nextRoomId(rooms: { id: string }[]): string {
 }
 
 /** Rooms pasted from an architect's area schedule (Excel / CSV): columns
- * Level, Room, Type, Area (m²), Count, DB — a header row is skipped. Unknown
+ * Level, Room, Type, Area (m²), Count, DB, Equipment (kW), Equipment demand
+ * factor (the last four optional) — a header row is skipped. Unknown
  * levels are added to the building; unknown types are matched by name, or
  * added with the placeholder density of "Store" (edit them after). */
 export function roomsFromTable(info: BuildingInfo, buildingId: string, text: string): { info: BuildingInfo; added: number; newTypes: string[]; newLevels: string[] } {
@@ -241,7 +271,7 @@ export function roomsFromTable(info: BuildingInfo, buildingId: string, text: str
   const rooms: BuildingRoom[] = [];
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
   for (const r of rows) {
-    const [levelName, name, typeName, area, count, db] = r;
+    const [levelName, name, typeName, area, count, db, eqKwCol, eqDfCol] = r;
     const areaM2 = Number(String(area ?? '').replace(/[^0-9.]/g, ''));
     if (!name || !(areaM2 > 0)) continue; // header or blank
     let level = levels.find((l) => norm(l.name) === norm(levelName ?? '') || norm(l.id) === norm(levelName ?? ''));
@@ -260,7 +290,13 @@ export function roomsFromTable(info: BuildingInfo, buildingId: string, text: str
       types.push(type);
       newTypes.push(typeName);
     }
-    rooms.push({ id: nextRoomId([...info.rooms, ...rooms]), buildingId: b.id, levelId: level.id, name, type: type?.id ?? 'store', areaM2, count: Number(count) > 1 ? Math.round(Number(count)) : undefined, boardId: db || undefined });
+    const eqKw = eqKwCol !== undefined && eqKwCol !== '' ? Number(eqKwCol) : NaN;
+    const eqDf = eqDfCol !== undefined && eqDfCol !== '' ? Number(eqDfCol) : NaN;
+    rooms.push({
+      id: nextRoomId([...info.rooms, ...rooms]), buildingId: b.id, levelId: level.id, name, type: type?.id ?? 'store', areaM2,
+      count: Number(count) > 1 ? Math.round(Number(count)) : undefined, boardId: db || undefined,
+      ...(Number.isFinite(eqKw) && eqKw > 0 ? { equipmentKw: eqKw, ...(Number.isFinite(eqDf) && eqDf >= 0 && eqDf <= 1 ? { equipmentDemand: eqDf } : {}) } : {})
+    });
   }
   return {
     info: { ...info, buildings: info.buildings.map((x) => (x.id === b.id ? { ...x, levels } : x)), rooms: [...info.rooms, ...rooms], roomTypes: newTypes.length || info.roomTypes ? types : undefined },
@@ -284,29 +320,46 @@ export function saveRoomTypeLibrary(t: RoomType[]): boolean {
 export function spaceAreasFromRooms(info: BuildingInfo, plan: SpacePlan): SpacePlan {
   const keep = new Map(plan.areas.map((a) => [a.id, a.panel]));
   const types = roomTypesOf(info);
-  const flats: SpaceArea[] = info.buildings.flatMap((b) => b.levels.flatMap((l) => (l.units ?? []).flatMap((u): SpaceArea[] => {
-    const ut = info.unitTypes?.find((x) => x.id === u.unitTypeId);
-    const n = Math.max(0, Math.round(u.count)) * countOf(l);
-    const each = ut?.rooms.reduce((s, r) => s + r.areaM2, 0) ?? 0;
-    if (!ut || !n || !(each > 0)) return [];
-    // One flat's connected and demand load from its rooms' types.
-    const kw = ut.rooms.reduce((s, r) => s + (r.areaM2 * (types.find((t) => t.id === r.type)?.wPerM2 ?? 0)) / 1000, 0);
-    const demand = ut.rooms.reduce((s, r) => { const t = types.find((x) => x.id === r.type); return s + ((r.areaM2 * (t?.wPerM2 ?? 0)) / 1000) * (t?.demandFactor ?? 1); }, 0);
-    const id = `unit-${l.id}-${ut.id}`;
-    return [{
-      id, building: b.name, floor: `${l.name}${countOf(l) > 1 ? ` (×${countOf(l)})` : ''}`, level: { building: b.id, level: l.id },
-      name: `${ut.name} ×${n}`, use: types.some((t) => t.id === 'apartment') ? 'apartment' : ut.rooms[0].type, areaM2: Math.round(each * n * 10) / 10,
-      wPerM2: Math.round(((kw * 1000) / each) * 10) / 10, demandFactor: kw > 0 ? Math.round((demand / kw) * 100) / 100 : 1, panel: keep.get(id)
-    }];
-  })));
-  const rooms: SpaceArea[] = info.rooms.map((r) => {
+  const flats: SpaceArea[] = info.buildings.flatMap((b) => {
+    const qty = buildingCount(b);
+    return b.levels.flatMap((l) => (l.units ?? []).flatMap((u): SpaceArea[] => {
+      const ut = info.unitTypes?.find((x) => x.id === u.unitTypeId);
+      const n = Math.max(0, Math.round(u.count)) * countOf(l) * qty;
+      const each = ut?.rooms.reduce((s, r) => s + r.areaM2, 0) ?? 0;
+      if (!ut || !n || !(each > 0)) return [];
+      // One flat's connected and demand load from its rooms' types.
+      const kw = ut.rooms.reduce((s, r) => s + (r.areaM2 * (types.find((t) => t.id === r.type)?.wPerM2 ?? 0)) / 1000, 0);
+      const demand = ut.rooms.reduce((s, r) => { const t = types.find((x) => x.id === r.type); return s + ((r.areaM2 * (t?.wPerM2 ?? 0)) / 1000) * (t?.demandFactor ?? 1); }, 0);
+      const id = `unit-${l.id}-${ut.id}`;
+      return [{
+        id, building: b.name, floor: `${l.name}${countOf(l) > 1 ? ` (×${countOf(l)})` : ''}`, level: { building: b.id, level: l.id },
+        name: `${ut.name} ×${n}`, use: types.some((t) => t.id === 'apartment') ? 'apartment' : ut.rooms[0].type, areaM2: Math.round(each * n * 10) / 10,
+        wPerM2: Math.round(((kw * 1000) / each) * 10) / 10, demandFactor: kw > 0 ? Math.round((demand / kw) * 100) / 100 : 1, panel: keep.get(id)
+      }];
+    }));
+  });
+  const rooms: SpaceArea[] = info.rooms.flatMap((r): SpaceArea[] => {
     const b = info.buildings.find((x) => x.id === r.buildingId);
     const l = b?.levels.find((x) => x.id === r.levelId);
+    const qty = b ? buildingCount(b) : 1;
     const load = roomLoad(info, r);
-    return {
-      id: `room-${r.id}`, building: b?.name ?? '', floor: l ? `${l.name}${countOf(l) > 1 ? ` (×${countOf(l)})` : ''}` : undefined, ...(b && l ? { level: { building: b.id, level: l.id } } : {}),
-      name: `${r.name}${load.total > 1 ? ` ×${load.total}` : ''}`, use: r.type, areaM2: Math.round(load.areaM2 * 10) / 10, panel: keep.get(`room-${r.id}`)
+    const total = load.total * qty;
+    const id = `room-${r.id}`;
+    const floor = l ? `${l.name}${countOf(l) > 1 ? ` (×${countOf(l)})` : ''}` : undefined;
+    const level = b && l ? { level: { building: b.id, level: l.id } } : {};
+    const name = `${r.name}${total > 1 ? ` ×${total}` : ''}`;
+    const panel = keep.get(id);
+    const area: SpaceArea = {
+      id, building: b?.name ?? '', floor, ...level,
+      name, use: r.type, areaM2: Math.round(load.areaM2 * qty * 10) / 10, panel
     };
+    if (!(load.equipmentKw > 0)) return [area];
+    const eqId = `${id}-eq`;
+    const eq = roomEquipment(r);
+    return [area, {
+      id: eqId, building: b?.name ?? '', floor, ...level,
+      name: `${name} equipment`, use: r.type, kw: load.equipmentKw * qty, demandFactor: eq.demandFactor, panel: keep.get(eqId) ?? panel
+    }];
   });
   return { ...plan, areas: [...rooms, ...flats], uses: types.map(({ id, label, wPerM2, demandFactor }) => ({ id, label, wPerM2, demandFactor })) };
 }

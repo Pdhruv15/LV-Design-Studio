@@ -1236,6 +1236,7 @@ export type BuildingPart = 'units' | 'riser' | 'equipment';
 export interface ProjectBuilding {
   id: string;
   name: string; // e.g. "Tower A"
+  count?: number; // identical buildings (e.g. 12 same villas), default 1
   typeId?: string; // building type id; absent = older project, no type chosen
   parts?: Partial<Record<BuildingPart, boolean>>; // parts the user turned on or off, over the type's own
   use?: string; // e.g. "Residential tower"
@@ -1298,6 +1299,8 @@ export interface BuildingRoom {
   type: string; // RoomType id
   areaM2: number;
   count?: number; // identical rooms on the level (e.g. 8 × 2BR apartments)
+  equipmentKw?: number; // connected kW of its equipment (machines, chargers), on top of area × W/m²; each of the identical rooms
+  equipmentDemand?: number; // demand factor of that equipment, 0 to 1; absent: 1
   boardId?: string; // the DB that serves it
   source?: RoomSource; // absent: entered by hand or from a table
   outline?: [number, number][]; // metres on the level's floor plan, from the CAD outline (arcs as short chords)

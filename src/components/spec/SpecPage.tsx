@@ -51,7 +51,9 @@ const CSS = `${RIBBON_CSS}
 .spx-sec input { width: 16px; height: 16px; accent-color: var(--acc); flex: none; }
 .spx-sec button { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 6px 0; cursor: pointer; display: flex; gap: 8px; }
 .spx-sec-n { width: 20px; color: var(--mut); flex: none; }
-.spx-secs { gap: 0; position: sticky; top: 0; max-height: calc(100vh - 150px); overflow-y: auto; }
+.prb .spx-insert { height: 28px; max-width: 160px; }
+.spx-paper, .spx-line { scroll-margin-top: calc(var(--prb-h, 0px) + 8px); }
+.spx-secs { gap: 0; position: sticky; top: calc(var(--prb-h, 0px) + 8px); max-height: calc(100vh - 150px - var(--prb-h, 0px)); overflow-y: auto; }
 @media (max-width: 1100px) { .spx-secs { position: static; max-height: none; } }
 .spx-tabs { display: flex; flex: none; margin: -14px -14px 12px; border-bottom: 1px solid var(--line); }
 .spx-tabs button { flex: 1; height: 40px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mut); font: inherit; font-size: 12.5px; cursor: pointer; }

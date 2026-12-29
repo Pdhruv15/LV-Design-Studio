@@ -1,6 +1,6 @@
 import type { Project } from '../types';
 import { assess } from './loadAssessment';
-import { buildingInfoOf, summarizeBuilding } from './building';
+import { buildingCount, buildingInfoOf, summarizeBuilding } from './building';
 import { floorLoads, plannedDbs } from './buildingDesign';
 import { buildDashboard } from './dashboard';
 
@@ -26,7 +26,11 @@ export function conceptToDesign(project: Project): ConceptToDesign | undefined {
   const counted = ids?.length ? info.buildings.filter((b) => ids.includes(b.id)) : info.buildings;
   const rows: ConceptRow[] = [{ key: 'assessment', connectedKw: r.connectedKw, demandKw: r.mdKw, buildings: [] }];
 
-  const roomParts: ConceptPart[] = counted.map((b) => { const s = summarizeBuilding(info, b); return { id: b.id, name: b.name, connectedKw: s.connectedKw, demandKw: s.demandKw }; });
+  const roomParts: ConceptPart[] = counted.map((b) => {
+    const s = summarizeBuilding(info, b);
+    const qty = buildingCount(b);
+    return { id: b.id, name: b.name, connectedKw: s.connectedKw * qty, demandKw: s.demandKw * qty };
+  });
   const roomsConnected = roomParts.reduce((s, p) => s + p.connectedKw, 0);
   const roomsDemand = roomParts.reduce((s, p) => s + p.demandKw, 0);
   if (roomsConnected > 0) rows.push({ key: 'rooms', connectedKw: roomsConnected, demandKw: roomsDemand, buildings: roomParts });
@@ -37,8 +41,10 @@ export function conceptToDesign(project: Project): ConceptToDesign | undefined {
     const specs = plannedDbs(project, b.id);
     const have = specs.filter((d) => project.boards.some((x) => x.id === d.id)).length;
     dbs += have; planned += specs.length;
-    const fl = floorLoads(project, b.id);
-    const c = fl.reduce((s, f) => s + f.connectedKw, 0), d = fl.reduce((s, f) => s + f.demandKw, 0);
+    let c = 0, d = 0;
+    for (let copy = 1; copy <= buildingCount(b); copy++) {
+      for (const f of floorLoads(project, b.id, copy)) { c += f.connectedKw; d += f.demandKw; }
+    }
     if (c > 0) designedParts.push({ id: b.id, name: b.name, connectedKw: c, demandKw: d, dbs: have, plannedDbs: specs.length });
   }
   let designed: ConceptRow | undefined;

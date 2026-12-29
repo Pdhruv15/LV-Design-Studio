@@ -10,7 +10,7 @@ import { laTypes } from '../../calc/loadAssessment';
 type Level = BuildingType['levels'][number];
 interface Draft { from: string; parts: BuildingPart[]; levels: Level[]; rooms: (RoomType & { own?: boolean })[]; laTypeId?: string }
 const THIS = '+this';
-const PARTS: { part: BuildingPart; label: string }[] = [{ part: 'units', label: 'Flats or tenants' }, { part: 'riser', label: 'Riser' }];
+const PARTS: { part: BuildingPart; label: string }[] = [{ part: 'units', label: 'Flats or tenants' }, { part: 'riser', label: 'Riser' }, { part: 'equipment', label: 'Equipment (kW)' }];
 
 /** Save your own building types: BuildingTypes.xlsx, or this computer in the browser. */
 export async function saveBuildingTypes(types: BuildingType[]): Promise<string> {

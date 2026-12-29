@@ -1430,8 +1430,8 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const loop = feeder.cores >= 3 ? 1 : 2;
   const zNeutral = circuitNeutralZ(project, feeder, 'max');
   // Behind an in-line transformer the cable end is on the secondary side: that fault, referred to the breaker's side (× Vs / Vp).
-  const endFaultKA = breakerRatio !== 1 && feeder.feedsBoardId
-    ? faultCurrentKA(addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)) * breakerRatio
+  const endFaultKA = feeder.inlineTx && feeder.feedsBoardId
+    ? faultWithUnits(project, feeder.feedsBoardId, addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)).ikKa * breakerRatio
     : faultWithUnits(project, feeder.boardId, addZ(addZ(zBoard, zNeutral), { r: zCable.r * loop, x: zCable.x * loop }), vBoard).ikKa;
 
   // No drop (this cable's or an incomer's length is missing): it cannot be shown to meet the limit.
