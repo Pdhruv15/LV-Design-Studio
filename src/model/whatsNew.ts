@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.725', date: '2026-12-29',
+    items: [
+      { title: 'Motor starting: supply at its weakest', text: 'The voltage dip of the motor starting study now uses the minimum fault level of the supply where one is known (grid source, LV supply or MV mesh). The dip can come out higher than before, so a motor that passed can now fail.' }
+    ]
+  },
+  {
     version: '2.720', date: '2026-12-29',
     items: [
       { title: 'Building information in tabs', text: 'Levels show with the roof at the top beside a section sketch. Rooms, flats, room types and checks each have their own tab, and Checks shows how many items need a look.' },
