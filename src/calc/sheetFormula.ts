@@ -339,6 +339,11 @@ export const APP_FUNCTIONS: string[] = Object.keys(OWN_FUNCTIONS).sort();
 /** The functions a sheet formula can use (IF and IFERROR are worked out apart: only the branch taken is evaluated). */
 export const SHEET_FUNCTIONS: string[] = [...Object.keys(FUNCTIONS), 'IF', 'IFERROR'].sort();
 
+/** Whether a text can stand in a formula as it is: a number, a cell, a range or an expression. */
+export function canRead(expression: string): boolean {
+  try { parse(expression); return true; } catch { return false; }
+}
+
 /** Every function a formula calls, upper case — to tell an engineer which of a file's formulas the sheet cannot work out. */
 export function formulaFunctions(formula: string): string[] {
   try {
