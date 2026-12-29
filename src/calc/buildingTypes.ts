@@ -185,14 +185,33 @@ export function partHasData(b: ProjectBuilding, part: BuildingPart, rooms?: Buil
 }
 
 /** Whether a building part is shown: always when it holds data, then the user's
- * choice, then the building type's parts, then the legacy defaults (units & riser
+ * choice, then the building type's parts (flats and equipment also from the type of a level), then the legacy defaults (units & riser
  * on, equipment off) when no known type is set. */
 export function partShown(b: ProjectBuilding, part: BuildingPart, own?: BuildingType[], rooms?: BuildingRoom[]): boolean {
   if (partHasData(b, part, rooms)) return true;
   if (b.parts?.[part] !== undefined) return b.parts[part]!;
+  if (part !== 'riser' && b.levels.some((l) => findBuildingType(l.typeId, own)?.parts.includes(part))) return true;
   const type = findBuildingType(b.typeId, own);
   if (type) return type.parts.includes(part);
   return part === 'units' || part === 'riser';
+}
+
+/** Whether the levels show a type of their own: when one has it, or the user turned the column on. */
+export const levelTypesShown = (b: ProjectBuilding): boolean => !!b.levelTypes || b.levels.some((l) => l.typeId);
+
+/** Whether flats can be placed on a level: some are, the user turned Flats on, or the type that applies to it has them. */
+export function levelTakesUnits(b: ProjectBuilding, l: BuildingLevel, own?: BuildingType[]): boolean {
+  if (l.units?.length || b.parts?.units) return true;
+  const type = findBuildingType(l.typeId ?? b.typeId, own);
+  return type ? type.parts.includes('units') : true;
+}
+
+/** The usual room types of a level, when the levels show their types: those of its own type, else the building's. */
+export function usualRoomTypes(b: ProjectBuilding, levelId: string, types: RoomType[], own?: BuildingType[]): { label: string; types: RoomType[] } | undefined {
+  if (!levelTypesShown(b)) return undefined;
+  const type = findBuildingType(b.levels.find((l) => l.id === levelId)?.typeId ?? b.typeId, own);
+  const usual = (type?.roomTypes ?? []).flatMap((id) => types.find((t) => t.id === id) ?? []);
+  return type && usual.length ? { label: type.label, types: usual } : undefined;
 }
 
 export function newBuildingOfType(id: string, name: string, type: BuildingType): ProjectBuilding {

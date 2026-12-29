@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { Project } from '../types';
-import { buildingCount, buildingInfoOf, summarizeBuilding } from '../calc/building';
+import { buildingCount, buildingInfoOf, buildingUseText, summarizeBuilding } from '../calc/building';
 import { floorLoads, unitLoads } from '../calc/buildingDesign';
 import { panelSummary } from './mdSheet';
 import { connectedPhaseKw } from './mdSheet';
@@ -40,7 +40,7 @@ export function buildingSheet(project: Project, buildingId: string): BuildingShe
   const src = b.riser?.fromBoardId ? project.boards.find((x) => x.id === b.riser!.fromBoardId) : undefined;
   const df = src ? panelSummary(project, src).df : tclKw ? fl.reduce((s, r) => s + r.demandKw, 0) / tclKw : 1;
   return {
-    name: b.name, count: buildingCount(b), use: b.use ?? '', description: sum.description, floors: sum.floors, gfaM2: sum.gfaM2, buaM2: sum.buaM2, heightM: sum.heightM,
+    name: b.name, count: buildingCount(b), use: buildingUseText(info, b), description: sum.description, floors: sum.floors, gfaM2: sum.gfaM2, buaM2: sum.buaM2, heightM: sum.heightM,
     rows: fl.map((r) => ({ tag: r.floor.tag, level: r.floor.name, kind: r.floor.level.kind, grossM2: r.grossM2, connectedKw: r.connectedKw, demandKw: r.demandKw, wPerM2: r.grossM2 ? (r.connectedKw * 1000) / r.grossM2 : 0, dbs: r.dbs.join(', ') })),
     units: [...byType.entries()].map(([type, t]) => ({ type, count: t.count, connectedKw: t.kw, meters: [...t.meters.entries()].map(([m, n]) => `${n} × ${m}`).join(', ') })),
     meters, tclKw, mdlKw: tclKw * df, df, source: src ? `${src.id} (TCL incl. services ${fig.power(connectedPhaseKw(project, src.id).R + connectedPhaseKw(project, src.id).Y + connectedPhaseKw(project, src.id).B)} kW)` : undefined
