@@ -39,14 +39,16 @@ const dbKey = (g: LaGroup, t: LaUnitType) => `${LA_DB}${g.id}:${t.id}`;
 const groupOf = (a: LoadAssessment, line: string) => { const key = line.slice(0, line.lastIndexOf('@')); return a.groups?.find((g) => key === g.id || key.startsWith(`${g.id}:`)); };
 const whole = (v: number) => String(Math.round(v * 10) / 10);
 
+/** A group of villas or flats, each with a DB of its own; the Equipment group counts lifts and pumps, which stay loads. */
+const hasDbs = (g: LaGroup | undefined): g is LaGroup => g?.kind === 'units' && g.from !== 'building';
 /** The villas or flats whose normal load is on a panel, per unit type. */
 function unitsOn(a: LoadAssessment, x: LvStage, panel: string): (LaUnits & { g: LaGroup; t: LaUnitType; tag: string })[] {
   const out: ReturnType<typeof unitsOn> = [];
-  for (const l of x.lines) if (l.kind === 'units') for (const part of l.parts) {
+  for (const l of x.lines) for (const part of l.parts) {
     const g = part.normal === panel ? groupOf(a, l.id) : undefined;
-    for (const t of g?.types ?? []) {
+    if (hasDbs(g)) for (const t of g.types) {
       const item = l.items.find((i) => i.type === t.id && !i.life && i.essentialShare < 1);
-      if (item) out.push({ key: dbKey(g!, t), name: unitName(g!, t), units: item.units * part.shares[t.id], g: g!, t, tag: `la:p:${l.id}:${part.index}:n` });
+      if (item) out.push({ key: dbKey(g, t), name: unitName(g, t), units: item.units * part.shares[t.id], g, t, tag: `la:p:${l.id}:${part.index}:n` });
     }
   }
   return out;
@@ -62,7 +64,7 @@ export function laLinkRows(project: Project, a: LoadAssessment): LaMainRow[] | u
   const mdOf = (b: Board) => ownMdKw(project, b) ?? normalTotals(project, b.id).demandKw;
   const row = (q: LvPanel): LaLinkRow => {
     const board = boardOf.get(tagOf(q.id)), units = unitsOn(a, x, q.id);
-    const other = [...new Set(x.lines.filter((l) => l.parts.some((y) => (q.kind === 'essential' ? y.essential : l.kind !== 'units' && y.normal) === q.id)).map((l) => l.name))];
+    const other = [...new Set(x.lines.filter((l) => l.parts.some((y) => (q.kind === 'essential' ? y.essential : !hasDbs(groupOf(a, l.id)) && y.normal) === q.id)).map((l) => l.name))];
     return {
       id: q.id, main: q.main, kind: q.kind, name: q.name, units: units.map(({ key, name, units: n }) => ({ key, name, units: n })),
       load: [...units.map((u) => (u.units >= 1.05 || u.t.qty > 1 ? `${whole(u.units)} × ${u.name}` : u.name)), ...other].join(', ') || '–',
@@ -90,7 +92,7 @@ export function laLinkRows(project: Project, a: LoadAssessment): LaMainRow[] | u
 export interface LaTypeSet { prefix: string; lengthM: number; circuits: boolean }
 export interface LaTypeRow { key: string; name: string; prefix: string; lengthM: number; rows: number; kw: number; lead?: string; linked: number; own: string[] }
 
-const typesOf = (a: LoadAssessment) => (a.groups ?? []).flatMap((g, i) => (g.kind === 'units' ? g.types.map((t, k) => ({ g, t, code: `${groupLetter(i)}${g.types.length > 1 ? k + 1 : ''}` })) : []));
+const typesOf = (a: LoadAssessment) => (a.groups ?? []).flatMap((g, i) => (hasDbs(g) ? g.types.map((t, k) => ({ g, t, code: `${groupLetter(i)}${g.types.length > 1 ? k + 1 : ''}` })) : []));
 /** The loads of one unit that its DB carries: not what is on the essential board. */
 const unitRows = (g: LaGroup, t: LaUnitType) => t.rows.flatMap((r) => {
   const f = rowFigures(r, g), k = f.kw * (1 - Math.min(100, Math.max(0, r.essentialPct ?? 0)) / 100);

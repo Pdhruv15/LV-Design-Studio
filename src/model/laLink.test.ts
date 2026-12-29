@@ -82,6 +82,15 @@ describe('panels from the load assessment on the SLD', () => {
     let p = empty();
     for (const [i, q] of qs.entries()) { p = addLaPanels(p, p.loadAssessment ?? a, { [q.id]: 'dbs' }, sets(i ? 10 : 80))!.project; expect(bad(p), q.id).toEqual([]); }
   });
+  it('equipment from the rooms stays a load on its panel, never a DB', () => {
+    const a = site(), lifts: LaGroup = { ...group('bi-equipment', 'Equipment', 'units', 3, [{ id: 'l', label: 'Equipment', kw: 12, uf: 1 }]), from: 'building' };
+    const r = all('dbs', { ...a, groups: [...a.groups!, lifts] }), p = r.project;
+    expect(r.dbs).toHaveLength(30);
+    expect(laTypeRows(p, p.loadAssessment!).map((t) => t.name)).toEqual(['Small villas', 'Large villas']);
+    expect(panels(p).some((q) => q.load.includes('Equipment'))).toBe(true);
+    for (const q of panels(p)) expect(q.sldKw!, q.id).toBeCloseTo(q.assessKw, 1);
+    expect(mdOnSld(p)).toBeCloseTo(856 + 36, 0);
+  });
   it('a concept panel can become DBs later', () => {
     const c = all('load').project, id = panels(c).find((q) => q.units.length)!.id, r = addLaPanels(c, c.loadAssessment!, { [id]: 'dbs' })!;
     expect(r.panels).toEqual([]);
