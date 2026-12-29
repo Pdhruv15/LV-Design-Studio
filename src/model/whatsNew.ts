@@ -1,5 +1,5 @@
 /** What each release added, in plain words, for the What's new window shown once after an update (and from Help).
- * Add the new version at the top of RELEASES with each release batch, one line per feature. */
+ * `npm run release:prepare` adds the new version at the top of RELEASES from the notes in release-notes/, one line per feature. */
 import { SEEN_KEY } from './whatsNewSeen';
 
 export { markSeen } from './whatsNewSeen';
@@ -17,12 +17,6 @@ export interface WhatsNewItem {
 export interface Release { version: string; date: string; items: WhatsNewItem[] }
 
 export const RELEASES: Release[] = [
-  {
-    version: '2.723', date: '2026-12-28',
-    items: [
-      { title: 'Busbar riser to basements calculated correctly', text: 'A busbar feeding floors below its panel now takes their real depth, with the run going down apart from the run going up. Voltage drop, fault level, earth loop and busbar length change for these risers: check any figures already issued.' }
-    ]
-  },
   {
     version: '2.719', date: '2026-12-28',
     items: [

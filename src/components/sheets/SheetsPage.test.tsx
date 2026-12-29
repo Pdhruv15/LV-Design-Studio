@@ -488,6 +488,36 @@ describe('Sheets page — Link columns', () => {
       expect(last.sheets!.sheets[0].link!.pending).toBeUndefined();
     });
 
+    it('Check sheet lists the problems, marks their cells while open, and Next problem goes to them', () => {
+      render(office());
+      linkIt();
+      expect(tool('Next problem').disabled).toBe(true);
+      const f = feederOf('DB-GF1-R1');
+      render({ ...last, feeders: last.feeders.map((x) => (x === f ? { ...x, lengthM: 200 } : x)) });
+      press('Check sheet');
+      expect(panel()!.getAttribute('aria-label')).toBe('Check sheet');
+      expect(panel()!.textContent).toContain('Check sheet: DB-GF1');
+      expect(panel()!.textContent).toMatch(/Voltage drop [\d.]+ % \(limit 4 %\)/);
+      expect(td('H6').className).toContain('shx-over');
+      click('A1');
+      const before = changes;
+      press('Next problem');
+      expect(td('H6').className).toContain('shx-act');
+      press('Next board');
+      expect(status[status.length - 1]).toBe('No other board with a sheet here has a problem circuit');
+      expect(changes).toBe(before);
+      press('Check sheet');
+      expect(panel()).toBeNull();
+      expect(td('H6').className).not.toContain('shx-over');
+    });
+
+    it('Check sheet on a sheet that is not linked says what it works on', () => {
+      render(office());
+      press('Electrical'); press('Check sheet');
+      expect(panel()!.textContent).toContain('works on a sheet linked to a DB');
+      expect(tool('Next board').disabled).toBe(true);
+    });
+
     it('Compare with project on a sheet that is not linked says what to do', () => {
       render(office());
       press('Review'); press('Compare with project');
