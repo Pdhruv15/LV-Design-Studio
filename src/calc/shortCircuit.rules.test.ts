@@ -366,6 +366,24 @@ describe('short circuit calculation rules', () => {
     }
   });
 
+  it('counts the neutral of every incomer above a 2-core circuit on the DB', () => {
+    const rng = makeRng(4104);
+    for (let i = 1; i <= CASES; i++) {
+      const base = randNetwork(rng, { allowFaultMvaMin: true });
+      const input: NetworkInput = { ...base, circuit: { ...base.circuit, cores: 2 } };
+      const res = faultPointResult(buildProject(input), { id: 'F1', feederId: 'C1' });
+      const msg = fmtCase(i, '2-core DB circuit', input);
+      expect(res.problem, msg).toBeUndefined();
+      for (const mode of ['max', 'min'] as const) {
+        // Phase and neutral: every cable twice, the transformer and the grid once.
+        const z = indepPathZ(input, mode);
+        const loop = { r: 2 * z.c1.r - z.mdb.r, x: 2 * z.c1.x - z.mdb.x };
+        const actual = mode === 'max' ? res.ikKa : res.ikMinKa!;
+        expectRelEq(actual, faultKaFromZ(loop, input.voltageV, mode === 'max' ? 1.05 : 0.95), `${msg} [${mode}]`);
+      }
+    }
+  });
+
   it('never increases fault current moving away from the source and matches DB busbar at distance 0', () => {
     const rng = makeRng(5005);
     for (let i = 1; i <= CASES; i++) {

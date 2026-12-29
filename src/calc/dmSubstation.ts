@@ -3,8 +3,8 @@ import type { DmSubstationRoom, Project } from '../types';
 /** Dubai Municipality form DM-D-013: minimum area required for the
  * electrical substation (transformer room) and the LV room, by substation
  * type and number of transformers. Values (m) from the DM workbook
- * "Minimum Area Required for Transformer and LV Room"; texts translated
- * from Arabic. */
+ * "Minimum Area Required for Transformer and LV Room"; the notes are in our
+ * own words. */
 
 export type DmSubstationType = 'conventional' | 'detached-ground' | 'detached-basement' | 'pocket' | 'conventional-open';
 
@@ -44,17 +44,17 @@ const DETACHED: { tx: LW; rmu: LW; lv: LW }[] = [
 const POCKET: LW[] = [[3.7, 4.57], [6.1, 6.1]];
 const OPEN_ROOF: LW[] = [[6.1, 6.1]];
 
-/** Notes and conditions of the form (translated). */
+/** What to check for each type, in our own words; the authority's form has the official wording. */
 export const DM_NOTES = {
-  checkedSubLv: 'Only the minimum required areas of the electrical substation and the LV electrical room, and their locations, have been checked. The consultant / contractor must comply with all other DEWA requirements for door size, ventilation, levels, trench depth, etc.',
-  sikka: 'If the substation is located on a sikka (lane), the minimum width of the sikka shall not be less than 6.1 m; a width of 3.05 m is allowed if the substation is not more than 12 m from the main road, as per DEWA requirements.',
-  columns: 'If there are structural columns inside the substation room, or the sides of the room are irregular, final approval of the room area must be obtained from DEWA.',
-  basement: 'For a detached basement substation, DEWA approval of the substation location and area and of the vehicle ramp details must be obtained before casting the foundations.',
-  checkedSubLvRmu: 'Only the minimum required areas of the electrical substation, the LV electrical room and the RMU room, and their locations, have been checked. The consultant / contractor must comply with all other DEWA requirements for door size, ventilation, levels, trench depth, etc.',
-  openToSky: 'Open-to-sky space is required.',
-  lvAdjacent: 'The LV distribution board must be adjacent to the transformer room.',
-  drainageBelow: 'There shall be no sewage or rainwater drainage points directly above the transformer or electrical rooms, and no enclosed rooms below them (if any).',
-  drainage: 'There shall be no sewage or rainwater drainage points directly above the transformer or electrical rooms.'
+  checkedSubLv: 'These sizes cover floor area only, for the substation and the LV room. Doors, ventilation, floor levels, cable trenches and the other DEWA requirements are to be checked separately.',
+  sikka: 'Access from a sikka (lane): keep the lane at least 6.1 m wide. 3.05 m is enough when the substation is within 12 m of the main road.',
+  columns: 'Columns inside the substation room, or a room that is not rectangular: agree the area with DEWA.',
+  basement: 'Substation in a basement: agree its position, its area and the vehicle ramp with DEWA before the foundations are cast.',
+  checkedSubLvRmu: 'These sizes cover floor area only, for the substation, the RMU room and the LV room. Doors, ventilation, floor levels, cable trenches and the other DEWA requirements are to be checked separately.',
+  openToSky: 'Keep the space above the substation open to the sky.',
+  lvAdjacent: 'Place the LV distribution board next to the transformer room.',
+  drainageBelow: 'Do not place foul or rainwater drainage points over the transformer or electrical rooms, and leave no closed room underneath them.',
+  drainage: 'Do not place foul or rainwater drainage points over the transformer or electrical rooms.'
 };
 
 /** Which notes the form lists for each type (in the form's order). */
@@ -66,8 +66,7 @@ const NOTES_BY_TYPE: Record<DmSubstationType, (keyof typeof DM_NOTES)[]> = {
   'conventional-open': ['lvAdjacent']
 };
 
-export const DM_UNDERTAKING = 'I, the consultant / contractor submitting this application, undertake to comply with the required areas of the electrical substation as per DEWA requirements, together with the other requirements for door size, ventilation, levels and all other requirements.';
-export const DM_TITLE = 'Minimum Required Size of the Electrical Substation and LV Electrical Room';
+export const DM_TITLE = 'Minimum Room Sizes: Substation and LV Room';
 
 export interface DmRoom {
   key: 'substation' | 'transformer' | 'rmu' | 'lv';
