@@ -166,7 +166,7 @@ function tapOffFaultKa(project: Project, r: BusRiser, res: RiserResult | undefin
     : undefined;
   const zTap = inc
     ? feederStartZ(project, inc)
-    : addZ(impedanceToBoard(project, r.sourceBoardId), buswayZMax(res.type, r.feedM + fr.heightM));
+    : addZ(impedanceToBoard(project, r.sourceBoardId), buswayZMax(res.type, r.feedM + Math.abs(fr.heightM)));
   const ka = faultWithUnits(project, r.sourceBoardId, zTap, riserVoltageV(project, r)).ikKa;
   return Number.isFinite(ka) ? ka : undefined;
 }

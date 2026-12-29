@@ -1,5 +1,5 @@
 /** What each release added, in plain words, for the What's new window shown once after an update (and from Help).
- * Add the new version at the top of RELEASES with each release batch, one line per feature. */
+ * `npm run release:prepare` adds the new version at the top of RELEASES from the notes in release-notes/, one line per feature. */
 import { SEEN_KEY } from './whatsNewSeen';
 
 export { markSeen } from './whatsNewSeen';
@@ -18,20 +18,17 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.725', date: '2026-12-29',
+    version: '2.720', date: '2026-12-29',
     items: [
-      { title: 'Add panels from the load assessment to the SLD', text: 'On the SLD tab, From assessment lists every panel of the load assessment. Tick the ones you want, each as one load or as DBs. A concept panel then follows the assessment by itself; a panel with DBs is never changed by it, and the list shows the difference in kW and the loading of the transformer. This replaces Create boards on the SLD.' },
-      { title: 'Typical DB for each villa or flat type', text: 'All DBs of a type are made in one go, with a circuit for each load of the load sheet. Change the typical DB (the first one) and the linked DBs change with it. A linked DB that you change yourself stands on its own, and can be linked again in the list.' },
-      { title: 'Load assessment: whole villas and flats', text: 'Villas and flats are divided into whole numbers between the substations and the panels, for example 20 on three panels as 7, 7 and 6. Shares that you typed stay as typed.' }
-    ]
-  },
-  {
-    version: '2.722', date: '2026-12-28',
-    items: [
-      { title: 'Concept design report by substation, transformer and main panel', text: 'A load assessment on group sheets now prints a landscape report: project summary, load by unit type, maximum demand and transformer selection, loads on each main panel, essential load and generators, space requirements, and a full load sheet per unit type in Appendix A. MD (no diversity) and Aggregate MD (after diversity) are shown apart, with the future load.' },
-      { title: 'Load assessment: generator sized in kVA and in kW', text: 'The standby generator must now carry the essential load in kW too (rated kW = 0.8 × kVA). It can come out larger than before.' },
-      { title: 'SLD: MD and Aggregate MD', text: 'Boards made from the load assessment show TCL and MD (the sum of their loads, each after its own demand factor), and the main panel also its Aggregate MD, after the diversity between units. The transformer and main breaker are checked with the Aggregate MD. Drawings now say MD in place of MDL. Each load group of villas or flats is one feeder per panel, not one per load inside it.' },
-      { title: 'Load assessment: LV panels', text: 'A new LV panels tab beside Substations suggests the main LV panel of each substation, its LV panels and an essential board, and places every load line on them. Change any panel, incomer or place; close the substations and boards you are not working on. Create boards on the SLD makes them with their substation, RMU, loads and standby transformer, and pressing it again updates only those boards.' }
+      { title: 'Building information in tabs', text: 'Levels show with the roof at the top beside a section sketch. Rooms, flats, room types and checks each have their own tab, and Checks shows how many items need a look.' },
+      { title: 'Building types', text: 'Choose villa, tower, school, warehouse and others to start with the usual levels and room types, or add your own with + New type. Your types are kept in BuildingTypes.xlsx for every project.' },
+      { title: 'Busbar riser to basements calculated correctly', text: 'A busbar feeding floors below its panel now takes their real depth, with the run going down apart from the run going up. Voltage drop, fault level, earth loop and busbar length change for these risers: check any figures already issued.' },
+      { title: 'Fault at the end of a busbar tap-off cable corrected', text: 'For a panel fed from a busbar riser, the busway up to the tap-off was counted twice, so the fault at the end of its cable was too low. It now equals the fault level of the panel: check any figures already issued.' },
+      { title: 'Sheets: Check sheet', text: 'On the Electrical tab of Sheets, for a sheet linked to a DB: lists the circuits that fail or need a check, the phase imbalance and missing data. Click a line to go to its cell, or step with Next problem and Next board.', action: 'sheets', actionLabel: 'Open Sheets' },
+      { title: 'SLD sheets issued before take the new layout', text: 'Sheets you had already issued now use the same layouts as new sheets: separate boards, a DB with one way as a symbol, the busbar riser going up, and a long busbar in rows. Each sheet that draws differently is listed in the drawing checks and asks for a new revision, like a design change. If you drew markups on such a sheet, check that they are still in place. To keep the boards of a sheet joined, set Boards to “Joined by their feeders” on that sheet.' },
+      { title: 'Cleaner demand factors in the space plan', text: 'A demand factor taken from the load assessment now shows as 0.7, not 0.6999999999999998.' },
+      { title: 'Substation area form: notes reworded, space for the undertaking', text: 'The notes on the form say the same requirements in our own words. The undertaking is now an empty box for the wording of the authority’s current form.' },
+      { title: 'Short circuit on single-phase circuits counts the upstream neutral', text: 'A fault at the end of a 2-core circuit now counts the neutral of every cable back to the transformer, not only its own. These fault currents become lower, typically by 6 to 9 %, and the short circuit report shows one value for each fault: check any figures already issued.' }
     ]
   },
   {

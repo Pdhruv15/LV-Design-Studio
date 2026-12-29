@@ -143,7 +143,7 @@ App = `phaseNeutralFault`: the three-phase source impedance at the board (maximu
 | F5 Ik1 max (phase-neutral) | 0.526 | 0.526 | 0.0 | OK |
 | F5 Ik1 min | 0.384 | 0.384 | 0.0 | OK |
 | F5 Ik1 max, scenario B | 0.527 | 0.527 | 0.0 | OK |
-| F5 Ik1 max: nearest app figure, C5 end fault (2-core, no upstream neutral) | 0.526 | 0.571 | 8.5 | not comparable |
+| F5 Ik1 max as the fault at the end of cable C5 (2-core) | 0.526 | 0.526 | 0.0 | OK |
 
 ### c2. Nearest app figure: earth fault loop (phase-CPC, minimum)
 
@@ -336,7 +336,7 @@ The per-unit table of the short circuit report, as printed for the marks F1 to F
 | F4D kappa | 1.022 | 1.022 | 0.0 | OK |
 | F4D ip | 5.751 | 5.751 | 0.0 | OK |
 | F4D earth fault current (minimum, phase-CPC) against Ik1 min | 1.571 | 1.611 | 2.5 | not comparable |
-| F5 Ik (line-to-neutral at the far end of C5; nearest to the phase-neutral figure) | 0.526 | 0.571 | 8.5 | not comparable |
+| F5 Ik (line-to-neutral at the far end of C5) | 0.526 | 0.526 | 0.0 | OK |
 | F5 earth fault current (minimum) | 0.384 | 0.394 | 2.7 | not comparable |
 
 ### h. The same network in the short circuit sketch solver (`solveSketch`, no screen yet)

@@ -1,6 +1,7 @@
 import { incomerDeviceOf, type Board, type BoardKind, type BusTie, type Feeder, type Project } from '../types';
 import { boardsInSupplyOrder } from '../calc/summary';
 import { faultWithUnits, impedanceToBoard, runsOf, upstreamVoltageDropPct } from '../calc/electrical';
+import { copyOfBoard } from '../calc/building';
 import { sizeRiser } from '../calc/busbar';
 import { downstreamSummary } from '../diagram/riserLayout';
 import { cableTypeOf } from './cableTypes';
@@ -105,7 +106,8 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
   const order = boardsInSupplyOrder(project);
   const levelled = new Map<string, number>();
   for (const b of order) {
-    const i = b.level && b.level.building === buildingId ? floorIx.get(`${b.level.building}/${b.level.level}/${b.level.index ?? 0}`) : undefined;
+    // One of the identical buildings is drawn.
+    const i = b.level && b.level.building === buildingId && copyOfBoard(b) === 1 ? floorIx.get(`${b.level.building}/${b.level.level}/${b.level.index ?? 0}`) : undefined;
     if (i !== undefined) levelled.set(b.id, i);
   }
   if (!levelled.size) return none;

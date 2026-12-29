@@ -116,7 +116,7 @@ describe('sample 1: the studies on the same villa', () => {
 
   it('short circuit: every busbar and the longest final circuit, falling away from the 16 kA source', () => {
     const r = faultPointResults(villa);
-    expect(r.map((x) => [x.point.boardId ?? x.point.feederId, x.ikKa.toFixed(2)])).toEqual([['MDB-1', '12.50'], ['SMDB-RF', '8.00'], ['DB-GF', '9.91'], ['DB-FF', '5.94'], ['DB-GF-B2', '0.47']]);
+    expect(r.map((x) => [x.point.boardId ?? x.point.feederId, x.ikKa.toFixed(2)])).toEqual([['MDB-1', '12.50'], ['SMDB-RF', '8.00'], ['DB-GF', '9.91'], ['DB-FF', '5.94'], ['DB-GF-B2', '0.46']]);
     // Each board's outgoing breakers can break its fault level.
     for (const f of villa.feeders) expect(f.breakerIcuKa, f.id).toBeGreaterThanOrEqual(r.find((x) => x.point.boardId === f.boardId)!.ikKa);
     const ground = villa.feeders.filter((f) => f.boardId === 'DB-GF');
