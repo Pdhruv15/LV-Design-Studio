@@ -1,0 +1,4 @@
+{
+  "title": "MV link in the Add source menu",
+  "text": "On MV side, Grid & generators, the arrow beside Add source now offers MV link. It adds the first cable link of a mesh and shows the MV LINKS table."
+}

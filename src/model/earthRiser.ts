@@ -332,7 +332,7 @@ export function riserLaneVerticalM(L: EarthRiserLayout, lane: RiserLane): number
   return round2(Math.max(0, hi - lo));
 }
 
-export interface PanelConductorGroup { mm2: number; count: number }
+export interface PanelConductorGroup { mm2: number; count: number; fireRated?: true }
 
 /** Group protective conductor sizes (mm², descending) across the given earth-riser boards: each parallel run of a feeder has its own. */
 export function groupPanelConductors(boards: readonly EarthRiserBoard[]): PanelConductorGroup[] {
@@ -365,7 +365,8 @@ export interface EarthRiserQuantities {
   riserCableM: number;
   /** Number of LV room-to-riser earth cables (one per riser lane). */
   lvRoomRuns: number;
-  /** Panel earth conductors grouped by CPC size (mm², descending), excluding existing boards. */
+  /** Conductors from panel earth bars to the floor earth bars, by CPC size (mm², descending), fire-rated ones apart. Not for
+   * existing boards, nor a board earthed to its panel on the same floor: that is its feeder's own earth conductor. */
   panelConductors: PanelConductorGroup[];
 }
 
@@ -389,7 +390,7 @@ export function earthRiserQuantities(project: Pick<Project, 'earthRiserAllowance
   }
   verticalM = round2(verticalM);
   const riserCableM = riserBars > 0 ? round2(verticalM + riserBars * allowanceM) : 0;
-  const newBoards = L.floors.flatMap((f) => f.boards).filter((b) => !b.board.existing);
+  const newBoards = L.floors.flatMap((f) => f.boards).filter((b) => !b.board.existing && !b.toBoard);
   return {
     bars,
     riserBars,
@@ -397,6 +398,9 @@ export function earthRiserQuantities(project: Pick<Project, 'earthRiserAllowance
     allowanceM,
     riserCableM,
     lvRoomRuns: L.risers.length,
-    panelConductors: groupPanelConductors(newBoards)
+    panelConductors: [
+      ...groupPanelConductors(newBoards.filter((b) => !b.fireRated)),
+      ...groupPanelConductors(newBoards.filter((b) => b.fireRated)).map((g) => ({ ...g, fireRated: true as const }))
+    ]
   };
 }

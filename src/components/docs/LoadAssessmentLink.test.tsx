@@ -67,10 +67,18 @@ describe('LinkStrip', () => {
     expect(next.custom).toEqual([{ id: 'bi-eq-P', label: 'Equipment, Podium shops', qty: 1, kw: 40, diversity: 0.8, onGenerator: false }]);
   });
 
-  it('says that the equipment is not taken over on group sheets', async () => {
+  it('takes the equipment to a group of its own on group sheets', async () => {
     const p: Project = { ...project, building: { ...building, rooms: building.rooms.map((r) => (r.id === 'r5' ? { ...r, equipmentKw: 40 } : r)) } };
-    await strip({ p, a: withGroups(a) });
-    expect(document.body.textContent).toContain('check it is on the group sheets');
+    const { onChange } = await strip({ p, a: withGroups(a) });
+    expect(text()).toContain('40.00 kW 1 room, 1 building');
+    expect(text()).toContain('none');
+    expect(text()).not.toContain('Space mix');
+    await press('Update from Building…');
+    expect(text()).toContain('Equipment group: 1 room, 0.00 to 40.00 kW connected');
+    expect(text()).toContain('or it counts twice');
+    await press('Update');
+    const next = onChange.mock.calls[0][0] as LoadAssessment;
+    expect(next.groups!.map((g) => g.name)).toEqual(['Project loads', 'Equipment']);
   });
 
   it('has no equipment row without equipment', async () => {

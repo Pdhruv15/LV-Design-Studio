@@ -89,14 +89,16 @@ export function templateRows(t: LoadTemplate): LaGroupRow[] {
 export type TemplateTarget = { to: 'new' } | { to: 'group'; id: string } | { to: 'replace' };
 
 /** The group an assessment starts with from its building type (`groupsFromAssessment`), while it is the only one. */
-export const isStartingGroup = (groups: LaGroup[]): boolean =>
-  groups.length === 1 && groups[0].name === 'Project loads' && groups[0].types.length === 1 && groups[0].types[0].label === 'Project' && groups[0].types[0].qty === 1;
+export const isStartingGroup = (groups: LaGroup[]): boolean => {
+  const own = groups.filter((g) => g.from !== 'building'); // the Equipment group stays beside it
+  return own.length === 1 && own[0].name === 'Project loads' && own[0].types.length === 1 && own[0].types[0].label === 'Project' && own[0].types[0].qty === 1;
+};
 
 /** The group values that apply to a template's rows at its target. */
 export function targetGroup(groups: LaGroup[], t: LoadTemplate, target: TemplateTarget): LaGroup {
   const into = target.to === 'group' ? groups.find((g) => g.id === target.id) : undefined;
   if (into) return into;
-  const kept = target.to === 'replace' ? [] : groups;
+  const kept = target.to === 'replace' ? groups.filter((g) => g.from === 'building') : groups;
   let name = t.category;
   for (let n = 2; kept.some((g) => g.name === name); n++) name = `${t.category} ${n}`;
   return { ...newGroup(groups), name, df: t.df, types: [] };
@@ -110,7 +112,7 @@ export function addTemplate(groups: LaGroup[], t: LoadTemplate, target: Template
   for (let n = 2; g.types.some((x) => x.label === label); n++) label = `${t.label} (${n})`;
   const type: LaUnitType = { id: `t-${stamp}`, label, qty, rows: templateRows(t).filter((r) => !skip.includes(r.id)).map((r, i) => ({ ...r, id: `r-${stamp}-${i + 1}` })) };
   const next = { ...g, types: [...g.types, type] };
-  const out = target.to === 'replace' ? [next] : groups.some((x) => x.id === g.id) ? groups.map((x) => (x.id === g.id ? next : x)) : [...groups, next];
+  const out = target.to === 'replace' ? [next, ...groups.filter((x) => x.from === 'building')] : groups.some((x) => x.id === g.id) ? groups.map((x) => (x.id === g.id ? next : x)) : [...groups, next];
   return { groups: out, groupId: g.id, typeId: type.id };
 }
 

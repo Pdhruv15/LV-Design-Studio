@@ -176,7 +176,7 @@ export default function VoltageDropStudy({ project, calcProject = project, stale
         <ResultCard label="Longest cable" value={longest ? `${longest.feeder.lengthM} m` : '—'} sub={longest ? `${longest.feeder.id} → ${longest.toName} · ${txt.pct(longest.totalPct)} %` : ''} onClick={longest ? () => setFocusId(longest.feeder.id) : undefined} />
         <ResultCard label="Motor starting" value={worstStart ? `${worstStart.startPct!.toFixed(1)} %` : '—'} status={worstStart ? (worstStart.startPct! > motorStartVdLimit() ? 'bad' : 'ok') : undefined}
           sub={worstStart ? `${worstStart.toName} · limit ${motorStartVdLimit()} %` : 'No motors selected'} onClick={worstStart ? () => setFocusId(worstStart.feeder.id) : undefined} />
-        <ResultCard label="Busbar risers" value={risers.some((r) => r.noType) ? 'Not calculated' : worstRiser ? `${txt.pct(worstRiser.exactTopPct)} %` : '—'} status={risers.some((r) => r.noType) ? 'bad' : worstRiser?.status} sub={worstRiser ? `${worstRiser.riser.name} · top tap-off` : 'None in the project'} />
+        <ResultCard label="Busbar risers" value={risers.some((r) => r.noType) ? 'Not calculated' : worstRiser ? `${txt.pct(worstRiser.exactTopPct)} %` : '—'} status={risers.some((r) => r.noType) ? 'bad' : worstRiser?.status} sub={worstRiser ? `${worstRiser.riser.name} · last tap-off${worstRiser.vdEndFloor ? ` (${worstRiser.vdEndFloor})` : ''}` : 'None in the project'} />
       </ResultCards>
 
       {focus && path.length > 0 && <VdProfile path={path} limit={project.vdLimitPct} title={`${focus.feeder.id} → ${focus.toName}`} isWorst={focus === worst} />}
@@ -326,10 +326,10 @@ function RiserVdCard({ v }: { v: RiserVd }) {
     <section className="card vd-riser">
       <h4>{v.riser.name} <span className="m">from {v.riser.sourceBoardId ?? '—'} · {txt.current(v.designA)} A · z = {(v.zOhmPerM * 1000).toFixed(3)} mΩ/m</span></h4>
       <div className="vd-riser-sum">
-        <span>Concentrated length <b>{v.concentratedM.toFixed(1)} m</b> <span className="m">(feed + up to the first tap-off, full current)</span></span>
+        <span>Concentrated length <b>{v.concentratedM.toFixed(1)} m</b> <span className="m">(feed + run to the first tap-off, full current)</span></span>
         <span>Distributed length <b>{v.distributedM.toFixed(1)} m</b> <span className="m">(first to last tap-off)</span></span>
         <span>Upstream <b>{txt.pct(v.upstreamPct)} %</b></span>
-        {v.noType ? <span className="bad">Not calculated — no busbar size in the data carries {txt.current(v.designA)} A</span> : <span>Top tap-off, floor by floor <b className={v.status}>{txt.pct(v.exactTopPct)} %</b></span>}
+        {v.noType ? <span className="bad">Not calculated — no busbar size in the data carries {txt.current(v.designA)} A</span> : <span>Last tap-off{v.vdEndFloor ? ` (${v.vdEndFloor})` : ''}, floor by floor <b className={v.status}>{txt.pct(v.exactTopPct)} %</b></span>}
         <span title="ΔV = √3 · I · z · (Lc + Ld / 2): the load taken as spread evenly along the distributed length">Uniform-load check <b>{txt.pct(v.uniformTopPct)} %</b> <span className="m">({diff >= 0 ? '+' : ''}{txt.pct(diff)})</span></span>
       </div>
       <table className="schedule vd-table">
@@ -352,7 +352,7 @@ function RiserVdCard({ v }: { v: RiserVd }) {
           })}
         </tbody>
       </table>
-      <p className="m">Each riser section carries only the tap-offs above it. Quick check for a uniformly distributed load: ΔV = √3 · I · z · (Lc + Ld/2). The tap-off cable to each floor's DB is added on top when that DB's incomer is in the list.</p>
+      <p className="m">Each riser section carries only the tap-offs beyond it. Quick check for a uniformly distributed load: ΔV = √3 · I · z · (Lc + Ld/2). The tap-off cable to each floor's DB is added on top when that DB's incomer is in the list.</p>
     </section>
   );
 }

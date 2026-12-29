@@ -1,6 +1,6 @@
 # UI UX proposal: Building information page
 
-Date: 2026-12-28. Status: all approved on 2026-12-28, built in steps: 1 the page in tabs, building types and + New type (merged, v2.720); 2 quantity of identical buildings (merged); 3 equipment by kW (merged); 4 a type per level (approved 2026-12-29, built; mockup `docs/mockups/building-type-per-level-mockup.html`).
+Date: 2026-12-28. Status: all approved on 2026-12-28, built in steps: 1 the page in tabs, building types and + New type (merged, v2.720); 2 quantity of identical buildings (merged); 3 equipment by kW (merged), and its Equipment group on the load assessment's group sheets (merged, mockup `docs/mockups/load-assessment-equipment-group-mockup.html`); 4 a type per level (approved 2026-12-29, built; mockup `docs/mockups/building-type-per-level-mockup.html`).
 
 Mockup: `docs/mockups/building-page-redesign-mockup.html` and `.png` (made-up building).
 
