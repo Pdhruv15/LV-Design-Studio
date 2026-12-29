@@ -26,7 +26,7 @@ export function assessmentLoads(project: Project, a: LoadAssessment): SpaceArea[
     for (const c of assess(a).categories) {
       const kw = round2(c.connectedKw * share);
       if (kw < 0.005) continue;
-      out.push({ id: `la-${p.id}-${c.key.replace(':', '-')}`, building: p.name, name: c.label, use: 'services', kw, demandFactor: c.diversity, from: 'la', laKey: c.key, ...(c.generatorShare > 0 ? { genShare: Math.min(1, c.generatorShare) } : {}) });
+      out.push({ id: `la-${p.id}-${c.key.replace(':', '-')}`, building: p.name, name: c.label, use: 'services', kw, demandFactor: Math.round(c.diversity * 1e4) / 1e4, from: 'la', laKey: c.key, ...(c.generatorShare > 0 ? { genShare: Math.min(1, c.generatorShare) } : {}) });
     }
   }
   return out;
