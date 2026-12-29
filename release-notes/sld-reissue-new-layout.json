@@ -1,0 +1,4 @@
+{
+  "title": "SLD sheets issued before take the new layout",
+  "text": "Sheets you had already issued now use the same layouts as new sheets: separate boards, a DB with one way as a symbol, the busbar riser going up, and a long busbar in rows. Each sheet that draws differently is listed in the drawing checks and asks for a new revision, like a design change. If you drew markups on such a sheet, check that they are still in place. To keep the boards of a sheet joined, set Boards to “Joined by their feeders” on that sheet."
+}

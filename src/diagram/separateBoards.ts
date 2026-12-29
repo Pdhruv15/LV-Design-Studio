@@ -127,10 +127,10 @@ function separated(p: Project, joined: Project, measure: (d: Project) => { layou
   return best;
 }
 
-/** How a system sheet's boards are drawn: as it is set; on Automatic (and not issued before) separate boards when the
+/** How a system sheet's boards are drawn: as it is set; on Automatic, separate boards when it was issued so, or when the
  * joined SLD would need larger paper, or print clearly smaller, than the same boards drawn apart. */
 export function arrangeSheet(p: Project, set: DrawingSet, s: DrawingSheet, joined: DrawnProject): DrawnProject {
-  const choice = s.arrangement ?? (s.issuedHash || s.history?.length ? s.issuedArrangement ?? 'joined' : undefined);
+  const choice = s.arrangement ?? (s.issuedArrangement === 'separate' ? 'separate' : undefined);
   if (choice === 'joined') return joined;
   const min = minMmPerPx(furnitureOf(set, s)), reserve = sheetReserveMm(set, s);
   const area = (size: SheetSize) => borderOf(p, size)?.border.area;
