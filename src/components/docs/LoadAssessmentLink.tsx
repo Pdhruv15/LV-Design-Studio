@@ -126,7 +126,7 @@ export function LinkStrip({ project, a, spaces, onChange, onStatus, onOpenBuildi
             <td>Equipment</td>
             <td><b>{txt.power(link.equipment.buildingKw)} kW</b> <span className="m">connected, from the rooms</span></td>
             <td>{a.groups?.length ? 'on group sheets' : `${txt.power(link.equipment.assessmentKw)} kW`}</td>
-            <td>{a.groups?.length && link.equipment.buildingKw > 0 ? <span className="chip-lite warn">not counted · add it on the group sheets</span> : link.equipment.differs ? <span className="chip-lite warn">differs</span> : <span className="chip-lite ok">same</span>}</td>
+            <td>{a.groups?.length && link.equipment.buildingKw > 0 ? <span className="chip-lite">check it is on the group sheets</span> : link.equipment.differs ? <span className="chip-lite warn">differs</span> : <span className="chip-lite ok">same</span>}</td>
           </tr>}
         </tbody>
       </table>

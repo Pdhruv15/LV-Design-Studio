@@ -70,7 +70,7 @@ describe('LinkStrip', () => {
   it('says that the equipment is not taken over on group sheets', async () => {
     const p: Project = { ...project, building: { ...building, rooms: building.rooms.map((r) => (r.id === 'r5' ? { ...r, equipmentKw: 40 } : r)) } };
     await strip({ p, a: withGroups(a) });
-    expect(document.body.textContent).toContain('not counted · add it on the group sheets');
+    expect(document.body.textContent).toContain('check it is on the group sheets');
   });
 
   it('has no equipment row without equipment', async () => {
