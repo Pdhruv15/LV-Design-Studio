@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowDownToLine, ArrowRight, Baseline, BetweenHorizontalStart, BetweenVerticalStart, Bold, Check, ClipboardPaste, ClipboardType,
+  AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowDownToLine, ArrowRight, Baseline, BetweenHorizontalStart, BetweenVerticalStart, Bold, Cctv, Check, ClipboardPaste, ClipboardType,
   Copy, Diff, Dot, Eye, FilePlus2, FolderOpen, Grid2x2, Hash, History, Italic, LayoutTemplate, Link2, ListChecks, ListFilter, Lock, MessageSquare, MoveHorizontal, PaintBucket, Paintbrush, Pencil, Percent, Plus, RefreshCw, RotateCw, Ruler, Save, Scissors, Search,
-  Sigma, TableCellsMerge, Trash2, Underline, Undo2, Upload, WrapText, X, type LucideIcon
+  Sigma, SquareFunction, TableCellsMerge, Trash2, Underline, Undo2, Upload, WrapText, X, Zap, type LucideIcon
 } from 'lucide-react';
 import type { Project } from '../../types';
 import { cellAt, cellName, colName } from '../../calc/sheetFormula';
+import type { FunctionGroup } from '../../calc/sheetFunctionInfo';
 import {
   allBordered, allStyled, area, DEFAULT_WIDTH, deleteCols, deleteRows, edgesOf, fillDownEdits, insertCols, insertRows, mergeArea, mergeAt, newSheet, pasteEdits, rawRows, sheetNameError, sheetValues, shown, shownRows, sumFormula,
   unmergeArea, withNextWidth, withStyle, type Area, type Sheet, type SheetAlign, type SheetBook, type SheetNumberFormat, type SheetStyle
@@ -18,6 +19,7 @@ import { parseClipboard, toClipboard } from '../grid/excelGrid';
 import CheckPanel from './CheckPanel';
 import ComparePanel from './ComparePanel';
 import FormatsPanel from './FormatsPanel';
+import InsertPanel, { type PickCell } from './InsertPanel';
 import LinkPanel from './LinkPanel';
 import { safeFileName, saveBinary } from '../../util/files';
 
@@ -84,7 +86,7 @@ const CSS = `
 .shx-note { font-size: 12px; color: var(--mut); margin: 0; }
 `;
 
-type Tab = 'file' | 'home' | 'electrical' | 'review';
+type Tab = 'file' | 'home' | 'electrical' | 'formulas' | 'review';
 interface Clip { text: string; rows: string[][]; from: { r: number; c: number } }
 const EMPTY_BOOK = (): SheetBook => ({ sheets: [newSheet()] });
 
@@ -108,7 +110,11 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
   const stored = book.sheets.find((s) => s.id === sheetId) ?? book.sheets[0];
   /** The shown sheet is live: a linked sheet is filled from the project, and saving stores the filled sheet. */
   const sheet = useMemo(() => fillLinked(project, stored), [project, stored]);
-  const [panel, setPanel] = useState<'link' | 'formats' | 'compare' | 'check' | null>(null);
+  const [panel, setPanel] = useState<'link' | 'formats' | 'compare' | 'check' | 'insert' | null>(null);
+  const [fnGroup, setFnGroup] = useState<FunctionGroup>();
+  const [showFormulas, setShowFormulas] = useState(false);
+  /** Set by Insert function while it fills a box: a click on a cell goes to the box. */
+  const pick = useRef<PickCell | null>(null);
   /** Lines of Compare with project the user ticked or unticked by hand, on one sheet; the others are ticked unless refused. */
   const [ticks, setTicks] = useState<{ sheet: string; on: Record<string, boolean> }>({ sheet: '', on: {} });
   const [showLinks, setShowLinks] = useState(true);
@@ -154,6 +160,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
   const goTo = (cell: string) => { const at = cellAt(cell); if (at) move(at.row, at.col); };
   const nextProblem = () => { const l = check && nextLine(check.lines, name); if (l) goTo(l.cell!); };
   const nextBoard = () => { const to = nextProblemSheet(project, book.sheets, sheet); if (to) openSheet(to.id); else onStatus?.('No other board with a sheet here has a problem circuit'); };
+  const openFunctions = (g: FunctionGroup) => { setFnGroup(g); setPanel('insert'); };
   const byHand = ticks.sheet === sheet.id ? ticks.on : {};
   const ticked = (id: string, refused: boolean) => byHand[id] ?? !refused;
   const lines = useMemo(() => (panel === 'compare' && editableLink ? compareLines(project, sheet, ticked) : []), [panel, editableLink, project, sheet, ticks]); // eslint-disable-line react-hooks/exhaustive-deps -- ticked reads ticks
@@ -298,6 +305,12 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
     if (k.length === 1 && !e.altKey) { e.preventDefault(); ended.current = false; setEdit(k); }
   };
 
+  /** Show formulas: a column with a formula is widened on screen to show it, up to 320 px. */
+  const formulaWidths = useMemo(() => {
+    const out: Record<number, number> = {};
+    if (showFormulas) for (const [k, t] of Object.entries(sheet.cells)) if (t.startsWith('=')) { const c = cellAt(k)!.col; out[c] = Math.max(out[c] ?? 0, Math.min(320, t.length * 7.5 + 14)); }
+    return out;
+  }, [showFormulas, sheet.cells]);
   const colHeads = Array.from({ length: sheet.cols }, (_, i) => i + 1);
   const rowHeads = Array.from({ length: sheet.rows }, (_, i) => i + 1);
   /** The cells of the Check sheet list, marked while its panel is open. */
@@ -320,7 +333,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
     return {
       borderTop: edge(e?.t), borderRight: edge(e?.r), borderBottom: edge(e?.b), borderLeft: edge(e?.l),
       fontWeight: st.bold ? 700 : undefined, fontStyle: st.italic ? 'italic' : undefined, textDecoration: st.underline ? 'underline' : undefined,
-      textAlign: st.align ?? (typeof v === 'number' ? 'right' : 'left'), whiteSpace: st.wrap ? 'normal' : undefined
+      textAlign: st.align ?? (typeof v === 'number' && !(showFormulas && sheet.cells[k]?.startsWith('=')) ? 'right' : 'left'), whiteSpace: st.wrap ? 'normal' : undefined
     };
   };
   const align = (a: SheetAlign) => style({ align: cur.align === a ? undefined : a });
@@ -337,7 +350,8 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
           <button type="button" role="tab" className="shx-tab" aria-selected={tab === 'file'} onClick={() => setTab('file')}>File</button>
           <button type="button" role="tab" className="shx-tab" aria-selected={tab === 'home'} onClick={() => setTab('home')}>Home</button>
           <button type="button" role="tab" className="shx-tab" aria-selected={tab === 'electrical'} onClick={() => setTab('electrical')}>Electrical</button>
-          {['Formulas', 'Data'].map((t) => <button key={t} type="button" role="tab" className="shx-tab" aria-selected={false} disabled title={LATER}>{t}</button>)}
+          <button type="button" role="tab" className="shx-tab" aria-selected={tab === 'formulas'} onClick={() => setTab('formulas')}>Formulas</button>
+          <button type="button" role="tab" className="shx-tab" aria-selected={false} disabled title={LATER}>Data</button>
           <button type="button" role="tab" className="shx-tab" aria-selected={tab === 'review'} onClick={() => setTab('review')}>Review</button>
         </div>
         {tab === 'file' ? (
@@ -377,6 +391,20 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
             </Group>
             <Group name="Sheets for a board">
               <Big icon={LayoutTemplate} label="My formats" onClick={() => setPanel(panel === 'formats' ? null : 'formats')} pressed={panel === 'formats'} />
+            </Group>
+          </div>
+        ) : tab === 'formulas' ? (
+          <div className="shx-body">
+            <Group name="Functions">
+              <Big icon={SquareFunction} label="Insert function" onClick={() => { setFnGroup(undefined); setPanel(panel === 'insert' ? null : 'insert'); }} pressed={panel === 'insert'} />
+              <div className="shx-col">
+                <Small icon={Zap} label="Electrical functions" onClick={() => openFunctions('electrical')} />
+                <Small icon={Cctv} label="ELV functions" onClick={() => openFunctions('elv')} />
+                <Small icon={Sigma} label="Maths and logic" onClick={() => openFunctions('maths')} />
+              </div>
+            </Group>
+            <Group name="View">
+              <Big icon={Eye} label="Show formulas" onClick={() => setShowFormulas(!showFormulas)} pressed={showFormulas} />
             </Group>
           </div>
         ) : tab === 'review' ? (
@@ -473,7 +501,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
       <div className="shx-wrap" ref={wrap} tabIndex={0} onKeyDown={onKey} role="grid" aria-label={`Sheet ${sheet.name}`}
         onPaste={(e) => { if (!editing) { e.preventDefault(); pasteText(e.clipboardData.getData('text/plain')); } }}>
         <table className="shx-grid">
-          <colgroup><col style={{ width: 40 }} />{colHeads.map((c) => <col key={c} style={{ width: sheet.widths?.[colName(c)] ?? DEFAULT_WIDTH }} />)}</colgroup>
+          <colgroup><col style={{ width: 40 }} />{colHeads.map((c) => <col key={c} style={{ width: Math.max(sheet.widths?.[colName(c)] ?? DEFAULT_WIDTH, formulaWidths[c] ?? 0) }} />)}</colgroup>
           <thead>
             <tr><th className="shx-corner" aria-hidden />{colHeads.map((c) => { const f = showLinks ? sheet.link?.columns[colName(c)] : undefined, label = f ? linkFields(sheet.link!.category).find((x) => x.key === f)?.label ?? f : undefined; return <th key={c} scope="col" className={c >= sel.c0 && c <= sel.c1 ? 'shx-on' : undefined} title={label}>{colName(c)}{label && <span className={`shx-lkname${f === 'own' ? ' shx-lkown' : ''}`}>{label}</span>}</th>; })}</tr>
           </thead>
@@ -488,8 +516,8 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
                     <td key={c} data-cell={k} role="gridcell" aria-selected={r === act.r && c === act.c} className={cls(r, c, k)} style={cellStyle(k, r, c)}
                       rowSpan={m ? m.r1 - m.r0 + 1 : undefined} colSpan={m ? m.c1 - m.c0 + 1 : undefined}
                       title={marks[k]?.text ?? flags.get(k) ?? (values[k]?.error ? `${values[k]!.error}: ${sheet.cells[k]}` : values[k]?.unsupported ? `Kept from the Excel file with its last value — the app cannot work this formula out: ${sheet.cells[k]}` : undefined)}
-                      onMouseDown={(e) => { if (!here) move(r, c, e.shiftKey); }}
-                      onDoubleClick={() => openEditor(k, sheet.cells[k] ?? '')}>
+                      onMouseDown={(e) => { if (here) return; if (pick.current?.(k, e.shiftKey)) e.preventDefault(); else move(r, c, e.shiftKey); }}
+                      onDoubleClick={() => { if (!pick.current) openEditor(k, sheet.cells[k] ?? ''); }}>
                       {here
                         ? <input ref={editInput} aria-label={`Edit ${k}`} defaultValue={edit ?? ''} spellCheck={false}
                             onKeyDown={(e) => {
@@ -498,7 +526,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
                               else if (e.key === 'Escape') { e.stopPropagation(); ended.current = true; setEdit(null); wrap.current?.focus(); }
                             }}
                             onBlur={(e) => { if (!ended.current) { setEdit(null); setCells({ [k]: e.currentTarget.value }); } }} />
-                        : shown(values[k], sheet.styles?.[k]?.fmt)}
+                        : showFormulas && sheet.cells[k]?.startsWith('=') ? sheet.cells[k] : shown(values[k], sheet.styles?.[k]?.fmt)}
                     </td>
                   );
                 })}
@@ -513,6 +541,8 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
       {panel === 'compare' && <ComparePanel linked={editableLink && !!sheet.link?.boardId} lines={lines} ticked={(l) => ticked(l.id, l.kind === 'refused')} going={going.length} chosen={chosen.length}
         onTick={(id, on) => setTicks({ sheet: sheet.id, on: { ...byHand, [id]: on } })} onGo={goTo} onApply={applyTicked} onDiscard={discardTicked} onClose={() => setPanel(null)} />}
       {panel === 'check' && <CheckPanel check={check} waiting={waiting} onGo={goTo} onClose={() => setPanel(null)} />}
+      {panel === 'insert' && <InsertPanel key={sheet.id} group={fnGroup} onGroup={setFnGroup} cell={name} now={raw} refusal={typeRefusal(sheet, name)} pick={pick}
+        resultOf={(f) => shown(sheetValues({ ...sheet, cells: { ...sheet.cells, [name]: f } })[name])} onInsert={(f) => { setCells({ [name]: f }); wrap.current?.focus(); }} onClose={() => setPanel(null)} />}
       {panel === 'formats' && <FormatsPanel project={project} sheets={book.sheets} onStatus={onStatus} onClose={() => setPanel(null)} onProject={(next) => onChange(next, true)}
         onAddSheets={(made) => { onChange({ ...project, sheets: { ...book, sheets: [...book.sheets, ...made] } }, true); setSheetId(made[made.length - 1].id); setEdit(null); }} />}
       </div>
