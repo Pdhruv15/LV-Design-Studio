@@ -18,6 +18,7 @@ import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
 import { checkLimits, type LimitCheck } from './authorityLimits';
 import { buswayTapOf } from './busway';
+import { K_THETA_MIN } from './scSketch';
 import { txTag } from '../model/transformers';
 
 const SQRT3 = Math.sqrt(3);
@@ -1127,6 +1128,33 @@ const boardCable = (project: Project, f: Feeder): Impedance => {
   return tap ? addZ(c, tap.zMax) : c; // a board on a busbar riser: the busway up to its tap-off too
 };
 
+/** The neutral return of a line-to-neutral fault, from a board's busbar back to the star point that feeds it (ohms at the board's
+ * voltage): the neutral of every incomer above the board, with any busway up to its tap-off, and of a first board's incoming cable.
+ * It ends at an in-line transformer, whose secondary has its own star point. The project holds no neutral size, so the neutral is
+ * taken as the phase conductor; a reduced neutral gives a lower fault still. `min`: conductors at 80 °C (R20 × 1.24). */
+export function upstreamNeutralZ(project: Project, boardId: string, mode: 'max' | 'min'): Impedance {
+  return memoized(project, `zNeutral:${mode}:${boardId}`, () => {
+    const hot = mode === 'min' ? K_THETA_MIN : 1, seen = new Set<string>();
+    let z: Impedance = { r: 0, x: 0 };
+    for (let b = boardOf(project, boardId); b && !seen.has(b.id); b = b.upstreamId ? boardOf(project, b.upstreamId) : undefined) {
+      seen.add(b.id);
+      const f = b.upstreamId ? findIncomer(project, b) : supplyIncomerFeeder(b);
+      if (!f) break;
+      const c = busductZ(f, mode), tap = b.upstreamId ? buswayTapOf(project, b.id) : undefined;
+      const cable = c ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), b.upstreamId ? feederFamily(project, f) : undefined);
+      z = addZ(z, c ? cable : { r: cable.r * hot, x: cable.x });
+      if (tap) z = addZ(z, mode === 'min' ? tap.zMin : tap.zMax);
+      if (f.inlineTx) break;
+    }
+    return z;
+  });
+}
+
+/** The neutral return above a circuit's own cable for a fault on it: nothing for a three-phase circuit, or behind the circuit's own
+ * in-line transformer (its secondary star point is the return). */
+export const circuitNeutralZ = (project: Project, f: Feeder, mode: 'max' | 'min'): Impedance =>
+  (f.cores >= 3 || f.inlineTx ? { r: 0, x: 0 } : upstreamNeutralZ(project, f.boardId, mode));
+
 /** The in-line transformer on a feeder between two boards (kVA and Z % typed), as an impedance at the secondary voltage (the fed
  * board's), the same default X/R as a main transformer. Undefined for a feeder without one. */
 export function inlineTxImpedance(project: Pick<Project, 'voltageV' | 'boards'>, feeder: Feeder | undefined, boardId: string, mode: 'max' | 'min' = 'max'): Impedance | undefined {
@@ -1390,14 +1418,15 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const zBoard = feederStartZ(project, feeder);
   const vBoard = boardVoltageV(project, feeder.boardId);
   const breakerUnits = faultWithUnits(project, feeder.boardId, zBoard, vBoard), breakerFaultKA = breakerUnits.ikKa;
-  // Single-phase circuits: the fault at the far end is line-to-neutral, so
-  // it flows through the phase and neutral conductors (2 × cable Z).
+  // Single-phase circuits: the fault at the far end is line-to-neutral, so it flows through the phase and
+  // neutral conductors of this cable (2 × cable Z) and of every incomer above it (upstreamNeutralZ).
   const zCable = boardCable(project, feeder);
   const loop = feeder.cores >= 3 ? 1 : 2;
+  const zNeutral = circuitNeutralZ(project, feeder, 'max');
   // Behind an in-line transformer the cable end is on the secondary side: that fault, referred to the breaker's side (× Vs / Vp).
   const endFaultKA = breakerRatio !== 1 && feeder.feedsBoardId
     ? faultCurrentKA(addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)) * breakerRatio
-    : faultWithUnits(project, feeder.boardId, addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), vBoard).ikKa;
+    : faultWithUnits(project, feeder.boardId, addZ(addZ(zBoard, zNeutral), { r: zCable.r * loop, x: zCable.x * loop }), vBoard).ikKa;
 
   // No drop (this cable's or an incomer's length is missing): it cannot be shown to meet the limit.
   const vdStatus: Status = !Number.isFinite(vdTotalPct) || vdTotalPct > project.vdLimitPct ? 'bad' : vdTotalPct > project.vdLimitPct * 0.85 ? 'warn' : 'ok';
