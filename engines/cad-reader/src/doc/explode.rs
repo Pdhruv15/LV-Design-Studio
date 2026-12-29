@@ -11,7 +11,7 @@
 //! pattern lines, and a dimension of a known kind its definition points. Splines and partial ellipses still come as
 //! polylines, marked `sampled` so the page can say so.
 
-use super::{rgb_of, spline_points, Affine, PatLine, INK, MAX_DEPTH};
+use super::{edge_sweep, rgb_of, spline_points, Affine, PatLine, INK, MAX_DEPTH};
 use acadrust::entities::mtext_format::parse_mtext;
 use acadrust::entities::mtext::AttachmentPoint;
 use acadrust::entities::{BoundaryEdge, Dimension, EntityType, TextHorizontalAlignment as H, TextVerticalAlignment as V};
@@ -324,25 +324,16 @@ impl<'a> Ex<'a> {
                             BoundaryEdge::Line(e) => v.push((e.start.x, e.start.y, 0.0)),
                             BoundaryEdge::Polyline(p) => v.extend(p.vertices.iter().map(|q| (q.x, q.y, q.z))),
                             BoundaryEdge::CircularArc(a) => {
-                                let (a0, mut a1) = (a.start_angle, a.end_angle);
-                                if a.counter_clockwise {
-                                    while a1 <= a0 { a1 += 2.0 * PI; }
-                                    v.push((a.center.x + a.radius * a0.cos(), a.center.y + a.radius * a0.sin(), ((a1 - a0) / 4.0).tan()));
-                                } else {
-                                    // As the view draws it: anticlockwise from the end to the start, here run backwards.
-                                    let mut s0 = a0;
-                                    while s0 <= a1 { s0 += 2.0 * PI; }
-                                    v.push((a.center.x + a.radius * a0.cos(), a.center.y + a.radius * a0.sin(), -((s0 - a1) / 4.0).tan()));
-                                }
+                                let (a0, sweep) = edge_sweep(a.start_angle, a.end_angle, a.counter_clockwise);
+                                v.push((a.center.x + a.radius * a0.cos(), a.center.y + a.radius * a0.sin(), (sweep / 4.0).tan()));
                             }
                             BoundaryEdge::EllipticArc(a) => {
                                 let (mx, my) = (a.major_axis_endpoint.x, a.major_axis_endpoint.y);
                                 let (nx, ny) = (-my * a.minor_axis_ratio, mx * a.minor_axis_ratio);
-                                let (p0, mut p1) = (a.start_angle, a.end_angle);
-                                while p1 <= p0 { p1 += 2.0 * PI; }
-                                let n = steps(p1 - p0, (mx * mx + my * my).sqrt());
+                                let (p0, sweep) = edge_sweep(a.start_angle, a.end_angle, a.counter_clockwise);
+                                let n = steps(sweep.abs(), (mx * mx + my * my).sqrt());
                                 let at = |p: f64| (a.center.x + mx * p.cos() + nx * p.sin(), a.center.y + my * p.cos() + ny * p.sin(), 0.0);
-                                if a.counter_clockwise { for i in 0..n { v.push(at(p0 + (p1 - p0) * i as f64 / n as f64)); } } else { for i in 0..n { v.push(at(p1 - (p1 - p0) * i as f64 / n as f64)); } }
+                                for i in 0..n { v.push(at(p0 + sweep * i as f64 / n as f64)); }
                             }
                             BoundaryEdge::Spline(sp) => {
                                 if !sp.fit_points.is_empty() { v.extend(sp.fit_points.iter().map(|q| (q.x, q.y, 0.0))); } else { v.extend(sp.control_points.iter().map(|q| (q.x, q.y, 0.0))); }
@@ -809,6 +800,25 @@ mod tests {
         let mut path = BoundaryPath::external();
         path.add_edge(BoundaryEdge::Polyline(acadrust::entities::PolylineEdge::new(vec![acadrust::types::Vector2::new(x, 0.0), acadrust::types::Vector2::new(x + 10.0, 0.0), acadrust::types::Vector2::new(x + 10.0, 10.0), acadrust::types::Vector2::new(x, 10.0)], true)));
         path
+    }
+
+    #[test]
+    fn clockwise_hatch_arc_keeps_its_side() {
+        use acadrust::entities::{CircularArcEdge, Hatch, LineEdge};
+        let doc = CadDocument::new();
+        let (a0, a1) = (10f64.to_radians(), 30f64.to_radians());
+        let at = |a: f64| acadrust::types::Vector2::new(10.0 * a.cos(), -10.0 * a.sin());
+        let mut path = BoundaryPath::external();
+        path.add_edge(BoundaryEdge::CircularArc(CircularArcEdge { center: acadrust::types::Vector2::new(0.0, 0.0), radius: 10.0, start_angle: a0, end_angle: a1, counter_clockwise: false }));
+        path.add_edge(BoundaryEdge::Line(LineEdge { start: at(a1), end: at(a0) }));
+        let mut h = Hatch::solid();
+        h.paths.push(path);
+        let p = one(&doc, EntityType::Hatch(Box::new(h)), true);
+        let Piece::Hatch { loops, .. } = &p[0] else { panic!("not a hatch") };
+        // From −10° clockwise to −30°: a small arc below the axis (a negative bulge of a 20° turn).
+        let v = loops[0][0];
+        assert!((v[0] - at(a0).x).abs() < 1e-9 && (v[1] - at(a0).y).abs() < 1e-9, "{v:?}");
+        assert!((v[2] + (20f64.to_radians() / 4.0).tan()).abs() < 1e-9, "{v:?}");
     }
 
     #[test]

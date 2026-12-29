@@ -95,6 +95,14 @@ struct ObjInfo {
 
 struct SnapPoint { x: f64, y: f64, kind: u32, layer: u16, o: u32 }
 
+/// Where a hatch boundary's arc edge starts and how far it turns (signed, anticlockwise positive). A clockwise edge is
+/// stored mirrored: its points are at the negative of the stored angles, turning clockwise.
+fn edge_sweep(start: f64, end: f64, ccw: bool) -> (f64, f64) {
+    let mut sweep = end - start;
+    while sweep <= 0.0 { sweep += 2.0 * PI; }
+    if ccw { (start, sweep) } else { (-start, -sweep) }
+}
+
 /// A filled area: a solid hatch or 2D solid (`solid`), or a pattern hatch with its pattern lines (drawing units,
 /// absolute). Its loops are ranges of drawn segments (`seg_start..seg_end`), each one closed boundary.
 #[derive(Serialize)]
@@ -447,10 +455,17 @@ impl<'a> Builder<'a> {
                                 self.polyline(t, &pts, p.is_closed, l, rgb);
                             }
                             BoundaryEdge::CircularArc(a) => {
-                                let (mut a0, mut a1) = (a.start_angle, a.end_angle);
-                                if !a.counter_clockwise { std::mem::swap(&mut a0, &mut a1); }
-                                while a1 <= a0 { a1 += 2.0 * PI; }
-                                self.arc_pts(t, (a.center.x, a.center.y), a.radius, a0, a1, l, rgb);
+                                let (a0, sweep) = edge_sweep(a.start_angle, a.end_angle, a.counter_clockwise);
+                                self.arc_pts(t, (a.center.x, a.center.y), a.radius, a0, a0 + sweep, l, rgb);
+                            }
+                            BoundaryEdge::EllipticArc(a) => {
+                                let (mx, my) = (a.major_axis_endpoint.x, a.major_axis_endpoint.y);
+                                let (nx, ny) = (-my * a.minor_axis_ratio, mx * a.minor_axis_ratio);
+                                let (p0, sweep) = edge_sweep(a.start_angle, a.end_angle, a.counter_clockwise);
+                                let n = ((sweep.abs() / (PI / 36.0)).ceil() as usize).clamp(2, 256);
+                                let at = |p: f64| (a.center.x + mx * p.cos() + nx * p.sin(), a.center.y + my * p.cos() + ny * p.sin());
+                                let mut prev = at(p0);
+                                for i in 1..=n { let q = at(p0 + sweep * i as f64 / n as f64); self.seg(t, prev, q, l, rgb, false); prev = q; }
                             }
                             _ => {}
                         }
@@ -2813,6 +2828,26 @@ mod tests {
 
     /// A plan whose drawing names a reference (STR-GF, saved as ..\\Structure\\STR-GF.dxf): written as DXF and read again,
     /// the reference is still listed. LVDS_WRITE_XREF_FIXTURE writes tests/fixtures/cad/xref-host.dxf (page tests).
+    /// A clockwise arc edge of a hatch is the short arc below the axis, not the rest of the circle.
+    #[test]
+    fn clockwise_hatch_arc() {
+        let mut doc = acadrust::CadDocument::new();
+        let (a0, a1) = (10f64.to_radians(), 30f64.to_radians());
+        let at = |a: f64| Vector2::new(10.0 * a.cos(), -10.0 * a.sin());
+        let mut path = BoundaryPath::external();
+        path.add_edge(BoundaryEdge::CircularArc(acadrust::entities::CircularArcEdge { center: Vector2::new(0.0, 0.0), radius: 10.0, start_angle: a0, end_angle: a1, counter_clockwise: false }));
+        path.add_edge(BoundaryEdge::Line(acadrust::entities::LineEdge { start: at(a1), end: at(a0) }));
+        let mut h = Hatch::solid();
+        h.add_path(path);
+        doc.add_entity(EntityType::Hatch(Box::new(h))).unwrap();
+        let d = CadDoc::new(acadrust::DxfWriter::new(&doc).write_to_vec().unwrap()).unwrap();
+        let [from, to] = d.fills[0].loops[0];
+        for s in d.segs[from as usize * 4..to as usize * 4].chunks(2) {
+            let (x, y) = (s[0], s[1]);
+            assert!((8.6..9.9).contains(&x) && (-5.01..-1.7).contains(&y), "({x}, {y})");
+        }
+    }
+
     /// Bind: a reference's fills go into the saved copy as hatches, solid or with their pattern lines, and are read again.
     #[test]
     fn hatch_shapes_saved() {

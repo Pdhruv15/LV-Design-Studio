@@ -50,6 +50,9 @@ export interface LaGroup {
   types: LaUnitType[];
   ref?: LaGroupRef;
   remarks?: string;
+  /** The Equipment group: its unit types, quantities, items, kW and demand factors come from the rooms in Building
+   * information and are replaced by "Update from Building"; the rest is the user's. */
+  from?: 'building';
 }
 
 export interface RowFigures {
@@ -115,10 +118,13 @@ export const groupLetter = (i: number): string => {
   return s;
 };
 
+/** The item types its own demand factor; one that comes from the room is not an override. */
+const ownDemand = (r: LaGroupRow, g: LaGroup): boolean => g.from !== 'building' && r[demandKey(r, g)] !== undefined;
+
 /** Items whose power factor, demand factor, diversity factor or essential share differ from the group's. */
 export function overrides(g: LaGroup): number {
   let n = 0;
-  for (const t of g.types) for (const r of t.rows) n += (r.pf !== undefined ? 1 : 0) + (r[demandKey(r, g)] !== undefined ? 1 : 0) + (r.df !== undefined ? 1 : 0);
+  for (const t of g.types) for (const r of t.rows) n += (r.pf !== undefined ? 1 : 0) + (ownDemand(r, g) ? 1 : 0) + (r.df !== undefined ? 1 : 0);
   return n;
 }
 /** Overrides that sit in a column the user has hidden (still applied). */
@@ -126,7 +132,7 @@ export function hiddenOverrides(g: LaGroup, hide: LaColumnKey[]): number {
   let n = 0;
   for (const t of g.types) for (const r of t.rows) {
     if (hide.includes('pf') && r.pf !== undefined) n++;
-    if (hide.includes('uf') && r[demandKey(r, g)] !== undefined) n++;
+    if (hide.includes('uf') && ownDemand(r, g)) n++;
     if (hide.includes('df') && r.df !== undefined) n++;
     if (hide.includes('ess') && r.essentialPct) n++;
     if (hide.includes('area') && r.density !== undefined) n++;

@@ -34,9 +34,9 @@ This module turns the design into a priced tender bill of quantities (BOQ). It h
 | E | Sub-main cable (`cable:<type>:<cores>C:<csa>`), metres = `lengthM × parallel runs` | `f.lengthM` | `bom.ts:231-243` |
 | E | Final-circuit wiring (`wire-conductor:<csa>`), conductor metres = length × runs × cores | `f.lengthM` | `bom.ts:234-238` |
 | F | Glands (2 per run) and lugs (2 × runs × cores) | per sub-main | `bom.ts:247-250` |
-| G | Busbar trunking lengths, elbows, feed unit, end cap, tap-offs, hangers | `sizeRiser` | `bom.ts:322-333` |
+| G | Busbar trunking lengths, elbows, feed unit, end cap, tap-offs, hangers (one at every level the riser passes) | `sizeRiser`, `riserFixingLevels` | `bom.ts:322-333` |
 | H | Tray / ladder lengths, bends, tees, reducers, risers, supports, couplers, covers | `trayQuantities(sizeRoute…)` | `bom.ts:336-351` |
-| I | Earth pits (default 2 per main board, none for a first board fed from a board outside the project (`earthPitsByDefault`) unless its Earth pit detail is ticked; or from the earthing schematic), MET, pit links, body bonds; final-circuit CPC; ECC only on **armoured** sub-mains | `earthingLayout`, `cpcOf` | `bom.ts:168-190`, `239`, `245` |
+| I | Earth pits (default 2 per main board, none for a first board fed from a board outside the project (`earthPitsByDefault`) unless its Earth pit detail is ticked; or from the earthing schematic), MET, equipment earth bars (RMU, transformer, generator) and their conductors to the pits, pit links, body bonds; panel to floor earth bar conductors, fire-rated apart, none for a board earthed to its panel on the same floor; final-circuit CPC; ECC only on **armoured** sub-mains | `earthingLayout`, `cpcOf` | `bom.ts:168-190`, `239`, `245` |
 | J | Luminaires and emergency fittings placed on the CAD plans, by type | `luminaireSchedule` (from `lvPoints`) | `bom.ts:289-292` |
 | J | Load-schedule point counts (sockets, switches, spurs…), **opt-in** with `boq.includeSchedulePoints` | `scheduleCircuits` points / load items | `bom.ts:295-319` |
 | P | ELV lines the engineer pushed from the ELV module | `p.elvBoq.lines` (stored copy) | `bom.ts:354` |

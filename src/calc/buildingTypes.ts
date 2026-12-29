@@ -1,4 +1,4 @@
-import type { BuildingInfo, BuildingLevel, BuildingPart, LevelKind, ProjectBuilding, RoomType } from '../types';
+import type { BuildingInfo, BuildingLevel, BuildingPart, BuildingRoom, LevelKind, ProjectBuilding, RoomType } from '../types';
 import { catalog } from '../database/catalog';
 import { DEFAULT_ROOM_TYPES, LEVEL_KINDS, roomTypesOf } from './building';
 
@@ -177,17 +177,18 @@ export function findBuildingType(id: string | undefined, own?: BuildingType[]): 
 }
 
 /** Whether the building already holds data of this part: it is then always shown. */
-export function partHasData(b: ProjectBuilding, part: BuildingPart): boolean {
+export function partHasData(b: ProjectBuilding, part: BuildingPart, rooms?: BuildingRoom[]): boolean {
   if (part === 'units') return b.levels.some((l) => (l.units?.length ?? 0) > 0);
   if (part === 'riser') return b.riser !== undefined && Object.values(b.riser).some((v) => v !== undefined);
+  if (part === 'equipment') return !!rooms?.some((r) => r.buildingId === b.id && !!r.equipmentKw);
   return false;
 }
 
 /** Whether a building part is shown: always when it holds data, then the user's
  * choice, then the building type's parts, then the legacy defaults (units & riser
  * on, equipment off) when no known type is set. */
-export function partShown(b: ProjectBuilding, part: BuildingPart, own?: BuildingType[]): boolean {
-  if (partHasData(b, part)) return true;
+export function partShown(b: ProjectBuilding, part: BuildingPart, own?: BuildingType[], rooms?: BuildingRoom[]): boolean {
+  if (partHasData(b, part, rooms)) return true;
   if (b.parts?.[part] !== undefined) return b.parts[part]!;
   const type = findBuildingType(b.typeId, own);
   if (type) return type.parts.includes(part);

@@ -183,6 +183,8 @@ export interface RiserResult {
   sections: RiserSection[];
   /** Drop at the last tap-off: the higher of the two ends when the busway runs both up and down. */
   vdTopPct: number;
+  /** The floor of that last tap-off. */
+  vdEndFloor?: string;
   lengthM: number; // feed + vertical (up and down)
   elements: number;
   weightKg?: number;
@@ -329,7 +331,7 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
     currentDensity: type ? designA / type.csaMm2 : undefined,
     feederBreakerA: inA,
     faultKa: fault, icwOk: fault !== undefined && type && !icwAssumed ? type.icwKa >= fault : undefined, ...(icwAssumed && { icwAssumed: true as const }),
-    floors: floorResults, heightsFrom, sections, vdTopPct: farthest?.vdPct ?? 0,
+    floors: floorResults, heightsFrom, sections, vdTopPct: farthest?.vdPct ?? 0, vdEndFloor: farthest?.name,
     lengthM, elements: Math.ceil(lengthM / Math.max(0.5, r.elementM)), weightKg: type ? type.kgPerM * lengthM : undefined,
     notes
   };
@@ -349,6 +351,21 @@ export function sectionEndPct(sections: Pick<RiserSection, 'vdPct' | 'down'>[]):
 export function levelHeights(project: Project, r: BusRiser): number[] | undefined {
   const all = tapHeights(project, r);
   return all.length && all.every((h) => h) ? (all as number[][]).flat() : undefined;
+}
+
+/** Floors the riser is fixed at: every level it passes between its foot and its last tap-off, with or without a tap-off (the
+ * foot's own level only when it has one). With one height for all: the tap-offs and the floors before the first one. */
+export function riserFixingLevels(project: Project, r: BusRiser): number {
+  const hs = r.floorHeights === 'one' ? undefined : levelHeights(project, r);
+  if (!hs) return r.floors.reduce((n, f) => n + Math.max(1, Math.round(f.count ?? 1)), 0) + r.offsetFloors;
+  const info = project.building!, all = floorList(info);
+  const levelOf = (id?: string) => { const b = id ? project.boards.find((x) => x.id === id) : undefined; return b?.level; };
+  const base = findFloor(info, levelOf(r.sourceBoardId))?.elevationM ?? 0;
+  const served = new Set(r.floors.map((f) => levelOf(f.boardId)?.building ?? all.find((x) => x.ref.level === f.id)?.buildingId));
+  const cm = (h: number) => Math.round(h * 100);
+  const lo = Math.min(0, ...hs.map(cm)), hi = Math.max(0, ...hs.map(cm));
+  const between = all.filter((x) => served.has(x.buildingId)).map((x) => cm(x.elevationM - base)).filter((h) => h >= lo && h <= hi && h !== 0);
+  return new Set([...between, ...hs.map(cm)]).size;
 }
 
 /** levelHeights floor by floor: undefined for a floor with no level. */
@@ -423,6 +440,7 @@ export interface RiserVd {
   distributedM: number; // first to last tap-off
   segments: RiserVdSegment[];
   exactTopPct: number; // floor by floor, source to the last tap-off (the higher of the two ends when it runs both ways)
+  vdEndFloor?: string; // the floor of that tap-off
   uniformTopPct: number; // uniformly distributed load: full current over L/2
   limitPct: number;
   status: 'ok' | 'warn' | 'bad';
@@ -457,7 +475,7 @@ export function riserVd(project: Project, r: BusRiser): RiserVd {
   const limitPct = project.vdLimitPct;
   return {
     riser: r, upstreamPct, designA: s.designA, zOhmPerM: z, concentratedM, distributedM, segments,
-    exactTopPct: cum, uniformTopPct, limitPct,
+    exactTopPct: cum, vdEndFloor: s.vdEndFloor, uniformTopPct, limitPct,
     status: !s.type || cum > limitPct ? 'bad' : cum > limitPct * 0.85 ? 'warn' : 'ok',
     noType: !s.type || undefined
   };

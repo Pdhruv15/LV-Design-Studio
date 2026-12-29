@@ -1,0 +1,4 @@
+{
+  "title": "Motor starting: supply at its weakest",
+  "text": "The voltage dip of the motor starting study now uses the minimum fault level of the supply where one is known (grid source, LV supply or MV mesh). The dip can come out higher than before, so a motor that passed can now fail."
+}

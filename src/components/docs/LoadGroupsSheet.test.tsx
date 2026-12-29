@@ -46,6 +46,28 @@ const click = async (el: Element) => { await act(async () => { el.dispatchEvent(
 const type = async (input: HTMLInputElement, value: string) => { await act(async () => { input.focus(); input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); input.blur(); input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }); };
 
 describe('Load groups: summary and sheets', () => {
+  it('locks the names, quantities, kW and demand factors of the Equipment group, and leaves the rest to the user', async () => {
+    const eq: LaGroup = { id: 'bi-equipment', name: 'Equipment', kind: 'units', from: 'building', pf: 0.85, uf: 1, df: 1, types: [{ id: 'bi-W', label: 'Warehouse 1', qty: 2, rows: [{ id: 'bi-r1', label: 'Loading dock', kw: 24, uf: 0.6 }] }] };
+    const open = vi.fn(), start: LoadAssessment = { ...base(), groups: [...groups(), eq] };
+    const buttons = () => [...host.querySelectorAll('button')].map((b) => b.textContent);
+    await act(async () => { root = createRoot(host); root.render(<LoadGroupsSheet a={start} r={assess(start)} onChange={(x) => { latest = x; }} onOpenRooms={open} onExportGroup={vi.fn()} />); });
+    await click(tab('Equipment'));
+    expect(host.textContent).toContain('From Building: Rooms tab');
+    expect(host.textContent).toContain('per room');
+    expect(host.textContent).toContain('Warehouse 1 × 2');
+    for (const gone of ['Add item', 'Reset overrides', 'Copy group', '+ Add type', 'Remove type']) expect(buttons()).not.toContain(gone);
+    for (const there of ['Export Excel', 'Remove group']) expect(buttons()).toContain(there);
+    // 24 kW ÷ 0.85 = 28.24 kVA, × 0.6 = 16.94 kVA; two buildings 33.88 kVA.
+    expect(host.textContent).toContain('28.24');
+    expect(host.textContent).toContain('33.88');
+    const row = host.querySelectorAll('.lg-items tbody tr')[1];
+    expect(row.querySelectorAll('input.bi-num')).toHaveLength(2); // power factor and diversity factor
+    await type(row.querySelectorAll('input.bi-num')[0] as HTMLInputElement, '0.9');
+    expect(latest.groups![2].types[0].rows[0]).toEqual({ id: 'bi-r1', label: 'Loading dock', kw: 24, uf: 0.6, pf: 0.9 });
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Open Rooms')!);
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('adds a villa from a template in place of the starting group, and the switch puts 0.8 on every item and takes it off again', async () => {
     const chip = (name: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === name)!;
     const sub = () => host.querySelector('.lg-res')!.querySelectorAll('td.v')[1].textContent; // demand kW of one unit

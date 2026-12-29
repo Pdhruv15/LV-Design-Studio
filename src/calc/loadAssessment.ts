@@ -3,8 +3,8 @@ import { catalog } from '../database/catalog';
 import { catalogueTxKva, GENERATOR_RATED_PF, generatorSizes, txSizeList, type TxSizeList } from './sizeLists';
 import type { BuildingInfo, ProjectBuilding } from '../types';
 import type { RoomType } from '../types';
-import { buildingCount, buildingInfoOf, carParkAreaOf, isCarParkType, roomTypesOf, summarizeBuilding, unitRoomLoads } from './building';
-import { groupCategories, groupKva, type LaGroup } from './loadGroups';
+import { buildingCount, buildingInfoOf, carParkAreaOf, isCarParkType, roomEquipment, roomLoad, roomTypesOf, summarizeBuilding, unitRoomLoads } from './building';
+import { groupCategories, groupKva, type LaGroup, type LaUnitType } from './loadGroups';
 
 /** Early-stage load assessment: building type → area schedule (W/m² per
  * space) → service requirements → maximum demand, transformers and the
@@ -449,6 +449,49 @@ export function rowsFromRooms(project: Project, spaces: LaSpace[] = laSpaces(), 
   return [...rows.values()].map((r) => ({ ...r, areaM2: Math.round(r.areaM2 ?? 0) }));
 }
 
+/** Equipment loads from the Building rooms (every level, basements and car parks included):
+ * one custom-load row per counted building that has equipment. */
+export function equipmentFromRooms(project: Project, buildingIds?: string[]): LaCustomLoad[] {
+  const info = buildingInfoOf(project);
+  const out: LaCustomLoad[] = [];
+  for (const b of countedBuildings(info, buildingIds)) {
+    let connected = 0, demand = 0;
+    for (const r of info.rooms) {
+      if (r.buildingId !== b.id) continue;
+      const load = roomLoad(info, r);
+      if (!(load.equipmentKw > 0)) continue;
+      connected += load.equipmentKw;
+      demand += load.equipmentKw * roomEquipment(r).demandFactor;
+    }
+    if (connected > 0) {
+      out.push({
+        id: `bi-eq-${b.id}`, label: `Equipment, ${b.name}`, qty: buildingCount(b),
+        kw: Math.round(connected * 100) / 100, diversity: Math.round((demand / connected) * 10000) / 10000, onGenerator: false
+      });
+    }
+  }
+  return out;
+}
+
+/** The custom loads `equipmentFromRooms` makes, and the id of the group that holds the same load on group sheets. */
+export const EQ_PREFIX = 'bi-eq-';
+export const EQ_GROUP_ID = 'bi-equipment';
+
+/** The equipment of the rooms for the group sheets: a unit type per counted building that has equipment, with
+ * the number of identical buildings, and one item per room (all its identical rooms and floors together). */
+export function equipmentTypes(project: Project, buildingIds?: string[]): LaUnitType[] {
+  const info = buildingInfoOf(project);
+  return countedBuildings(info, buildingIds).flatMap((b) => {
+    const rows = info.rooms.filter((r) => r.buildingId === b.id).flatMap((r) => {
+      const load = roomLoad(info, r);
+      const kw = Math.round(load.equipmentKw * 1000) / 1000;
+      const name = r.name.trim() || load.type?.label || 'Room';
+      return kw > 0 ? [{ id: `bi-${r.id}`, label: load.total > 1 ? `${name} × ${load.total}` : name, kw, uf: roomEquipment(r).demandFactor }] : [];
+    });
+    return rows.length ? [{ id: `bi-${b.id}`, label: b.name, qty: buildingCount(b), rows }] : [];
+  });
+}
+
 // ---- The calculation
 
 export const rowPct = (a: LoadAssessment, r: LaRow, gfa = a.gfaM2): number => (a.areaMode === 'pct' ? r.pct ?? 0 : gfa ? ((r.areaM2 ?? 0) / gfa) * 100 : 0);
@@ -597,12 +640,19 @@ export function assess(a: LoadAssessment): LaResult {
 export function groupsFromAssessment(a: LoadAssessment): LaGroup[] {
   const r = assess({ ...a, groups: undefined });
   const pf = a.supply.pf > 0 && a.supply.pf <= 1 ? a.supply.pf : 0.9;
-  const rows = r.categories.map((c, i) => ({
+  const eqKey = `custom:${EQ_PREFIX}`;
+  const rows = r.categories.filter((c) => !c.key.startsWith(eqKey)).map((c, i) => ({
     id: `r${i + 1}`, label: c.label, kw: c.connectedKw,
     ...(c.diversity === 0 ? { df: 0 } : c.diversity !== 1 ? { uf: c.diversity } : {}),
     ...(c.generatorShare > 0 ? { essentialPct: c.generatorShare * 100 } : {})
   }));
-  return [{ id: 'g1', name: 'Project loads', kind: 'units', pf, uf: 1, df: 1, types: [{ id: 't1', label: 'Project', qty: 1, rows }] }];
+  const own: LaGroup = { id: 'g1', name: 'Project loads', kind: 'units', pf, uf: 1, df: 1, types: [{ id: 't1', label: 'Project', qty: 1, rows }] };
+  // Equipment already taken from the rooms goes to the Equipment group, so a later update replaces it and never adds it twice.
+  const types: LaUnitType[] = a.custom.filter((c) => c.id.startsWith(EQ_PREFIX) && c.qty * c.kw > 0).map((c) => ({
+    id: `bi-${c.id.slice(EQ_PREFIX.length)}`, label: c.label.replace(/^Equipment, /, ''), qty: c.qty,
+    rows: [{ id: c.id, label: 'Equipment', kw: c.kw, ...(c.diversity === 0 ? { uf: 1, df: 0 } : { uf: c.diversity }), ...(c.onGenerator ? { essentialPct: 100 } : {}) }]
+  }));
+  return types.length ? [own, { id: EQ_GROUP_ID, name: 'Equipment', kind: 'units', from: 'building', pf, uf: 1, df: 1, types }] : [own];
 }
 /** The same assessment on group sheets (unchanged when it is already there). */
 export const withGroups = (a: LoadAssessment): LoadAssessment => (a.groups?.length ? a : { ...a, groups: groupsFromAssessment(a) });
