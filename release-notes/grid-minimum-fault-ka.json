@@ -1,0 +1,4 @@
+{
+  "title": "Short circuit study: minimum grid level in kA",
+  "text": "The network solver of the short circuit study now uses the minimum fault level of a grid source when it is typed in kA, as it did in MVA. Minimum fault currents can come out a little lower than before."
+}
