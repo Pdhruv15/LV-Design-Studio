@@ -41,6 +41,8 @@
     "check:manual": "node scripts/check-manual.mjs",
     "check:public-site": "node scripts/public-site.mjs check",
     "sync:public-site": "node scripts/public-site.mjs sync-readme",
+    "release:check": "node scripts/release-notes.mjs check",
+    "release:prepare": "node scripts/release-notes.mjs prepare",
     "manual:capture": "npm run build && electron scripts/capture-manual.cjs",
     "manual:setup": "python3 -m pip install -r scripts/requirements-manual.txt",
     "manual:build": "python3 scripts/create_visual_user_manuals.py",
