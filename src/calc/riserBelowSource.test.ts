@@ -71,6 +71,15 @@ describe('busbar riser to floors below its source board', () => {
     expect(buildBom(p).find((i) => i.key.startsWith('busway-end'))!.qty).toBe(2);
   });
 
+  it('adds one tee unit only when the busway runs both ways', () => {
+    const tee = (floors: string[]) => buildBom(project(floors)).filter((i) => i.key.startsWith('busway-tee'));
+    expect(tee(['B1', 'L1']).map((i) => [i.key, i.unit, i.qty])).toEqual([[`busway-tee:cu:${size(project(['B1', 'L1'])).type!.ratingA}`, 'no', 1]]);
+    expect(tee(['B1', 'L1'])[0].description).toMatch(/^Busbar trunking .+ Cu, tee unit$/);
+    expect(tee(['B2', 'B1'])).toEqual([]);
+    expect(tee(['L1', 'L2'])).toEqual([]);
+    expect(size(project(['B2', 'B1'])).vdEndFloor).toBe('B2');
+  });
+
   it('takes a tap-off at the source board\'s own level as the start of the run down when nothing is above', () => {
     const s = size(project(['B1', 'G']));
     expect(s.sections.map((x) => x.floor)).toEqual([undefined, 'G', 'B1']);
