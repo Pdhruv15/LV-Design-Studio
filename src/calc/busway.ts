@@ -12,7 +12,7 @@ export interface BuswayTap {
   riser: BusRiser;
   type: BusbarType;
   floor: string;
-  /** Busway length from the source board to the tap-off (feed + height), m. */
+  /** Busway length from the source board to the tap-off (feed + height, up or down), m. */
   lengthM: number;
   /** The riser's drop from the source board to this tap-off, %, from its sections (the drop above the source not included). */
   vdPct: number;
@@ -61,7 +61,7 @@ function tapOf(project: Project, riser: BusRiser, boardId: string): BuswayTap | 
   const type = s.type;
   const fr = s.floors.find((x) => x.floor.boardId === boardId);
   if (!type || !fr) return undefined;
-  const lengthM = riser.feedM + fr.heightM;
+  const lengthM = riser.feedM + Math.abs(fr.heightM);
   const km = lengthM / 1000;
   const zMax = buswayZMax(type, lengthM);
   return {

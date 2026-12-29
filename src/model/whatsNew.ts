@@ -1,5 +1,5 @@
 /** What each release added, in plain words, for the What's new window shown once after an update (and from Help).
- * Add the new version at the top of RELEASES with each release batch, one line per feature. */
+ * `npm run release:prepare` adds the new version at the top of RELEASES from the notes in release-notes/, one line per feature. */
 import { SEEN_KEY } from './whatsNewSeen';
 
 export { markSeen } from './whatsNewSeen';
