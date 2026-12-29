@@ -1,13 +1,12 @@
-import { dmSubstationAreas, dmType, DM_TITLE, DM_UNDERTAKING } from '../calc/dmSubstation';
+import { dmSubstationAreas, dmType, DM_TITLE } from '../calc/dmSubstation';
 import { revisionStamp } from '../model/revisions';
 import type { DmSubstationRoom, Project } from '../types';
 import { fmtFixed } from '../util/format';
 import { esc } from './report';
 
-/** DM-D-013 in English: one A4 page per substation with the minimum room
- * sizes, the notes and conditions for its type, the consultant / contractor
- * remarks, the undertaking and the signature block — laid out like the
- * Dubai Municipality sheet. */
+/** Room sizes to form DM-D-013: one A4 page per substation with the minimum
+ * sizes, the notes for its type, the consultant / contractor remarks, a space
+ * for the authority's own undertaking and the signature block. */
 
 const m = (v: number) => fmtFixed(v, 2);
 
@@ -20,7 +19,7 @@ export function buildDmFormHtml(project: Project, substations: DmSubstationRoom[
     return `
 <section class="page">
   <header>
-    <div><b>Dubai Municipality</b><span>Form DM-D-013 — English version</span></div>
+    <div><b>Dubai Municipality</b><span>Room sizes to form DM-D-013</span></div>
     <div class="r">${esc(revisionStamp(project))}</div>
   </header>
   <h1>${esc(DM_TITLE)}</h1>
@@ -43,9 +42,10 @@ export function buildDmFormHtml(project: Project, substations: DmSubstationRoom[
   <h2>Consultant / contractor remarks</h2>
   <div class="box">${esc(s.remarks ?? '')}</div>
   <h2>Undertaking</h2>
-  <p>${esc(DM_UNDERTAKING)}</p>
+  <div class="box"></div>
+  <p class="foot">Add the wording of the authority’s current form here.</p>
   <table class="sign"><tr><th>Submitted by</th><td>${esc(info.consultant ?? '')}</td><th>Stamp / signature</th><td></td></tr></table>
-  <p class="foot">Translated from the Dubai Municipality Arabic form. The Arabic original governs.</p>
+  <p class="foot">Room sizes as published by Dubai Municipality; notes in our own words. The authority’s current form governs.</p>
 </section>`;
   }).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — DM-D-013 substation areas</title><style>

@@ -1,0 +1,389 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Building information: redesign mockup</title><style>
+
+
+:root {
+  
+  --bg: #15171A;          
+  --panel: #1D2024;       
+  --p2: #26292E;          
+  --line: #353A41;        
+  --line-strong: #4A5058; 
+  --tx: #E6E8EB;          
+  --mut: #A3ABB5;         
+  --acc: #F5B301;         
+  --on-acc: #1D2024;      
+  --bus: #ffb347;         
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  
+  --field-line: #6C7580;
+  --field-line-hover: #8A939E;
+
+  
+  --res-cur: #7fd1ff;
+  --sel: #4aa8ff;         
+  --elv-dev: #ff5fa2;     
+  --res-fault: #ff9f43;
+  --res-pf: #b784ff;
+  --ph-r: #ff6b6b;
+  --ph-y: #f5c04a;
+  --ph-b: #4aa8ff;
+  --ph-ryb: #b784ff;
+
+  
+  --canvas-bg: var(--bg);
+  --canvas-ink: var(--tx);         
+  --canvas-grid: #272a2f;          
+  --canvas-grid-major: var(--line);
+  
+  --pit-pass: color-mix(in srgb, var(--ok) 70%, var(--bg));
+  --pit-fail: color-mix(in srgb, var(--bad) 70%, var(--bg));
+  --pit-untested: color-mix(in srgb, var(--mut) 35%, var(--bg));
+
+  
+  --backdrop: rgba(2, 6, 14, .6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);    
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-palette: 0 18px 48px rgba(0, 0, 0, .5);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35); 
+  --shadow-drawer: 0 -6px 18px rgba(0, 0, 0, .25); 
+  --shadow-side: -8px 0 24px rgba(0, 0, 0, .2);    
+  --row-sub: rgba(255, 255, 255, .015);         
+
+  
+  --border: var(--line);
+  --accent: var(--acc);
+  --fg: var(--tx);
+  --muted: var(--mut);
+
+  
+  
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --gutter: var(--space-4);
+
+  color-scheme: dark;
+  
+  --curve-1: #4aa8ff;
+  --curve-2: #b784ff;
+  --curve-3: #37d6c6;
+  --curve-4: #ff8fb1;
+  --curve-5: #9fd356;
+  --curve-6: #f5c04a;
+  --curve-7: #ff9f43;
+  --curve-8: #7fd1ff;
+}
+
+
+:root[data-theme="light"] {
+  --bg: #F5F3EF;
+  --panel: #ffffff;
+  --p2: #EFECE5;
+  --line: #DCD7CC;
+  --line-strong: #C2BBAC;
+  --tx: #272420;
+  --mut: #5D574C;
+  --acc: #875800;
+  --on-acc: #ffffff;
+  --bus: #a64b07;
+  --ok: #177336;
+  --warn: #8a5d00;
+  --bad: #cf222e;
+  --field-line: #857E70;
+  --field-line-hover: #6B6557;
+  --res-cur: #0369a1;
+  --sel: #1D5FBF;         
+  --elv-dev: #c0267a;     
+  --res-fault: #c2410c;
+  --res-pf: #7e22ce;
+  --ph-r: #c81e1e;
+  --ph-y: #8a5d00;
+  --ph-b: #1f69c9;
+  --ph-ryb: #7e22ce;
+  --canvas-grid: #e7e4dc;
+  --backdrop: rgba(20, 32, 53, .35);
+  --shadow-pop: 0 8px 24px rgba(20, 32, 53, .16);
+  --shadow-modal: 0 12px 32px rgba(20, 32, 53, .18);
+  --shadow-palette: 0 18px 48px rgba(20, 32, 53, .22);
+  --shadow-paper: 0 2px 10px rgba(20, 32, 53, .18);
+  --shadow-drawer: 0 -6px 18px rgba(20, 32, 53, .12);
+  --shadow-side: -8px 0 24px rgba(20, 32, 53, .12);
+  --row-sub: rgba(20, 32, 53, .025);
+  color-scheme: light;
+  --curve-1: #1f69c9;
+  --curve-2: #7c3aed;
+  --curve-3: #0f7f74;
+  --curve-4: #c2185b;
+  --curve-5: #4d7c0f;
+  --curve-6: #a16207;
+  --curve-7: #c2410c;
+  --curve-8: #0369a1;
+}
+
+
+:root[data-palette="blueprint"] {
+  --bg: #0C1526;
+  --panel: #122036;
+  --p2: #172843;
+  --line: #2A4062;
+  --line-strong: #3D587F;
+  --tx: #DEE8F5;
+  --mut: #9BAFCB;
+  --acc: #53B4FF;
+  --on-acc: #0A1B2E;
+  --field-line: #5E84AE;
+  --field-line-hover: #7EA2C8;
+  --canvas-grid: #1d2d47;
+}
+
+
+:root[data-palette="blueprint"][data-theme="light"] {
+  --bg: #EDF3FA;
+  --panel: #ffffff;
+  --p2: #E4EDF6;
+  --line: #C9D8E8;
+  --line-strong: #A7BED6;
+  --tx: #142D4A;
+  --mut: #4A647F;
+  --acc: #1D5FBF;
+  --on-acc: #ffffff;
+  --field-line: #74879B;
+  --field-line-hover: #5C7288;
+  --canvas-grid: #d9e4f0;
+}
+
+body{background:var(--bg);color:var(--tx);font:13px/1.4 -apple-system,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:var(--control-h);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--p2);color:var(--tx);white-space:nowrap;line-height:1.2;text-decoration:none;transition:border-color .12s,background-color .12s}
+.chip:hover:not(:disabled){border-color:var(--line-strong);background:color-mix(in srgb,var(--p2) 80%,var(--acc))}
+.chip.on,.chip[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th{text-align:left;font-size:var(--fs-xs);font-weight:600;letter-spacing:.02em;color:var(--mut);padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:var(--space-1) var(--space-3);height:32px;border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent);white-space:nowrap}
+.stage-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);flex-wrap:wrap;min-height:var(--control-h)}
+.stage-head h3{margin:0;font-size:18px;font-weight:600;line-height:1.3}
+.stage-title{display:flex;align-items:center;gap:var(--space-2) var(--space-3);flex-wrap:wrap;min-width:0}
+.icon-btn.info-btn:hover{color:var(--acc)}
+.stage-title .ls-supply{font-size:var(--fs-sm);padding-left:var(--space-3);border-left:1px solid var(--line)}
+.chip.primary{background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+.chip.primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#fff);border-color:color-mix(in srgb,var(--acc) 85%,#fff)}
+.chip.bad-btn{border-color:color-mix(in srgb,var(--bad) 70%,transparent);color:var(--bad);background:transparent}
+.chip.bad-btn:hover:not(:disabled){border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.chip:disabled,.chip[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.linkish{color:var(--acc);margin-left:10px;text-decoration:underline}
+.stage-head > div:last-child{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.stage-head .sld-tabs{display:flex;align-items:center;gap:var(--space-2)}
+.card{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel);padding:var(--space-4);min-width:0;overflow-x:auto}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:26px;color:var(--mut);padding:0 var(--space-1);border-radius:var(--radius-sm)}
+.icon-btn:hover{color:var(--bad);background:var(--p2)}
+.icon-btn.md-del-blocked{opacity:.4}
+.bi-num,.bi-text,.bi-sel{background:var(--p2);border:1px solid var(--field-line);border-radius:6px;padding:4px 7px;color:var(--tx);font:inherit}
+.bi-bar-row{display:grid;grid-template-columns:44px 1fr 90px;gap:8px;align-items:center;font-size:12px}
+.bi-bar-track{position:relative;height:12px;background:color-mix(in srgb,var(--acc) 10%,transparent);border-radius:3px}
+.bi-bar-fill{position:absolute;left:0;top:0;bottom:0;background:var(--acc);opacity:.45;border-radius:3px}
+.bi-bar-dem{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:3px}
+.bi-bar-val{text-align:right;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 12px;cursor:pointer;color:inherit;font:inherit}
+.seg button:hover:not(.on){background:var(--p2)}
+.seg button.on{background:var(--acc);color:var(--on-acc)}
+.chip-lite{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.menu-btn{position:relative;display:inline-block}
+.menu-pop{position:absolute;top:calc(100% + 4px);z-index:30;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow-pop);padding:6px;display:flex;flex-direction:column;gap:2px}
+.menu-pop.left{left:0}.menu-pop.right{right:0}
+.menu-pop > button{background:transparent;border:0;color:inherit;font:inherit;text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer}
+.menu-pop > button:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.menu-pop > button:disabled{opacity:.5;cursor:default}
+.menu-pop .mp-h{font-size:11px;text-transform:uppercase;color:var(--mut);padding:6px 10px 2px}
+.menu-pop label{padding:3px 10px;display:flex;gap:6px;align-items:center}
+.menu-pop select{width:100%}
+.menu-pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.la-kpis.strip{grid-template-columns:repeat(6,1fr)}
+.la-tabs .lg-tab{display:flex;gap:8px;align-items:center}
+.la-n{width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:inline-grid;place-items:center;font-size:11px}
+.la-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.la-kpis div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--p2);display:flex;flex-direction:column}
+.la-kpis b{font-size:18px}
+.la-kpis span{font-size:11px;color:var(--mut)}
+.la-bar{height:8px;background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:4px;overflow:hidden;min-width:50px}
+.la-bar i{display:block;height:100%;background:var(--acc)}
+.la-flag{border-radius:8px;padding:8px 10px;font-size:12px;margin-top:8px;border:1px solid var(--line)}
+.la-flag.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent);color:var(--ok)}
+.la-flag.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent);color:var(--warn)}
+.la-c2d{display:flex;gap:2px 8px;align-items:center;flex-wrap:wrap}
+.la-c2d .la-bar{flex:0 0 80px}
+.la-c2d span{white-space:normal}
+.la-c2d-fig b{white-space:nowrap}
+.chip-lite.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+.chip-lite.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.lg-tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line);margin-bottom:var(--space-3)}
+.lg-tab{padding:6px 14px;border:1px solid var(--line);border-bottom:none;border-radius:var(--radius-sm) var(--radius-sm) 0 0;background:var(--bg);color:var(--mut)}
+.lg-tab.on{background:var(--p2);color:var(--tx);font-weight:600;border-color:var(--line-strong);box-shadow:inset 0 2px 0 var(--acc)}
+.lg-tab.add{border-style:dashed;border-bottom-style:none;color:var(--acc)}
+.lg-types{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center;margin-bottom:var(--space-2)}
+.lg-table{width:100%;border-collapse:collapse;table-layout:auto}
+.lg-table th,.lg-table td{border:1px solid var(--line);padding:2px 6px;text-align:center;white-space:nowrap;line-height:1.5}
+.lg-table th{background:var(--p2);color:var(--mut);font-weight:600;white-space:normal}
+.lg-table th.ctl{color:var(--tx);box-shadow:inset 0 -2px 0 var(--acc)}
+.lg-table td.l{text-align:left}
+.lg-table td.c{background:var(--panel)}
+.lg-table td.inh{color:var(--mut);font-style:italic}
+.lg-table td.ovr{font-weight:600;box-shadow:inset 3px 0 0 var(--acc)}
+.lg-table tr.lg-gv td{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600}
+.lg-table td.lg-m{background:var(--panel);font-weight:700;vertical-align:middle}
+.lg-table .bi-num{width:58px;text-align:right}
+.lg-cells td{height:26px}
+.lg-cells td:has(>.field,>.bi-text,>.bi-sel){padding:0;background:var(--p2)}
+.lg-cells .field{display:block}
+.lg-cells .bi-num,.lg-cells .bi-text,.lg-cells .bi-sel{display:block;width:100% !important;height:26px;box-sizing:border-box;padding:0 6px;border:0;border-radius:0;background-color:transparent}
+.lg-cells .bi-num{text-align:center}
+.lg-cells:not(.lg-sum) .bi-num{min-width:56px}
+.lg-cells textarea.bi-text{height:auto;min-height:26px;padding:4px 6px}
+.lg-cells td:has(>.lg-ess){background:var(--p2)}
+.lg-cells .lg-ess .bi-num{min-width:0;width:40px !important}
+.lg-cells .bi-num:focus,.lg-cells .bi-text:focus,.lg-cells .bi-sel:focus{outline:2px solid var(--acc);outline-offset:-2px}
+.lg-cells .has-error .bi-num{outline:2px solid var(--bad);outline-offset:-2px}
+.lg-hint{color:var(--mut);font-size:var(--fs-xs);margin:var(--space-2) 0 0}
+/* mockup only */
+html,body{height:auto}
+body{width:1720px;margin:0 auto;padding:28px 0 40px;box-sizing:border-box}
+.doc{padding:0 24px}
+.doc h1{font-size:22px;font-weight:600;margin:0 0 6px}.doc h2{font-size:16px;font-weight:600;margin:34px 0 6px}
+.doc p{margin:0 0 8px;max-width:100ch;color:var(--mut)}
+.m{color:var(--mut)}
+.frame{border:1px solid var(--line-strong);border-radius:10px;background:var(--bg);padding:14px 16px 18px;margin:0 24px;break-inside:avoid}
+.frame h4{margin:18px 0 8px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.frame h4 .m{font-weight:400;font-size:12px}.sp{flex:1}
+.head{display:flex;align-items:center;gap:10px;margin-bottom:12px}.head h3{margin:0;font-size:18px;font-weight:600}
+.chip svg,.menu-pop svg{flex:none}
+.la-kpis.strip{grid-template-columns:repeat(6,1fr)}
+.la-kpis .miss b{color:var(--warn);font-size:14px;line-height:25px}
+.lg-table td.n{font-variant-numeric:tabular-nums}
+.lg-table td.tot,.lg-table tr.tot td{font-weight:700;background:var(--p2)}
+.lg-table td{height:26px}
+.in{background:var(--p2);padding:0 6px}
+.sel{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.lg-table td.in{background:var(--p2)}.lg-table td.in.l{padding-left:8px}
+.ph{color:var(--mut);font-style:italic}
+.ico{display:inline-flex;gap:2px;color:var(--mut)}
+.secn{padding:0!important;width:120px;background:var(--bg)!important;border-top:0!important;border-bottom:0!important}
+.secn svg{display:block}
+.two{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:start}
+.menus{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}.menus .menu-pop{position:static}
+.menus b{display:block;font-size:12px;margin-bottom:6px;font-weight:600}
+.st{font-weight:600}.ok{color:var(--ok)}.warn{color:var(--warn)}
+.bi-bar-row{grid-template-columns:44px 1fr 90px}
+.map{border-collapse:collapse;width:auto;min-width:0}.map td,.map th{border:1px solid var(--line);white-space:normal;padding:5px 10px;height:auto}
+ol.q{margin:4px 0 0;padding-left:20px;max-width:105ch}ol.q li{margin:5px 0}
+.lg-tabs{flex-wrap:nowrap}
+.theme{position:absolute;right:24px;top:28px}body{position:relative}
+@media print{.theme{display:none}}
+</style></head><body>
+<button class="chip theme" id="th">Light / dark</button>
+<div class="doc"><h1>Building information: redesign</h1>
+<p>Same data, same calculations, same dialogs. What changes is the order: one header, one row of key figures, then five tabs in the order the work is done. The building, its figures and every value here are made up.</p></div>
+<div id="out"></div>
+<script>
+const ch='<svg width="9" height="6" viewBox="0 0 9 6"><path d="M1 1l3.5 3.5L8 1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+const up='<svg width="9" height="6" viewBox="0 0 9 6"><path d="M1 5l3.5-3.5L8 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+const xx='<svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+const f0=n=>Math.round(n).toLocaleString('en-US'),f1=n=>n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+const T={living:['Flat: living / dining',150,.7,150],bedroom:['Flat: bedroom',140,.7,100],kitchen:['Flat: kitchen',350,.6,300],bathroom:['Flat: bathroom',300,.6,150],lobby:['Lobby / corridor',40,.9,200],retail:['Retail / shop',120,.8,500],gym:['Gym / amenity',80,.8,300],toilet:['Toilet / pantry',30,.8,200],parking:['Car park',10,.9,75],plant:['Plant / electrical room',20,.8,300]};
+const L=[{k:'R',n:'Roof',kind:'Roof',c:1,h:3,g:120},{k:'T',n:'Typical floors',kind:'Typical',c:5,h:3.6,g:750,u:[['2BR',4],['1BR',2]]},{k:'G',n:'Ground',kind:'Ground',c:1,h:4.5,g:800},{k:'B1',n:'Basement 1',kind:'Basement',c:1,h:3.5,g:900}];
+const U={'2BR':['2BR flat',[['Living / dining','living',35],['Bedroom 1','bedroom',16],['Bedroom 2','bedroom',14],['Kitchen','kitchen',10],['Bathroom 1','bathroom',5],['Bathroom 2','bathroom',4]]],'1BR':['1BR flat',[['Living / dining','living',28],['Bedroom','bedroom',15],['Kitchen','kitchen',8],['Bathroom','bathroom',5]]]};
+const RM=[['R','Lift machine room','plant',25,1,'DB-R'],['T','Corridor','lobby',95,1,'DB-TYP'],['T','Electrical room','plant',6,1,'DB-TYP'],['G','Entrance lobby','lobby',120,1,'DB-G'],['G','Shop','retail',90,3,'SMDB-SH'],['G','Gym','gym',110,1,'DB-G'],['G','Toilets','toilet',20,1,'DB-G'],['B1','Car park','parking',760,1,'DB-B1'],['B1','Pump room','plant',40,1,'DB-B1'],['B1','LV room','plant',45,1,'']];
+const lv=k=>L.find(l=>l.k===k);
+const room=r=>{const n=r[4]*lv(r[0]).c,a=r[3]*n,t=T[r[2]],c=a*t[1]/1000;return{n,a,c,d:c*t[2]}};
+const unit=k=>U[k][1].reduce((s,r)=>{const t=T[r[1]],c=r[2]*t[1]/1000;return{a:s.a+r[2],c:s.c+c,d:s.d+c*t[2]}},{a:0,c:0,d:0});
+const lev=l=>{const s={a:0,c:0,d:0,r:0};RM.filter(r=>r[0]===l.k).forEach(r=>{const x=room(r);s.a+=x.a;s.c+=x.c;s.d+=x.d;s.r++});(l.u||[]).forEach(([k,n])=>{const u=unit(k);['a','c','d'].forEach(q=>s[q]+=u[q]*n*l.c)});return s};
+const S=L.reduce((s,l)=>{const x=lev(l);s.a+=x.a;s.c+=x.c;s.d+=x.d;s.g+=l.g*l.c;s.f+=l.c;return s},{a:0,c:0,d:0,g:0,f:0});
+const H=L.filter(l=>l.k!=='B1').reduce((s,l)=>s+l.h*l.c,0);
+const inp=(v,l)=>`<td class="in${l?' l':''}">${v}</td>`,sel=v=>`<td class="in l"><span class="sel"><span>${v||'<span class="ph">not set</span>'}</span>${ch}</span></td>`,del=`<td><span class="ico">${xx}</span></td>`;
+const head=(b='Block A')=>`<div class="head"><h3>Building information</h3><span class="m" style="font-size:15px">ⓘ</span><button class="chip"><b>${b}</b> ${ch}</button><button class="chip">+ Building</button><span class="sp"></span><button class="chip">Import ${ch}</button><button class="chip">Export ${ch}</button><button class="chip">Common services…</button><button class="chip primary">Generate DBs…</button></div>`;
+const kp=a=>`<div class="la-kpis strip">${a.map(([s,b,x])=>`<div class="${x||''}"><span>${s}</span><b>${b}</b></div>`).join('')}</div>`;
+const KP=kp([['Floors','B + G + 5 + R'],['GFA',f0(S.g)+' m²'],['Height',f1(H)+' m'],['Rooms and flats',f0(S.a)+' m²'],['Connected load',f0(S.c)+' kW'],['Demand',f0(S.d)+' kW']]);
+const names=['Building and levels','Rooms','Flats','Room types','Checks'];
+const tabs=i=>`<div class="lg-tabs la-tabs" role="tablist">${names.map((n,j)=>`<button class="lg-tab${i===j?' on':''}"><span class="la-n">${j+1}</span>${n}${j===1?` <span class="m">${RM.length}</span>`:j===2?' <span class="m">2 types</span>':j===4?' <span class="chip-lite warn">2 to check</span>':''}</button>`).join('')}</div>`;
+const tb=(h,b,c='')=>`<table class="lg-table lg-cells ${c}"><thead>${h}</thead><tbody>${b}</tbody></table>`,tr=a=>`<tr>${a.map(x=>`<th>${x}</th>`).join('')}</tr>`;
+// building section: one cell per level row, aligned with the table
+const secn=l=>{const w=120,h=l.k==='T'?66:34,x0=l.k==='B1'?14:l.k==='R'?44:22,x1=l.k==='B1'?106:l.k==='R'?76:98;let s='';
+ if(l.k==='B1')s+=`<rect x="0" y="0" width="${w}" height="${h}" fill="var(--p2)"/>`;
+ s+=`<rect x="${x0}" y="${l.k==='R'?10:0}" width="${x1-x0}" height="${l.k==='R'?h-10:h}" fill="color-mix(in srgb,var(--acc) ${l.k==='B1'?10:18}%,var(--bg))" stroke="var(--mut)"/>`;
+ for(let i=1;i<l.c;i++)s+=`<path d="M${x0} ${h*i/l.c}H${x1}" stroke="var(--mut)" stroke-width=".8"/>`;
+ if(l.k==='G')s+=`<path d="M0 ${h-1}H${w}" stroke="var(--tx)" stroke-width="2"/>`;
+ return `<td class="secn" style="height:${h}px"><svg width="${w}" height="${h}">${s}</svg></td>`};
+const elev={R:'+22.5',T:'+4.5 to +18.9',G:'0.0',B1:'-3.5'};
+const t1=`<h4>Building</h4>${tb(tr(['Name','Building type','Plot area (m²)','GFA (m²)','Built-up area (m²)','Riser fed from','Board to riser (m)','Riser to DB (m)','Incomer lengths']),
+`<tr>${inp('Block A',1)}${sel('Residential tower')}${inp('1,600')}${inp(`<span class="ph">${f0(S.g)} from levels</span>`)}${inp('<span class="ph">same as GFA</span>')}${sel('MDB-01')}${inp('15')}${inp('10')}<td><button class="linkish" style="margin:0">Apply riser lengths</button></td></tr>`)}
+<h4>Levels <span class="m">roof at the top, as on a section</span><span class="sp"></span><button class="chip sm">+ Level ${ch}</button></h4>${tb(tr(['Section','Level','Kind','Floors','Floor height (m)','Gross area / floor (m²)','Level (m)','Rooms','Flats / floor','Rooms and flats (m²)','Demand / floor (kW)','Demand (kW)','Order','']),
+L.map(l=>{const x=lev(l);return`<tr>${secn(l)}${inp(l.n,1)}${sel(l.kind)}${inp(l.c)}${inp(f1(l.h))}${inp(f0(l.g))}<td>${elev[l.k]}</td><td><button class="linkish" style="margin:0">${x.r}</button></td><td><button class="linkish" style="margin:0">${l.u?l.u.map(u=>`${u[1]} × ${U[u[0]][0]}`).join(', '):'+ flats'}</button></td><td>${f0(x.a)}</td><td>${f1(x.d/l.c)}</td><td>${f1(x.d)}</td><td><span class="ico"><span class="icon-btn">${up}</span><span class="icon-btn">${ch}</span></span></td>${del}</tr>`}).join('')+
+`<tr class="tot"><td></td><td class="l">Total</td><td></td><td>${S.f}</td><td>${f1(H)} above ground</td><td>${f0(S.g)}</td><td></td><td>${RM.length}</td><td>${5*6} flats</td><td>${f0(S.a)}</td><td></td><td>${f1(S.d)}</td><td></td><td></td></tr>`)}
+<p class="lg-hint">The number under Rooms opens the Rooms tab on that level.</p>`;
+const t2=`<div class="lg-types"><button class="chip sm on">All levels (${RM.length})</button>${L.map(l=>`<button class="chip sm">${l.n} <span class="m">(${RM.filter(r=>r[0]===l.k).length})</span></button>`).join('')}<span class="sp"></span><button class="chip sm">Paste from Excel</button><button class="chip sm">+ Room</button></div>${tb(tr(['Level','Room','Type','Area (m²)','Same rooms','Rooms in total','Total area (m²)','W/m²','Connected (kW)','Demand (kW)','Served by','']),
+RM.map(r=>{const x=room(r);return`<tr>${sel(lv(r[0]).n)}${inp(r[1],1)}${sel(T[r[2]][0])}${inp(f0(r[3]))}${inp(r[4])}<td>${x.n}</td><td>${f0(x.a)}</td><td class="m">${T[r[2]][1]}</td><td>${f1(x.c)}</td><td>${f1(x.d)}</td>${sel(r[5])}${del}</tr>`}).join('')+(()=>{const s=RM.map(room).reduce((a,x)=>({n:a.n+x.n,a:a.a+x.a,c:a.c+x.c,d:a.d+x.d}));return`<tr class="tot"><td class="l">Total</td><td></td><td></td><td></td><td></td><td>${s.n}</td><td>${f0(s.a)}</td><td></td><td>${f1(s.c)}</td><td>${f1(s.d)}</td><td></td><td></td></tr>`})())}
+<p class="lg-hint">Rooms inside flats are on the Flats tab. A room with no DB shows "not set".</p>`;
+const t3=`<div class="lg-types"><span class="m">A layout is entered once and placed on levels. Each flat gets its own DB and meter.</span><span class="sp"></span><button class="chip sm">From library…</button><button class="chip sm">Save to library</button><button class="chip sm">+ Unit type</button></div>${tb(tr(['Unit type','Meter','Room','Type','Area (m²)','','Area / flat (m²)','Connected / flat (kW)','Demand / flat (kW)','Flats in the building','']),
+Object.entries(U).map(([k,[n,rs]])=>{const u=unit(k),c=L[1].u.find(q=>q[0]===k)[1]*5,s=rs.length+1;return rs.map((r,i)=>`<tr>${i?'':`<td class="in l" rowspan="${s}" style="vertical-align:middle;font-weight:700">${n}</td><td class="in l" rowspan="${s}" style="vertical-align:middle"><span class="sel">By load ${ch}</span></td>`}${inp(r[0],1)}${sel(T[r[1]][0])}${inp(r[2])}${del}${i?'':[f0(u.a),f1(u.c),f1(u.d),c].map(v=>`<td class="lg-m" rowspan="${s}">${v}</td>`).join('')+`<td rowspan="${s}" style="vertical-align:middle"><span class="ico">${xx}</span></td>`}</tr>`).join('')+`<tr><td class="l" colspan="4"><button class="linkish" style="margin:0">+ Room</button></td></tr>`}).join(''))}`;
+const rules={living:[10,12,35,3.5,'','','',8,150],bedroom:[10,8,16,2.5,'','','',8,140],kitchen:[8,3,'','','',1,1,10,350],bathroom:[4,'','','',1,'',1,8,300],lobby:[12,30,60,3,'','','',7,40],retail:[8,12,30,4,'','','',14,120],gym:[8,15,30,4,'','','',9,80],toilet:[6,20,'','',1,'',1,9,30],parking:[25,100,'','','','','',2.5,10],plant:[12,20,'','','','',1,8,20]},
+sp={living:'Dwelling',bedroom:'Dwelling',kitchen:'Dwelling',bathroom:'Dwelling',lobby:'Lobby and corridor',retail:'Retail',gym:'By name',toilet:'By name',parking:'Basement car park',plant:'By name'};
+const t4=`<div class="lg-types"><span class="m">Placeholder values: replace them with your own. Once edited, a "Placeholders" button brings these back.</span><span class="sp"></span><button class="chip sm">Use my library</button><button class="chip sm">Save as my library</button><button class="chip sm">+ Type</button></div>${tb(`<tr><th rowspan="2">Type</th><th rowspan="2">Rooms</th><th colspan="4">Load</th><th colspan="7">Generate DBs</th><th colspan="2">Limits for the checks</th><th rowspan="2">Assessment space</th><th rowspan="2"></th></tr>`+tr(['W/m²','Demand factor','Lux','Typical W/m²','Lighting m²/point','13 A socket m²/point','A/C m²/unit','A/C kW','Water heater','Cooker','Exhaust fan','Lighting max W/m²','Total W/m²']).replace('<th>Typical W/m²</th>',''),
+Object.entries(T).map(([k,t])=>{const r=rules[k],n=RM.filter(x=>x[2]===k).length;return`<tr>${inp(t[0],1)}<td>${n||'<span class="m">in flats</span>'}</td>${inp(t[1])}${inp(t[2].toFixed(2))}${inp(t[3])}${r.map(v=>inp(v===''?'':v)).join('')}${sel(sp[k])}${del}</tr>`}).join('')).replace('<th colspan="4">Load','<th colspan="3">Load')}`;
+const ck=[['DB-G',['Entrance lobby','Gym','Toilets'],1.06],['SMDB-SH',['Shop'],.94],['DB-TYP',['Corridor','Electrical room'],1.52],['DB-B1',['Car park','Pump room'],1.11],['DB-R',['Lift machine room'],1.0]];
+const as=S.d*1.18,des=S.d*.74;
+const t5=`<div class="two"><div><h4 style="margin-top:0">DBs against the rooms they serve <span class="m">within ± 30 % is fine</span></h4>${tb(tr(['DB','Rooms','Area (m²)','Expected (kW)','Designed (kW)','Designed W/m²','Designed / expected','Result']),ck.map(c=>{const rs=RM.filter(r=>r[5]===c[0]).map(room),a=rs.reduce((s,x)=>s+x.a,0),d=rs.reduce((s,x)=>s+x.d,0),ok=Math.abs(c[2]-1)<=.3;return`<tr><td class="l"><b>${c[0]}</b></td><td class="l">${c[1].join(', ')}</td><td>${f0(a)}</td><td>${f1(d)}</td><td>${f1(d*c[2])}</td><td>${f1(d*c[2]*1000/a)}</td><td>${Math.round(c[2]*100)} %</td><td class="st ${ok?'ok':'warn'}">${ok?'OK':'Check'}</td></tr>`}).join(''))}
+<h4>Concept to design</h4>${tb(tr(['Figure','From','Connected (kW)','Demand (kW)','Against the assessment']),[['Assessment','Load assessment, at the transformer',S.c*1.12,as],['Rooms','This page: no diversity between flats; no lifts or pumps',S.c,S.d],['Designed so far','Load schedules, 28 of 36 DBs',S.c*.76,des]].map(r=>`<tr><td class="l"><b>${r[0]}</b></td><td class="l m">${r[1]}</td><td>${f0(r[2])}</td><td>${f0(r[3])}</td><td><div style="display:flex;gap:8px;align-items:center"><div class="la-bar" style="flex:1"><i style="width:${r[3]/as*100}%"></i></div>${Math.round(r[3]/as*100)} %</div></td></tr>`).join(''))}
+<div class="lg-types" style="margin-top:8px"><span class="m">Load assessment: MD ${f0(as/.85)} kVA, 1 × 630 kVA transformer, ${f0(as/.85*1000/S.g)} VA/m²</span><span class="sp"></span><button class="chip sm">Open load assessment</button></div></div>
+<div><h4 style="margin-top:0">Connected load per floor <span class="m">W/m² of gross area; solid part is demand</span></h4>${[['R',.8],['5',1],['4',1],['3',1],['2',1],['1',1],['G',1],['B1',1]].map(([t,q])=>{const l=/\d$/.test(t)&&t!=='B1'?lv('T'):lv(t),x=lev(l),c=x.c*q*1000/(l.g*l.c),d=x.d*q*1000/(l.g*l.c);const mx=lev(lv('T')).c*1000/3750;return`<div class="bi-bar-row" style="margin-bottom:5px"><span>${t}</span><span class="bi-bar-track"><span class="bi-bar-fill" style="width:${c/mx*100}%"></span><span class="bi-bar-dem" style="width:${d/mx*100}%"></span></span><span class="bi-bar-val">${f1(c)} W/m²</span></div>`}).join('')}
+<h4>Rooms outside their limits <span class="m">1 of 40 rooms checked</span><span class="sp"></span><button class="chip sm">Show all</button></h4>${tb(tr(['Room','Floor','DB','Lighting W/m²','Max','Result']),`<tr><td class="l">Corridor</td><td>1 to 5</td><td>DB-TYP</td><td class="warn">9.2</td><td>7</td><td class="st warn">Lighting over the limit</td></tr>`)}
+<h4>Flats and meters <span class="m">30 flats</span><span class="sp"></span><button class="chip sm">Show all</button></h4>${tb(tr(["Flat","Unit type","DB","Meter","Connected (kW)"]),[["101","2BR"],["102","2BR"],["105","1BR"]].map(q=>`<tr><td>${q[0]}</td><td class="l">${U[q[1]][0]}</td><td>DB-${q[0]}</td><td>By load</td><td>${f1(unit(q[1]).c)}</td></tr>`).join(""))}
+</div></div>`;
+
+// ---- other building types
+const hd=(b,x='')=>head(b)+x;
+const tabsOf=(a,on)=>`<div class="lg-tabs la-tabs">${a.map((n,j)=>`<button class="lg-tab${j===on?' on':''}"><span class="la-n">${j+1}</span>${n}</button>`).join('')}</div>`;
+const pic=(rows,wd)=>rows.map(([h,x0,x1,gr])=>`<td class="secn" style="height:${h}px"><svg width="120" height="${h}"><rect x="${x0}" y="${gr===2?10:0}" width="${x1-x0}" height="${gr===2?h-10:h}" fill="color-mix(in srgb,var(--acc) 18%,var(--bg))" stroke="var(--mut)"/>${gr===1?`<path d="M0 ${h-1}H120" stroke="var(--tx)" stroke-width="2"/>`:''}</svg></td>`);
+const levels=(rows,pics)=>{const P=pic(pics);let e=0;const z=[...rows].reverse().map(l=>{const q=e;e+=l[3]*l[2];return q}).reverse();const S2=rows.reduce((s,l)=>({f:s.f+l[2],g:s.g+l[4]*l[2],r:s.r+l[5],a:s.a+l[6],d:s.d+l[7]}),{f:0,g:0,r:0,a:0,d:0});
+ return tb(tr(['Section','Level','Kind','Floors','Floor height (m)','Gross area / floor (m²)','Level (m)','Rooms','Rooms area (m²)','Demand (kW)','Order','']),rows.map((l,i)=>`<tr>${P[i]}${inp(l[0],1)}${sel(l[1])}${inp(l[2])}${inp(f1(l[3]))}${inp(f0(l[4]))}<td>${z[i]?'+'+f1(z[i]):'0.0'}</td><td><button class="linkish" style="margin:0">${l[5]}</button></td><td>${f0(l[6])}</td><td>${f1(l[7])}</td><td><span class="ico"><span class="icon-btn">${up}</span><span class="icon-btn">${ch}</span></span></td>${del}</tr>`).join('')+`<tr class="tot"><td></td><td class="l">Total</td><td></td><td>${S2.f}</td><td>${f1(e)}</td><td>${f0(S2.g)}</td><td></td><td>${S2.r}</td><td>${f0(S2.a)}</td><td>${f1(S2.d)}</td><td></td><td></td></tr>`)};
+const bld=(n,t,q,plot,gfa)=>tb(tr(['Name','Building type','Identical buildings','Plot area (m²)','GFA (m²)','Built-up area (m²)','Parts shown']),`<tr>${inp(n,1)}${sel(t)}${inp(q)}${inp(plot)}${inp(`<span class="ph">${gfa} from levels</span>`)}${inp('<span class="ph">same as GFA</span>')}<td class="l"><button class="chip sm">Flats</button> <button class="chip sm">Riser</button> <button class="chip sm${/Ware/.test(t)?' on':''}">Equipment</button></td></tr>`);
+const lvh='<h4>Levels<span class="sp"></span><button class="chip sm">+ Level '+ch+'</button></h4>';
+// single villa: 9 rooms, figures from the room types
+const V=[['Roof','Roof',1,3,40,1,20,.3],['First floor','Other',1,3.6,190,6,150,14.6],['Ground','Ground',1,4,210,7,170,17.1]];
+const vs=V.reduce((s,l)=>({g:s.g+l[4],a:s.a+l[6],d:s.d+l[7]}),{g:0,a:0,d:0});
+const W=[['Ground','Ground',1,8,2400,4,2290,33.8]];
+const site=[['Villa type A','Single villa',12,440,46,32],['Villa type B','Single villa',8,360,38,26.5],['Clubhouse','Other',1,320,29,23],['Guard house','Other',1,25,2.5,2]];
+const ST=site.reduce((s,x)=>({q:s.q+x[2],g:s.g+x[2]*x[3],c:s.c+x[2]*x[4],d:s.d+x[2]*x[5]}),{q:0,g:0,c:0,d:0});
+const eq=[['Ground','Storage hall','Warehouse hall',2000,15,.8,8,.7,'DB-WH1'],['Ground','Loading dock','Warehouse hall',150,15,.8,24,.6,'DB-WH1'],['Ground','Charging area','Plant / electrical room',60,20,.8,40,.8,'DB-WH2'],['Ground','Offices','Office',80,100,.8,'','','DB-OF']];
+const types=[['Single villa','','','','G + 1 + R'],['Group of villas','','','','A line per villa type, with quantity'],['Residential tower','Flats','Yes','','B + G + 10 + R'],['Office','Tenants, off at first','Yes','','B + G + 5 + R'],['Hotel','','Yes','','B + G + 5 + R'],['Retail mall','Tenants, off at first','Yes','','B + G + 1 + R'],['School','','Off at first','','G + 2 + R'],['Hospital','','Yes','Yes','B + G + 3 + R'],['Warehouse','','','Yes','Ground, 8 m high'],['Other','','','','Ground']];
+const fld=(l,v,w=220)=>`<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)">${l}<span class="bi-text" style="width:${w}px;display:flex;justify-content:space-between;align-items:center;box-sizing:border-box">${v}</span></label>`;
+const TYPES=`<div class="doc"><h2>Other buildings: the type decides what shows</h2><p>Changing the type never deletes data. A part that holds data stays on screen, and any part can be turned on by hand.</p></div>
+<div class="frame">${tb(tr(['Building type','Flats or tenants tab','Riser','Equipment (kW)','Starting levels']),types.map(t=>`<tr><td class="l"><b>${t[0]}</b></td>${t.slice(1,4).map(x=>`<td>${x||'<span class="m">Hidden</span>'}</td>`).join('')}<td class="l">${t[4]}</td></tr>`).join('')+'<tr><td class="l" colspan="5"><button class="linkish" style="margin:0">+ New type…</button></td></tr>')}</div>
+<div class="doc"><h2>Single villa</h2><p>No Flats tab and no riser. Two grids and three more tabs.</p></div>
+<div class="frame">${hd('Villa')}${kp([['Floors','G + 1 + R'],['GFA',f0(vs.g)+' m²'],['Height','10.6 m'],['Rooms',f0(vs.a)+' m²'],['Connected load','46 kW'],['Demand',f0(vs.d)+' kW']])}${tabsOf(['Building and levels','Rooms','Room types','Checks'],0)}<h4>Building</h4>${bld('Villa','Single villa',1,'600',f0(vs.g))}${lvh}${levels(V,[[34,44,76,2],[34,26,94,0],[34,22,98,1]])}</div>
+<div class="doc"><h2>Group of villas</h2><p>A Site tab comes first when there is more than one building. Each villa type is entered once, with a quantity.</p></div>
+<div class="frame">${hd('All buildings')}${kp([['Buildings',ST.q],['GFA',f0(ST.g)+' m²'],['Villas','20'],['Villa types','2'],['Connected load',f0(ST.c)+' kW'],['Demand, no diversity',f0(ST.d)+' kW']])}${tabsOf(['Site','Building and levels','Rooms','Room types','Checks'],0)}${tb(tr(['Building','Building type','Quantity','GFA each (m²)','Connected each (kW)','Demand each (kW)','GFA (m²)','Connected (kW)','Demand (kW)','']),site.map(x=>`<tr>${inp(x[0],1)}${sel(x[1])}${inp(x[2])}<td>${f0(x[3])}</td><td>${f1(x[4])}</td><td>${f1(x[5])}</td><td>${f0(x[2]*x[3])}</td><td>${f1(x[2]*x[4])}</td><td>${f1(x[2]*x[5])}</td><td><button class="linkish" style="margin:0">Open</button></td></tr>`).join('')+`<tr class="tot"><td class="l">Site total</td><td></td><td>${ST.q}</td><td></td><td></td><td></td><td>${f0(ST.g)}</td><td>${f1(ST.c)}</td><td>${f1(ST.d)}</td><td></td></tr>`)}<p class="lg-hint">Diversity between villas is applied in Load assessment, not here.</p></div>
+<div class="doc"><h2>Warehouse</h2><p>One high level. The Rooms tab gains Equipment (kW) and its demand factor, for machines, dock levellers and chargers.</p></div>
+<div class="frame">${hd('Warehouse 1')}${tabsOf(['Building and levels','Rooms','Room types','Checks'],1)}${tb(tr(['Level','Room','Type','Area (m²)','W/m²','Equipment (kW)','Equipment demand factor','Connected (kW)','Demand (kW)','Served by','']),(()=>{let c=0,d=0,a=0,e=0;return eq.map(x=>{const g=x[3]*x[4]/1000,q=+x[6]||0,cc=g+q,dd=g*x[5]+q*(+x[7]||0);c+=cc;d+=dd;a+=x[3];e+=q;return`<tr>${sel(x[0])}${inp(x[1],1)}${sel(x[2])}${inp(f0(x[3]))}<td class="m">${x[4]}</td>${inp(x[6]===''?'':f1(x[6]))}${inp(x[7]===''?'':x[7].toFixed(2))}<td>${f1(cc)}</td><td>${f1(dd)}</td>${sel(x[8])}${del}</tr>`}).join('')+`<tr class="tot"><td class="l">Total</td><td></td><td></td><td>${f0(a)}</td><td></td><td>${f1(e)}</td><td></td><td>${f1(c)}</td><td>${f1(d)}</td><td></td><td></td></tr>`})())}</div>
+<div class="doc"><h2>+ New type…</h2><p>For a building that is not on the list. It is saved in BuildingTypes.xlsx in the database folder and offered in every new project.</p></div>
+<div class="frame" style="width:860px;background:var(--panel)"><h4 style="margin-top:0;font-size:15px">New building type</h4><div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">${fld('Name','Mosque')}${fld('Start from','<span>Other</span>'+ch)}${fld('Load assessment type','<span>None yet</span>'+ch)}</div><div style="display:flex;gap:6px;align-items:center;margin-bottom:12px"><span class="m">Parts shown</span><button class="chip sm">Flats or tenants</button><button class="chip sm">Riser</button><button class="chip sm on">Equipment</button></div>${tb(tr(['Starting level','Kind','Floors','Floor height (m)','']),[['Roof','Roof',1,'3.0'],['Mezzanine','Other',1,'3.5'],['Ground','Ground',1,'6.0']].map(l=>`<tr>${inp(l[0],1)}${sel(l[1])}${inp(l[2])}${inp(l[3])}${del}</tr>`).join(''))}<div style="height:12px"></div>${tb(tr(['Room type','W/m²','Demand factor','Lux','']),[['Prayer hall','','',''],['Ablution area','','',''],['Lobby / corridor','40','0.90','200']].map(l=>`<tr>${inp(l[0],1)}${l.slice(1).map(v=>inp(v||'<span class="warn">not set</span>')).join('')}${del}</tr>`).join(''))}<div class="lg-types" style="margin:12px 0 0"><button class="chip sm">+ Level</button><button class="chip sm">+ Room type</button><span class="sp"></span><button class="chip">Cancel</button><button class="chip primary">Save type</button></div></div>`;
+const T_=[t1,t2,t3,t4,t5],fr=i=>`<div class="frame">${head()}${KP}${tabs(i)}${T_[i]}</div>`;
+const menu=(t,a)=>`<div><b>${t}</b><div class="menu-pop">${a.map(x=>x==='-'?'<hr>':`<button${/^Delete/.test(x)?' style="color:var(--bad)"':''}>${x}</button>`).join('')}</div></div>`;
+document.getElementById('out').innerHTML=
+['Building details, riser and levels in two grids','Every room, filtered by level','One grid in place of the unit cards','One grid in place of two tables','Everything that compares figures, in one place'].map((s,i)=>`<div class="doc"><h2>Tab ${i+1}: ${names[i]}</h2><p>${s}.</p></div>${fr(i)}`).join('')+
+`<div class="doc"><h2>The menus</h2><p>The nine buttons become four on the right, plus the building name and + Building on the left. Room types is now a tab. Nothing is removed.</p><div class="menus">${menu('Building name',['Block A','Block B','-','Save as preset…','Delete this building…'])}${menu('Import',['Paste rooms from Excel…','From preset / past project…'])}${menu('Export',['Summary PDF','Summary Excel'])}${menu('+ Level',['Basement','Ground','Podium','Typical','Roof','Other'])}</div>
+<h2>When a figure is missing</h2><p>The figure says so in amber, and a click goes to the cell to fill in.</p></div><div class="frame">${kp([['Floors','G + 1 + R'],['GFA','Enter area per floor','miss'],['Height','10.5 m'],['Rooms and flats','340 m²'],['Connected load','44 kW'],['Demand','30 kW']])}</div>
+`+TYPES+`<div class="doc"><h2>Approved on 2026-12-28</h2><p>Roof at the top; section sketch kept; load assessment line on Checks; intro behind the info button; building types with + New type.</p></div>`;
+document.getElementById('th').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'':'light'};
+document.head.appendChild(document.createElement('style')).textContent='@page{size:1720px '+(Math.ceil(document.documentElement.scrollHeight)+4)+'px;margin:0}';
+</script></body></html>

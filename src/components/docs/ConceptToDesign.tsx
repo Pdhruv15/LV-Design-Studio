@@ -6,7 +6,7 @@ const f0 = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 }
 
 /** The assessment, the rooms and the load schedules designed so far, side by side. Nothing
  * is shown while the assessment is the only figure. */
-export function ConceptToDesignTable({ project, here, heading }: { project: Project; here?: boolean; heading?: ReactNode }) {
+export function ConceptToDesignTable({ project, here, heading, grid }: { project: Project; here?: boolean; heading?: ReactNode; grid?: boolean }) {
   const [open, setOpen] = useState(false);
   const c = useMemo(() => conceptToDesign(project), [project]);
   if (!c || c.rows.length < 2) return null;
@@ -23,8 +23,8 @@ export function ConceptToDesignTable({ project, here, heading }: { project: Proj
   </tr>;
   return <>
     {heading}
-    <table className="bi-table la-table">
-      <thead><tr><th>Figure</th><th>From</th><th>Connected kW</th><th>Demand kW</th><th /></tr></thead>
+    <table className={grid ? 'lg-table bi-ck' : 'bi-table la-table'}>
+      <thead><tr><th>Figure</th><th>From</th><th>Connected kW</th><th>Demand kW</th><th>{grid ? 'Against the largest demand' : null}</th></tr></thead>
       <tbody>
         {c.rows.map((r) => <Fragment key={r.key}>
           <tr>

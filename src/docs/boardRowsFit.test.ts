@@ -108,9 +108,9 @@ describe('a busbar too wide for its sheet', () => {
     expect(draw(project(18), sheet({ cableLabels: 'full' }), false).svg).toContain('+ 1C 16mm²');
   });
 
-  it('keeps the drawing of sheets issued before, and marks the ones issued now', () => {
+  it('draws sheets issued before in rows too, and marks the ones issued now', () => {
     const p = project(18), old = sheet({ issuedHash: 'abc' });
-    expect(on(p, old)).toBeUndefined();
+    expect(on(p, old)).toEqual(on(p, sheet()));
     const { set } = issueSheets(setOf(sheet()), ['s'], { date: '2026-12-27', purpose: 'FOR APPROVAL', description: '', bump: true }, undefined, (s) => sheetHash(p, setOf(s), s));
     const now = set.sheets.find((s) => s.id === 's')!;
     expect(now.issuedBusRows).toBe(true);
