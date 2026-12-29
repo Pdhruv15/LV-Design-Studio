@@ -1,5 +1,5 @@
 import type { Board, BuildingInfo, Feeder, LoadType, MeterType, PointType, Project, ProjectBuilding, RoomRules, RoomType } from '../types';
-import { buildingCount, buildingInfoOf, carParkAreaOf, floorsOf, roomTypesOf, summarizeBuilding, type FloorInstance } from './building';
+import { buildingCount, buildingInfoOf, carParkAreaOf, copyTag, floorsOf, roomTypesOf, summarizeBuilding, type FloorInstance } from './building';
 import { addCircuit, balancePhases, updateCircuit } from '../model/schedule';
 import { applyRecommendation, recommend } from './sizing';
 import { boardTotals } from './summary';
@@ -122,7 +122,7 @@ export function plannedDbs(project: Project, buildingId: string): DbSpec[] {
     if (qty <= 1) continue;
     const templates = copyTemplates(info, x, types, 2);
     for (let copy = 2; copy <= qty; copy++) {
-      const tag = String(copy).padStart(2, '0');
+      const tag = copyTag(copy);
       let prefix = `${x.id}-${tag}-`;
       const clashes = (pfx: string) => templates.some((t) => used.has(`DB-${pfx}${t.suffix}`));
       if (clashes(prefix)) {
@@ -187,7 +187,7 @@ export function generateBuildingDbs(project: Project, buildingId: string, source
     const exists = p.boards.find((x) => x.id === spec.id);
     const acKw = Math.max(0, ...spec.rooms.map((r) => rulesOf(r.type).acKwPerUnit ?? 0)) || 2.5;
     const watts = { ...genPointWatts(), sac: acKw * 1000, ...exists?.pointWatts };
-    const generated = spec.copy > 1 ? `${b.id}:${String(spec.copy).padStart(2, '0')}:${spec.unit ?? spec.floor.tag}` : `${b.id}:${spec.unit ?? spec.floor.tag}`;
+    const generated = spec.copy > 1 ? `${b.id}:${copyTag(spec.copy)}:${spec.unit ?? spec.floor.tag}` : `${b.id}:${spec.unit ?? spec.floor.tag}`;
     const board: Board = { ...(exists ?? { id: spec.id, name: spec.name, kind: 'DB', upstreamId: sourceBoardId }), location: exists?.location ?? spec.location, level: { building: b.id, level: spec.floor.level.id, ...(spec.floor.index ? { index: spec.floor.index } : {}) }, pointWatts: watts, generated };
     if (!exists) {
       p = { ...p, boards: [...p.boards, board] };
@@ -392,7 +392,7 @@ export function floorLoads(project: Project, buildingId: string, copy = 1): Floo
 export interface UnitLoad { db: string; unit: string; type: string; floor: string; meter?: MeterType; connectedKw: number; demandKw: number }
 export function unitLoads(project: Project, buildingId: string, copy = 1): UnitLoad[] {
   const b = buildingInfoOf(project).buildings.find((x) => x.id === buildingId);
-  const prefix = copy > 1 && b ? `${b.name} ${String(copy).padStart(2, '0')} ` : '';
+  const prefix = copy > 1 && b ? `${b.name} ${copyTag(copy)} ` : '';
   return plannedDbs(project, buildingId).filter((d) => d.copy === copy && d.unit && project.boards.some((x) => x.id === d.id)).map((d) => {
     const t = boardTotals(project, d.id);
     const inc = project.feeders.find((f) => f.feedsBoardId === d.id);

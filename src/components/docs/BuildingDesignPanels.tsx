@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { Modal } from '../ui';
 import { useMemo, useState } from 'react';
 import type { BuildingInfo, Project, ProjectBuilding } from '../../types';
+import { buildingCount, surplusDbs } from '../../calc/building';
 import { addServices, generateBuildingDbs, plannedDbs, servicesFromAssessment, type ServiceItem } from '../../calc/buildingDesign';
 import { reconcileLumps } from '../../calc/loadAssessmentLumps';
 import { txt } from '../../util/format';
@@ -39,11 +40,13 @@ export function GenerateDialog({ project, b, onDone, onClose }: { project: Proje
   const [src, setSrc] = useState(b.riser?.fromBoardId ?? project.boards.find((x) => !x.upstreamId)?.id ?? '');
   const existing = plan.filter((d) => project.boards.some((x) => x.id === d.id)).length;
   const flats = plan.filter((d) => d.unit).length;
+  const qty = buildingCount(b), surplus = surplusDbs(project, b);
   const [reduce, setReduce] = useState(true);
   return (
     <Modal onClose={onClose} className="modal" style={{ maxWidth: 560 }}>
       <h3>Generate DBs and load schedules — {b.name}</h3>
-      <p>From the rooms and flats: <b>{plan.length} DBs</b> ({plan.length - flats} common, {flats} flats), each with lighting, socket, A/C, water heater and cooker circuits by the room type rules, phases balanced, incomer sized with its length from the riser{flats ? ' and a kWh meter per flat' : ''}.</p>
+      <p>From the rooms and flats: <b>{plan.length} DBs</b>{qty > 1 ? ` for ${qty} identical buildings` : ''} ({plan.length - flats} common, {flats} flats), each with lighting, socket, A/C, water heater and cooker circuits by the room type rules, phases balanced, incomer sized with its length from the riser{flats ? ' and a kWh meter per flat' : ''}.</p>
+      {surplus.length > 0 && <p className="warn">{surplus.length} DBs of buildings no longer counted are still in the project ({surplus.slice(0, 3).join(', ')}{surplus.length > 3 ? '…' : ''}): delete them on the System diagram if you do not need them.</p>}
       {existing > 0 && <p className="warn">{existing} of these DBs already exist: their generated circuits are replaced; circuits you added yourself are kept.</p>}
       <label className="row" style={{ gap: 8 }}>Fed from
         <select className="bi-sel" value={src} onChange={(e) => setSrc(e.target.value)}>{project.boards.filter((x) => (x.kind ?? (x.upstreamId ? 'DB' : 'MDB')) !== 'DB').map((x) => <option key={x.id} value={x.id}>{x.id} — {x.name}</option>)}</select>
@@ -73,7 +76,7 @@ export function ServicesDialog({ project, b, onDone, onClose }: { project: Proje
   return (
     <Modal onClose={onClose} className="modal" style={{ maxWidth: fromLa ? 780 : 640 }}>
       <h3>Common area services — {b.name}</h3>
-      <p className="m">{fromLa ? 'Starting values from the load assessment where it has them, else typical values from the building (floors, car park area)' : 'Typical starting values from the building (floors, car park area)'} — placeholders, set your own kW. Each unit becomes a feeder; standby units are left out of the TCL duty; life-safety loads are marked essential.</p>
+      <p className="m">{fromLa ? 'Starting values from the load assessment where it has them, else typical values from the building (floors, car park area)' : 'Typical starting values from the building (floors, car park area)'} — placeholders, set your own kW.{buildingCount(b) > 1 ? ` This building stands for ${buildingCount(b)} identical ones: enter the quantity for all of them.` : ''} Each unit becomes a feeder; standby units are left out of the TCL duty; life-safety loads are marked essential.</p>
       <table className="bi-table">
         <thead><tr><th>Service</th><th>Qty</th><th>kW each</th><th>Standby</th><th>Essential</th>{fromLa && <th>From the load assessment</th>}</tr></thead>
         <tbody>

@@ -141,7 +141,7 @@ describe('12 identical villas + 1 clubhouse: hand-worked numbers', () => {
 
     const link = laLink(compoundProject, compoundProject.loadAssessment!);
     expect(link.buildings).toEqual([
-      { id: 'V1', name: 'Villa', counted: true, gfaM2: 4200 },
+      { id: 'V1', name: 'Villa × 12', counted: true, gfaM2: 4200 },
       { id: 'CLB', name: 'Clubhouse', counted: true, gfaM2: 600 }
     ]);
     expect(link.buildingAreaM2).toBe(4000);

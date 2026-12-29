@@ -1,5 +1,5 @@
 import type { Project } from '../types';
-import { buildingInfoOf } from './building';
+import { buildingCount, buildingInfoOf } from './building';
 import { buildingFigures, isOutdoor, laSpaces, rowArea, rowsFromRooms, setAreaMode, type LaFromBuilding, type LaRow, type LaSpace, type LoadAssessment } from './loadAssessment';
 
 /** Building information against the load assessment: the figures and the space mix
@@ -70,7 +70,7 @@ export function laLink(project: Project, a: LoadAssessment, spaces: LaSpace[] = 
   const mixDiffers = buildingRows.length > 0 && linkSpaces.some((x) => x.differs);
   const differs = figures.some((x) => x.differs) || mixDiffers;
   return {
-    buildings: each.map(({ b, f: bf }) => ({ id: b.id, name: b.name, counted: counted(b.id), gfaM2: bf.gfaM2 ?? 0 })),
+    buildings: each.map(({ b, f: bf }) => ({ id: b.id, name: buildingCount(b) > 1 ? `${b.name} × ${buildingCount(b)}` : b.name, counted: counted(b.id), gfaM2: bf.gfaM2 ?? 0 })),
     tallest: top?.b.name, hasBuilding: figures.some((x) => x.building !== undefined) || buildingRows.length > 0,
     figures, spaces: linkSpaces, buildingRows, buildingAreaM2: buildingRows.reduce((s, r) => s + (r.areaM2 ?? 0), 0),
     mixDiffers, differs, notice: differs && a.from?.kept !== signature(f, buildingRows)

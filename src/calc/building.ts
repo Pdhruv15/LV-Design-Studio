@@ -1,4 +1,4 @@
-import type { BuildingInfo, BuildingLevel, BuildingRoom, LevelKind, Project, ProjectBuilding, RoomType } from '../types';
+import type { Board, BuildingInfo, BuildingLevel, BuildingRoom, LevelKind, Project, ProjectBuilding, RoomType } from '../types';
 import { boardTotals } from './summary';
 import { catalog } from '../database/catalog';
 import type { SpaceArea, SpacePlan } from '../types';
@@ -52,8 +52,19 @@ export const newBuilding = (id: string, name = 'Building'): ProjectBuilding => (
 });
 
 const countOf = (l: BuildingLevel) => Math.max(1, Math.round(l.count ?? 1));
+/** How many identical buildings this one stands for. */
 export const buildingCount = (b: ProjectBuilding): number =>
   b.count !== undefined && Number.isFinite(b.count) ? Math.max(1, Math.round(b.count)) : 1;
+/** "02": how the copies of an identical building are named, in names, DB ids and generated tags. */
+export const copyTag = (copy: number): string => String(copy).padStart(2, '0');
+/** Which copy of its building a generated DB belongs to; 1 for every other board. */
+export function copyOfBoard(b: Board): number {
+  const at = b.level ? `${b.level.building}:` : '';
+  const m = at && b.generated?.startsWith(at) ? /^(\d{2,}):/.exec(b.generated.slice(at.length)) : null;
+  return m ? Number(m[1]) : 1;
+}
+/** Generated DBs of copies the building no longer has (its quantity was lowered): still in the project and its loads. */
+export const surplusDbs = (p: Project, b: ProjectBuilding): string[] => p.boards.filter((x) => x.level?.building === b.id && copyOfBoard(x) > buildingCount(b)).map((x) => x.id);
 
 export interface LevelInfo {
   level: BuildingLevel;

@@ -1,4 +1,4 @@
-import { buildingInfoOf } from './building';
+import { buildingInfoOf, copyOfBoard, copyTag } from './building';
 import { applyRecommendation, recommend } from './sizing';
 import type { LoadItem } from '../exchange/contracts';
 import { acceptedElvLoads } from '../exchange/inbox';
@@ -47,22 +47,23 @@ export function onEssentialSide(project: Project, board: Board): boolean {
 
 /** Where a load is: the building and level of the rooms it serves (one level → a floor supply, unless the package
  * says it serves the whole building). */
-function locate(project: Project, load: LoadItem): { buildingId?: string; levelId?: string; floor?: number } {
+function locate(project: Project, load: LoadItem): { buildingId?: string; levelId?: string; floor?: number; copy: number } {
   const info = buildingInfoOf(project);
   const rooms = (load.rooms ?? []).map((id) => info.rooms.find((r) => r.id === id)).filter((r) => !!r);
   const buildings = [...new Set(rooms.map((r) => r.buildingId))];
   const buildingId = buildings.length === 1 ? buildings[0] : !rooms.length && info.buildings.length === 1 ? info.buildings[0].id : undefined;
   const levels = [...new Set(rooms.map((r) => r.levelId))];
-  const floor = /-F(\d+)$/.exec(load.id); // which floor of a typical level (SP3 IDs)
-  return { buildingId, ...(buildingId && levels.length === 1 && load.serves !== 'building' ? { levelId: levels[0], ...(floor ? { floor: Number(floor[1]) } : {}) } : {}) };
+  const copy = Number(/-C(\d{2,})$/.exec(load.id)?.[1] ?? 1); // which of the identical buildings
+  const floor = /-F(\d+)(?:-C\d{2,})?$/.exec(load.id); // which floor of a typical level (SP3 IDs)
+  return { buildingId, copy, ...(buildingId && levels.length === 1 && load.serves !== 'building' ? { levelId: levels[0], ...(floor ? { floor: Number(floor[1]) } : {}) } : {}) };
 }
 
 function chooseBoard(project: Project, load: LoadItem): Omit<PlannedCircuit, 'link' | 'load'> {
-  const { buildingId, levelId, floor } = locate(project, load);
+  const { buildingId, levelId, floor, copy } = locate(project, load);
   const info = buildingInfoOf(project);
   if (!buildingId) return { why: info.buildings.length > 1 ? 'its rooms are in more than one building, or it names no rooms' : 'no building in Building information' };
   const single = info.buildings.length === 1;
-  const inBuilding = project.boards.filter((b) => (b.level ? b.level.building === buildingId : single));
+  const inBuilding = project.boards.filter((b) => (b.level ? b.level.building === buildingId && copyOfBoard(b) === copy : single && copy === 1));
   const essential = load.supply === 'essential';
   const ess = (b: Board) => onEssentialSide(project, b);
   const hasEssential = inBuilding.some(ess);
@@ -81,7 +82,7 @@ function chooseBoard(project: Project, load: LoadItem): Omit<PlannedCircuit, 'li
   // Building supply, or no suitable board on the floor: the building's main board (essential side for essential loads).
   const pool = essential && hasEssential ? inBuilding.filter(ess) : inBuilding;
   const main = pool.find((b) => b.kind && MAIN_KINDS.includes(b.kind)) ?? pool.find((b) => b.kind && ESSENTIAL_KINDS.includes(b.kind)) ?? pool.find((b) => !b.upstreamId) ?? pool[0];
-  if (!main) return { why: 'no board in its building' };
+  if (!main) return { why: copy > 1 ? `no board in ${info.buildings.find((b) => b.id === buildingId)?.name} ${copyTag(copy)}: generate its DBs first` : 'no board in its building' };
   return {
     boardId: main.id, why: `${levelId ? 'no board on its floor; ' : ''}the building's main board${essential && ess(main) ? ', essential side' : ''}`,
     ...(levelId && !onLevel.length ? { noFloorBoard: true } : {}), ...(essential && !hasEssential ? { noEssentialBoard: true } : {})

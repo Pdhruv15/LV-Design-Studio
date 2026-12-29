@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ask } from '../ConfirmDialog';
 import MenuButton from '../MenuButton';
 import type { BuildingInfo, BuildingLevel, Project, ProjectBuilding } from '../../types';
-import { buildingInfoOf, dbChecks, roomsFromTable, roomTypesOf, summarizeBuilding } from '../../calc/building';
+import { buildingCount, buildingInfoOf, dbChecks, roomsFromTable, roomTypesOf, summarizeBuilding, surplusDbs } from '../../calc/building';
 import { buildingTypesOf, newBuildingOfType, ownBuildingTypes, partShown, withRoomTypesFor, type BuildingType } from '../../calc/buildingTypes';
 import { roomDensities } from '../../calc/buildingDesign';
 import { catalog } from '../../database/catalog';
@@ -16,11 +16,12 @@ import BuildingChecksTab, { unsetTypes } from './BuildingChecksTab';
 import BuildingLevelsTab from './BuildingLevelsTab';
 import BuildingRoomsTab from './BuildingRoomsTab';
 import BuildingRoomTypesTab from './BuildingRoomTypesTab';
+import BuildingSiteTab, { siteTotals } from './BuildingSiteTab';
 import BuildingTypeDialog from './BuildingTypeDialog';
 import BuildingUnitsTab from './BuildingUnitsTab';
 import { txt } from '../../util/format';
 
-type Tab = 'levels' | 'rooms' | 'units' | 'types' | 'checks';
+type Tab = 'site' | 'levels' | 'rooms' | 'units' | 'types' | 'checks';
 
 /** Architectural information: buildings, levels (typical floors), rooms and
  * room types — entered once, used by space planning, the busbar riser, the
@@ -31,7 +32,7 @@ export default function BuildingView({ project, onChange, onStatus, onOpen }: { 
   const set = (next: BuildingInfo) => onChange({ ...project, building: next });
   const [sel, setSel] = useState(info.buildings[0]?.id ?? '');
   const b = info.buildings.find((x) => x.id === sel) ?? info.buildings[0];
-  const [tab, setTab] = useState<Tab>('levels');
+  const [tab, setTab] = useState<Tab>(() => (siteTotals(info).buildings > 1 ? 'site' : 'levels'));
   const [levelFilter, setLevelFilter] = useState('');
   const [paste, setPaste] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'generate' | 'services' | 'reuse' | 'save-preset' | 'new-type' | null>(null);
@@ -52,11 +53,14 @@ export default function BuildingView({ project, onChange, onStatus, onOpen }: { 
   const sum = useMemo(() => (b ? summarizeBuilding(info, b) : undefined), [info, b]);
   const checks = useMemo(() => (b ? dbChecks(project).filter((c) => c.rooms.some((x) => x.room.buildingId === b.id)) : []), [project, b]);
   const densities = useMemo(() => (b ? roomDensities(project, b.id) : []), [project, b]);
-  const toCheck = checks.filter((c) => c.status !== 'ok').length + densities.filter((r) => r.status === 'warn').length + unsetTypes(info).length;
+  const toCheck = checks.filter((c) => c.status !== 'ok').length + densities.filter((r) => r.status === 'warn').length + unsetTypes(info).length + (b && surplusDbs(project, b).length ? 1 : 0);
+  const site = useMemo(() => siteTotals(info), [info]);
+  const many = site.buildings > 1;
 
-  const setB = (patch: Partial<ProjectBuilding>) => b && set({ ...info, buildings: info.buildings.map((x) => (x.id === b.id ? { ...x, ...patch } : x)) });
+  const setBuilding = (id: string, patch: Partial<ProjectBuilding>) => set({ ...info, buildings: info.buildings.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  const setB = (patch: Partial<ProjectBuilding>) => { if (b) setBuilding(b.id, patch); };
   const setLevel = (id: string, patch: Partial<BuildingLevel>) => b && setB({ levels: b.levels.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
-  const show = (id: string) => { setSel(id); setLevelFilter(''); };
+  const show = (id: string) => { setSel(id); setLevelFilter(''); setTab((t) => (t === 'site' ? 'levels' : t)); };
 
   const addBuilding = (t: BuildingType) => {
     let n = info.buildings.length + 1;
@@ -66,8 +70,9 @@ export default function BuildingView({ project, onChange, onStatus, onOpen }: { 
     show(nb.id);
     setTab('levels');
   };
-  /** The type of the building on screen. Its data stays; an empty building may take the levels of the type. */
-  const chooseType = async (t: BuildingType) => {
+  /** The type of a building (the one on screen, or a row of the Site tab). Its data stays; an empty building may take the levels of the type. */
+  const chooseType = async (t: BuildingType, id = sel) => {
+    const b = info.buildings.find((x) => x.id === id) ?? info.buildings[0];
     if (!b) return;
     const empty = !info.rooms.some((r) => r.buildingId === b.id) && !b.levels.some((l) => l.units?.length || l.grossM2);
     const fresh = newBuildingOfType(b.id, b.name, t);
@@ -98,6 +103,7 @@ export default function BuildingView({ project, onChange, onStatus, onOpen }: { 
   const type = types.find((t) => t.id === b?.typeId);
   const rooms = info.rooms.filter((r) => r.buildingId === b?.id).length;
   const tabs: { key: Tab; label: string; note?: string }[] = [
+    ...(many ? [{ key: 'site' as const, label: 'Site', note: String(site.buildings) }] : []),
     { key: 'levels', label: 'Building and levels' },
     { key: 'rooms', label: 'Rooms', note: rooms ? String(rooms) : undefined },
     ...(units ? [{ key: 'units' as const, label: type?.unitsLabel ?? 'Flats', note: info.unitTypes?.length ? `${info.unitTypes.length} type${info.unitTypes.length > 1 ? 's' : ''}` : undefined }] : []),
@@ -105,17 +111,23 @@ export default function BuildingView({ project, onChange, onStatus, onOpen }: { 
     { key: 'checks', label: 'Checks' }
   ];
   const at = tabs.some((t) => t.key === tab) ? tab : 'levels';
+  const onSite = at === 'site';
+  /** An action on one building: from the Site tab it asks which. */
+  const forBuilding = (label: string, title: string, what: 'services' | 'generate', primary?: boolean) => (onSite && info.buildings.length > 1
+    ? <MenuButton label={label} title={title} align="right">{(close) => info.buildings.map((x) => <button key={x.id} onClick={() => { close(); setSel(x.id); setLevelFilter(''); setDialog(what); }}>{x.name}</button>)}</MenuButton>
+    : <button className={primary ? 'chip primary' : 'chip'} onClick={() => setDialog(what)} title={title}>{label}</button>);
 
   return (
     <Page
       title="Building information"
       info="The architectural data, entered once: buildings, levels (typical floors counted as many times as they repeat), rooms with their type and area, and the DB serving them. Used by Space planning, the busbar riser, the authority forms (built-up area) and the check of each DB against its rooms."
       head={b && <>
-        <MenuButton label={<b>{b.name}</b>} title="Choose, keep or delete a building">{(close) => <>
-          {info.buildings.map((x) => <button key={x.id} aria-current={x.id === b.id || undefined} onClick={() => { close(); show(x.id); }}>{x.id === b.id ? <b>{x.name}</b> : x.name}</button>)}
-          <hr />
+        <MenuButton label={<b>{onSite ? 'All buildings' : b.name}</b>} title="Choose, keep or delete a building">{(close) => <>
+          {many && <button aria-current={onSite || undefined} onClick={() => { close(); setTab('site'); }}>{onSite ? <b>All buildings</b> : 'All buildings'}</button>}
+          {info.buildings.map((x) => { const on = !onSite && x.id === b.id, name = `${x.name}${buildingCount(x) > 1 ? ` × ${buildingCount(x)}` : ''}`; return <button key={x.id} aria-current={on || undefined} onClick={() => { close(); show(x.id); }}>{on ? <b>{name}</b> : name}</button>; })}
+          {!onSite && <><hr />
           <button title="Keep this building's levels, flats, rooms and room types for the next project" onClick={() => { close(); setDialog('save-preset'); }}>Save as preset…</button>
-          <button className="bad" onClick={() => { close(); void deleteBuilding(); }}>Delete this building…</button>
+          <button className="bad" onClick={() => { close(); void deleteBuilding(); }}>Delete this building…</button></>}
         </>}</MenuButton>
         <MenuButton label="+ Building">{typeItems}</MenuButton>
       </>}
@@ -128,26 +140,34 @@ export default function BuildingView({ project, onChange, onStatus, onOpen }: { 
           <button onClick={() => { close(); void exportSummary('pdf'); }}>Summary PDF</button>
           <button onClick={() => { close(); void exportSummary('xlsx'); }}>Summary Excel</button>
         </>}</MenuButton>
-        <button className="chip" onClick={() => setDialog('services')} title="Lifts, pumps, fans, façade lighting, EV chargers…">Common services…</button>
-        <button className="chip primary" onClick={() => setDialog('generate')} title="DBs and load schedules from the rooms and flats">Generate DBs…</button>
+        {forBuilding('Common services…', 'Lifts, pumps, fans, façade lighting, EV chargers…', 'services')}
+        {forBuilding('Generate DBs…', 'DBs and load schedules from the rooms and flats', 'generate', true)}
       </>}
     >
       {!b || !sum ? (
         <div className="card"><p>No building yet. Choose the type of building to start with its usual levels, or start from a preset or a past project.</p><div className="bi-actions" style={{ marginTop: 0 }}>{types.map((t) => <button key={t.id} className="chip" onClick={() => addBuilding(t)}>{t.label}</button>)}<button className="chip" onClick={() => setDialog('new-type')}>+ New type…</button><button className="chip" onClick={() => setDialog('reuse')}>From preset / past project…</button></div></div>
       ) : (
         <div ref={page} className="bi-page">
-          <div className="la-kpis strip">
-            <div><span>Floors</span><b>{sum.description || '—'}</b></div>
+          {onSite ? <div className="la-kpis strip">
+            <div><span>Buildings</span><b>{site.buildings}</b></div>
+            <div><span>Entered</span><b>{info.buildings.length}</b></div>
+            <div><span>GFA</span><b>{site.gfaM2 ? `${txt.size(site.gfaM2)} m²` : '—'}</b></div>
+            <div><span>Rooms and flats</span><b>{txt.size(site.roomsM2)} m²</b></div>
+            <div><span>Connected load</span><b>{txt.power(site.connectedKw)} kW</b></div>
+            <div><span>Demand, no diversity</span><b>{txt.power(site.demandKw)} kW</b></div>
+          </div> : <div className="la-kpis strip">
+            <div><span>Floors</span><b>{sum.description || '—'}{buildingCount(b) > 1 && <span className="bi-qty"> one of {buildingCount(b)}</span>}</b></div>
             {sum.gfaM2 ? <div><span>GFA</span><b>{txt.size(sum.gfaM2)} m²</b></div>
               : <button className="bi-miss" onClick={() => { setTab('levels'); setToGross((n) => n + 1); }}><span>GFA</span><b>Enter area per floor</b></button>}
             <div><span>Height</span><b>{txt.fixed(sum.heightM, 1)} m</b></div>
             <div><span>{units ? 'Rooms and flats' : 'Rooms'}</span><b>{txt.size(sum.roomsM2)} m²</b></div>
             <div><span>Connected load</span><b>{txt.power(sum.connectedKw)} kW</b></div>
             <div title={sum.gfaM2 ? `${txt.fixed((sum.demandKw * 1000) / sum.gfaM2, 1)} W/m² of GFA` : undefined}><span>Demand</span><b>{txt.power(sum.demandKw)} kW</b></div>
-          </div>
+          </div>}
           <div className="lg-tabs la-tabs" role="tablist">
             {tabs.map((t, i) => <button key={t.key} className={`lg-tab${at === t.key ? ' on' : ''}`} role="tab" aria-selected={at === t.key} onClick={() => setTab(t.key)}><span className="la-n">{i + 1}</span>{t.label}{t.note && <span className="m">{t.note}</span>}{t.key === 'checks' && toCheck > 0 && <span className="chip-lite warn">{toCheck} to check</span>}</button>)}
           </div>
+          {onSite && <BuildingSiteTab site={site} types={types} onBuilding={setBuilding} onType={(id, t) => void chooseType(t, id)} onNewType={(id) => { setSel(id); setDialog('new-type'); }} onShow={show} />}
           {at === 'levels' && <BuildingLevelsTab project={project} info={info} b={b} sum={sum} types={types} own={own} onChange={onChange} onInfo={set} onBuilding={setB} onType={(t) => void chooseType(t)} onNewType={() => setDialog('new-type')} onUnits={setUnitsFor} onRooms={(id) => { setLevelFilter(id); setTab('rooms'); }} onStatus={onStatus} />}
           {at === 'rooms' && <BuildingRoomsTab project={project} info={info} b={b} level={b.levels.some((l) => l.id === levelFilter) ? levelFilter : ''} onLevel={setLevelFilter} onInfo={set} onPaste={() => setPaste('')} />}
           {at === 'units' && <BuildingUnitsTab info={info} b={b} onInfo={set} onStatus={onStatus} />}
