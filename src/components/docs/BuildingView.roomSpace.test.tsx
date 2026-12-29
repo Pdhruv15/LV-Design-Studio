@@ -21,7 +21,7 @@ async function until(what: string, isTrue: () => boolean) {
     await act(async () => { await new Promise((r) => { setTimeout(r, 20); }); });
   }
 }
-const button = (label: string) => [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === label);
+const button = (label: string) => [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.replace(/^\d/, '') === label); // tabs are numbered
 
 const building: BuildingInfo = {
   buildings: [{ id: 'T', name: 'Tower A', levels: [{ id: 'T-G', name: 'Ground', kind: 'ground', heightM: 4.5, grossM2: 1200 }] }],

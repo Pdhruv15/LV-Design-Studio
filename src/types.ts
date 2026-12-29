@@ -1231,9 +1231,13 @@ export interface BuildingLevel {
   units?: { unitTypeId: string; count: number }[];
 }
 
+export type BuildingPart = 'units' | 'riser' | 'equipment';
+
 export interface ProjectBuilding {
   id: string;
   name: string; // e.g. "Tower A"
+  typeId?: string; // building type id; absent = older project, no type chosen
+  parts?: Partial<Record<BuildingPart, boolean>>; // parts the user turned on or off, over the type's own
   use?: string; // e.g. "Residential tower"
   plotAreaM2?: number;
   buaM2?: number; // built-up area (DEWA forms); the GFA when absent
