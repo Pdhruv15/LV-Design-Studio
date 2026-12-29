@@ -1,9 +1,9 @@
 import type { Board, BuildingInfo, Feeder, LoadType, MeterType, PointType, Project, ProjectBuilding, RoomRules, RoomType } from '../types';
-import { buildingCount, buildingInfoOf, carParkAreaOf, copyTag, floorsOf, roomTypesOf, summarizeBuilding, type FloorInstance } from './building';
+import { buildingCount, buildingInfoOf, carParkAreaOf, copyTag, floorsOf, roomEquipment, roomTypesOf, summarizeBuilding, type FloorInstance } from './building';
 import { addCircuit, balancePhases, updateCircuit } from '../model/schedule';
 import { applyRecommendation, recommend } from './sizing';
 import { boardTotals } from './summary';
-import { circuitWatts, pointWattsFor, scheduleCircuits } from './loadSchedule';
+import { circuitWatts, nextFreeSlot, pointWattsFor, scheduleCircuits } from './loadSchedule';
 import { rule } from '../database/catalog';
 import { assess } from './loadAssessment';
 
@@ -51,7 +51,7 @@ export function incomerLengthM(b: ProjectBuilding, elevationM: number): number {
   return Math.max(5, Math.round((b.riser?.horizontalM ?? 15) + Math.abs(elevationM) + (b.riser?.perDbM ?? 10)));
 }
 
-interface RoomSpec { key: string; name: string; type?: RoomType; areaM2: number }
+interface RoomSpec { key: string; name: string; type?: RoomType; areaM2: number; equipmentKw?: number; equipmentDemand?: number }
 export interface DbSpec { id: string; name: string; location: string; floor: FloorInstance; copy: number; rooms: RoomSpec[]; meter?: MeterType; unit?: string }
 
 interface CopyDbTemplate {
@@ -69,9 +69,13 @@ function copyTemplates(info: BuildingInfo, b: ProjectBuilding, types: RoomType[]
   for (const fl of floorsOf(info, b)) {
     // Rooms served by a user-chosen DB are left out of copy 1 only (that DB serves one building).
     const rooms = info.rooms.filter((r) => r.buildingId === b.id && r.levelId === fl.level.id && (copy > 1 || !r.boardId));
-    const specs: RoomSpec[] = rooms.flatMap((r) => Array.from({ length: Math.max(1, Math.round(r.count ?? 1)) }, (_, i) => ({
-      key: `room:${r.id}:${i + 1}`, name: (r.count ?? 1) > 1 ? `${r.name} ${i + 1}` : r.name, type: types.find((t) => t.id === r.type), areaM2: r.areaM2
-    })));
+    const specs: RoomSpec[] = rooms.flatMap((r) => {
+      const eq = roomEquipment(r);
+      return Array.from({ length: Math.max(1, Math.round(r.count ?? 1)) }, (_, i) => ({
+        key: `room:${r.id}:${i + 1}`, name: (r.count ?? 1) > 1 ? `${r.name} ${i + 1}` : r.name, type: types.find((t) => t.id === r.type), areaM2: r.areaM2,
+        ...(eq.kw > 0 ? { equipmentKw: eq.kw, equipmentDemand: eq.demandFactor } : {})
+      }));
+    });
     if (specs.length) out.push({ suffix: fl.tag, baseName: `${fl.name} common DB`, baseLocation: fl.name, floor: fl, rooms: specs });
     let n = 0;
     for (const u of fl.level.units ?? []) {
@@ -202,6 +206,21 @@ export function generateBuildingDbs(project: Project, buildingId: string, source
         const a = addCircuit(p, spec.id);
         p = updateCircuit(a.project, a.id, { room: r.name, points: pts });
         p = { ...p, feeders: p.feeders.map((f) => (f.id === a.id ? { ...f, fromRoom: r.key } : f)) };
+        circuits++;
+      }
+      if (r.equipmentKw) {
+        const single = r.equipmentKw <= 3;
+        const slot = nextFreeSlot(p, spec.id, single ? undefined : 'RYB');
+        const id = `${spec.id}-${slot.phase}${slot.way}`;
+        const label = `${r.name} equipment`;
+        const eq: Feeder = {
+          id, boardId: spec.id, name: label, room: label, phase: slot.phase, way: slot.way,
+          loadKw: r.equipmentKw, demandFactor: r.equipmentDemand ?? 1, powerFactor: 0.9, lengthM: 20,
+          cableCsaMm2: single ? 2.5 : 4, cores: single ? 2 : 4, breakerRatingA: single ? 16 : 20, breakerIcuKa: 10,
+          fromRoom: `${r.key}:eq`, ...(board.rcboEveryCircuit ? { rcbo: true } : {})
+        };
+        const tmp = { ...p, feeders: [...p.feeders, eq] };
+        p = { ...tmp, feeders: tmp.feeders.map((x) => (x.id === eq.id ? applyRecommendation(eq, recommend(tmp, eq, 'optimise')) : x)) };
         circuits++;
       }
     }

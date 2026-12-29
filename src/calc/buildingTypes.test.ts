@@ -335,3 +335,14 @@ describe('BuildingTypes.xlsx rows', () => {
     expect(bad[1]).toContain('Depot');
   });
 });
+
+describe('the equipment part', () => {
+  it('stays on when a room of the building has equipment', () => {
+    const b = { ...newBuildingOfType('B', 'B', findBuildingType('villa')!), parts: { equipment: false } };
+    const room = { id: 'R1', buildingId: 'B', levelId: 'B-L1', name: 'Room', type: 'store', areaM2: 10 };
+    expect(partShown(b, 'equipment', undefined, [room])).toBe(false);
+    expect(partShown(b, 'equipment', undefined, [{ ...room, buildingId: 'C', equipmentKw: 5 }])).toBe(false);
+    expect(partShown(b, 'equipment', undefined, [{ ...room, equipmentKw: 5 }])).toBe(true);
+    expect(partShown(newBuildingOfType('W', 'W', findBuildingType('wh')!), 'equipment')).toBe(true);
+  });
+});
