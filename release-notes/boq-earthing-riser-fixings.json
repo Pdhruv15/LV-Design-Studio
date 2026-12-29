@@ -1,0 +1,4 @@
+{
+  "title": "BOQ: earthing and busbar riser fixings match the drawings",
+  "text": "A board earthed to its panel on the same floor is no longer counted twice, fire-rated panel earth conductors have their own line, and the earth bars of RMUs, transformers and generators are listed with their conductors to the pits. Busbar riser fixings are counted at every level the riser passes. Compare a bill already issued with the new one before you price from it."
+}
