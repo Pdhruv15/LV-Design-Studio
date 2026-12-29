@@ -127,13 +127,17 @@ export function buildMvSupply(project: Project, exportedAt = new Date().toISOStr
 /** The project as LV sees it with a supply package: the MV network replaced by the package's equivalent sources. The
  * result is for calculation; it is not meant to be saved yet. */
 export function applyMvSupply(project: Project, pkg: MvSupplyPackage): Project {
-  const gridSources: LevelSource[] = pkg.supplies.map((s) => ({
-    id: s.id, name: s.name, kv: s.kv,
-    ...(s.max ? { faultMva: s.max.mva, xr: s.max.xr } : {}),
-    ...(s.min ? { faultMvaMin: s.min.mva, xrMin: s.min.xr } : {}),
-    ...(s.dead ? { off: true, dead: true } : {}),
-    ...(s.noMin ? { noMin: s.noMin } : {})
-  }));
+  const gridSources: LevelSource[] = pkg.supplies.map((s) => {
+    // The short circuit solver reads a mesh supply's lowest level in kA, and needs one even where it equals the highest.
+    const min = s.min ?? (s.id.startsWith('mesh:') && s.max ? { mva: (s.max.mva * C_MV_MIN) / C_MV, xr: s.max.xr } : undefined);
+    return {
+      id: s.id, name: s.name, kv: s.kv,
+      ...(s.max ? { faultMva: s.max.mva, xr: s.max.xr } : {}),
+      ...(min ? { faultMvaMin: min.mva, faultKaMin: min.mva / (Math.sqrt(3) * s.kv), xrMin: min.xr } : {}),
+      ...(s.dead ? { off: true, dead: true } : {}),
+      ...(s.noMin ? { noMin: s.noMin } : {})
+    };
+  });
   const mvSources: MvSource[] = pkg.supplies.flatMap((s) => s.inverters.map((i) => ({ ...i, gridSourceId: s.id, faultMultiple: i.faultMultiple })));
   const rmus = new Map<string, Rmu>();
   const loops = new Map<string, MvLoop>();

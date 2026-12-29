@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { impedanceToBoard, inverterShares, type Impedance } from '../calc/electrical';
+import { evaluateEarthing } from '../calc/earthing';
 import { minImpedanceToBoard } from '../calc/minFault';
+import { motorStartFigures } from '../calc/motorStarting';
+import { scBoardFault } from '../calc/scFromSld';
 import { mvSamples } from '../model/mvSamples';
 import type { Project } from '../types';
 import { applyMvSupply, buildLvDemand, buildMvSupply, lvDemandPackage, mvSupplyPackage } from './mvBridge';
@@ -10,6 +13,10 @@ const near = (a: Impedance, b: Impedance, what: string) => {
   expect(b.r, `${what} R`).toBeCloseTo(a.r, 9);
   expect(b.x, `${what} X`).toBeCloseTo(a.x, 9);
 };
+
+/** Figures to 9 significant places, so that rounding in the package's levels does not count as a difference. */
+const figures = (v: unknown) => JSON.parse(JSON.stringify(v ?? null, (_k, x) => (typeof x === 'number' ? Number(x.toPrecision(9)) : x)));
+const same = (a: unknown, b: unknown, what: string) => expect(figures(b), what).toEqual(figures(a));
 
 /** LV results worked from the package alone match those worked from the MV network. */
 function sameLvResults(project: Project) {
@@ -24,11 +31,15 @@ function sameLvResults(project: Project) {
     expect(b.map((s) => s.label)).toEqual(a.map((s) => s.label));
     a.forEach((s, i) => expect(b[i].ka).toBeCloseTo(s.ka, 9));
   }
+  for (const f of project.feeders) same(evaluateEarthing(project, f), evaluateEarthing(lv, f), `${f.id} earth fault`);
+  same(motorStartFigures(project), motorStartFigures(lv), 'motor starting');
+  // The SLD solver's own results at every LV board.
+  for (const { id } of project.boards) same(scBoardFault(project, id), scBoardFault(lv, id), `${id} short circuit`);
   return pkg;
 }
 
 describe('MV bridge', () => {
-  it.each(mvSamples().map((s) => [s.file, s.project] as const))('%s: same LV fault results from the supply package', (_file, project) => {
+  it.each(mvSamples().map((s) => [s.file, s.project] as const))('%s: same LV results from the supply package', (_file, project) => {
     sameLvResults(project);
   });
 
