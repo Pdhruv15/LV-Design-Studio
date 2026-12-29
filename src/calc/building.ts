@@ -101,8 +101,18 @@ export interface RoomLoad {
   /** Room count × the level's identical floors. */
   total: number;
   areaM2: number; // all of them
+  equipmentKw: number; // total connected equipment, all the identical rooms and floors
   connectedKw: number;
   demandKw: number;
+}
+
+/** Equipment load of a room (one room): 0 kW when missing, negative or non-finite;
+ * demand factor 1 when missing or non-finite, else clamped to 0..1. */
+export function roomEquipment(r: BuildingRoom): { kw: number; demandFactor: number } {
+  const kw = r.equipmentKw !== undefined && Number.isFinite(r.equipmentKw) && r.equipmentKw > 0 ? r.equipmentKw : 0;
+  const df = r.equipmentDemand;
+  const demandFactor = df !== undefined && Number.isFinite(df) ? Math.min(1, Math.max(0, df)) : 1;
+  return { kw, demandFactor };
 }
 
 export function roomLoad(info: BuildingInfo, r: BuildingRoom): RoomLoad {
@@ -110,8 +120,14 @@ export function roomLoad(info: BuildingInfo, r: BuildingRoom): RoomLoad {
   const level = info.buildings.find((b) => b.id === r.buildingId)?.levels.find((l) => l.id === r.levelId);
   const total = Math.max(1, Math.round(r.count ?? 1)) * (level ? countOf(level) : 1);
   const areaM2 = r.areaM2 * total;
-  const connectedKw = (areaM2 * (type?.wPerM2 ?? 0)) / 1000;
-  return { room: r, type, total, areaM2, connectedKw, demandKw: connectedKw * (type?.demandFactor ?? 1) };
+  const areaKw = (areaM2 * (type?.wPerM2 ?? 0)) / 1000;
+  const eq = roomEquipment(r);
+  const equipmentKw = eq.kw * total;
+  return {
+    room: r, type, total, areaM2, equipmentKw,
+    connectedKw: areaKw + equipmentKw,
+    demandKw: areaKw * (type?.demandFactor ?? 1) + equipmentKw * eq.demandFactor
+  };
 }
 
 /** A room of a flat (unit type) placed on a level, with all its copies. */
@@ -240,7 +256,8 @@ export function nextRoomId(rooms: { id: string }[]): string {
 }
 
 /** Rooms pasted from an architect's area schedule (Excel / CSV): columns
- * Level, Room, Type, Area (m²), Count, DB — a header row is skipped. Unknown
+ * Level, Room, Type, Area (m²), Count, DB, Equipment (kW), Equipment demand
+ * factor (the last four optional) — a header row is skipped. Unknown
  * levels are added to the building; unknown types are matched by name, or
  * added with the placeholder density of "Store" (edit them after). */
 export function roomsFromTable(info: BuildingInfo, buildingId: string, text: string): { info: BuildingInfo; added: number; newTypes: string[]; newLevels: string[] } {
@@ -254,7 +271,7 @@ export function roomsFromTable(info: BuildingInfo, buildingId: string, text: str
   const rooms: BuildingRoom[] = [];
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
   for (const r of rows) {
-    const [levelName, name, typeName, area, count, db] = r;
+    const [levelName, name, typeName, area, count, db, eqKwCol, eqDfCol] = r;
     const areaM2 = Number(String(area ?? '').replace(/[^0-9.]/g, ''));
     if (!name || !(areaM2 > 0)) continue; // header or blank
     let level = levels.find((l) => norm(l.name) === norm(levelName ?? '') || norm(l.id) === norm(levelName ?? ''));
@@ -273,7 +290,13 @@ export function roomsFromTable(info: BuildingInfo, buildingId: string, text: str
       types.push(type);
       newTypes.push(typeName);
     }
-    rooms.push({ id: nextRoomId([...info.rooms, ...rooms]), buildingId: b.id, levelId: level.id, name, type: type?.id ?? 'store', areaM2, count: Number(count) > 1 ? Math.round(Number(count)) : undefined, boardId: db || undefined });
+    const eqKw = eqKwCol !== undefined && eqKwCol !== '' ? Number(eqKwCol) : NaN;
+    const eqDf = eqDfCol !== undefined && eqDfCol !== '' ? Number(eqDfCol) : NaN;
+    rooms.push({
+      id: nextRoomId([...info.rooms, ...rooms]), buildingId: b.id, levelId: level.id, name, type: type?.id ?? 'store', areaM2,
+      count: Number(count) > 1 ? Math.round(Number(count)) : undefined, boardId: db || undefined,
+      ...(Number.isFinite(eqKw) && eqKw > 0 ? { equipmentKw: eqKw, ...(Number.isFinite(eqDf) && eqDf >= 0 && eqDf <= 1 ? { equipmentDemand: eqDf } : {}) } : {})
+    });
   }
   return {
     info: { ...info, buildings: info.buildings.map((x) => (x.id === b.id ? { ...x, levels } : x)), rooms: [...info.rooms, ...rooms], roomTypes: newTypes.length || info.roomTypes ? types : undefined },
@@ -315,16 +338,28 @@ export function spaceAreasFromRooms(info: BuildingInfo, plan: SpacePlan): SpaceP
       }];
     }));
   });
-  const rooms: SpaceArea[] = info.rooms.map((r) => {
+  const rooms: SpaceArea[] = info.rooms.flatMap((r): SpaceArea[] => {
     const b = info.buildings.find((x) => x.id === r.buildingId);
     const l = b?.levels.find((x) => x.id === r.levelId);
     const qty = b ? buildingCount(b) : 1;
     const load = roomLoad(info, r);
     const total = load.total * qty;
-    return {
-      id: `room-${r.id}`, building: b?.name ?? '', floor: l ? `${l.name}${countOf(l) > 1 ? ` (×${countOf(l)})` : ''}` : undefined, ...(b && l ? { level: { building: b.id, level: l.id } } : {}),
-      name: `${r.name}${total > 1 ? ` ×${total}` : ''}`, use: r.type, areaM2: Math.round(load.areaM2 * qty * 10) / 10, panel: keep.get(`room-${r.id}`)
+    const id = `room-${r.id}`;
+    const floor = l ? `${l.name}${countOf(l) > 1 ? ` (×${countOf(l)})` : ''}` : undefined;
+    const level = b && l ? { level: { building: b.id, level: l.id } } : {};
+    const name = `${r.name}${total > 1 ? ` ×${total}` : ''}`;
+    const panel = keep.get(id);
+    const area: SpaceArea = {
+      id, building: b?.name ?? '', floor, ...level,
+      name, use: r.type, areaM2: Math.round(load.areaM2 * qty * 10) / 10, panel
     };
+    if (!(load.equipmentKw > 0)) return [area];
+    const eqId = `${id}-eq`;
+    const eq = roomEquipment(r);
+    return [area, {
+      id: eqId, building: b?.name ?? '', floor, ...level,
+      name: `${name} equipment`, use: r.type, kw: load.equipmentKw * qty, demandFactor: eq.demandFactor, panel: keep.get(eqId) ?? panel
+    }];
   });
   return { ...plan, areas: [...rooms, ...flats], uses: types.map(({ id, label, wPerM2, demandFactor }) => ({ id, label, wPerM2, demandFactor })) };
 }

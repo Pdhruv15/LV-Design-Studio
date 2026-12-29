@@ -3,7 +3,7 @@ import { catalog } from '../database/catalog';
 import { catalogueTxKva, generatorSizes, txSizeList, type TxSizeList } from './sizeLists';
 import type { BuildingInfo, ProjectBuilding } from '../types';
 import type { RoomType } from '../types';
-import { buildingCount, buildingInfoOf, carParkAreaOf, isCarParkType, roomTypesOf, summarizeBuilding, unitRoomLoads } from './building';
+import { buildingCount, buildingInfoOf, carParkAreaOf, isCarParkType, roomEquipment, roomLoad, roomTypesOf, summarizeBuilding, unitRoomLoads } from './building';
 import { groupCategories, groupKva, type LaGroup } from './loadGroups';
 
 /** Early-stage load assessment: building type → area schedule (W/m² per
@@ -423,6 +423,30 @@ export function rowsFromRooms(project: Project, spaces: LaSpace[] = laSpaces(), 
     rows.set(row.id, { ...row, areaM2: (rows.get(row.id)?.areaM2 ?? 0) + areaM2 });
   }
   return [...rows.values()].map((r) => ({ ...r, areaM2: Math.round(r.areaM2 ?? 0) }));
+}
+
+/** Equipment loads from the Building rooms (every level, basements and car parks included):
+ * one custom-load row per counted building that has equipment. */
+export function equipmentFromRooms(project: Project, buildingIds?: string[]): LaCustomLoad[] {
+  const info = buildingInfoOf(project);
+  const out: LaCustomLoad[] = [];
+  for (const b of countedBuildings(info, buildingIds)) {
+    let connected = 0, demand = 0;
+    for (const r of info.rooms) {
+      if (r.buildingId !== b.id) continue;
+      const load = roomLoad(info, r);
+      if (!(load.equipmentKw > 0)) continue;
+      connected += load.equipmentKw;
+      demand += load.equipmentKw * roomEquipment(r).demandFactor;
+    }
+    if (connected > 0) {
+      out.push({
+        id: `bi-eq-${b.id}`, label: `Equipment, ${b.name}`, qty: buildingCount(b),
+        kw: Math.round(connected * 100) / 100, diversity: Math.round((demand / connected) * 10000) / 10000, onGenerator: false
+      });
+    }
+  }
+  return out;
 }
 
 // ---- The calculation

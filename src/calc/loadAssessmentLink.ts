@@ -1,6 +1,6 @@
 import type { Project } from '../types';
 import { buildingCount, buildingInfoOf } from './building';
-import { buildingFigures, isOutdoor, laSpaces, rowArea, rowsFromRooms, setAreaMode, type LaFromBuilding, type LaRow, type LaSpace, type LoadAssessment } from './loadAssessment';
+import { buildingFigures, equipmentFromRooms, isOutdoor, laSpaces, rowArea, rowsFromRooms, setAreaMode, type LaCustomLoad, type LaFromBuilding, type LaRow, type LaSpace, type LoadAssessment } from './loadAssessment';
 
 /** Building information against the load assessment: the figures and the space mix
  * Building gives now, beside the ones the assessment holds, and what differs. Nothing
@@ -31,18 +31,23 @@ export interface LaLink {
   buildingRows: LaRow[];
   buildingAreaM2: number;
   mixDiffers: boolean;
+  /** Room equipment on either side; present only when Building has equipment or the assessment has bi-eq- rows. */
+  equipment?: { buildingKw: number; assessmentKw: number; differs: boolean };
   differs: boolean;
   /** Differs, and the user has not kept their own figures against this state of Building. */
   notice: boolean;
 }
 
+const EQ_PREFIX = 'bi-eq-';
 /** More than 10 % apart (and more than 1 m²) is a difference worth marking. */
 const apart = (a: number, b: number) => Math.abs(a - b) > Math.max(1, 0.1 * Math.max(a, b));
 const sameSpace = (a: LaSpace, b: LaSpace) => a.id === b.id || a.label.toLowerCase() === b.label.toLowerCase();
 
 /** The state of Building information an assessment is compared with, as one string. */
-function signature(f: { gfaM2?: number; floors?: number; parkingM2?: number }, rows: LaRow[]): string {
-  return [Math.round(f.gfaM2 ?? 0), f.floors ?? 0, Math.round(f.parkingM2 ?? 0), ...rows.map((r) => `${r.id}:${r.areaM2 ?? 0}`).sort()].join('|');
+function signature(f: { gfaM2?: number; floors?: number; parkingM2?: number }, rows: LaRow[], eq: LaCustomLoad[] = []): string {
+  const parts = [Math.round(f.gfaM2 ?? 0), f.floors ?? 0, Math.round(f.parkingM2 ?? 0), ...rows.map((r) => `${r.id}:${r.areaM2 ?? 0}`).sort()];
+  if (eq.length) parts.push(...eq.map((c) => `${c.id}:${c.qty}:${c.kw}:${c.diversity}`).sort());
+  return parts.join('|');
 }
 
 export function laLink(project: Project, a: LoadAssessment, spaces: LaSpace[] = laSpaces()): LaLink {
@@ -68,12 +73,22 @@ export function laLink(project: Project, a: LoadAssessment, spaces: LaSpace[] = 
   for (const b of buildingRows) if (!used.has(b)) linkSpaces.push({ id: b.id, label: b.label, buildingM2: b.areaM2, differs: (b.areaM2 ?? 0) > 1 });
   if (a.groups?.length) for (const x of linkSpaces) x.differs = false; // the load is on the group sheets: the area schedule is not used
   const mixDiffers = buildingRows.length > 0 && linkSpaces.some((x) => x.differs);
-  const differs = figures.some((x) => x.differs) || mixDiffers;
+  const buildingEq = equipmentFromRooms(project, ids);
+  const assessmentEq = a.custom.filter((c) => c.id.startsWith(EQ_PREFIX));
+  let equipment: LaLink['equipment'];
+  if (buildingEq.length || assessmentEq.length) {
+    const buildingKw = buildingEq.reduce((s, c) => s + c.qty * c.kw, 0);
+    const assessmentKw = assessmentEq.reduce((s, c) => s + c.qty * c.kw, 0);
+    const buildingDem = buildingEq.reduce((s, c) => s + c.qty * c.kw * c.diversity, 0);
+    const assessmentDem = assessmentEq.reduce((s, c) => s + c.qty * c.kw * c.diversity, 0);
+    equipment = { buildingKw, assessmentKw, differs: !a.groups?.length && (Math.abs(buildingKw - assessmentKw) > 0.05 || Math.abs(buildingDem - assessmentDem) > 0.05) };
+  }
+  const differs = figures.some((x) => x.differs) || mixDiffers || !!equipment?.differs;
   return {
     buildings: each.map(({ b, f: bf }) => ({ id: b.id, name: buildingCount(b) > 1 ? `${b.name} × ${buildingCount(b)}` : b.name, counted: counted(b.id), gfaM2: bf.gfaM2 ?? 0 })),
-    tallest: top?.b.name, hasBuilding: figures.some((x) => x.building !== undefined) || buildingRows.length > 0,
+    tallest: top?.b.name, hasBuilding: figures.some((x) => x.building !== undefined) || buildingRows.length > 0 || buildingEq.length > 0,
     figures, spaces: linkSpaces, buildingRows, buildingAreaM2: buildingRows.reduce((s, r) => s + (r.areaM2 ?? 0), 0),
-    mixDiffers, differs, notice: differs && a.from?.kept !== signature(f, buildingRows)
+    mixDiffers, ...(equipment ? { equipment } : {}), differs, notice: differs && a.from?.kept !== signature(f, buildingRows, buildingEq)
   };
 }
 
@@ -97,6 +112,13 @@ export function updateFromBuilding(project: Project, a: LoadAssessment, take: { 
   if (take.schedule && !a.groups?.length) {
     const rows = rowsFromRooms(project, spaces, ids);
     if (rows.length) next = { ...setAreaMode(next, 'm2'), rows: rows.map((r) => { const own = a.rows.find((x) => sameSpace(x, r)); return own ? { ...own, pct: undefined, areaM2: r.areaM2 } : r; }) };
+    const eq = equipmentFromRooms(project, ids);
+    const hadEq = a.custom.some((c) => c.id.startsWith(EQ_PREFIX));
+    if (eq.length || hadEq) {
+      const gen = new Map(a.custom.filter((c) => c.id.startsWith(EQ_PREFIX)).map((c) => [c.id, c.onGenerator]));
+      const kept = next.custom.filter((c) => !c.id.startsWith(EQ_PREFIX));
+      next = { ...next, custom: [...kept, ...eq.map((c) => ({ ...c, onGenerator: gen.get(c.id) ?? c.onGenerator }))] };
+    }
   }
   return withFrom(next, { buildingIds: ids });
 }
@@ -104,7 +126,7 @@ export function updateFromBuilding(project: Project, a: LoadAssessment, take: { 
 /** Keeps the assessment's own figures: the notice stays away until Building information changes again. */
 export function keepFigures(project: Project, a: LoadAssessment, spaces: LaSpace[] = laSpaces()): LoadAssessment {
   const ids = a.from?.buildingIds;
-  return withFrom(a, { buildingIds: ids, kept: signature(buildingFigures(project, ids), rowsFromRooms(project, spaces, ids)) });
+  return withFrom(a, { buildingIds: ids, kept: signature(buildingFigures(project, ids), rowsFromRooms(project, spaces, ids), equipmentFromRooms(project, ids)) });
 }
 
 /** Sets which buildings the assessment counts (every building: no list kept). */
