@@ -164,7 +164,7 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
                     <td><b>{r.recommendedKva ? `${r.split > 1 ? `${r.split} × ` : r.n1 ? '2 × ' : ''}${r.recommendedKva} kVA` : '—'}</b>{r.split > 1 && <div className="warn">Above the largest size — split into {r.split} boards</div>}</td>
                     {spacePlan && <td>{(() => { const t = r.board.generated?.startsWith('sp:tx:') ? spacePlan.transformers.find((x) => x.id === r.board.generated!.slice(6)) : undefined; return t ? `${t.kva.toLocaleString('en-US')} kVA · ${Math.round(transformerLoad(spacePlan, t).loadingPct)} %` : '—'; })()}</td>}
                     <td className={r.adequate === false ? 'bad' : ''}>{r.installedKva ? <>{r.installedKva} kVA<div className="m">{txt.loading(r.loadingPct!)} % loaded{r.adequate === false ? ' — too small' : ''}</div></> : 'Not set'}</td>
-                    <td>{c ? <>{txt.current(c.flcA)} A<div className="m">{c.acbA >= 800 ? 'ACB' : 'MCCB'} {c.acbA} A</div></> : '—'}</td>
+                    <td>{c ? <>{txt.current(c.flcA)} A<div className="m">{c.acbA ? `${c.acbA >= 800 ? 'ACB' : 'MCCB'} ${c.acbA} A` : 'No listed breaker fits'}</div></> : '—'}</td>
                     <td className={c?.icuOk === false ? 'bad' : ''}>{c ? <>{txt.fault(c.faultKa)} kA<div className="m">{c.impedancePct} % · lowest Icu {c.minIcuKa ?? '—'} kA</div></> : '—'}</td>
                     <td>{c ? `${txt.pct(c.regulationPct)} %` : '—'}</td>
                     <td className={c?.busbarOk === false ? 'bad' : ''}>{c?.busbarA ? `${c.busbarA} A` : '—'}</td>
