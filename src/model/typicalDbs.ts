@@ -1,12 +1,12 @@
+import { isLaDb } from '../calc/laTags';
 import type { Board, Feeder, Project } from '../types';
 
 /** Typical DBs: the DBs of one villa or flat type share the circuits and settings of the first one. A change of the
  * typical DB goes to all of them; a linked DB that is changed itself stands on its own from then on, so nothing typed
  * is ever overwritten. Cable lengths, the board above and the name are each DB's own. */
 
-/** Board.generated of a DB made for a unit type: this, the load group and the unit type. */
-export const LA_DB = 'la:db:';
-export const typicalKey = (b: Board): string | undefined => (b.generated?.startsWith(LA_DB) ? b.generated : undefined);
+/** The unit type a DB was made for. */
+export const typicalKey = (b: Board): string | undefined => (isLaDb(b) ? b.generated : undefined);
 
 /** Settings that go with the circuits. */
 const SETTINGS = ['pointWatts', 'pointItems', 'spareNames', 'spareWays', 'elcbGroupSize', 'elcbRatingA', 'elcbSensitivityMa', 'rcdType', 'elcbs', 'elcbKeepApart', 'rcboEveryCircuit', 'incomerDevice', 'spd'] as const satisfies readonly (keyof Board)[];

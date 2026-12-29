@@ -3,13 +3,14 @@ import { assess, type LoadAssessment } from '../calc/loadAssessment';
 import { LA_LV } from '../calc/loadAssessmentMdb';
 import { kept, lvStage, type LvPanel, type LvStage } from '../calc/laPanels';
 import { groupLetter, rowFigures, type LaGroup, type LaUnitType } from '../calc/loadGroups';
+import { LA_DB } from '../calc/laTags';
 import { ownMdKw } from '../calc/panelDemand';
 import { applyRecommendation, recommend } from '../calc/sizing';
 import { normalTotals } from '../calc/summary';
 import { createLaBoards, lvLoads } from './laBoards';
 import { prefixOf } from './emergency';
 import { addCircuit, balancePhases, refreshBoard, updateCircuit } from './schedule';
-import { copyTypical, LA_DB, typicalKey } from './typicalDbs';
+import { copyTypical, typicalKey } from './typicalDbs';
 
 /** The link between the LV panels of the load assessment and the SLD. A panel is not on the SLD, there as concept (its
  * loads follow the assessment) or in detailed design (its villas or flats are DBs; the assessment never changes it and

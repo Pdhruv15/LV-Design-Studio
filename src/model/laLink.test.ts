@@ -4,6 +4,7 @@ import { DEFAULT_TYPES, newAssessment, withGroups, type LoadAssessment } from '.
 import type { LaGroup } from '../calc/loadGroups';
 import { wholeShares } from '../calc/laSubstations';
 import { evaluateProject } from '../calc/electrical';
+import { panelSummary } from '../calc/panelDemand';
 import { normalTotals } from '../calc/summary';
 import { addLaPanels, followAssessment, laLinkRows, laTypeRows, linkAgain } from './laLink';
 import { syncTypical } from './typicalDbs';
@@ -72,6 +73,7 @@ describe('panels from the load assessment on the SLD', () => {
     const lead = laTypeRows(p, p.loadAssessment!)[0].lead!;
     expect(circuits(p, lead).map((f) => [f.name, f.loadKw]).sort()).toEqual([['Air conditioning', 20], ['Lighting', 3], ['Water heaters', 4]]);
     expect(normalTotals(p, lead).demandKw).toBeCloseTo(20.2, 2);
+    expect(panelSummary(p, p.boards.find((b) => b.id === lead)!).mdlKw).toBeCloseTo(20.2, 2); // as on the drawing, not TCL × the project's 0.80
     expect(p.boards.filter((b) => b.typical === 'lead')).toHaveLength(2);
   });
   it('every breaker and cable made passes, also on a panel added later with short cables', () => {
