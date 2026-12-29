@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BuildingInfo, ProjectBuilding } from '../types';
-import { DEFAULT_ROOM_TYPES } from './building';
+import { DEFAULT_ROOM_TYPES, summarizeBuilding } from './building';
 import {
   BUILDING_TYPES,
   EXTRA_ROOM_TYPES,
@@ -157,6 +157,11 @@ describe('partShown', () => {
 });
 
 describe('newBuildingOfType', () => {
+  it('starts with the floors people expect of the type', () => {
+    const floors = (id: string) => { const b = newBuildingOfType('B', 'B', findBuildingType(id)!); return summarizeBuilding({ buildings: [b], rooms: [] }, b).description; };
+    expect(['villa', 'villas', 'res', 'office', 'mall', 'school', 'hosp', 'wh'].map(floors)).toEqual(['G + 1 + R', 'G + 1 + R', 'B + G + 10 + R', 'B + G + 5 + R', 'B + G + 1 + R', 'G + 2 + R', 'B + G + 3 + R', 'G']);
+  });
+
   it('sets typeId, use label, sequential level ids, and count only when above 1', () => {
     const res = findBuildingType('res')!;
     const b = newBuildingOfType('T1', 'Tower 1', res);

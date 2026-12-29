@@ -34,7 +34,7 @@ export const EXTRA_ROOM_TYPES: RoomType[] = [
 
 const villaLevels = (): BuildingType['levels'] => [
   { name: 'Ground', kind: 'ground', heightM: 4.0 },
-  { name: 'First floor', kind: 'other', heightM: 3.6 },
+  { name: 'First floor', kind: 'typical', heightM: 3.6 },
   { name: 'Roof', kind: 'roof', heightM: 3.0 }
 ];
 
@@ -92,7 +92,7 @@ export const BUILDING_TYPES: BuildingType[] = [
     levels: [
       { name: 'Basement 1', kind: 'basement', heightM: 3.5 },
       { name: 'Ground', kind: 'ground', heightM: 5.0 },
-      { name: 'First floor', kind: 'other', heightM: 5.0 },
+      { name: 'First floor', kind: 'typical', heightM: 5.0 },
       { name: 'Roof', kind: 'roof', heightM: 3.0 }
     ],
     roomTypes: ['retail', 'fnb', 'lobby', 'toilet', 'parking', 'plant'],
