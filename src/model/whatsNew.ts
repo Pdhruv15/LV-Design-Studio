@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.723', date: '2026-12-29',
+    items: [
+      { title: 'U steps back inside a command', text: 'While drawing lines, polylines, areas and other point-by-point commands, type U to take back the last point without leaving the command.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.720', date: '2026-12-29',
     items: [
       { title: 'Building information in tabs', text: 'Levels show with the roof at the top beside a section sketch. Rooms, flats, room types and checks each have their own tab, and Checks shows how many items need a look.' },
