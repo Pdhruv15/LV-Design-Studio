@@ -55,7 +55,7 @@ describe('MV side page: ribbon row tools', () => {
     expect(tools?.add.label).toBe('Add RMU');
     act(() => tab('Grid & generators').click());
     expect(tools?.tab).toBe('grid');
-    expect(tools?.add.menu?.map((m) => m.label)).toEqual(['Grid source', 'Genset', 'PV', 'BESS', 'Wind', 'Loop']);
+    expect(tools?.add.menu?.map((m) => m.label)).toEqual(['Grid source', 'Genset', 'PV', 'BESS', 'Wind', 'Loop', 'MV link']);
     act(() => root.unmount());
     expect(tools).toBeUndefined();
     root = createRoot(host);

@@ -1,4 +1,4 @@
-import { addZ, C_MV, cableImpedance, circuitNeutralZ, OPEN_SUPPLY_Z, mvNetworkImpedance, supplyFor, C_MV_MIN, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped, parallelZ, transformerZ, type Impedance, type LevelSource } from './electrical';
+import { addZ, C_MV, cableImpedance, circuitNeutralZ, OPEN_SUPPLY_Z, mvNetworkImpedance, supplyFor, C_MV_MIN, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, gridFaultMvaMin, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped, parallelZ, transformerZ, type Impedance, type LevelSource } from './electrical';
 import { meshCutsAll, meshGridOf, meshGroupMinZ } from './mvMeshLevels';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
@@ -6,6 +6,7 @@ import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
 import { minCableImpedance, supplyMinZ } from './minFault';
 import { busductZ } from './busduct';
+import { BUSWAY_R_DATA_TO_20C, buswayTapOf } from './busway';
 import { baseMvaOf, peakFactor } from './perUnit';
 import { solveSketch, SC_MOTOR_PF, type ScBus, type ScFaultPoint, type ScResult, type ScSketch, type ScSolution } from './scSketch';
 import { transformerPrimaryKv } from './transformerVoltage';
@@ -21,6 +22,9 @@ import { typicalImpedancePct } from './sizeLists';
 // Only the short circuit purpose reads it; a full project never does.
 
 const positive = (v: number | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+/** The minimum level of a grid source as the board study takes it: from MVA or from kA, never above the maximum. */
+const gridMin = (g: GridSource | undefined): number | undefined => g && gridFaultMvaMin(g);
+
 /** A network with no MV level given is an infinite source: a fault level so large its impedance is nil. */
 const INFINITE_MVA = 1e12;
 /** X/R of a source that is all reactance (the placeholder source): large, not infinite. */
@@ -162,7 +166,7 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
           const kv = g?.kv ?? transformerPrimaryKv(project, b);
           const level = g?.id.startsWith('mesh:') ? (g as LevelSource) : undefined;
           if (level) sketch.sources.push({ id: gid, busId: mv, kv, faultMva: mva ?? INFINITE_MVA, ...(level.noMin ? { noMin: true } : { faultKaMin: level.faultKaMin, xrMin: level.xrMin }), ...(mva ? { xr: level.xr } : {}) });
-          else sketch.sources.push({ id: gid, busId: mv, kv, faultMva: mva ?? INFINITE_MVA, ...(mva ? (({ faultMvaMin, xr }) => ({ faultMvaMin, xr }))(gridAtMvBus(g!)) : {}) });
+          else sketch.sources.push({ id: gid, busId: mv, kv, faultMva: mva ?? INFINITE_MVA, ...(mva || gridMin(g) ? { faultMvaMin: gridMin(g), xr: gridAtMvBus(g!).xr } : {}) });
         }
         sketch.transformers.push({ id: `T:${b.id}`, name: `Transformer at ${b.id}`, fromBusId: mv, toBusId: here, kva: b.sourceKva, primaryKv: transformerPrimaryKv(project, b), secondaryKv: kvOf(b), zPct: b.sourceImpedancePct, xr: b.sourceXr, pkKw: b.sourcePkKw, vectorGroup: b.vectorGroup, tapPct: b.sourceTapPct });
       } else {
@@ -224,7 +228,13 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
     const cable = (to: string, fromBus: string) => sketch.cables.push({ id: f.id, fromBusId: fromBus, toBusId: to, csaMm2: f.cableCsaMm2, family: feederFamily(project, f), lengthM: f.lengthM, runs: runsOf(f), busduct: f.busduct });
     const child = f.feedsBoardId ? project.boards.find((b) => b.id === f.feedsBoardId && b.upstreamId === f.boardId) : undefined;
     if (child) {
-      const a = boardBus(from), b = boardBus(child);
+      let a = boardBus(from);
+      const b = boardBus(child), tap = buswayTapOf(project, child.id);
+      if (tap) { // a board on a busbar riser: the busway up to its tap-off, then the feeder
+        const off = bus(`TAP:${f.id}`, `Tap-off of ${child.id}`);
+        sketch.cables.push({ id: `BW:${f.id}`, fromBusId: a, toBusId: off, csaMm2: tap.type.csaMm2, family: DEFAULT_FAMILY, lengthM: tap.lengthM, busduct: { rMohmPerM: tap.type.rMohmPerM / BUSWAY_R_DATA_TO_20C, xMohmPerM: tap.type.xMohmPerM } });
+        a = off;
+      }
       if (f.inlineTx?.sourceKva && f.inlineTx.sourceImpedancePct) {
         // The transformer next to the board it leaves, the cable on its secondary side.
         const t = f.inlineTx, secKv = kvOf(child), tx = f.lengthM > 0 ? bus(`TX:${f.id}`, `Transformer on ${f.id}`) : b;
@@ -306,8 +316,7 @@ export function scMvBusStudy(project: Project, grid: GridSource): ScStudy {
   const mva = gridFaultMva(grid), busId = `MV:${grid.id}`;
   if (grid.off || !mva || study.sketch.sources.some((s) => s.id === grid.id) || !study.sketch.buses.some((b) => b.id === busId)) return study;
   if (!(project.rmus ?? []).some((r) => { const a = alternateOf(project, r.name); return a && feederGrid(project, a.alt)?.id === grid.id; })) return study;
-  const { faultMvaMin, xr } = gridAtMvBus(grid);
-  const sketch = { ...study.sketch, sources: [...study.sketch.sources, { id: grid.id, busId, kv: grid.kv, faultMva: mva, faultMvaMin, xr }] };
+  const sketch = { ...study.sketch, sources: [...study.sketch.sources, { id: grid.id, busId, kv: grid.kv, faultMva: mva, faultMvaMin: gridMin(grid), xr: gridAtMvBus(grid).xr }] };
   return { ...study, sketch, solution: solveSketch(sketch) };
 }
 

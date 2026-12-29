@@ -1,6 +1,6 @@
 import type { Board, BusTie, Project, Rmu } from '../types';
 import { DEWA_TRANSFORMER_KVA, projectTxSizes, typicalImpedancePct } from '../calc/txGen';
-import { STANDARD_BREAKER_A } from '../calc/sizing';
+import { transformerBreakerA } from '../calc/sizing';
 import { sequence } from './hierarchyBuilder';
 import { boardAndDescendants } from './edit';
 import { prefixOf } from './emergency';
@@ -55,9 +55,8 @@ export function supplyChain(project: Project, boardId: string): string[] {
 /** Transformer and main board rating together: kVA, typical impedance, busbar up to the ACB. */
 export function withTransformer(b: Board, kva: number | undefined, voltageV: number): Board {
   if (!kva) { const { sourceKva: _k, sourceImpedancePct: _z, ...rest } = b; return rest; }
-  const flcA = (kva * 1000) / (Math.sqrt(3) * voltageV);
-  const acbA = STANDARD_BREAKER_A.find((a) => a >= flcA) ?? STANDARD_BREAKER_A[STANDARD_BREAKER_A.length - 1];
-  return { ...b, sourceKva: kva, sourceImpedancePct: typicalImpedancePct(kva), ratedCurrentA: Math.max(b.ratedCurrentA ?? 0, acbA) };
+  const acbA = transformerBreakerA(kva, voltageV);
+  return { ...b, sourceKva: kva, sourceImpedancePct: typicalImpedancePct(kva), ...(acbA ? { ratedCurrentA: Math.max(b.ratedCurrentA ?? 0, acbA) } : {}) };
 }
 
 /** kVA choices for a transformer: the project's size list, with the rating it already has when that is not in the list. */

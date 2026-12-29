@@ -51,7 +51,7 @@ describe('breaker before a step-up in-line transformer (415 / 690 V, hand-checke
   });
   it('the fault at the cable end is the secondary fault × Vs / Vp; Icu is checked against the fault at board A', () => {
     const r = evaluateFeeder(p, inc(p));
-    const sec = faultCurrentKA(impedanceToBoard(p, 'SUB'), 690);
+    const sec = faultWithUnits(p, 'SUB', impedanceToBoard(p, 'SUB'), 690).ikKa; // SUB's own fault level, the PV's share included
     expect(r.endFaultKA).toBeCloseTo((sec * 690) / 415, 9);
     expect(r.breakerFaultKA).toBeCloseTo(faultWithUnits(p, 'MDB-1', impedanceToBoard(p, 'MDB-1'), 415).ikKa, 9); // the demonstration project's PV circuit adds 0.08 kA: 29.22 → 29.30
     expect(r.breakerFaultKA - faultCurrentKA(impedanceToBoard(p, 'MDB-1'), 415)).toBeCloseTo(0.083, 3);

@@ -205,17 +205,18 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
   useMvRibbon(onRibbon, {
     row: aGen ? nameOf(aGen.line.id) : aGrid ? gridName(aGrid.line.id) : aLp ? loopName(aLp.loop.loopId) : act?.which === 'sec' ? `Section ${act.y + 1}` : aLink !== undefined ? links!.rows[aLink].name : undefined,
     editBlock: aGrid || aLp || act?.which === 'sec' || aLink !== undefined ? 'Edit this row in its cells' : undefined,
-    add: { label: 'Add source', title: 'Add a grid source — the arrow beside it for a genset, PV, BESS, wind or a loop',
+    add: { label: 'Add source', title: 'Add a grid source — the arrow beside it for a genset, PV, BESS, wind, a loop or an MV link',
       menu: [
         { label: 'Grid source', title: 'Add a grid supply: enter its fault level', kind: 'grid' },
         { label: 'Genset', title: 'Add a generator on the sync panel', kind: 'generator' },
         { label: 'PV', title: 'Add a PV plant', kind: 'pv' },
         { label: 'BESS', title: 'Add a battery storage', kind: 'battery' },
         { label: 'Wind', title: 'Add a wind plant', kind: 'wind' },
-        { label: 'Loop', title: 'Add an MV ring loop', kind: 'loop' }
+        { label: 'Loop', title: 'Add an MV ring loop', kind: 'loop' },
+        { label: 'MV link', title: 'Add a cable link of a mesh, between two RMUs or an RMU and an intake', kind: 'link' }
       ] }
   }, {
-    onAdd: (k) => { if (k === 'loop') addLoop(); else if (k === 'generator' || k === 'pv' || k === 'battery' || k === 'wind') addSource(k); else addGrid(); },
+    onAdd: (k) => { if (k === 'loop') addLoop(); else if (k === 'link') addLink(); else if (k === 'generator' || k === 'pv' || k === 'battery' || k === 'wind') addSource(k); else addGrid(); },
     onFillDown: () => activeGrid()?.cmds.fillDown(),
     onEditRow: () => { if (aGen) dialogs.open({ kind: 'generator', id: aGen.line.id }); },
     onDeleteRow: () => { if (aGen) dialogs.open({ kind: 'delete-gen', id: aGen.line.id }); else if (aGrid) removeGrid(aGrid.line.id); else if (aLp) removeLoop(aLp.loop.loopId); else if (aLink !== undefined) removeLink(aLink); },

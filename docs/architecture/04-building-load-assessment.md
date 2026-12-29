@@ -70,6 +70,12 @@ This module holds the architectural data of the project and the first, concept-s
 
 One entry stands for `buildingCount(b)` buildings. `summarizeBuilding`, the checks, the DB riser and the building summary describe one of them; built-up area, `buildingFigures`, `rowsFromRooms`, `spaceAreasFromRooms`, `conceptToDesign`, the dashboard and the ELV estimate and quantities count all of them. `plannedDbs` gives every copy its own DBs: the first keeps the plain IDs, the others carry `02`, `03`… (`copyTag`) in the ID and in `Board.generated` (`copyOfBoard`). `surplusDbs` lists the DBs left over when the quantity is lowered. ELV supplies of the copies end in `-C02`… and are placed on that copy's boards. Not counted: rooms exported to another program and the room table on a drawing, which list each room once (as they do for typical floors).
 
+### Equipment of a room (`BuildingRoom.equipmentKw`, `equipmentDemand`)
+
+Connected kW of machines, chargers and similar, for each of the identical rooms, on top of area × W/m². `roomEquipment` cleans the values (factor 1 when absent) and `roomLoad` adds them, so the level, building and site totals and the DB checks include it. `spaceAreasFromRooms` gives it a row of its own (`room-<id>-eq`), `equipmentFromRooms` one custom load per building (`bi-eq-<building>`) that "Update from Building" replaces, and `generateBuildingDbs` one sized circuit per room (`fromRoom` ends in `:eq`). It is not in a room's lighting or W/m² check. The columns show when the building's Equipment part is on or a room has equipment (`partShown`).
+
+On group sheets "Update from Building" (`updateFromBuilding` with `equipment`) keeps an **Equipment group** (`LaGroup.from = 'building'`): `equipmentTypes` gives a unit type per counted building × its quantity and one item per room. Names, quantities, kW and demand factors are replaced at each update and are read only on the group tab; the power factor, diversity factor, essential share and remarks are matched by id and kept. The group goes when no room has equipment. `laLink` compares room by room, so equipment moved between rooms also shows as "differs". `groupsFromAssessment` puts `bi-eq-` custom loads in this group, so switching to group sheets never counts them twice, and templates neither replace it nor go into it. The link strip shows on a grouped assessment only when there is equipment on either side.
+
 ## 3. Inputs — where its data comes from
 
 | Data | From module (ID) | File + function |

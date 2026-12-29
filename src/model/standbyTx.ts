@@ -1,5 +1,5 @@
 import type { Board, Project, StandbyTx } from '../types';
-import { STANDARD_BREAKER_A } from '../calc/sizing';
+import { transformerBreakerA } from '../calc/sizing';
 import { rmuTeeOffs } from '../calc/hvSupply';
 import { txName } from './transformers';
 
@@ -20,10 +20,9 @@ export const standbyFor = (project: Project, boardId: string): StandbyTx | undef
 /** The standby transformers with a section among `ids` (a part or sheet of the project). */
 export const standbysOn = (project: Project, ids: Set<string>): StandbyTx[] | undefined => project.standbyTxs?.filter((s) => s.boards.some((b) => ids.has(b)));
 
-/** Its breakers' rating for a transformer of `kva`: the next standard size above its rated current. */
+/** Its breakers' rating for a transformer of `kva`: the next standard size above its rated current, or that current when no listed size carries it. */
 export function standbyBreakerA(kva: number, voltageV: number): number {
-  const flc = (kva * 1000) / (SQRT3 * voltageV);
-  return STANDARD_BREAKER_A.find((a) => a >= flc - 1e-6) ?? STANDARD_BREAKER_A[STANDARD_BREAKER_A.length - 1];
+  return transformerBreakerA(kva, voltageV) ?? Math.ceil((kva * 1000) / (SQRT3 * voltageV));
 }
 export const standbyRatings = (kva: number): string[] => [...new Set([...STANDBY_KVA, kva])].sort((a, b) => a - b).map((x) => `${x} kVA`);
 

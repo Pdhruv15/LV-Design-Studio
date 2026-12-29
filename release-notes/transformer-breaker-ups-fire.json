@@ -1,0 +1,4 @@
+{
+  "title": "Transformer main breakers and UPS fire loads",
+  "text": "A 3,150 kVA transformer now gets a 5,000 A main breaker; it stopped at 4,000 A, below the full-load current. If no listed breaker is large enough, the app says so. A UPS linked to a board is now sized with the board's fire-only loads in full, so its size and battery may go up."
+}

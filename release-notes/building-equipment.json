@@ -1,0 +1,1 @@
+{ "title": "Equipment in rooms (kW)", "text": "Enter the kW of machines, chargers and similar for a room, with its own demand factor. Turn on Equipment in Building and levels; warehouses and hospitals start with it on. The totals, the space plan and Generate DBs include it, and Update from Building takes it to the load assessment." }

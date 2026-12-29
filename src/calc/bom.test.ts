@@ -524,6 +524,47 @@ describe('BOQ group I: earth riser items (C4)', () => {
     expect(riser08.quantitySource).toContain('45.7 m');
   });
 
+  it('leaves a board earthed to its panel on the same floor to its own feeder, and lists fire-rated panel conductors apart', () => {
+    const { project, panelIds: [, first, second] } = addG10RiserMockup(sampleProject, 'MDB-1');
+    const level = project.boards.find((b) => b.id === first)!.level;
+    const flat: Project['boards'][number] = { id: 'DB-FLAT', name: 'Flat', kind: 'DB', upstreamId: first, level };
+    const feed = { ...project.feeders.find((f) => f.feedsBoardId === first)!, id: 'TO-FLAT', boardId: first, feedsBoardId: 'DB-FLAT', lengthM: 20, cableCsaMm2: 16 };
+    const p: Project = { ...project, boards: [...project.boards, flat], feeders: [...project.feeders, feed]
+      .map((f) => (f.feedsBoardId === second ? { ...f, cableType: 'FR BS 8491', parallel: 2 } : f)) };
+    const count = (q: Project) => Object.fromEntries(buildBom(q).filter((i) => i.key.startsWith('earth-panel-cpc')).map((i) => [i.key, i.qty]));
+    expect(count(project)).toEqual({ 'earth-panel-cpc:70': 1, 'earth-panel-cpc:35': 10 });
+    expect(count(p)).toEqual({ 'earth-panel-cpc:70': 1, 'earth-panel-cpc:35': 9, 'earth-panel-cpc-fr:35': 2 });
+    expect(buildBom(p).find((i) => i.key === 'earth-panel-cpc-fr:35')!.description).toContain('Cu, fire-rated, G/Y');
+    const ecc16 = (q: Project) => buildBom(q).find((i) => i.key === 'ecc:16')?.qty ?? 0;
+    expect(ecc16(p) - ecc16(project)).toBe(20); // the flat's earth conductor, once
+  });
+
+  it('counts busbar riser fixings at every level the riser passes', () => {
+    const { project, riserId, panelIds } = addG10RiserMockup(sampleProject, 'MDB-1');
+    const fixings = (q: Project) => buildBom(q).find((i) => i.key === 'busway-fix')!.qty;
+    const withRiser = (over: Partial<NonNullable<Project['busRisers']>[number]>): Project => ({ ...project, busRisers: project.busRisers!.filter((r) => r.id === riserId).map((r) => ({ ...r, ...over })) });
+    const floors = project.busRisers!.find((r) => r.id === riserId)!.floors;
+    expect(fixings(withRiser({}))).toBe(11);
+    expect(fixings(withRiser({ floors: floors.slice(8) }))).toBe(10); // tap-offs at L8 to L10 only: L1 to L7 are passed too
+    // The riser foot in a basement: the ground floor is passed as well.
+    const deep = withRiser({ floors: floors.slice(8) }), bId = project.boards.find((b) => b.id === panelIds[0])!.level!.building;
+    const building = { ...deep.building!, buildings: deep.building!.buildings.map((b) => (b.id === bId ? { ...b, levels: [{ id: 'B1', name: 'Basement', kind: 'basement' as const, heightM: 3.5 }, ...b.levels] } : b)) };
+    const src = deep.busRisers![0].sourceBoardId;
+    expect(fixings({ ...deep, building, boards: deep.boards.map((b) => (b.id === src ? { ...b, level: { building: bId, level: 'B1' } } : b)) })).toBe(11);
+    // One height for all: the tap-offs, repeated floors included, and the floors before the first.
+    expect(fixings(withRiser({ floorHeights: 'one', offsetFloors: 2, floors: [{ id: 'T', name: 'Typical', kw: 40, pf: 0.9, count: 5 }] }))).toBe(7);
+  });
+
+  it('lists the equipment earth bars of the earthing schematic and a conductor from each to its pits', () => {
+    const p: Project = { ...sampleProject, earthingPlan: {} }, L = earthingLayout(p), qty = (k: string) => buildBom(p).find((i) => i.key.startsWith(k))?.qty ?? 0;
+    const own = L.items.filter((i) => !['lv', 'sub', 'lp'].includes(i.kind));
+    expect(own.length).toBeGreaterThan(2);
+    expect(qty('earth-bar')).toBe(own.filter((i) => i.pits > 0).length);
+    expect(qty('earth-bar-body')).toBe(own.filter((i) => i.sharesPitsOf && !i.pits).length);
+    expect(qty('earth-to-pit:')).toBe(own.reduce((n, i) => n + i.pits, 0));
+    expect(buildBom({ ...sampleProject, earthingPlan: undefined }).some((i) => /^earth-(bar|to-pit)/.test(i.key))).toBe(false);
+  });
+
   it('uses the user-typed riser cable and LV room cable text in BOQ descriptions', () => {
     const m = addG10RiserMockup(sampleProject, 'MDB-1');
     const custom: Project = {
