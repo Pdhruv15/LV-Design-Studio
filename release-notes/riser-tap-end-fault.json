@@ -1,0 +1,4 @@
+{
+  "title": "Fault at the end of a busbar tap-off cable corrected",
+  "text": "For a panel fed from a busbar riser, the busway up to the tap-off was counted twice, so the fault at the end of its cable was too low. It now equals the fault level of the panel: check any figures already issued."
+}

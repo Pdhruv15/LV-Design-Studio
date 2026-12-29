@@ -14,7 +14,7 @@ MV networks (radial, open ring, secondary selective) are in [`mv-networks`](mv-n
 | Study | Result |
 |---|---|
 | Voltage drop | Worst circuit 2.06 % (maid's bathroom water heater) against a 4 % limit |
-| Short circuit (F1 to F5) | MDB-1 12.50 kA, SMDB-RF 8.00 kA, DB-GF 9.91 kA, DB-FF 5.94 kA, end of the garage and garden lighting circuit 0.47 kA. The source is taken as 16 kA |
+| Short circuit (F1 to F5) | MDB-1 12.50 kA, SMDB-RF 8.00 kA, DB-GF 9.91 kA, DB-FF 5.94 kA, end of the garage and garden lighting circuit 0.46 kA. The source is taken as 16 kA |
 | Cable schedule | 36 cables, all passing |
 | BOQ | Quantities only: add your own price list for the rates |
 | Solar PV | On grid, no batteries: 15.4 kWp (28 modules of 550 W), one 15 kW three-phase inverter, 32 A way on MDB-1, about 25,500 kWh a year |

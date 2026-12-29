@@ -461,7 +461,7 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     add('G', `busway:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, straight lengths`, 'm', s.lengthM, r.name);
     add('G', `busway-el:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, elbow`, 'no', r.elbows, r.name);
     add('G', `busway-feed:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, feed unit / flanged end`, 'no', 1, r.name);
-    add('G', `busway-end:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, end cap`, 'no', 1, r.name);
+    add('G', `busway-end:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, end cap`, 'no', s.sections.some((x) => x.down) && s.sections.slice(1).some((x) => !x.down) ? 2 : 1, r.name); // one at each end
     add('G', `busway-tap:${r.material}`, `Tap-off unit with MCCB (rating to schedule), ${mat} busway`, 'no', s.tapOffs, r.name);
     add('G', 'busway-fix', 'Busbar trunking fixing / spring hangers per floor', 'no', r.floors.length + r.offsetFloors, r.name);
   }

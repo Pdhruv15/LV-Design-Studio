@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { phaseNeutralFault } from './phaseNeutral';
 import { sampleProject } from '../data/sampleProject';
 import { addG10RiserMockup } from '../model/riserMockup';
 import { BUSWAY_R_OPERATING_FACTOR, sizeRiser } from './busbar';
 import { BUSWAY_R_DATA_TO_20C, boardTapOffInfo, earthRiserCableMm2, buswayPeMohmPerM, buswayTapOf, DEFAULT_TAP_OFF_CABLE_WARN_M, tapOffCableWarnM } from './busway';
-import { evaluateFeeder, evaluateProject, rOperatingOhmPerKm, faultCurrentKA, impedanceToBoard, levelKaText, upstreamVoltageDropPct } from './electrical';
+import { evaluateFeeder, evaluateProject, rOperatingOhmPerKm, faultCurrentKA, impedanceToBoard, levelKaText, upstreamVoltageDropPct, upstreamNeutralZ } from './electrical';
 import { boardSummary } from './summary';
 import { vdDropTooltip, vdFormula, vdRow } from './voltageDrop';
 import { buildAnnotations } from '../diagram/annotations';
@@ -51,6 +52,32 @@ describe('busway tap-off segment (riser proposal A1)', () => {
     expect(tap.zMax).toEqual(integral.zMax); // phase faults unchanged
     expect(earthLoopPath(p, top).z.r).toBeGreaterThan(earthLoopPath(r.project, top).z.r);
     expect(buswayTapOf(sep(), top)!.loop.r).toBeCloseTo(tap.zMax.r * BUSWAY_R_OPERATING_FACTOR + rOperatingOhmPerKm(95) * km, 12);
+  });
+
+  it('counts the busway as the neutral return of a 2-core circuit on a tap-off board', () => {
+    const r = g10(), top = r.panelIds[r.panelIds.length - 1], tap = buswayTapOf(r.project, top)!, bare = noRiser(r.project);
+    for (const mode of ['max', 'min'] as const) {
+      const z = upstreamNeutralZ(r.project, top, mode), cables = upstreamNeutralZ(bare, top, mode), t = mode === 'max' ? tap.zMax : tap.zMin;
+      expect(z.r).toBeCloseTo(cables.r + t.r, 12);
+      expect(z.x).toBeCloseTo(cables.x + t.x, 12);
+    }
+  });
+
+  it('counts the busway once in the fault at the end of a tap-off cable', () => {
+    const r = g10();
+    for (const id of r.panelIds) {
+      const inc = r.project.feeders.find((f) => f.feedsBoardId === id)!;
+      // The board's own fault level, the PV on the sample included.
+      expect(evaluateFeeder(r.project, inc).endFaultKA, id).toBeCloseTo(faultPointResult(r.project, { id: 'P', boardId: id }).ikKa, 6);
+    }
+  });
+
+  it('a 2-core tap-off cable: one figure from the cable end, the fault mark and the phase-neutral table', () => {
+    const r = g10(), top = r.panelIds[r.panelIds.length - 1];
+    const p: Project = { ...r.project, feeders: r.project.feeders.map((f) => (f.feedsBoardId === top ? { ...f, cores: 2 as const } : f)).filter((f) => !f.generation) }; // no PV: the table leaves it out
+    const inc = p.feeders.find((f) => f.feedsBoardId === top)!, ln = phaseNeutralFault(p, top)!;
+    expect(evaluateFeeder(p, inc).endFaultKA).toBeCloseTo(ln.maxKa, 6);
+    expect(faultPointResult(p, { id: 'P', feederId: inc.id }).ikKa).toBeCloseTo(ln.maxKa, 6);
   });
 
   it('checks a tap-off breaker at its own floor, not against the main board busbar', () => {

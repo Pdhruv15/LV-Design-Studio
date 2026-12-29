@@ -1,10 +1,11 @@
-import { C_MV, OPEN_SUPPLY_Z, mvNetworkImpedance, supplyFor, C_MV_MIN, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped, parallelZ, transformerZ, type LevelSource } from './electrical';
+import { addZ, C_MV, cableImpedance, circuitNeutralZ, OPEN_SUPPLY_Z, mvNetworkImpedance, supplyFor, C_MV_MIN, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped, parallelZ, transformerZ, type Impedance, type LevelSource } from './electrical';
 import { meshCutsAll, meshGridOf, meshGroupMinZ } from './mvMeshLevels';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
-import { supplyMinZ } from './minFault';
+import { minCableImpedance, supplyMinZ } from './minFault';
+import { busductZ } from './busduct';
 import { baseMvaOf, peakFactor } from './perUnit';
 import { solveSketch, SC_MOTOR_PF, type ScBus, type ScFaultPoint, type ScResult, type ScSketch, type ScSolution } from './scSketch';
 import { transformerPrimaryKv } from './transformerVoltage';
@@ -251,7 +252,14 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
     if (f) {
       const d = p.distanceM ?? f.lengthM;
       if (d < 0 || d > f.lengthM) { problems.set(p.id, `${m(d)} m is not on the ${m(f.lengthM)} m cable of ${f.id}`); continue; }
-      if (sketch.cables.some((c) => c.id === f.id)) { fp.cableId = f.id; fp.distanceM = d; }
+      if (sketch.cables.some((c) => c.id === f.id)) {
+        fp.cableId = f.id; fp.distanceM = d;
+        if (f.cores < 3) { // back through this cable's neutral and those of the incomers above it
+          const share = f.lengthM > 0 ? d / f.lengthM : 0;
+          const back = (own: Impedance, mode: 'max' | 'min'): Impedance => addZ(circuitNeutralZ(project, f, mode), { r: own.r * share, x: own.x * share });
+          fp.neutralOhm = { max: back(busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)), 'max'), min: back(minCableImpedance(project, f), 'min') };
+        }
+      }
       else if (f.feedsBoardId && project.boards.some((b) => b.id === f.feedsBoardId)) fp.busId = busOf(project, f.feedsBoardId);
       else { problems.set(p.id, `circuit ${f.id} has no cable in the network`); continue; }
     } else fp.busId = busOf(project, board.id);
