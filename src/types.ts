@@ -792,6 +792,11 @@ export interface Board {
   /** Diversity between the units and services on a main board made from the load assessment: aggregate MD = MD × this.
    * The demand it passes to its incomer and transformer is the aggregate MD (see boardDiversity). */
   aggregateFactor?: number;
+  /** An LV panel of the load assessment that is in detailed design: the assessment no longer changes it (src/model/laLink.ts). */
+  laDetailed?: true;
+  /** DBs of one villa or flat type made from the load assessment (same `generated`): the typical DB, and those that
+   * take its circuits and settings. Absent: a DB of its own. */
+  typical?: 'lead' | 'linked';
   /** Transformer reference on the summary form, e.g. "SS1-LV-MDB-01" (else the board id). */
   txRef?: string;
   /** Typed on the summary form while nothing is drawn below this board. */

@@ -18,6 +18,14 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.725', date: '2026-12-29',
+    items: [
+      { title: 'Add panels from the load assessment to the SLD', text: 'On the SLD tab, From assessment lists every panel of the load assessment. Tick the ones you want, each as one load or as DBs. A concept panel then follows the assessment by itself; a panel with DBs is never changed by it, and the list shows the difference in kW and the loading of the transformer. This replaces Create boards on the SLD.' },
+      { title: 'Typical DB for each villa or flat type', text: 'All DBs of a type are made in one go, with a circuit for each load of the load sheet. Change the typical DB (the first one) and the linked DBs change with it. A linked DB that you change yourself stands on its own, and can be linked again in the list.' },
+      { title: 'Load assessment: whole villas and flats', text: 'Villas and flats are divided into whole numbers between the substations and the panels, for example 20 on three panels as 7, 7 and 6. Shares that you typed stay as typed.' }
+    ]
+  },
+  {
     version: '2.722', date: '2026-12-28',
     items: [
       { title: 'Concept design report by substation, transformer and main panel', text: 'A load assessment on group sheets now prints a landscape report: project summary, load by unit type, maximum demand and transformer selection, loads on each main panel, essential load and generators, space requirements, and a full load sheet per unit type in Appendix A. MD (no diversity) and Aggregate MD (after diversity) are shown apart, with the future load.' },

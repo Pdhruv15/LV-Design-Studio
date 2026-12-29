@@ -1,3 +1,4 @@
+import type { Project } from '../../types';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { ask } from '../ConfirmDialog';
@@ -53,7 +54,7 @@ function DemandSwitch({ groups, onChange }: { groups: LaGroup[]; onChange: (grou
  * services …). The group's power factor, demand factor and diversity factor are the defaults of its items; an
  * item that types its own is an override (right-click it to go back to the group's). Step 1 of the supply
  * chain: it only calculates the load — substations, transformers and panels come later. */
-export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onCreateBoards }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void; onExportGroup?: (g: LaGroup, letter: string) => void; onCreateBoards?: () => void }) {
+export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onAddPanels, project }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void; onExportGroup?: (g: LaGroup, letter: string) => void; onAddPanels?: () => void; project?: Project }) {
   const groups = a.groups ?? [];
   const hide = a.groupHide ?? [];
   const [tab, setTab] = useState<string>('summary');
@@ -91,7 +92,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onCreateBoards 
 
   if (tab === 'transformers') return <div>{tabs}<LoadTransformersTab a={{ ...a, groups }} r={r} onChange={onChange} /></div>;
   if (tab === 'substations') return <div>{tabs}<LoadSubstationsTab a={{ ...a, groups }} r={r} onChange={onChange} /></div>;
-  if (tab === 'panels') return <div>{tabs}<LoadPanelsTab a={{ ...a, groups }} r={r} onChange={onChange} onCreate={onCreateBoards} /></div>;
+  if (tab === 'panels') return <div>{tabs}<LoadPanelsTab a={{ ...a, groups }} r={r} onChange={onChange} onAddPanels={onAddPanels} project={project} /></div>;
   const demand = <DemandSwitch groups={groups} onChange={setGroups} />;
   if (tab === 'templates') return <div>{tabs}{demand}<LoadTemplatesTab groups={groups} coincidence={a.supply.coincidence || 1} onAdd={(x) => { setGroups(x.groups); setTypeSel({ ...typeSel, [x.groupId]: x.typeId }); setTab(x.groupId); }} /></div>;
   if (!g) return <div>{tabs}{demand}<SummaryTab a={a} r={r} groups={groups} onOpen={setTab} onChange={onChange} /></div>;

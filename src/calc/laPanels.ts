@@ -1,5 +1,5 @@
 import type { LaPanel, LaPanelLine, LaResult, LoadAssessment } from './loadAssessment';
-import { ssStage, type SsStage } from './laSubstations';
+import { ssStage, wholeShares, type SsStage } from './laSubstations';
 import { groupLetter, rowFigures, type LaGroup } from './loadGroups';
 import { STANDARD_BREAKER_A } from './sizing';
 
@@ -24,7 +24,7 @@ export const panelIncomerA = (designA: number) => (designA > 0 ? standardA(desig
 
 export type LvState = 'ok' | 'warn' | 'bad';
 /** One load row of a line, for the feeders: the share of the item that is on this substation. */
-export interface LvItem { id: string; label: string; kw: number; pf: number; demandFactor: number; essentialShare: number; life: boolean }
+export interface LvItem { id: string; type: string; /** Units of its type on this substation. */ units: number; label: string; kw: number; pf: number; demandFactor: number; essentialShare: number; life: boolean }
 export interface LvPart {
   line: string; // LvLine.id
   index: number; ref: string; // "2a"
@@ -34,6 +34,8 @@ export interface LvPart {
   lifeKva: number;
   normal?: string; essential?: string; // panel ids; absent: not placed
   openKva: number;
+  /** Share of the line on this part, by unit type: whole villas or flats where they can be divided so. */
+  shares: Record<string, number>;
 }
 export interface LvLine {
   id: string; // "<group or group:item>@<substation>"
@@ -78,15 +80,15 @@ function linesOf(a: LoadAssessment, x: SsStage): Omit<LvLine, 'parts' | 'remarks
   let no = 0;
   x.rooms.forEach((_, ss) => {
     for (const l of x.lines) {
-      const share = (l.pct[ss] ?? 0) / 100, g = a.groups?.find((y) => y.id === l.groupId);
-      if (l.byItem || !g || share <= 0) continue;
+      const pct = (l.pct[ss] ?? 0) / 100, g = a.groups?.find((y) => y.id === l.groupId);
+      if (l.byItem || !g || pct <= 0) continue;
       const items: LvItem[] = [];
       for (const t of g.types) for (const r of t.rows) {
         if (l.item && l.key !== `${g.id}:${r.id}`) continue;
-        const f = rowFigures(r, g), q = Math.max(0, t.qty || 0) * share;
+        const f = rowFigures(r, g), q = l.units?.[t.id]?.[ss] ?? Math.max(0, t.qty || 0) * pct;
         if (!(f.kw * q > 0)) continue;
         const life = f.df === 0, base = f.uf * (f.df || 1);
-        items.push({ id: `${t.id}.${r.id}`, label: r.label, kw: f.kw * q, pf: f.pf, demandFactor: base, essentialShare: life ? 1 : Math.min(100, Math.max(0, r.essentialPct ?? 0)) / 100, life });
+        items.push({ id: `${t.id}.${r.id}`, type: t.id, units: q, label: r.label, kw: f.kw * q, pf: f.pf, demandFactor: base, essentialShare: life ? 1 : Math.min(100, Math.max(0, r.essentialPct ?? 0)) / 100, life });
         // Load on the generator only counts for the essential share the item states.
         if (life) items[items.length - 1].kw *= Math.min(100, Math.max(0, r.essentialPct ?? 0)) / 100;
       }
@@ -103,6 +105,24 @@ const itemKva = (i: LvItem) => (i.kw / i.pf) * i.demandFactor;
 const lifeOf = (l: RawLine) => l.items.filter((i) => i.life).reduce((s, i) => s + itemKva(i), 0);
 /** The normal part of a line: what is in the normal demand and not on the generator. */
 const normalOf = (l: RawLine) => Math.max(0, l.diversifiedKva - (l.essentialKva - lifeOf(l)));
+
+/** The parts of a line, by unit type: equal, but with whole villas or flats (20 on three parts: 7, 7 and 6). */
+function partShares(l: RawLine, count: number): Record<string, number>[] {
+  const units = new Map(l.items.map((i) => [i.type, i.units]));
+  const out = Array.from({ length: count }, () => ({}) as Record<string, number>);
+  let from = 0;
+  for (const [type, q] of units) {
+    const near0 = Math.abs(q - Math.round(q)) < 1e-6, whole = l.kind === 'units' && near0 ? wholeShares(Math.round(q), out.map(() => 1), from) : undefined;
+    if (whole) from = (from + (Math.round(q) % count)) % count;
+    out.forEach((s, i) => { s[type] = whole ? whole[i] / Math.round(q) : 1 / count; });
+  }
+  return out;
+}
+/** The share of a part in the line's normal, essential and generator-only load. */
+function partWeights(l: RawLine, shares: Record<string, number>): { normal: number; essential: number; life: number } {
+  const of = (f: (i: LvItem) => number) => { let on = 0, all = 0; for (const i of l.items) { const v = f(i); all += v; on += v * shares[i.type]; } return all > 0 ? on / all : 0; };
+  return { normal: of((i) => (i.life ? 0 : itemKva(i) * (1 - i.essentialShare))), essential: of((i) => itemKva(i) * (i.life ? 1 : i.essentialShare)), life: of((i) => (i.life ? itemKva(i) : 0)) };
+}
 
 type Places = Record<string, LaPanelLine>;
 
@@ -123,12 +143,13 @@ export function suggestPanels(a: LoadAssessment, x: SsStage): { panels: LaPanel[
       const parts = near(normal) || room.duty < 2 || !(cap > 0) ? 1 : Math.min(MAX_PARTS, Math.max(1, Math.ceil(normal / (cap / 2) - 1e-6)));
       const place: LaPanelLine = parts > 1 ? { parts } : {};
       lines[l.id] = place;
+      const weights = partShares(l, parts).map((s) => partWeights(l, s));
       for (let p = 0; p < parts; p++) {
         if (!near(normal)) {
-          if (l.kind === 'services' && normal < cap * SMALL) { common.kva += normal; common.puts.push({ line: l.id, part: p }); common.order = Math.max(common.order, i); }
-          else blocks.push({ name: parts > 1 ? `${l.name} ${p + 1}` : l.name, kind: 'lv', kva: normal / parts, puts: [{ line: l.id, part: p }], order: i + p / 100 });
+          if (l.kind === 'services' && normal < cap * SMALL) { common.kva += normal * weights[p].normal; common.puts.push({ line: l.id, part: p }); common.order = Math.max(common.order, i); }
+          else blocks.push({ name: parts > 1 ? `${l.name} ${p + 1}` : l.name, kind: 'lv', kva: normal * weights[p].normal, puts: [{ line: l.id, part: p }], order: i + p / 100 });
         }
-        if (ess) { essential.kva += (l.diversifiedKva - normal) / parts; essential.puts.push({ line: l.id, part: p }); }
+        if (ess) { essential.kva += (l.diversifiedKva - normal) * weights[p].essential; essential.puts.push({ line: l.id, part: p }); }
       }
     });
     if (common.puts.length === 1) common.name = mine.find((l) => l.id === common.puts[0].line)!.name;
@@ -172,12 +193,13 @@ export function lvStage(a: LoadAssessment, r: LaResult): LvStage | undefined {
 
   const lines: LvLine[] = linesOf(a, x).map((l) => {
     const place = plan.lines[l.id] ?? {}, count = Math.min(MAX_PARTS, Math.max(1, Math.round(place.parts ?? 1)));
-    const life = lifeOf(l) / count, normalKva = normalOf(l) / count, essentialKva = l.essentialKva / count;
+    const shares = partShares(l, count), lifeAll = lifeOf(l), normalAll = normalOf(l);
     const on = (id: string | null | undefined, kind: LaPanel['kind']) => { const p = id ? byId.get(id) : undefined; return p && p.ss === l.ss && p.kind === kind ? p.id : undefined; };
     const parts = Array.from({ length: count }, (_, i): LvPart => {
+      const w = partWeights(l, shares[i]), life = lifeAll * w.life, normalKva = normalAll * w.normal, essentialKva = l.essentialKva * w.essential;
       const normal = near(normalKva) ? undefined : on(place.normal?.[i], 'lv'), essential = near(essentialKva) ? undefined : on(place.essential?.[i], 'essential');
       return {
-        line: l.id, index: i, ref: count > 1 ? `${l.no}${String.fromCharCode(97 + i)}` : String(l.no), diversifiedKva: l.diversifiedKva / count,
+        line: l.id, index: i, ref: count > 1 ? `${l.no}${String.fromCharCode(97 + i)}` : String(l.no), diversifiedKva: normalKva + essentialKva - life, shares: shares[i],
         normalKva: near(normalKva) ? 0 : normalKva, essentialKva: near(essentialKva) ? 0 : essentialKva, lifeKva: life, normal, essential,
         openKva: (normal || near(normalKva) ? 0 : normalKva) + (essential || near(essentialKva) ? 0 : essentialKva)
       };
@@ -239,7 +261,7 @@ export function lvStage(a: LoadAssessment, r: LaResult): LvStage | undefined {
 // ---- Changes ----
 
 /** The assessment with the panels and places in use written down, so that a change starts from what is shown. */
-function kept(a: LoadAssessment, x: LvStage): LoadAssessment {
+export function kept(a: LoadAssessment, x: LvStage): LoadAssessment {
   return a.lvStage?.panels ? a : { ...a, lvStage: { ...a.lvStage, ...suggestPanels(a, x.ss) } };
 }
 const patchStage = (a: LoadAssessment, p: Partial<NonNullable<LoadAssessment['lvStage']>>): LoadAssessment => ({ ...a, lvStage: { ...a.lvStage, ...p } });

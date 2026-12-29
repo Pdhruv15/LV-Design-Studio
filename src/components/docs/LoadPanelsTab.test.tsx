@@ -41,7 +41,26 @@ const open = async (p?: Partial<Project>) => {
   await click(button('LV panels'));
 };
 
+const addAll = async () => { await click(button('Add panels to the SLD…')); await click(field('All panels')); await click([...host.ownerDocument.querySelectorAll('.modal .primary')][0]); };
+
 describe('LV panels tab', () => {
+  it('panels picked in the list go on the SLD as DBs, and a changed assessment leaves them', async () => {
+    const a = site();
+    a.groups![0].types[0] = { ...a.groups![0].types[0], qty: 16, rows: [{ id: 'a', label: 'Air conditioning', kw: 100 }] };
+    await open({ loadAssessment: a });
+    await click(button('Add panels to the SLD…'));
+    await pick('LVP-1.1 as', 'dbs');
+    await act(async () => { const i = field<HTMLInputElement>('DB reference of Villas'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, 'DB-V-'); i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await click([...host.querySelectorAll('.modal .primary')][0]);
+    const dbs = latest.boards.filter((b) => b.kind === 'DB').map((b) => b.id);
+    expect(dbs.slice(0, 2)).toEqual(['DB-V-01', 'DB-V-02']);
+    expect(said).toContain(`${dbs.length} DBs made on LVP-1.1`);
+    expect(field('Load assessment and SLD').textContent).toContain('Detailed');
+    expect(button('Suggest again').disabled).toBe(true);
+    const feeders = latest.feeders.filter((f) => dbs.includes(f.boardId));
+    await type('Name of LVP-1.2', 'Other');
+    expect(latest.feeders.filter((f) => dbs.includes(f.boardId))).toEqual(feeders);
+  });
   it('opens and closes rows without changing the project, and the closed row keeps its totals', async () => {
     await open();
     const before = latest, all = refs();
@@ -85,20 +104,21 @@ describe('LV panels tab', () => {
   });
   it('makes the boards, then the supply tab updates the same ones', async () => {
     await open();
-    await click(button('Create boards on the SLD'));
+    await addAll();
     expect(latest.boards.map((b) => b.id)).toContain('ESMDB-1');
     expect(latest.standbyTxs).toHaveLength(2);
-    expect(said).toContain('Standby TX-1S, TX-2S');
+    expect(said).toContain('panels to the SLD');
+    expect(field('Load assessment and SLD').textContent).toContain('Concept');
     const n = latest.boards.length;
     await click([...host.querySelectorAll('.lg-tab')].find((t) => t.textContent?.includes('Maximum demand'))!);
     expect(host.textContent).not.toContain('out of step');
-    await click(button('Update boards on the SLD'));
+    await click(button('Add panels to the SLD…'));
+    expect(button('Add 0 panels').disabled).toBe(true); // all of them are there
     expect(latest.boards).toHaveLength(n);
-    expect(said).toContain(`updated ${n} boards`);
   });
   it('shows the substations and the standby units on the space plan', async () => {
     await open();
-    await click(button('Create boards on the SLD'));
+    await addAll();
     act(() => root.unmount());
     const spy = vi.fn();
     await act(async () => { root = createRoot(host); root.render(<SpacePlanView project={latest} onChange={spy} onStatus={(m) => { said = m; }} onCreated={() => {}} />); });

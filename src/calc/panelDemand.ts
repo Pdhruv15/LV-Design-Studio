@@ -65,7 +65,7 @@ export function panelDf(project: Project, board: Board): number {
 
 /** MD of a panel made from the load assessment: the sum of its loads, each after its own demand factor, before the
  * diversity of the aggregate MD. Undefined for any other board, and where a DF is typed on the panel. */
-function ownMdKw(project: Project, board: Board): number | undefined {
+export function ownMdKw(project: Project, board: Board): number | undefined {
   if (!isLaPanel(board) || board.mdDemandFactor !== undefined) return undefined;
   return normalTotals(project, board.id).demandKw / aggregateFactorOf(board);
 }

@@ -37,8 +37,8 @@ export const sumLoads = (xs: PanelLoad[]): PanelLoad => xs.reduce(plus, zero());
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 /** What an item puts on its normal or its essential panel. */
-function itemLoad(i: LvItem, essential: boolean, parts: number): PanelLoad {
-  const kw = (i.kw * (i.life ? (essential ? 1 : 0) : essential ? i.essentialShare : 1 - i.essentialShare)) / parts;
+function itemLoad(i: LvItem, essential: boolean, share: number): PanelLoad {
+  const kw = (i.kw * (i.life ? (essential ? 1 : 0) : essential ? i.essentialShare : 1 - i.essentialShare)) * share;
   const mdKw = kw * i.demandFactor, md = mdKw / i.pf;
   return { tcl: i.life ? 0 : kw, mdKw: i.life ? 0 : mdKw, md: i.life ? 0 : md, essKw: essential ? mdKw : 0, ess: essential ? md : 0 };
 }
@@ -58,12 +58,12 @@ function mainRows(x: LvStage, groups: LaGroup[]): MainRow[] {
         if ((essential ? part.essential : part.normal) !== p.id) continue;
         const g = groupOf(l.id), seen = new Set<string>();
         for (const i of l.items) {
-          const t = g.types.find((y) => i.id.startsWith(`${y.id}.`))!, key = `${g.id}|${t.id}`, load = itemLoad(i, essential, l.parts.length);
+          const t = g.types.find((y) => i.id.startsWith(`${y.id}.`))!, key = `${g.id}|${t.id}`, load = itemLoad(i, essential, part.shares[i.type]);
           if (!(load.tcl + load.ess > 0)) continue;
           const row = by.get(key) ?? { panel: p.id, load: `${typeName(g, t)}${essential && part.normal ? ', essential' : ''}`, qty: g.kind === 'units' ? 0 : undefined, ...zero() };
           by.set(key, row);
           plus(row, load);
-          if (row.qty !== undefined && !seen.has(key)) row.qty += (Math.max(0, t.qty || 0) * l.sharePct) / 100 / l.parts.length;
+          if (row.qty !== undefined && !seen.has(key)) row.qty += i.units * part.shares[i.type];
           seen.add(key);
         }
       }
@@ -79,15 +79,15 @@ function essentialBoards(x: LvStage, groups: LaGroup[], loadingPct: number): Ess
     const names = new Set(lines.map((l) => groups.find((g) => l.id.startsWith(`${g.id}@`) || l.id.startsWith(`${g.id}:`))?.name));
     let motor: EssentialBoard['motor'];
     for (const l of lines) {
-      const g = groups.find((y) => l.id.startsWith(`${y.id}@`) || l.id.startsWith(`${y.id}:`))!, on = l.parts.filter((q) => q.essential === p.id).length / l.parts.length;
+      const g = groups.find((y) => l.id.startsWith(`${y.id}@`) || l.id.startsWith(`${y.id}:`))!, mine = l.parts.filter((q) => q.essential === p.id);
       for (const i of l.items) {
-        const e = itemLoad(i, true, 1);
-        if (!(e.ess > 0)) continue;
+        const e = itemLoad(i, true, 1), on = mine.reduce((s, q) => s + q.shares[i.type], 0);
+        if (!(e.ess * on > 0)) continue;
         const key = `${g.id}|${i.id}`, have = by.get(key), label = names.size > 1 ? `${g.name}: ${i.label}` : i.label;
         const row = have ?? { label, kw: 0, demandFactor: i.demandFactor, pct: i.essentialShare * 100, essKw: 0, pf: i.pf, ess: 0, life: i.life };
         row.kw += i.kw * on; row.essKw += e.essKw * on; row.ess += e.ess * on;
         by.set(key, row);
-        const type = loadTypeOfName(i.label), whole = ((g.types.find((t) => i.id.startsWith(`${t.id}.`))?.qty || 1) * l.sharePct) / 100; // the item of one unit, not its share here
+        const type = loadTypeOfName(i.label), whole = i.units || 1; // the item of one unit, not its share here
         if ((type === 'motor' || type === 'fire-pump') && i.kw / whole > (motor?.kw ?? 0) + 1e-6) motor = { label: i.label, kw: Math.round((i.kw / whole) * 100) / 100 };
       }
     }
