@@ -24,7 +24,9 @@ Counted on `main` at `bc0b7d47`, from import statements (type-only imports left 
 - With everything they import: about 240 files, 52,000 lines, of an app of 177,000 lines.
 - This is a lower bound. Some MV work sits in files not named `mv*`, such as the SLD drawing, the study report, substation and RMU editing.
 
-## The handover between the two apps
+## The bridge between the two apps
+
+The two apps stay connected (decided 2026-12-29). The bridge is one versioned data contract that both apps read and write. It starts as files; a direct link between the running apps can come later and carry the same data.
 
 Each app keeps its own project file. They exchange two packages, reviewed before they are accepted, in the way the `lvds.exchange` contract already works (`src/exchange/contracts.ts`).
 
@@ -55,7 +57,7 @@ LV already accepts a declared MV fault level (`GridSource`), so it can work with
 
 | # | Question | Suggested |
 | --- | --- | --- |
-| M1 | Separate app, or a separate build from this repo? | Separate app, as you asked; see the costs above |
+| M1 | Separate app, or a separate build from this repo? | **Decided 2026-12-29: separate app** |
 | M2 | Shared code: copy, or a shared package from the start? | Copy now; a package once both apps are stable |
 | M3 | Do transformers belong to LV or MV? | Both hold them; rating and impedance are set in LV |
 | M4 | Fix MV bugs in LV while the new app is built? | Yes, and copy each fix across |
