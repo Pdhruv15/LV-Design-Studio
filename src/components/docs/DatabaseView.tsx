@@ -23,6 +23,7 @@ const USED_FOR: Record<string, string> = {
   roomTypes: 'Room types and generation rules for Building information (new projects).',
   spaceDensities: 'Load assessment: your density standards (lighting, power and cooling W/m² per space and location).',
   unitTypes: 'Flat / tenant layouts (Building → Flats / tenants → From library).',
+  buildingTypes: 'Your own building types: starting levels, room types and the parts shown (Building → Building type).',
   prices: 'BOQ price lists (BOQ → Use a saved price list).',
   rules: 'Authority / company rules: minimum PF, motor start drop, points per circuit, meters, watts per point.',
   cableSchedule: 'Cable reference numbers: the CABLE SCHEDULE legend on the SLD sheets and the Ref column of the cable schedule. Edit and save — the drawings follow.'

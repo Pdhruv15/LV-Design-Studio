@@ -47,4 +47,11 @@ describe('space plan areas sheet', () => {
     const { plan: p } = applyPlanEdits(plan, sheet, [{ y: 1, x, value: 'assessment' }]);
     expect(p.areas[1]).toEqual(plan.areas[1]);
   });
+
+  it('shows stored figures without floating-point noise', () => {
+    const plan = { ...emptyPlan(), areas: [{ id: 'A1', building: 'B', name: 'X', use: 'services', kw: 0.1 + 0.2, demandFactor: 0.6999999999999998 }] };
+    const sheet = buildPlanSheet(plan);
+    const at = (k: string) => sheet.data[0][sheet.keys.indexOf(k as never)];
+    expect([at('kw'), at('df')]).toEqual([0.3, 0.7]);
+  });
 });

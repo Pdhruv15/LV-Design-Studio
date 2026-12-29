@@ -98,7 +98,7 @@ const finite = (v: number) => Number.isFinite(v);
 type Flow = { p: number; q: number };
 
 /** The drop (%) the export takes off a busbar riser from its source board up to a board's tap-off: section by section,
- * (R·P + X·Q) ÷ U² as the riser's own drop, each section carrying the export of every board tapped at or above it (no
+ * (R·P + X·Q) ÷ U² as the riser's own drop, each section carrying the export of every board tapped at or beyond it on its run, up or down (no
  * diversity: generation at full output). 0 when the riser has no busway type or the board is not on it. */
 function riserExportPct(project: Project, riser: BusRiser, boardId: string, exportBelow: (id: string) => Flow): number {
   const s = sizeRiser(project, riser);
@@ -112,8 +112,9 @@ function riserExportPct(project: Project, riser: BusRiser, boardId: string, expo
   const r = (s.type.rMohmPerM * BUSWAY_R_OPERATING_FACTOR) / 1000, xx = s.type.xMohmPerM / 1000, u = riserVoltageV(project, riser);
   let pct = 0;
   for (let i = 0; i <= top; i++) {
+    if (i > 0 && secs[i].down !== secs[top].down) continue; // the other run is not on this board's path
     let p = 0, q = 0;
-    for (let k = Math.max(i, 1); k < secs.length; k++) { p += at[k].p; q += at[k].q; } // the feed carries every tap-off
+    for (let k = Math.max(i, 1); k < secs.length; k++) if (i === 0 || secs[k].down === secs[i].down) { p += at[k].p; q += at[k].q; } // the feed carries every tap-off
     pct += (100 * 1000 * secs[i].lengthM * (r * p + xx * q)) / (u * u);
   }
   return pct;

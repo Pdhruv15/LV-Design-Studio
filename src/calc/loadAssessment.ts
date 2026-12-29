@@ -3,7 +3,7 @@ import { catalog } from '../database/catalog';
 import { catalogueTxKva, GENERATOR_RATED_PF, generatorSizes, txSizeList, type TxSizeList } from './sizeLists';
 import type { BuildingInfo, ProjectBuilding } from '../types';
 import type { RoomType } from '../types';
-import { buildingInfoOf, carParkAreaOf, isCarParkType, roomTypesOf, summarizeBuilding, unitRoomLoads } from './building';
+import { buildingCount, buildingInfoOf, carParkAreaOf, isCarParkType, roomTypesOf, summarizeBuilding, unitRoomLoads } from './building';
 import { groupCategories, groupKva, type LaGroup } from './loadGroups';
 
 /** Early-stage load assessment: building type → area schedule (W/m² per
@@ -388,10 +388,11 @@ export function buildingFigures(project: Project, buildingIds?: string[]): { gfa
   let gfaM2 = 0, floors = 0, parkingM2 = 0;
   for (const b of countedBuildings(info, buildingIds)) {
     const s = summarizeBuilding(info, b);
+    const qty = buildingCount(b);
     const above = s.levels.filter((l) => l.level.kind !== 'basement').reduce((a, l) => a + (l.level.grossM2 ?? 0) * l.count, 0);
-    gfaM2 += above || s.gfaM2;
+    gfaM2 += (above || s.gfaM2) * qty;
     floors = Math.max(floors, s.aboveGround);
-    parkingM2 += carParkAreaOf(info, b);
+    parkingM2 += carParkAreaOf(info, b) * qty;
   }
   return { gfaM2: gfaM2 || undefined, floors: floors || undefined, parkingM2: parkingM2 || undefined };
 }
@@ -428,12 +429,13 @@ export function rowsFromRooms(project: Project, spaces: LaSpace[] = laSpaces(), 
   const byType = new Map<string, number>();
   const add = (type: string, areaM2: number) => { if (!isCarParkType(info, type)) byType.set(type, (byType.get(type) ?? 0) + areaM2); };
   for (const b of countedBuildings(info, buildingIds)) {
+    const qty = buildingCount(b);
     const below = new Set(b.levels.filter((l) => l.kind === 'basement').map((l) => l.id));
     const levelCount = new Map(summarizeBuilding(info, b).levels.map((l) => [l.level.id, l.count]));
     for (const r of info.rooms) {
-      if (r.buildingId === b.id && !below.has(r.levelId)) add(r.type, r.areaM2 * (r.count ?? 1) * (levelCount.get(r.levelId) ?? 1));
+      if (r.buildingId === b.id && !below.has(r.levelId)) add(r.type, r.areaM2 * (r.count ?? 1) * (levelCount.get(r.levelId) ?? 1) * qty);
     }
-    for (const u of unitRoomLoads(info, b)) if (!below.has(u.levelId)) add(u.type, u.areaM2);
+    for (const u of unitRoomLoads(info, b)) if (!below.has(u.levelId)) add(u.type, u.areaM2 * qty);
   }
   const rows = new Map<string, LaRow>();
   for (const [type, areaM2] of byType) {

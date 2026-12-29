@@ -61,7 +61,7 @@ describe('DM-D-013 minimum substation and LV room areas', () => {
     expect(r.rooms.map((x) => [x.name, x.transformers])).toEqual([['SS-1', 2], ['SS-2', 2], ['RMU-4', 1], ['Substation MDB-6', 1]]);
   });
 
-  it('the form: one page per substation, in English, with the notes and the undertaking', () => {
+  it('the form: one page per substation, in English, with the notes and a space for the undertaking', () => {
     const html = buildDmFormHtml(sampleProject, [
       { id: 'a', name: 'SS-1', type: 'conventional', transformers: 8, remarks: 'Room at ground floor' },
       { id: 'b', name: 'SS-2', type: 'pocket', transformers: 3 }
@@ -69,9 +69,11 @@ describe('DM-D-013 minimum substation and LV room areas', () => {
     expect(html.match(/class="page"/g)).toHaveLength(2);
     expect(html).toContain('212.89');
     expect(html).toContain(DM_NOTES.sikka);
+    // The authority's own undertaking is not in the app: a space is left for it.
+    expect(html).toContain('Undertaking');
+    expect(html).not.toMatch(/undertake to/i);
     expect(html).toContain('Room at ground floor');
     expect(html).toContain('more than two');
-    expect(html).toContain('I, the consultant / contractor');
     expect(html).not.toMatch(/[؀-ۿ]/); // no Arabic
   });
 });

@@ -1,0 +1,4 @@
+{
+  "title": "SLD: MD and Aggregate MD",
+  "text": "Boards made from the load assessment show TCL and MD (the sum of their loads, each after its own demand factor), and the main panel also its Aggregate MD, after the diversity between units. The transformer and main breaker are checked with the Aggregate MD. Drawings now say MD in place of MDL. Each load group of villas or flats is one feeder per panel, not one per load inside it."
+}
