@@ -1,3 +1,4 @@
+import { fireView } from './circuitDuty';
 import { boardTotals } from './summary';
 import { STANDARD_UPS_KVA } from './sizing';
 import type { Project } from '../types';
@@ -218,11 +219,11 @@ function loadingOf(kva: number, kw: number, upsKva?: number, upsKw?: number): Pi
 /** The panel a UPS is linked to no longer exists (it must be reassigned, or the link removed on purpose). */
 export const upsSourceMissing = (project: Project, s: UpsSystem): boolean => !!s.boardId && !project.boards.some((b) => b.id === s.boardId);
 
-/** Load of a UPS: its board's demand, or its load list. */
+/** Load of a UPS: its board's demand with the fire-only loads in full, or its load list. */
 export function upsLoad(project: Project, s: UpsSystem): { kva: number; kw: number } {
   if (upsSourceMissing(project, s)) return { kva: 0, kw: 0 }; // never falls back to the manual load list
   if (s.boardId) {
-    const t = boardTotals(project, s.boardId);
+    const t = boardTotals(fireView(project), s.boardId);
     return { kw: t.demandKw, kva: Math.hypot(t.demandKw, Math.max(0, t.demandKvar)) };
   }
   let kw = 0, kva = 0;
