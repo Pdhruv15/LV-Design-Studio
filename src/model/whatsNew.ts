@@ -1,5 +1,5 @@
 /** What each release added, in plain words, for the What's new window shown once after an update (and from Help).
- * Add the new version at the top of RELEASES with each release batch, one line per feature. */
+ * `npm run release:prepare` adds the new version at the top of RELEASES from the notes in release-notes/, one line per feature. */
 import { SEEN_KEY } from './whatsNewSeen';
 
 export { markSeen } from './whatsNewSeen';
@@ -17,12 +17,6 @@ export interface WhatsNewItem {
 export interface Release { version: string; date: string; items: WhatsNewItem[] }
 
 export const RELEASES: Release[] = [
-  {
-    version: '2.720', date: '2026-12-28',
-    items: [
-      { title: 'Cleaner demand factors in the space plan', text: 'A demand factor taken from the load assessment now shows as 0.7, not 0.6999999999999998.' }
-    ]
-  },
   {
     version: '2.719', date: '2026-12-28',
     items: [
