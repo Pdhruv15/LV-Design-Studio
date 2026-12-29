@@ -10,7 +10,7 @@ The module has two separate parts:
    - design current Ib, the next standard feeding-breaker In ≥ Ib, and the busway rating needed = In ÷ ambient derating (1 % per °C above 40 °C);
    - the smallest busway in the data table (copper or aluminium) with rating ≥ that value, plus the other material for comparison;
    - current density at Ib (A/mm², shown only);
-   - voltage drop section by section (feed, riser foot → first tap-off, then floor to floor); the run going up and the run going down (`RiserSection.down`) each carry only their own floors, and the riser's drop is the higher of the two ends. Heights come from the floors' levels (`levelHeights`, negative below the source board); one height for all always runs up;
+   - voltage drop section by section (feed, riser foot → first tap-off, then floor to floor); the run going up and the run going down (`RiserSection.down`) each carry only their own floors, and the riser's drop is the higher of the two ends. Heights come from the floors' levels (`levelHeights`, negative below the source board); one height for all always runs up; `vdEndFloor` names the floor of that end; a riser running both ways takes a tee unit and two end caps on the BOQ;
    - short-circuit withstand: the busway's Icw (1 s) against the 3-phase prospective fault current at the source board;
    - physical data: width × height, weight, length, number of straight lengths, tap-off unit rating per floor, and BOQ lines.
 2. **Board busbar Icw check** — `src/calc/busbarIcw.ts`. For any board where the user typed the busbar Icw (kA, 1 s, from the panel builder), it is compared with the board's prospective fault current. Nothing is assumed when the field is blank.

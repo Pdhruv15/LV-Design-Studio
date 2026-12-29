@@ -4,7 +4,7 @@ import { earthingLayout } from './earthingPlan';
 import { earthingDrawing, type EarthingSheet } from '../diagram/earthingDrawing';
 import { mvSheetKey } from '../diagram/mvArrangement';
 import { supplyMode } from '../diagram/supplyPoint';
-import { riserSheetKey } from '../diagram/riserSheet';
+import { cableFedFloors, riserSheetKey } from '../diagram/riserSheet';
 import { arrangeSheet, riserBoardOf, busRowsBoardOf, symbolsElsewhere, wayTo, type DrawnProject } from '../diagram/separateBoards';
 import { oneWayDbs } from '../diagram/panelBox';
 import { partMains, partProject, supplyTree, type SldPart } from '../diagram/mvShow';
@@ -683,9 +683,9 @@ export function statusColor(status?: string): string {
  * earthing layout with pit tests; a DB's fault level, current and earthing path); 3 adds what a plan
  * sheet draws; 4 adds what a system sheet prints of the MV ring (its RMUs' tee-offs and stubs, the
  * ring's neighbours, substation titles, transformer numbers); 5 adds what a system sheet prints from the whole project (each
- * panel's fault level, loads and the busbar risers, which change with panels on other sheets). A sheet keeps the version it was
+ * panel's fault level, loads and the busbar risers, which change with panels on other sheets); 6 adds the floors a busbar riser sheet names under its cable-fed boards. A sheet keeps the version it was
  * issued with, so older issues are not flagged as changed by the new fields. */
-export const SHEET_HASH_V = 5;
+export const SHEET_HASH_V = 6;
 
 /** What a plan sheet draws (fingerprint version 3), as src/docs/planLayout.ts chooses it: its scale, the level's name and
  * rooms, then the layout's own content. A wiring tag's length counts the wired circuit's points on every level. */
@@ -770,7 +770,7 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   // The floors and loads of a busbar riser drawn going up (only such sheets: the others keep their hash).
   const up = v >= 5 && s.kind === 'system' && !mv ? riserBoardOf(p, set, s, d as Project) : undefined;
   const standbys = mv ? p.standbyTxs : s.kind === 'system' ? (d as Project).standbyTxs : undefined;
-  const txt = JSON.stringify([d.boards, d.feeders, ...(up ? [riserSheetKey(p, up)] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  const txt = JSON.stringify([d.boards, d.feeders, ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);

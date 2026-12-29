@@ -145,9 +145,10 @@ export const ATS_SCALE = 1.6, ATS_GEN_DX = 18 * ATS_SCALE;
 export const atsSides = (x: number, y: number): string[] => [text(x - 7, y, 'NORMAL SUPPLY', 8, true, 'end'), text(x + ATS_GEN_DX + 7, y, 'EMERGENCY SUPPLY', 8, true)];
 
 /** An outgoing way (or a spare) under the busbar at `B`, its load below the frame's lower edge `foot`. */
-export interface Way { no?: string; w: number; draw: (x: number, foot: number, B: number) => void; reach: number }
-/** `twoLine`: the cable's size and length on lines of their own, for ways standing closer; `sheetOf`: the sheet each board is drawn on. */
-export interface WayOpts { refs: boolean; gap: number; valuesOf?: (f: Feeder) => string[]; twoLine?: boolean; sheetOf?: Record<string, string> }
+export interface Way { no?: string; /** How far its text runs right of its line. */ right?: number; w: number; draw: (x: number, foot: number, B: number) => void; reach: number }
+/** `twoLine`: the cable's size and length on lines of their own, for ways standing closer; `sheetOf`: the sheet each board is drawn on;
+ * `floorOf`: the floor named under a board's id. */
+export interface WayOpts { refs: boolean; gap: number; valuesOf?: (f: Feeder) => string[]; twoLine?: boolean; sheetOf?: Record<string, string>; floorOf?: (to: Board) => string }
 /** The ways of a board in busbar order, then its spares and any circuits listed on the load schedule. */
 export function boardWays(project: Project, b: Board, ways: BoardWays, low: string[], anchors: Map<string, AnchorBox>, o: WayOpts): Way[] {
   const { refs, gap } = o;
@@ -161,6 +162,7 @@ export function boardWays(project: Project, b: Board, ways: BoardWays, low: stri
     const rowsH = 40 + (unit ? 22 : 0) + (f.kwhMeter ? 22 : 0) + (pfr ? 22 : 0) + (dev.extras.length ? 12 : 0) + 18 + 11 * (labels.length - 3) + (starter ? 24 : 0);
     list.push({
       no: String(i + 1), w, reach: rowsH,
+      right: Math.max(...labels.map((t, j) => (j < 2 ? 9 : refs ? 20 : 9) + textWidth(t, 9, !j))),
       draw: (x, foot, B0) => {
         low.push(line(x, B0, x, B0 + 10), `<g data-lv-id="feeder:${esc(f.id)}">${symSvg(feederSwitchOf(f), x, B0 + 22, SYM_SCALE.switch)}</g>`, text(x - 11, B0 + 15, String(i + 1), 9, true, 'end'));
         low.push(text(x + 9, B0 + 18, labels[0], 9, true), text(x + 9, B0 + 29, labels[1], 9));
@@ -181,10 +183,11 @@ export function boardWays(project: Project, b: Board, ways: BoardWays, low: stri
         low.push(`<g data-lv-id="${to ? `board:${esc(to.id)}` : `feeder:${esc(f.id)}`}">${symSvg(id, x, load + 24, to ? 0.65 : 0.7, false, !!(to ?? f).existing)}</g>`);
         const nameW = w - (o.twoLine ? 2 : 8), name = to || !f.name || f.name === f.id ? [] : [cut(f.name, nameW, 9)];
         low.push(text(x, load + 48, cut(to?.id ?? f.id, nameW, 10, true), 10, true, 'middle'));
+        const floor = to ? o.floorOf?.(to) : '';
         const loads = sm ? demandLines(fmtFixed(sm.tclKw, 2), fmtFixed(sm.mdlKw, 2), nameW, 9)
           : f.kvar ? [`${f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}`] : [`${f.generation ? '' : 'TCL '}${fmtFixed(f.loadKw, 2)} kW`];
-        [...name, ...loads, ...(o.valuesOf?.(f) ?? []), ...(to && o.sheetOf?.[to.id] ? [cut(`SHEET ${o.sheetOf[to.id]}`, nameW, 9)] : [])].forEach((t, j) => low.push(text(x, load + 60 + j * 11, t, 9, false, 'middle')));
-        const box = { x: x - w / 2 + 2, y: load + 8, w: w - 4, h: 66 };
+        [...(floor ? [cut(floor, nameW, 9)] : []), ...name, ...loads, ...(o.valuesOf?.(f) ?? []), ...(to && o.sheetOf?.[to.id] ? [cut(`SHEET ${o.sheetOf[to.id]}`, nameW, 9)] : [])].forEach((t, j) => low.push(text(x, load + 60 + j * 11, t, 9, false, 'middle')));
+        const box = { x: x - w / 2 + 2, y: load + 8, w: w - 4, h: floor ? 77 : 66 };
         if (to) anchors.set(to.id, box);
         anchors.set(`f:${f.id}`, { x: x - 10, y: B0 + 6, w: 20, h: 60 });
       }

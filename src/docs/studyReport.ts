@@ -796,7 +796,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       summary: [{ label: 'Risers checked', value: tally(statuses), status: statuses.length ? worst(statuses) : undefined },
         ...rs.map((x) => ({ label: x.riser.name, value: x.type ? `${x.type.ratingA} A ${MATERIAL_LABEL[x.riser.material].toLowerCase()}` : '—', status: st(x) }))],
       tables: [
-        { title: 'Busbar risers', headers: ['Riser', 'From', 'Tap-offs', 'Diversity', 'Demand (kW)', 'Ib (A)', 'Breaker (A)', 'Busway', 'Icw / fault (kA)', 'Vd top (%)', 'Length (m)', 'Size · weight', 'Result'],
+        { title: 'Busbar risers', headers: ['Riser', 'From', 'Tap-offs', 'Diversity', 'Demand (kW)', 'Ib (A)', 'Breaker (A)', 'Busway', 'Icw / fault (kA)', 'Vd end (%)', 'Length (m)', 'Size · weight', 'Result'],
           rows: rs.map((x) => [x.riser.name, x.riser.sourceBoardId ?? '—', x.tapOffs, `${fig.ratio(x.diversity)} (${x.diversityRule === 'forms' ? 'MD' : x.diversityRule === 'iec' ? 'IEC' : 'typed'})`, fig.power(x.demandKw), fig.current(x.designA), fig.plain(x.feederBreakerA),
             x.type ? `${x.type.ratingA} A ${MATERIAL_LABEL[x.riser.material]} (${x.type.csaMm2} mm²)` : 'Above the data',
             x.type ? `${x.type.icwKa} / ${x.faultKa !== undefined ? `${fig.fault(x.faultKa)}${x.icwAssumed ? ' (assumed)' : ''}` : '—'}` : '—', fig.pct(x.vdTopPct), fig.size(x.lengthM),
@@ -817,7 +817,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const par = parallelOperation(p).filter((g) => g.boards.some((id) => scope.ids.has(id)));
     // Extension of an existing installation (and a shared supply): only the boards and RMUs of this scope.
     const ex = p.boards.some((b) => b.existing) ? existingChecks(p, data.results).filter((c) => c.kind === 'rmu' ? p.boards.some((b) => b.rmu?.trim() === c.id && scope.ids.has(b.id)) : c.kind === 'feeder' ? scope.ids.has(p.feeders.find((f) => f.id === c.id)?.boardId ?? '') : scope.ids.has(c.id.split(':')[0])) : [];
-    const txStatus = (r: TxRow): Status => (r.adequate === false ? 'bad' : (r.outage && !r.outage.ok) || (r.standby && !r.standby.ok) || (r.fire && !r.fire.ok) ? 'warn' : r.checks && (r.checks.icuOk === false || r.checks.busbarOk === false) ? 'warn' : 'ok');
+    const txStatus = (r: TxRow): Status => (r.adequate === false ? 'bad' : (r.outage && !r.outage.ok) || (r.standby && !r.standby.ok) || (r.fire && !r.fire.ok) ? 'warn' : r.checks && (r.checks.acbA === undefined || r.checks.icuOk === false || r.checks.busbarOk === false) ? 'warn' : 'ok');
     // A generator demand above the largest standard set is a failure, never left out.
     const genNeeded = gen.demandKw > 0 || gen.recommendedKva !== undefined;
     const genTooBig = genNeeded && gen.recommendedKva === undefined;
@@ -851,7 +851,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
           rows: tx.map((r) => [r.board.id, fig.power(r.demandKva), fig.ratio(r.pf), fig.power(r.designKva),
             r.recommendedKva ? `${r.split > 1 ? `${r.split} × ` : r.n1 ? '2 × ' : ''}${r.recommendedKva} kVA${r.n1 ? ' (duty / standby)' : ''}` : '—',
             r.installedKva ? `${r.installedKva} kVA · ${fig.loading(r.loadingPct!)} %` : '—',
-            r.checks ? `${fig.current(r.checks.flcA)} A · ${r.checks.acbA} A` : '—',
+            r.checks ? `${fig.current(r.checks.flcA)} A · ${r.checks.acbA ? `${r.checks.acbA} A` : 'no listed breaker fits'}` : '—',
             r.checks ? `${fig.fault(r.checks.faultKa)} · ${r.checks.minIcuKa ?? '—'}` : '—',
             r.checks ? fig.pct(r.checks.regulationPct) : '—', S(txStatus(r))]) },
         ...par.flatMap((g) => [{ title: `Transformers in parallel — ${g.boards.join(' + ')}`, headers: ['Transformer', 'Rating · uk', 'Vector group', 'Section load (kVA)', 'Share (kVA)', 'Loading (%)', 'Result'],

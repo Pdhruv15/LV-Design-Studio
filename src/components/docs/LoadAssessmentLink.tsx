@@ -7,6 +7,7 @@ import { countBuildings, keepFigures, laLink, updateFromBuilding, type LaLinkFig
 import { txt } from '../../util/format';
 
 const f0 = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+const n = (count: number, what: string) => `${f0(count)} ${what}${count === 1 ? '' : 's'}`;
 
 function Tag({ f }: { f: LaLinkFigure }) {
   if (f.building === undefined) return null;
@@ -16,7 +17,7 @@ function Tag({ f }: { f: LaLinkFigure }) {
 }
 
 /** What the update would change, as one line, before the user presses Update. */
-function resultOf(project: Project, a: LoadAssessment, take: { figures: boolean; schedule: boolean }, spaces: LaSpace[]) {
+function resultOf(project: Project, a: LoadAssessment, take: { figures: boolean; schedule: boolean; equipment?: boolean }, spaces: LaSpace[]) {
   const before = assess(a), after = assess(updateFromBuilding(project, a, take, spaces));
   const parts: string[] = [];
   const md = [f0(before.mdKva), f0(after.mdKva)];
@@ -39,10 +40,11 @@ function resultOf(project: Project, a: LoadAssessment, take: { figures: boolean;
 
 export function UpdateFromBuildingDialog({ project, a, spaces, onClose, onApply }: { project: Project; a: LoadAssessment; spaces: LaSpace[]; onClose: () => void; onApply: (next: LoadAssessment, msg: string) => void }) {
   const link = useMemo(() => laLink(project, a, spaces), [project, a, spaces]);
-  const anyFigure = link.figures.some((x) => x.differs), grouped = !!a.groups?.length, hasRooms = !grouped && link.buildingRows.length > 0;
+  const anyFigure = link.figures.some((x) => x.differs), grouped = !!a.groups?.length, eq = link.equipment, hasRooms = !grouped && (link.buildingRows.length > 0 || !!eq);
   const [figures, setFigures] = useState(anyFigure);
-  const [schedule, setSchedule] = useState(link.mixDiffers);
-  const take = { figures: figures && anyFigure, schedule: schedule && hasRooms };
+  const [schedule, setSchedule] = useState(link.mixDiffers || !!eq?.differs);
+  const [equipment, setEquipment] = useState(!!eq?.differs);
+  const take = { figures: figures && anyFigure, schedule: schedule && hasRooms, equipment: grouped && equipment && !!eq?.differs };
   const parts = resultOf(project, a, take, spaces);
   const [gfa, floors, parking] = link.figures;
   const diff = [
@@ -52,19 +54,24 @@ export function UpdateFromBuildingDialog({ project, a, spaces, onClose, onApply 
   ].filter(Boolean).join(' · ');
   const apply = () => {
     const next = updateFromBuilding(project, a, take, spaces);
-    onApply(next, `Updated from Building information: ${[take.figures && 'GFA, floors and car park', take.schedule && 'the area schedule'].filter(Boolean).join(' and ')}`);
+    onApply(next, `Updated from Building information: ${[take.figures && 'GFA, floors and car park', take.schedule && 'the area schedule', take.equipment && 'the Equipment group'].filter(Boolean).join(' and ')}`);
   };
   return (
     <Modal onClose={onClose} className="modal" style={{ maxWidth: 640 }}>
       <h3>Update from Building: what changes</h3>
       <div className="la-take"><label><input type="checkbox" checked={take.figures} disabled={!anyFigure} onChange={(e) => setFigures(e.target.checked)} /> {anyFigure ? diff : 'GFA, floors and car park are the same'}</label></div>
-      {grouped ? <div className="la-take m">The load is on the group sheets: change areas and quantities there.</div> : <div className="la-take"><label><input type="checkbox" checked={take.schedule} disabled={!hasRooms} onChange={(e) => setSchedule(e.target.checked)} /> {hasRooms ? <>Area schedule: {link.buildingRows.length} spaces in m² from the rooms and flats <span className="m">(your W/m², services and diversities are kept)</span></> : 'No rooms in Building information'}</label></div>}
+      {grouped ? <>
+        {eq && <div className="la-take"><label><input type="checkbox" checked={take.equipment} disabled={!eq.differs} onChange={(e) => setEquipment(e.target.checked)} /> {!eq.differs ? 'The Equipment group is the same'
+          : !eq.rooms ? `Equipment group: removed, no room has equipment (${txt.power(eq.assessmentKw)} to 0.00 kW connected)`
+          : `Equipment group: ${n(eq.rooms, 'room')}, ${txt.power(eq.assessmentKw)} to ${txt.power(eq.buildingKw)} kW connected`}</label></div>}
+        <div className="la-take m">{eq ? 'Other loads are on the group sheets: change them there.' : 'The load is on the group sheets: change areas and quantities there.'}{eq && !eq.group && <><br />If you already typed this equipment in another group, remove it there first, or it counts twice.</>}</div>
+      </> : <div className="la-take"><label><input type="checkbox" checked={take.schedule} disabled={!hasRooms} onChange={(e) => setSchedule(e.target.checked)} /> {hasRooms ? <>Area schedule: {link.buildingRows.length} spaces in m² from the rooms and flats{eq && eq.buildingKw !== eq.assessmentKw ? `, equipment ${txt.power(eq.assessmentKw)} to ${txt.power(eq.buildingKw)} kW` : eq?.differs ? ', equipment demand factor' : ''} <span className="m">(your W/m², services and diversities are kept)</span></> : 'No rooms in Building information'}</label></div>}
       <div className="la-result"><b>Result</b> {parts.join(' · ')}</div>
       <div className="modal-actions">
         <span className="m">One undo step.</span>
         <span className="sp" />
         <button className="chip" onClick={onClose}>Cancel</button>
-        <button className="chip primary" disabled={!take.figures && !take.schedule} onClick={apply}>Update</button>
+        <button className="chip primary" disabled={!take.figures && !take.schedule && !take.equipment} onClick={apply}>Update</button>
       </div>
     </Modal>
   );
@@ -116,12 +123,18 @@ export function LinkStrip({ project, a, spaces, onChange, onStatus, onOpenBuildi
           {cell(gfa, m2)}
           {cell(floors, (n) => String(n))}
           {cell(parking, m2)}
-          <tr>
+          {!a.groups?.length && <tr>
             <td>Space mix</td>
             <td>{link.buildingRows.length ? <><b>{link.buildingRows.length} spaces · {m2(link.buildingAreaM2)}</b> <span className="m">rooms and flats, above ground</span></> : '—'}</td>
             <td>{a.areaMode === 'pct' ? `“${a.typeLabel}” mix, % of GFA` : `${a.rows.length} spaces · ${m2(assess(a).areaM2)}`}</td>
             <td>{link.buildingRows.length > 0 && (link.mixDiffers ? <span className="chip-lite warn">differs · see the Building m² column</span> : <span className="chip-lite ok">same</span>)}</td>
-          </tr>
+          </tr>}
+          {link.equipment && <tr>
+            <td>Equipment</td>
+            <td><b>{txt.power(link.equipment.buildingKw)} kW</b> <span className="m">{a.groups?.length && link.equipment.rooms ? `${n(link.equipment.rooms, 'room')}, ${n(link.equipment.buildings, 'building')}` : 'connected, from the rooms'}</span></td>
+            <td>{a.groups?.length && !link.equipment.group ? 'none' : `${txt.power(link.equipment.assessmentKw)} kW`}{link.equipment.group && <span className="m"> group {link.equipment.group}</span>}</td>
+            <td>{link.equipment.differs ? <span className="chip-lite warn">differs</span> : <span className="chip-lite ok">same</span>}</td>
+          </tr>}
         </tbody>
       </table>
       <div className="bi-actions">

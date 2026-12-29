@@ -4,7 +4,7 @@ import { lvSupplied, settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals } from './summary';
 import { DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridImpedance, parallelGroup, parallelZ, transformerImpedance, transformerZ, type Impedance, supplyFor } from './electrical';
 import { switchedOnBoard } from './capSwitching';
-import { STANDARD_BREAKER_A, chooseGenerator, isEssential, standbyBoards, type GeneratorChoice } from './sizing';
+import { STANDARD_BREAKER_A, chooseGenerator, isEssential, standbyBoards, transformerBreakerA, type GeneratorChoice } from './sizing';
 import { catalogueTxKva, DEWA_TX_KVA, TX_SIZE_LISTS, txSizeList, typicalImpedancePct, type TxSizeList } from './sizeLists';
 import { assess, laSizeList } from './loadAssessment';
 import { GENERATOR_XD_TRANSIENT_PCT, isMotor, MOTOR_START_DIP_LIMIT_PCT, motorStartDipPct, runningKva, startingKva } from './motor';
@@ -53,7 +53,7 @@ export interface TxChecks {
   kva: number;
   impedancePct: number;
   flcA: number; // full-load current, LV side
-  acbA: number; // incomer ACB / main breaker, next standard ≥ FLC
+  acbA?: number; // incomer ACB / main breaker, next standard ≥ FLC; undefined when no listed rating carries it
   faultKa: number; // LV busbar, behind the grid source's impedance (infinite MV network without one)
   regulationPct: number; // at the design demand and PF
   busbarA?: number;
@@ -93,7 +93,7 @@ export interface TxRow {
 export function transformerChecks(project: Project, board: Board, kva: number, demandKva: number, pf: number, impedancePct = typicalImpedancePct(kva), parallelWith: Impedance[] = []): TxChecks {
   const xr = board.sourceXr ?? DEFAULT_TRANSFORMER_XR;
   const flcA = (kva * 1000) / (SQRT3 * project.voltageV);
-  const acbA = nextStd(STANDARD_BREAKER_A, flcA) ?? STANDARD_BREAKER_A[STANDARD_BREAKER_A.length - 1];
+  const acbA = transformerBreakerA(kva, project.voltageV);
   const own = transformerImpedance(kva, impedancePct, project.voltageV, xr);
   const zt = parallelWith.length ? parallelZ([own, ...parallelWith]) : own;
   const zq = gridImpedance(supplyFor(project, board, 'max'), project.voltageV); // transformers in parallel taken on one grid source
@@ -189,7 +189,7 @@ export function applyTransformer(project: Project, row: TxRow): Project {
   return {
     ...project,
     boards: project.boards.map((b) => (b.id === row.board.id
-      ? { ...b, sourceKva: row.recommendedKva, sourceImpedancePct: c.impedancePct, ratedCurrentA: Math.max(b.ratedCurrentA ?? 0, c.acbA) }
+      ? { ...b, sourceKva: row.recommendedKva, sourceImpedancePct: c.impedancePct, ...(c.acbA ? { ratedCurrentA: Math.max(b.ratedCurrentA ?? 0, c.acbA) } : {}) }
       : b))
   };
 }

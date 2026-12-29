@@ -1,0 +1,6 @@
+{
+  "title": "Sheets: Insert function and Show formulas",
+  "text": "The new Formulas tab lists every function with a box and a unit for each input, and shows the result before you insert it. Click a cell to fill a box. Show formulas switches the grid between results and formulas.",
+  "action": "sheets",
+  "actionLabel": "Open Sheets"
+}

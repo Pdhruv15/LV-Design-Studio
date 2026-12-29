@@ -169,7 +169,7 @@ export default function BuildingView({ project, onChange, onStatus, onOpen }: { 
           </div>
           {onSite && <BuildingSiteTab site={site} types={types} onBuilding={setBuilding} onType={(id, t) => void chooseType(t, id)} onNewType={(id) => { setSel(id); setDialog('new-type'); }} onShow={show} />}
           {at === 'levels' && <BuildingLevelsTab project={project} info={info} b={b} sum={sum} types={types} own={own} onChange={onChange} onInfo={set} onBuilding={setB} onType={(t) => void chooseType(t)} onNewType={() => setDialog('new-type')} onUnits={setUnitsFor} onRooms={(id) => { setLevelFilter(id); setTab('rooms'); }} onStatus={onStatus} />}
-          {at === 'rooms' && <BuildingRoomsTab project={project} info={info} b={b} level={b.levels.some((l) => l.id === levelFilter) ? levelFilter : ''} onLevel={setLevelFilter} onInfo={set} onPaste={() => setPaste('')} />}
+          {at === 'rooms' && <BuildingRoomsTab project={project} info={info} b={b} level={b.levels.some((l) => l.id === levelFilter) ? levelFilter : ''} equipment={partShown(b, 'equipment', own, info.rooms)} onLevel={setLevelFilter} onInfo={set} onPaste={() => setPaste('')} />}
           {at === 'units' && <BuildingUnitsTab info={info} b={b} onInfo={set} onStatus={onStatus} />}
           {at === 'types' && <BuildingRoomTypesTab project={project} info={info} onInfo={set} onStatus={onStatus} />}
           {at === 'checks' && <BuildingChecksTab project={project} info={info} b={b} checks={checks} rooms={densities} laTypeId={type?.laTypeId} onChange={onChange} onStatus={onStatus} onOpen={onOpen && (() => onOpen('load-assessment'))} />}
@@ -185,7 +185,7 @@ export default function BuildingView({ project, onChange, onStatus, onOpen }: { 
       {paste !== null && (
         <Modal onClose={() => setPaste(null)} className="modal" style={{ maxWidth: 680 }}>
           <h3>Paste rooms into {b?.name}</h3>
-          <p className="m">Copy the area schedule from Excel with these columns, in this order: <b>Level · Room · Type · Area (m²) · Count · DB</b> (Count and DB optional). A header row is skipped. New levels and room types are added.</p>
+          <p className="m">Copy the area schedule from Excel with these columns, in this order: <b>Level · Room · Type · Area (m²) · Count · DB · Equipment (kW) · Equipment demand factor</b> (the last four are optional). A header row is skipped. New levels and room types are added.</p>
           <textarea className="bi-paste" autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'Typical floors\t2BR apartment\tApartment\t120\t6\tDB-TYP\nGround\tLobby\tLobby / corridor\t350\t\tSMDB-GF'} />
           <div className="modal-actions">
             <span className="sp" />

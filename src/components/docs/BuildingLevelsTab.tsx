@@ -17,7 +17,8 @@ export const quantityOf = (v?: number) => { const n = Math.min(999, Math.round(v
 /** The parts of the page a building may do without. */
 const PARTS: { part: BuildingPart; label: string; why: string }[] = [
   { part: 'units', label: 'Flats', why: 'Flats or tenants are placed on the levels: take them off first' },
-  { part: 'riser', label: 'Riser', why: 'The riser has values: clear them first' }
+  { part: 'riser', label: 'Riser', why: 'The riser has values: clear them first' },
+  { part: 'equipment', label: 'Equipment', why: 'Rooms have equipment (kW): clear it on the Rooms tab first' }
 ];
 
 /** The type of a building, with + New type… */
@@ -115,7 +116,7 @@ export default function BuildingLevelsTab({ project, info, b, sum, types, own, o
             <td><button className="linkish" onClick={() => { const r = applyRiserLengths(project, b.id); onChange(r.project); onStatus(r.changed ? `${r.changed} incomer lengths updated from the riser — Run (F5)` : 'Incomer lengths already match the riser'); }}>Apply riser lengths</button></td>
           </>}
           <td><div className="bi-parts">{PARTS.map(({ part, label, why }) => {
-            const on = partShown(b, part, own), held = partHasData(b, part);
+            const on = partShown(b, part, own, info.rooms), held = partHasData(b, part, info.rooms);
             return <button key={part} className="chip sm" aria-pressed={on} disabled={held} title={held ? why : on ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} onClick={() => onBuilding({ parts: { ...b.parts, [part]: !on } })}>{label}</button>;
           })}</div></td>
         </tr></tbody>

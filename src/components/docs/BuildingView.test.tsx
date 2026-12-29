@@ -128,6 +128,31 @@ describe('Building information page', () => {
     expect(text()).toContain('one of 3');
   });
 
+  it('adds equipment (kW) with its own demand factor to a room, only where the building shows equipment', async () => {
+    const t = tower();
+    const tab = (name: string) => act(async () => buttons().find((x) => new RegExp(`^\\d${name}\\d*$`).test(x.textContent!.trim()))!.click());
+    const one = { ...t, buildings: [t.buildings[0]], rooms: t.rooms.filter((r) => r.buildingId === t.buildings[0].id) };
+    await open(one);
+    await tab('Rooms');
+    expect(text()).not.toContain('Equipment (kW)');
+    await tab('Building and levels');
+    await act(async () => button('Equipment')!.click());
+    await tab('Rooms');
+    const name = one.rooms[0].name, before = now.building!.rooms[0];
+    expect(field(`Equipment demand factor of ${name}`)).toBeFalsy(); // nothing to factor yet
+    await type(`Equipment (kW) of ${name}`, '40');
+    await type(`Equipment demand factor of ${name}`, '1.5'); // refused
+    expect(now.building!.rooms[0]).toEqual({ ...before, equipmentKw: 40 });
+    await type(`Equipment demand factor of ${name}`, '0.8');
+    expect(now.building!.rooms[0]).toEqual({ ...before, equipmentKw: 40, equipmentDemand: 0.8 });
+    await tab('Building and levels');
+    expect(button('Equipment')!.disabled).toBe(true); // it holds data
+    await tab('Rooms');
+    await type(`Equipment (kW) of ${name}`, '');
+    expect(now.building!.rooms[0].equipmentKw).toBeUndefined();
+    expect(now.building!.rooms[0].equipmentDemand).toBeUndefined();
+  });
+
   it('starts a new project with the levels of the type chosen', async () => {
     await open({ buildings: [], rooms: [] });
     await click('Single villa');
