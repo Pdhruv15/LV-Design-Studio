@@ -6,6 +6,7 @@ import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
 import { minCableImpedance, supplyMinZ } from './minFault';
 import { busductZ } from './busduct';
+import { BUSWAY_R_DATA_TO_20C, buswayTapOf } from './busway';
 import { baseMvaOf, peakFactor } from './perUnit';
 import { solveSketch, SC_MOTOR_PF, type ScBus, type ScFaultPoint, type ScResult, type ScSketch, type ScSolution } from './scSketch';
 import { transformerPrimaryKv } from './transformerVoltage';
@@ -224,7 +225,13 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
     const cable = (to: string, fromBus: string) => sketch.cables.push({ id: f.id, fromBusId: fromBus, toBusId: to, csaMm2: f.cableCsaMm2, family: feederFamily(project, f), lengthM: f.lengthM, runs: runsOf(f), busduct: f.busduct });
     const child = f.feedsBoardId ? project.boards.find((b) => b.id === f.feedsBoardId && b.upstreamId === f.boardId) : undefined;
     if (child) {
-      const a = boardBus(from), b = boardBus(child);
+      let a = boardBus(from);
+      const b = boardBus(child), tap = buswayTapOf(project, child.id);
+      if (tap) { // a board on a busbar riser: the busway up to its tap-off, then the feeder
+        const off = bus(`TAP:${f.id}`, `Tap-off of ${child.id}`);
+        sketch.cables.push({ id: `BW:${f.id}`, fromBusId: a, toBusId: off, csaMm2: tap.type.csaMm2, family: DEFAULT_FAMILY, lengthM: tap.lengthM, busduct: { rMohmPerM: tap.type.rMohmPerM / BUSWAY_R_DATA_TO_20C, xMohmPerM: tap.type.xMohmPerM } });
+        a = off;
+      }
       if (f.inlineTx?.sourceKva && f.inlineTx.sourceImpedancePct) {
         // The transformer next to the board it leaves, the cable on its secondary side.
         const t = f.inlineTx, secKv = kvOf(child), tx = f.lengthM > 0 ? bus(`TX:${f.id}`, `Transformer on ${f.id}`) : b;
