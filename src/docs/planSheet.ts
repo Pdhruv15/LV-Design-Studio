@@ -11,6 +11,9 @@ const KEYS: Key[] = ['building', 'floor', 'name', 'use', 'areaM2', 'wPerM2', 'kw
 const INPUT = new Set<Key>(['building', 'floor', 'name', 'use', 'areaM2', 'wPerM2', 'kw', 'df', 'panel']);
 export const SPARE_ROWS = 8;
 
+/** A stored figure without floating-point noise (0.6999999999999998 → 0.7). */
+const clean = (x: number | undefined) => (x === undefined ? '' : Math.round(x * 1e4) / 1e4);
+
 export interface PlanSheet extends SheetModel {
   keys: Key[];
   rows: (SpaceArea | undefined)[]; // undefined = a blank row for a new area
@@ -26,8 +29,8 @@ export function buildPlanSheet(plan: SpacePlan, info?: BuildingInfo): PlanSheet 
     if (!a) return KEYS.map(() => '');
     const l = areaLoad(plan, a);
     return [
-      ...where(a), a.name, useLabel(a.use), a.areaM2 ?? '',
-      a.wPerM2 ?? '', a.kw ?? '', a.demandFactor ?? '', a.panel ?? '',
+      ...where(a), a.name, useLabel(a.use), clean(a.areaM2),
+      clean(a.wPerM2), clean(a.kw), clean(a.demandFactor), a.panel ?? '',
       l.connectedKw.toFixed(1), l.demandKw.toFixed(1),
       a.from === 'la' ? 'assessment' : a.id.startsWith('room-') || a.id.startsWith('unit-') ? 'rooms' : ''
     ];

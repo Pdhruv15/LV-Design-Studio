@@ -103,9 +103,9 @@ describe('busbar riser sheet', () => {
     expect(drawnProject(p, setOf(s, sheet({ id: 'x', boards: ['SMDB-SH'] })), s).riserUp).toBe('MDB');
   });
 
-  it('keeps the drawing of sheets issued before, and marks the ones issued now', () => {
+  it('draws the riser going up on sheets issued before too, and marks the ones issued now', () => {
     const p = project(5), old = sheet({ issuedHash: 'abc' });
-    expect(riserSheetOn(p, setOf(old), old)).toBeUndefined();
+    expect(riserSheetOn(p, setOf(old), old)).toEqual(riserSheetOn(p, setOf(sheet()), sheet()));
     const hash = (s: DrawingSheet) => sheetHash(p, setOf(s), s);
     const { set } = issueSheets(setOf(sheet()), ['s'], { date: '2026-12-27', purpose: 'FOR APPROVAL', description: '', bump: true }, undefined, hash);
     const now = set.sheets[0];

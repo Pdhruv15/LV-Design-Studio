@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SystemDiagram from '../components/SystemDiagram';
 import { sampleProject } from '../data/sampleProject';
-import { drawnArrangement, drawnProject, fromSheetLabels, issueSheets, sheetHash, type DrawingSet, type DrawingSheet } from '../model/drawingSet';
+import { drawnArrangement, drawnProject, fromSheetLabels, issueSheets, layoutChanged, publishState, sheetChecks, sheetHash, type DrawingSet, type DrawingSheet } from '../model/drawingSet';
 import type { Board, Feeder, Project } from '../types';
 import { legendEntries } from './IecSymbols';
 import { numberLines, placeLines } from './feedFlag';
@@ -141,21 +141,42 @@ describe('separate boards on an SLD sheet', () => {
       for (const q of [one({ spd: 'T2' }), one({}, { kwhMeter: '3-PH' }), one({}, { localIsolator: true }), one({}, { loadType: 'motor', starter: 'DOL' })]) expect(drawnProject(q, setWith(s), s).oneWayDbs).toEqual([]);
     });
 
-    it('keeps the drawing of a sheet issued before, and the symbol on one issued with it', () => {
+    it('is a symbol on a sheet issued before too, which then asks for a new revision', () => {
       const p = one(), old = { ...s, issuedHash: 'abc' };
-      expect(drawnProject(p, setWith(old), old).oneWayDbs).toBeUndefined();
+      expect(drawnProject(p, setWith(old), old)).toEqual(drawnProject(p, setWith(s), s));
+      expect(layoutChanged(p, setWith(old), old)).toBe(true);
       const issue = (x: DrawingSheet) => issueSheets(setWith(x), ['s'], { date: '2026-12-26', purpose: 'FOR APPROVAL', description: '', bump: true }, undefined, () => 'h').set.sheets[0];
       expect(drawnProject(p, setWith(issue(s)), issue(s)).oneWayDbs).toEqual(['DB-1']);
-      expect(issue(old).issuedOneWay).toBeUndefined();
+      expect(issue(old).issuedOneWay).toBe(true);
+      expect(layoutChanged(p, setWith(issue(old)), issue(old))).toBe(false);
     });
   });
 
-  it('keeps the layout of a sheet issued before, and the one it was issued with after', () => {
+  it('draws a sheet issued before in the new layout, and keeps the one it was issued with after', () => {
     const p = project(6, 7);
-    expect(drawnArrangement(p, setWith(sheet()), sheet({ issuedHash: 'abc' }))).toBe('joined');
+    expect(drawnArrangement(p, setWith(sheet()), sheet({ issuedHash: 'abc' }))).toBe('separate');
+    expect(drawnArrangement(p, setWith(sheet()), sheet({ issuedHash: 'abc', issuedArrangement: 'joined' }))).toBe('separate');
+    expect(drawnArrangement(p, setWith(sheet()), sheet({ issuedHash: 'abc', arrangement: 'joined' }))).toBe('joined');
     const { set } = issueSheets(setWith(sheet()), ['s'], { date: '2026-12-26', purpose: 'FOR APPROVAL', description: '', bump: true }, undefined, undefined, undefined, (s) => drawnArrangement(p, setWith(s), s));
     expect(set.sheets[0].issuedArrangement).toBe('separate');
     expect(drawnArrangement(p, set, set.sheets[0])).toBe('separate');
+  });
+
+  it('says which issued sheets take the new layout, until they are issued again', () => {
+    const p = project(6, 7), o = { date: '2026-12-28', purpose: 'FOR APPROVAL', description: '', bump: true };
+    const issue = (set: DrawingSet) => issueSheets(set, ['s'], o, undefined, (s) => sheetHash(p, set, s), undefined, (s) => drawnArrangement(p, set, s)).set;
+    const about = (q: Project, set: DrawingSet) => sheetChecks(q, set).filter((c) => c.sheetId === 's' && /Rev/.test(c.text)).map((c) => c.text);
+    const before = (over: Partial<DrawingSheet> = {}) => setWith({ ...issue(setWith(sheet())).sheets[0], issuedArrangement: undefined, issuedOneWay: undefined, issuedRiserUp: undefined, issuedBusRows: undefined, ...over });
+    const old = before();
+    expect(about(p, old)).toEqual([expect.stringMatching(/new layout, not as it was issued \(Rev A\) — issue a new revision/)]);
+    expect(publishState(p, old, old.sheets[0])).toMatchObject({ changed: true, label: 'Rev B…', title: expect.stringMatching(/new layout/) });
+    expect(about(p, before({ markups: [{ id: 'm', kind: 'text', x: 10, y: 10, text: 'NOTE' }] }))[0]).toContain('check that its markups are still in place');
+    const now = issue(old);
+    expect(now.sheets[0].rev).toBe('B');
+    expect(about(p, now)).toEqual([]);
+    expect(publishState(p, now, now.sheets[0]).changed).toBe(false);
+    // A sheet the new layouts leave alone is not flagged.
+    expect(layoutChanged(p, setWith(sheet()), before({ arrangement: 'joined' }).sheets[0])).toBe(!!drawnProject(p, setWith(sheet()), sheet({ arrangement: 'joined' })).oneWayDbs?.length);
   });
 
   it('changes a sheet\'s fingerprint only when the layout is set by hand', () => {
