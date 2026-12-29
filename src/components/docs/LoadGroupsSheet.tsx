@@ -52,7 +52,7 @@ function DemandSwitch({ groups, onChange }: { groups: LaGroup[]; onChange: (grou
  * services …). The group's power factor, demand factor and diversity factor are the defaults of its items; an
  * item that types its own is an override (right-click it to go back to the group's). Step 1 of the supply
  * chain: it only calculates the load — substations, transformers and panels come later. */
-export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void; onExportGroup?: (g: LaGroup, letter: string) => void }) {
+export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onOpenRooms }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void; onExportGroup?: (g: LaGroup, letter: string) => void; onOpenRooms?: () => void }) {
   const groups = a.groups ?? [];
   const hide = a.groupHide ?? [];
   const [tab, setTab] = useState<string>('summary');
@@ -95,6 +95,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
 
   const letter = groupLetter(gi);
   const type = g.types.find((t) => t.id === typeSel[g.id]) ?? g.types[0];
+  const locked = g.from === 'building'; // the Equipment group: names, quantities, kW and demand factors belong to the Rooms tab
   const setType = (fn: (t: LaUnitType) => LaUnitType) => upd(g.id, (x) => ({ ...x, types: x.types.map((t) => (t.id === type.id ? fn(t) : t)) }));
   const setRow = (rid: string, p: Partial<LaGroupRow>) => setType((t) => ({ ...t, rows: t.rows.map((x) => (x.id === rid ? { ...x, ...p } : x)) }));
   const clear = (rid: string, k: 'pf' | 'uf' | 'flatUf' | 'df' | 'density') => setType((t) => ({ ...t, rows: t.rows.map((x) => { if (x.id !== rid) return x; const { [k]: _gone, ...rest } = x; return rest; }) }));
@@ -113,31 +114,40 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
         {LA_COLUMNS.map((c) => <button key={c.key} className={`chip${vis(c.key) ? ' on' : ''}`} aria-pressed={vis(c.key)} onClick={() => toggle(c.key)}>{c.label}</button>)}
       </div>
       <div className="bi-actions">
-        <label className="m">Group name <Text value={g.name} onSet={(v) => upd(g.id, (x) => ({ ...x, name: v.trim() || x.name }))} width={150} label="Group name" /></label>
-        <select className="bi-sel" value={g.kind} aria-label="Group type" onChange={(e) => upd(g.id, (x) => ({ ...x, kind: e.target.value as LaGroupKind }))}>
-          <option value="units">Units (rows describe one unit, × quantity)</option><option value="services">Services (plant, quantity 1)</option>
-        </select>
+        {locked ? <>
+          <span className="chip-lite">From Building: Rooms tab</span>
+          {onOpenRooms && <button className="linkish" onClick={onOpenRooms}>Open Rooms</button>}
+        </> : <>
+          <label className="m">Group name <Text value={g.name} onSet={(v) => upd(g.id, (x) => ({ ...x, name: v.trim() || x.name }))} width={150} label="Group name" /></label>
+          <select className="bi-sel" value={g.kind} aria-label="Group type" onChange={(e) => upd(g.id, (x) => ({ ...x, kind: e.target.value as LaGroupKind }))}>
+            <option value="units">Units (rows describe one unit, × quantity)</option><option value="services">Services (plant, quantity 1)</option>
+          </select>
+        </>}
         <span className="sp" />
-        <button className="chip" onClick={() => setType((t) => ({ ...t, rows: [...t.rows, newRow()] }))}>Add item</button>
-        <button className="chip" title="Take every item's own power factor, demand factor and diversity factor off, so they follow the group's" onClick={() => upd(g.id, resetOverrides)}>Reset overrides</button>
-        <button className="chip" onClick={() => copyGroup(g)}>Copy group</button>
+        {!locked && <>
+          <button className="chip" onClick={() => setType((t) => ({ ...t, rows: [...t.rows, newRow()] }))}>Add item</button>
+          <button className="chip" title="Take every item's own power factor, demand factor and diversity factor off, so they follow the group's" onClick={() => upd(g.id, resetOverrides)}>Reset overrides</button>
+          <button className="chip" onClick={() => copyGroup(g)}>Copy group</button>
+        </>}
         {onExportGroup && <button className="chip" onClick={() => onExportGroup(g, letter)}>Export Excel</button>}
         <button className="chip bad-btn" disabled={groups.length <= 1} onClick={() => void removeGroup(g)}>Remove group</button>
       </div>
-      <div className="bi-grid" style={{ marginBottom: 10 }}>
+      {!locked && <div className="bi-grid" style={{ marginBottom: 10 }}>
         <label>Building<Text value={g.ref?.building ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, building: v || undefined } }))} width={150} label="Building" /></label>
         <label>Plots / levels<Text value={g.ref?.levels ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, levels: v || undefined } }))} width={150} label="Plots or levels" /></label>
         <label>Drawing reference<Text value={g.ref?.drawing ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, drawing: v || undefined } }))} width={150} label="Drawing reference" /></label>
-      </div>
+      </div>}
       {g.kind === 'units' && (
         <div className="lg-types">
           <span className="m">Unit types</span>
           {g.types.map((t) => <button key={t.id} className={`chip${t.id === type.id ? ' on' : ''}`} aria-pressed={t.id === type.id} onClick={() => setTypeSel({ ...typeSel, [g.id]: t.id })}>{t.label} × {f0(t.qty)}</button>)}
-          <button className="chip" onClick={() => { const n = newType(g, undefined, type); upd(g.id, (x) => ({ ...x, types: [...x.types, n] })); setTypeSel({ ...typeSel, [g.id]: n.id }); }} title="A new type that starts as a copy of this one">+ Add type</button>
-          <span className="sp" />
-          <label className="m">Type name <Text value={type.label} onSet={(v) => setType((t) => ({ ...t, label: v.trim() || t.label }))} width={110} label="Type name" /></label>
-          <label className="m">Quantity <Num value={type.qty} onSet={(v) => setType((t) => ({ ...t, qty: Math.max(0, Math.round(v)) }))} width={56} min={0} /></label>
-          <button className="chip bad-btn" disabled={g.types.length <= 1} onClick={() => { upd(g.id, (x) => ({ ...x, types: x.types.filter((t) => t.id !== type.id) })); setTypeSel({ ...typeSel, [g.id]: g.types.find((t) => t.id !== type.id)!.id }); }}>Remove type</button>
+          {!locked && <>
+            <button className="chip" onClick={() => { const n = newType(g, undefined, type); upd(g.id, (x) => ({ ...x, types: [...x.types, n] })); setTypeSel({ ...typeSel, [g.id]: n.id }); }} title="A new type that starts as a copy of this one">+ Add type</button>
+            <span className="sp" />
+            <label className="m">Type name <Text value={type.label} onSet={(v) => setType((t) => ({ ...t, label: v.trim() || t.label }))} width={110} label="Type name" /></label>
+            <label className="m">Quantity <Num value={type.qty} onSet={(v) => setType((t) => ({ ...t, qty: Math.max(0, Math.round(v)) }))} width={56} min={0} /></label>
+            <button className="chip bad-btn" disabled={g.types.length <= 1} onClick={() => { upd(g.id, (x) => ({ ...x, types: x.types.filter((t) => t.id !== type.id) })); setTypeSel({ ...typeSel, [g.id]: g.types.find((t) => t.id !== type.id)!.id }); }}>Remove type</button>
+          </>}
         </div>
       )}
       {issues.length > 0 && <div className="warn" role="alert">{issues.map((x) => x.text).join('; ')}</div>}
@@ -161,11 +171,11 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
             <tr className="lg-gv">
               <td>{letter}</td>
               <td className="l">{g.name.toUpperCase()} — group values{hiddenN > 0 && <span className="warn"> · {hiddenN} override{hiddenN === 1 ? '' : 's'} hidden</span>}</td>
-              {vis('area') && <td colSpan={3} className="l m">density per item</td>}
+              {vis('area') && <td colSpan={3} className="l m">{locked ? '' : 'density per item'}</td>}
               <td />
               {vis('pf') && <td><Num value={g.pf} onSet={(v) => upd(g.id, (x) => ({ ...x, pf: v }))} min={0} max={1} minExclusive title="Power factor of the items that do not set their own" /></td>}
               {vis('kva') && <td />}
-              {vis('uf') && <td>{g.flatUf !== undefined ? <span title="Set for the whole assessment by the switch above">{g.flatUf}</span> : <Num value={g.uf} onSet={(v) => upd(g.id, (x) => ({ ...x, uf: v }))} min={0} max={1} title="Demand factor of the items that do not set their own" />}</td>}
+              {vis('uf') && <td>{locked && g.flatUf === undefined ? <span className="m" title="Each room has its own, set on the Rooms tab">per room</span> : g.flatUf !== undefined ? <span title="Set for the whole assessment by the switch above">{g.flatUf}</span> : <Num value={g.uf} onSet={(v) => upd(g.id, (x) => ({ ...x, uf: v }))} min={0} max={1} title="Demand factor of the items that do not set their own" />}</td>}
               <td />
               {vis('df') && <td><Num value={g.df} onSet={(v) => upd(g.id, (x) => ({ ...x, df: v }))} min={0} max={1} title="Diversity factor of the items that do not set their own" /></td>}
               <td /><td />
@@ -185,18 +195,18 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
               return (
                 <tr key={row.id}>
                   <td>{letter}.{ri + 1}</td>
-                  <td className="l"><Text value={row.label} onSet={(v) => setRow(row.id, { label: v })} width={220} label="Description" /></td>
+                  <td className="l">{locked ? row.label : <Text value={row.label} onSet={(v) => setRow(row.id, { label: v })} width={220} label="Description" />}</td>
                   {vis('area') && <>
                     <td>{byDensity ? <Num value={row.area ?? 0} onSet={(v) => setRow(row.id, { area: v })} min={0} width={64} /> : ''}</td>
                     <td>{byDensity ? <Num value={row.density ?? 0} onSet={(v) => setRow(row.id, { density: v })} min={0} width={56} /> : ''}</td>
-                    <td><select className="bi-sel" value={byDensity ? 'wm2' : 'kw'} aria-label="Unit"
+                    <td>{locked ? 'kW' : <select className="bi-sel" value={byDensity ? 'wm2' : 'kw'} aria-label="Unit"
                       onChange={(e) => e.target.value === 'wm2' ? setRow(row.id, { area: row.area ?? 0, density: row.density ?? 0 }) : setType((t) => ({ ...t, rows: t.rows.map((x) => { if (x.id !== row.id) return x; const { area: _a, density: _d, ...rest } = x; return { ...rest, kw: +f.kw.toFixed(3) }; }) }))}>
-                      <option value="wm2">W/m²</option><option value="kw">kW</option></select></td>
+                      <option value="wm2">W/m²</option><option value="kw">kW</option></select>}</td>
                   </>}
-                  <td className={byDensity ? 'c' : ''}>{byDensity ? f2(f.kw) : <Num value={row.kw ?? 0} onSet={(v) => setRow(row.id, { kw: v })} min={0} width={64} />}</td>
+                  <td className={byDensity || locked ? 'c' : ''} title={locked ? 'Changed on the Rooms tab' : undefined}>{byDensity || locked ? f2(f.kw) : <Num value={row.kw ?? 0} onSet={(v) => setRow(row.id, { kw: v })} min={0} width={64} />}</td>
                   {vis('pf') && cell('pf', 0, 1, true)}
                   {vis('kva') && <td className="c">{f2(f.kva)}</td>}
-                  {vis('uf') && cell(demandKey(row, g), 0, 1)}
+                  {vis('uf') && (locked ? <td className="c" title={g.flatUf !== undefined ? 'Set for the whole assessment by the switch above' : 'Changed on the Rooms tab'}>{f2(f.uf)}</td> : cell(demandKey(row, g), 0, 1))}
                   <td className="c">{f2(f.demandKva)}</td>
                   {vis('df') && cell('df', 0, 1)}
                   <td className="c">{f2(f.diversifiedKva)}</td>
@@ -209,7 +219,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
                     <td className="c">{row.essentialPct ? f2(f.essentialKva) : ''}</td>
                   </>}
                   {vis('rem') && <td className="l"><Text value={row.remarks ?? ''} onSet={(v) => setRow(row.id, { remarks: v || undefined })} width={120} label="Remarks" /></td>}
-                  <td><button className="icon-btn" title="Remove item" aria-label={`Remove ${row.label}`} onClick={() => setType((t) => ({ ...t, rows: t.rows.filter((x) => x.id !== row.id) }))}><X size={14} aria-hidden /></button></td>
+                  <td>{!locked && <button className="icon-btn" title="Remove item" aria-label={`Remove ${row.label}`} onClick={() => setType((t) => ({ ...t, rows: t.rows.filter((x) => x.id !== row.id) }))}><X size={14} aria-hidden /></button>}</td>
                 </tr>
               );
             })}
@@ -228,6 +238,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
           {vis('ess') && <tr><td>Essential load of the group, in kW</td><td className="v">{f2(gt.essentialKw)}</td><td className="u">kW</td></tr>}
         </>}
       </tbody></table>
+      {locked && <p className="lg-hint">The items, their kW and demand factors come from the Rooms tab and are changed there. The power factor, diversity factor, essential load and remarks are yours: an update from Building keeps them.</p>}
       <p className="lg-hint">Group values (amber-topped row) are the defaults of every item. An item that types its own power factor, demand factor or diversity factor keeps it (bold, amber edge); right-click it to go back to the group's. A hidden column still applies its values.</p>
     </div>
   );

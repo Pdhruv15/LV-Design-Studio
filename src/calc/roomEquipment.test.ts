@@ -216,7 +216,7 @@ describe('loadAssessment equipmentFromRooms and loadAssessmentLink', () => {
 
     // Before update: Building has 72 kW equipment, assessment has 0.
     const l0 = laLink(p, a0);
-    expect(l0.equipment).toEqual({ buildingKw: 72, assessmentKw: 0, differs: true });
+    expect(l0.equipment).toEqual({ buildingKw: 72, assessmentKw: 0, differs: true, rooms: 3, buildings: 1 });
     expect(l0.differs).toBe(true);
     expect(l0.notice).toBe(true);
 
@@ -225,7 +225,7 @@ describe('loadAssessment equipmentFromRooms and loadAssessmentLink', () => {
     expect(a1.custom.map((c) => c.id)).toEqual(['c1', 'c2', 'bi-eq-W']);
     expect(a1.custom[2]).toEqual({ id: 'bi-eq-W', label: 'Equipment, Warehouse', qty: 1, kw: 72, diversity: 0.7222, onGenerator: false });
     const l1 = laLink(p, a1);
-    expect(l1.equipment).toEqual({ buildingKw: 72, assessmentKw: 72, differs: false });
+    expect(l1.equipment).toEqual({ buildingKw: 72, assessmentKw: 72, differs: false, rooms: 3, buildings: 1 });
     expect(l1.differs).toBe(false);
     expect(assess(a1).categories.find((c) => c.key === 'custom:bi-eq-W')).toMatchObject({ connectedKw: 72, diversity: 0.7222 });
 
@@ -246,18 +246,18 @@ describe('loadAssessment equipmentFromRooms and loadAssessmentLink', () => {
 
     // Removing all equipment from Building flags differs, and updating removes bi-eq-W cleanly.
     const noEq: Project = { ...p, building: withoutEquipment(p.building!) };
-    expect(laLink(noEq, a2).equipment).toEqual({ buildingKw: 0, assessmentKw: 72, differs: true });
+    expect(laLink(noEq, a2).equipment).toEqual({ buildingKw: 0, assessmentKw: 72, differs: true, rooms: 0, buildings: 0 });
     const cleaned = updateFromBuilding(noEq, a2, { figures: true, schedule: true });
     expect(cleaned.custom).toEqual([userA, userB]);
     expect('equipment' in laLink(noEq, cleaned)).toBe(false);
   });
 
-  it('never marks equipment as differing or modifies custom loads on group sheets', () => {
+  it('shows equipment missing from the group sheets, and never puts it in the custom loads there', () => {
     const p = warehouseProject();
     const g = withGroups(newAssessment(whType, { gfaM2: 2290, floors: 1, parkingM2: 0 }, { types: [] }));
     const link = laLink(p, g);
-    expect(link.equipment).toEqual({ buildingKw: 72, assessmentKw: 0, differs: false });
-    expect(link.differs).toBe(false);
+    expect(link.equipment).toMatchObject({ buildingKw: 72, assessmentKw: 0, differs: true });
+    expect(link.differs).toBe(true);
     const updated = updateFromBuilding(p, g, { figures: true, schedule: true });
     expect(updated.custom).toEqual(g.custom);
   });

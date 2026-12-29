@@ -8,7 +8,7 @@ const f2 = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, 
 /** The group a template goes to unless the user picks another: in place of the starting group, else the group of its own category, else a new group. */
 const firstTarget = (groups: LaGroup[], t: LoadTemplate): TemplateTarget => {
   if (isStartingGroup(groups)) return { to: 'replace' };
-  const same = groups.find((g) => g.kind === 'units' && g.name === t.category);
+  const same = groups.find((g) => g.kind === 'units' && g.from !== 'building' && g.name === t.category);
   return same ? { to: 'group', id: same.id } : { to: 'new' };
 };
 
@@ -48,9 +48,9 @@ export function LoadTemplatesTab({ groups, coincidence, onAdd }: { groups: LaGro
         <label className="m">Quantity <CheckedNum value={qty} shown={String(qty)} onSet={(v) => setQty(Math.max(1, Math.round(v)))} width={56} rule={{ min: 1 }} /></label>
         <label className="m">Add to <select className="bi-sel" aria-label="Add to" value={target.to === 'group' ? `g:${target.id}` : target.to}
           onChange={(e) => { const v = e.target.value; setPicked(v.startsWith('g:') ? { to: 'group', id: v.slice(2) } : { to: v as 'new' | 'replace' }); }}>
-          {isStartingGroup(groups) && <option value="replace">Replace “{groups[0].name}”</option>}
+          {isStartingGroup(groups) && <option value="replace">Replace “{groups.find((x) => x.from !== 'building')!.name}”</option>}
           <option value="new">New group</option>
-          {groups.filter((x) => x.kind === 'units').map((x) => <option key={x.id} value={`g:${x.id}`}>Unit type of “{x.name}”</option>)}
+          {groups.filter((x) => x.kind === 'units' && x.from !== 'building').map((x) => <option key={x.id} value={`g:${x.id}`}>Unit type of “{x.name}”</option>)}
         </select></label>
         <button className="chip primary" disabled={used.length === 0} onClick={() => onAdd(addTemplate(groups, t, target, qty, skip))}>Add to assessment</button>
       </div>
