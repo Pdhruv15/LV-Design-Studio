@@ -1,0 +1,4 @@
+{
+  "title": "Phase balance: no phase warning for PV, battery and wind",
+  "text": "A single-phase PV, battery or wind circuit with no phase set no longer turns the phase balance to a warning, because the balance leaves generation out. Still set its phase: it affects the current of the cable feeding its board."
+}
