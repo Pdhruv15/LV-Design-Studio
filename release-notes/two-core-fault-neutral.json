@@ -1,0 +1,4 @@
+{
+  "title": "Short circuit on single-phase circuits counts the upstream neutral",
+  "text": "A fault at the end of a 2-core circuit now counts the neutral of every cable back to the transformer, not only its own. These fault currents become lower, typically by 6 to 9 %, and the short circuit report shows one value for each fault: check any figures already issued."
+}

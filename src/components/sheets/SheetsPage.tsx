@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowDownToLine, Baseline, BetweenHorizontalStart, BetweenVerticalStart, Bold, Check, ClipboardPaste, ClipboardType,
-  Copy, Diff, Dot, Eye, FilePlus2, FolderOpen, Grid2x2, Hash, History, Italic, LayoutTemplate, Link2, ListFilter, Lock, MessageSquare, MoveHorizontal, PaintBucket, Paintbrush, Pencil, Percent, Plus, RefreshCw, RotateCw, Ruler, Save, Scissors, Search,
+  AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowDownToLine, ArrowRight, Baseline, BetweenHorizontalStart, BetweenVerticalStart, Bold, Check, ClipboardPaste, ClipboardType,
+  Copy, Diff, Dot, Eye, FilePlus2, FolderOpen, Grid2x2, Hash, History, Italic, LayoutTemplate, Link2, ListChecks, ListFilter, Lock, MessageSquare, MoveHorizontal, PaintBucket, Paintbrush, Pencil, Percent, Plus, RefreshCw, RotateCw, Ruler, Save, Scissors, Search,
   Sigma, TableCellsMerge, Trash2, Underline, Undo2, Upload, WrapText, X, type LucideIcon
 } from 'lucide-react';
 import type { Project } from '../../types';
@@ -12,8 +12,10 @@ import {
 } from '../../model/sheets';
 import { addCircuitRow, discardPending, fillLinked, linkAt, linkFields, linkMode, pendingCount, typeLinked, typeRefusal } from '../../docs/sheetLink';
 import { applyLinked, pendingMarks } from '../../docs/sheetApply';
+import { checkSheet, nextLine, nextProblemSheet } from '../../docs/sheetCheck';
 import { applyLines, compareLines, discardLines } from '../../docs/sheetCompare';
 import { parseClipboard, toClipboard } from '../grid/excelGrid';
+import CheckPanel from './CheckPanel';
 import ComparePanel from './ComparePanel';
 import FormatsPanel from './FormatsPanel';
 import LinkPanel from './LinkPanel';
@@ -106,7 +108,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
   const stored = book.sheets.find((s) => s.id === sheetId) ?? book.sheets[0];
   /** The shown sheet is live: a linked sheet is filled from the project, and saving stores the filled sheet. */
   const sheet = useMemo(() => fillLinked(project, stored), [project, stored]);
-  const [panel, setPanel] = useState<'link' | 'formats' | 'compare' | null>(null);
+  const [panel, setPanel] = useState<'link' | 'formats' | 'compare' | 'check' | null>(null);
   /** Lines of Compare with project the user ticked or unticked by hand, on one sheet; the others are ticked unless refused. */
   const [ticks, setTicks] = useState<{ sheet: string; on: Record<string, boolean> }>({ sheet: '', on: {} });
   const [showLinks, setShowLinks] = useState(true);
@@ -148,6 +150,10 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
   const waiting = pendingCount(sheet);
   const editableLink = linkMode(sheet.link) === 'linked';
   const marks = useMemo(() => (pendingCount(sheet) ? pendingMarks(project, sheet) : {}), [project, sheet]);
+  const check = useMemo(() => (panel === 'check' ? checkSheet(project, sheet) : undefined), [panel, project, sheet]);
+  const goTo = (cell: string) => { const at = cellAt(cell); if (at) move(at.row, at.col); };
+  const nextProblem = () => { const l = check && nextLine(check.lines, name); if (l) goTo(l.cell!); };
+  const nextBoard = () => { const to = nextProblemSheet(project, book.sheets, sheet); if (to) openSheet(to.id); else onStatus?.('No other board with a sheet here has a problem circuit'); };
   const byHand = ticks.sheet === sheet.id ? ticks.on : {};
   const ticked = (id: string, refused: boolean) => byHand[id] ?? !refused;
   const lines = useMemo(() => (panel === 'compare' && editableLink ? compareLines(project, sheet, ticked) : []), [panel, editableLink, project, sheet, ticks]); // eslint-disable-line react-hooks/exhaustive-deps -- ticked reads ticks
@@ -294,6 +300,8 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
 
   const colHeads = Array.from({ length: sheet.cols }, (_, i) => i + 1);
   const rowHeads = Array.from({ length: sheet.rows }, (_, i) => i + 1);
+  /** The cells of the Check sheet list, marked while its panel is open. */
+  const flags = useMemo(() => new Map((check?.lines ?? []).flatMap((l) => (l.cell ? [[l.cell, l.notes.join('; ')] as const] : []))), [check]);
   const cls = (r: number, c: number, k: string) => {
     const st = sheet.styles?.[k], out: string[] = [], m = mergeOf.get(`${r},${c}`) ?? { r0: r, c0: c, r1: r, c1: c };
     if (m.r0 <= sel.r1 && m.r1 >= sel.r0 && m.c0 <= sel.c1 && m.c1 >= sel.c0 && !single) out.push('shx-sel');
@@ -302,7 +310,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
     if (values[k]?.unsupported && !values[k]?.error) out.push('shx-keep');
     if (st?.fill) out.push('shx-fill');
     if (st?.accent) out.push('shx-accent');
-    if (marks[k]) out.push(marks[k].kind === 'pending' ? 'shx-pend' : 'shx-pend shx-over');
+    if (marks[k]) out.push(marks[k].kind === 'pending' ? 'shx-pend' : 'shx-pend shx-over'); else if (flags.has(k)) out.push('shx-over');
     if (showLinks && sheet.link) { const l = linkAt(sheet, r, c); if (l?.own) out.push('shx-own'); else if (l) out.push('shx-lk'); }
     return out.join(' ');
   };
@@ -359,6 +367,13 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
             </Group>
             <Group name="Circuits">
               <Small icon={Plus} label={sheet.link?.category === 'md' ? 'Add feeder' : 'Add circuit'} onClick={addCircuit} disabled={!editableLink || !sheet.link?.boardId} />
+            </Group>
+            <Group name="Check">
+              <Big icon={ListChecks} label="Check sheet" onClick={() => setPanel(panel === 'check' ? null : 'check')} pressed={panel === 'check'} />
+              <div className="shx-col">
+                <Small icon={ArrowRight} label="Next problem" onClick={nextProblem} disabled={!check?.lines.some((l) => l.cell)} />
+                <Small icon={ArrowRight} label="Next board" onClick={nextBoard} disabled={!check} />
+              </div>
             </Group>
             <Group name="Sheets for a board">
               <Big icon={LayoutTemplate} label="My formats" onClick={() => setPanel(panel === 'formats' ? null : 'formats')} pressed={panel === 'formats'} />
@@ -472,7 +487,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
                   return (
                     <td key={c} data-cell={k} role="gridcell" aria-selected={r === act.r && c === act.c} className={cls(r, c, k)} style={cellStyle(k, r, c)}
                       rowSpan={m ? m.r1 - m.r0 + 1 : undefined} colSpan={m ? m.c1 - m.c0 + 1 : undefined}
-                      title={marks[k]?.text ?? (values[k]?.error ? `${values[k]!.error}: ${sheet.cells[k]}` : values[k]?.unsupported ? `Kept from the Excel file with its last value — the app cannot work this formula out: ${sheet.cells[k]}` : undefined)}
+                      title={marks[k]?.text ?? flags.get(k) ?? (values[k]?.error ? `${values[k]!.error}: ${sheet.cells[k]}` : values[k]?.unsupported ? `Kept from the Excel file with its last value — the app cannot work this formula out: ${sheet.cells[k]}` : undefined)}
                       onMouseDown={(e) => { if (!here) move(r, c, e.shiftKey); }}
                       onDoubleClick={() => openEditor(k, sheet.cells[k] ?? '')}>
                       {here
@@ -496,7 +511,8 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
         onPush={(next, pushed) => onChange({ ...next, sheets: { ...book, sheets: book.sheets.map((x) => (x.id === pushed.id ? pushed : x)) } }, true)}
         onAddSheets={(made) => onChange({ ...project, sheets: { ...book, sheets: [...book.sheets, ...made] } }, true)} />}
       {panel === 'compare' && <ComparePanel linked={editableLink && !!sheet.link?.boardId} lines={lines} ticked={(l) => ticked(l.id, l.kind === 'refused')} going={going.length} chosen={chosen.length}
-        onTick={(id, on) => setTicks({ sheet: sheet.id, on: { ...byHand, [id]: on } })} onGo={(cell) => { const at = cellAt(cell); if (at) move(at.row, at.col); }} onApply={applyTicked} onDiscard={discardTicked} onClose={() => setPanel(null)} />}
+        onTick={(id, on) => setTicks({ sheet: sheet.id, on: { ...byHand, [id]: on } })} onGo={goTo} onApply={applyTicked} onDiscard={discardTicked} onClose={() => setPanel(null)} />}
+      {panel === 'check' && <CheckPanel check={check} waiting={waiting} onGo={goTo} onClose={() => setPanel(null)} />}
       {panel === 'formats' && <FormatsPanel project={project} sheets={book.sheets} onStatus={onStatus} onClose={() => setPanel(null)} onProject={(next) => onChange(next, true)}
         onAddSheets={(made) => { onChange({ ...project, sheets: { ...book, sheets: [...book.sheets, ...made] } }, true); setSheetId(made[made.length - 1].id); setEdit(null); }} />}
       </div>
