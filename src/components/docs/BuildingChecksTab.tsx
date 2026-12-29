@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { BuildingInfo, Project, ProjectBuilding } from '../../types';
-import { roomTypesOf, type DbCheck } from '../../calc/building';
+import { buildingCount, roomTypesOf, surplusDbs, type DbCheck } from '../../calc/building';
 import { floorLoads, unitLoads, type RoomDensity } from '../../calc/buildingDesign';
 import { AssessmentLine } from './LoadAssessmentLink';
 import { ConceptToDesignTable } from './ConceptToDesign';
@@ -49,12 +49,14 @@ export default function BuildingChecksTab({ project, info, b, checks, rooms, laT
   const [allUnits, setAllUnits] = useState(false);
   const flagged = rooms.filter((r) => r.status === 'warn');
   const shownRooms = allRooms ? rooms : flagged;
-  const unset = unsetTypes(info);
+  const unset = unsetTypes(info), surplus = surplusDbs(project, b);
   const meters = Object.entries(units.reduce<Record<string, number>>((a, u) => { if (u.meter) a[u.meter] = (a[u.meter] ?? 0) + 1; return a; }, {})).map(([m, n]) => `${n} × ${m}`).join(', ');
   return (
     <div className="bi-two">
       <div>
         {unset.length > 0 && <p className="la-flag warn">No W/m² or demand factor yet for {unset.join(', ')}: their rooms count as no load. Set them on the Room types tab.</p>}
+        {surplus.length > 0 && <p className="la-flag warn">{surplus.length} DBs of buildings no longer counted are still in the project and its loads ({surplus.slice(0, 3).join(', ')}{surplus.length > 3 ? '…' : ''}): delete them on the System diagram if you do not need them.</p>}
+        {buildingCount(b) > 1 && <p className="m">{buildingCount(b)} identical buildings: these checks are for the first one.</p>}
         <h4 className="bi-h">DBs against the rooms they serve <span className="m">within ± 30 % is fine</span></h4>
         {checks.length ? (
           <table className="lg-table bi-ck">

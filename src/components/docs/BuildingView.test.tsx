@@ -105,6 +105,29 @@ describe('Building information page', () => {
     expect(document.querySelectorAll('[role="tab"]').length).toBe(4);
   });
 
+  it('opens on the Site tab with more than one building, multiplies by the quantity and opens a building', async () => {
+    const t = tower();
+    t.buildings[0].levels[1].grossM2 = 500;
+    await open({ ...t, buildings: [t.buildings[0], { ...t.buildings[0], id: 'C', name: 'Clubhouse', levels: [{ id: 'C-G', name: 'Ground', kind: 'ground', heightM: 4, grossM2: 300 }] }] });
+    expect(text()).toContain('Site total');
+    await type('Quantity of Tower A', '3');
+    expect(now.building!.buildings[0].count).toBe(3);
+    expect([...document.querySelectorAll('.bi-total td')].map((x) => x.textContent).slice(0, 7)).toEqual(['Site total', '', '4', '', '', '', '1,800.00']);
+    await type('Quantity of Tower A', '0');
+    expect(now.building!.buildings[0].count).toBeUndefined();
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Open Clubhouse"]')!.click());
+    expect((field('Building name') as HTMLInputElement).value).toBe('Clubhouse');
+  });
+
+  it('stays on the tab when the quantity of the only building is raised, and offers the Site tab', async () => {
+    await open(tower());
+    expect(!!button('Site3')).toBe(false);
+    await type('Quantity', '3');
+    expect(!!button('Site3')).toBe(true);
+    expect(!!field('Building name')).toBe(true);
+    expect(text()).toContain('one of 3');
+  });
+
   it('starts a new project with the levels of the type chosen', async () => {
     await open({ buildings: [], rooms: [] });
     await click('Single villa');

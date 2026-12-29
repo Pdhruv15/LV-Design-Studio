@@ -3,7 +3,7 @@ import { ask } from '../ConfirmDialog';
 import MenuButton from '../MenuButton';
 import { NumCell, TextCell } from './BuildingCells';
 import type { BuildingInfo, BuildingLevel, BuildingPart, LevelKind, Project, ProjectBuilding } from '../../types';
-import { LEVEL_KINDS, type BuildingSummary, type LevelInfo } from '../../calc/building';
+import { buildingCount, LEVEL_KINDS, type BuildingSummary, type LevelInfo } from '../../calc/building';
 import { applyRiserLengths } from '../../calc/buildingDesign';
 import { partHasData, partShown, type BuildingType } from '../../calc/buildingTypes';
 import { txt } from '../../util/format';
@@ -11,12 +11,25 @@ import { txt } from '../../util/format';
 const f0 = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 const f1 = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
 const NEW_TYPE = '+new';
+/** A typed quantity: whole, 1 to 999; 1 is not kept. */
+export const quantityOf = (v?: number) => { const n = Math.min(999, Math.round(v ?? 1)); return n > 1 ? n : undefined; };
 
 /** The parts of the page a building may do without. */
 const PARTS: { part: BuildingPart; label: string; why: string }[] = [
   { part: 'units', label: 'Flats', why: 'Flats or tenants are placed on the levels: take them off first' },
   { part: 'riser', label: 'Riser', why: 'The riser has values: clear them first' }
 ];
+
+/** The type of a building, with + New type… */
+export function BuildingTypeSelect({ b, types, label, onType, onNewType }: { b: ProjectBuilding; types: BuildingType[]; label: string; onType: (t: BuildingType) => void; onNewType: () => void }) {
+  return (
+    <select className="bi-sel" aria-label={label} value={b.typeId ?? ''} onChange={(e) => { if (e.target.value === NEW_TYPE) onNewType(); else { const t = types.find((x) => x.id === e.target.value); if (t) onType(t); } }}>
+      {!types.some((t) => t.id === b.typeId) && <option value={b.typeId ?? ''}>{b.use || 'Choose the type'}</option>}
+      {types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+      <option value={NEW_TYPE}>+ New type…</option>
+    </select>
+  );
+}
 
 /** One level of the building section, drawn in its own table row so it lines up with the figures. */
 function SectionCell({ li, widest, ground }: { li: LevelInfo; widest: number; ground: boolean }) {
@@ -46,7 +59,6 @@ export default function BuildingLevelsTab({ project, info, b, sum, types, own, o
   const setLevel = (id: string, patch: Partial<BuildingLevel>) => onBuilding({ levels: b.levels.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
   const setRiser = (patch: NonNullable<ProjectBuilding['riser']>) => onBuilding({ riser: { ...b.riser, ...patch } });
   const riser = partShown(b, 'riser', own), units = partShown(b, 'units', own);
-  const known = types.some((t) => t.id === b.typeId);
 
   const addLevel = (kind: LevelKind) => {
     let n = b.levels.length + 1;
@@ -80,18 +92,15 @@ export default function BuildingLevelsTab({ project, info, b, sum, types, own, o
     <>
       <h4 className="bi-h">Building</h4>
       <table className="lg-table lg-cells bi-cells">
-        <thead><tr><th>Name</th><th>Building type</th><th>Plot area (m²)</th><th>GFA (m²)</th><th>Built-up area (m²)</th>
+        <thead><tr><th>Name</th><th>Building type</th><th title="Identical buildings, entered once">Quantity</th><th>Plot area (m²)</th><th>GFA (m²)</th><th>Built-up area (m²)</th>
           {riser && <><th title="The board the building's DBs and services are fed from">Riser fed from</th><th title="Cable route at the source: board to the riser (m)">Board to riser (m)</th><th title="On each floor: riser to the DB (m)">Riser to DB (m)</th><th title="Incomer length = board to riser + floor level + riser to DB, for the generated DBs">Incomer lengths</th></>}
           <th title="Turn on the parts this building needs">Parts shown</th></tr></thead>
         <tbody><tr>
           <td><TextCell label="Building name" value={b.name} onSet={(v) => onBuilding({ name: v })} /></td>
           <td>
-            <select className="bi-sel" aria-label="Building type" value={b.typeId ?? ''} onChange={(e) => { if (e.target.value === NEW_TYPE) onNewType(); else { const t = types.find((x) => x.id === e.target.value); if (t) onType(t); } }}>
-              {!known && <option value={b.typeId ?? ''}>{b.use || 'Choose the type'}</option>}
-              {types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              <option value={NEW_TYPE}>+ New type…</option>
-            </select>
+            <BuildingTypeSelect b={b} types={types} label="Building type" onType={onType} onNewType={onNewType} />
           </td>
+          <td><NumCell label="Quantity" value={buildingCount(b)} onSet={(v) => onBuilding({ count: quantityOf(v) })} /></td>
           <td><NumCell label="Plot area (m²)" value={b.plotAreaM2} onSet={(v) => onBuilding({ plotAreaM2: v })} /></td>
           <td><NumCell label="GFA (m²)" value={b.gfaM2} onSet={(v) => onBuilding({ gfaM2: v })} placeholder={sum.gfaFromLevels ? `${f0(sum.gfaFromLevels)} from levels` : ''} /></td>
           <td><NumCell label="Built-up area (m²)" value={b.buaM2} onSet={(v) => onBuilding({ buaM2: v })} placeholder="same as GFA" /></td>

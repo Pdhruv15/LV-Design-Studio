@@ -1236,6 +1236,7 @@ export type BuildingPart = 'units' | 'riser' | 'equipment';
 export interface ProjectBuilding {
   id: string;
   name: string; // e.g. "Tower A"
+  count?: number; // identical buildings (e.g. 12 same villas), default 1
   typeId?: string; // building type id; absent = older project, no type chosen
   parts?: Partial<Record<BuildingPart, boolean>>; // parts the user turned on or off, over the type's own
   use?: string; // e.g. "Residential tower"
