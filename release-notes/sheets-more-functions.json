@@ -1,0 +1,6 @@
+{
+  "title": "Sheets: seven more spreadsheet functions",
+  "text": "Built-in sheets now support SUMIFS, COUNTIFS, AVERAGEIF, IFS, XLOOKUP, MEDIAN and TEXT, including Excel import and export.",
+  "action": "sheets",
+  "actionLabel": "Open Sheets"
+}

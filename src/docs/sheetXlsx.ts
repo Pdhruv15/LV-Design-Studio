@@ -57,6 +57,10 @@ function appFormula(c: ExcelJS.Cell): string | undefined {
   return f.startsWith('=') && f.length > 1 ? f : undefined;
 }
 const EXCEL_ERRORS = new Set(['#DIV/0!', '#NAME?', '#VALUE!', '#REF!', '#N/A']);
+const SHEET_FN_SET = new Set(SHEET_FUNCTIONS);
+const XLFN_WRITE = new Set(['IFS', 'XLOOKUP']);
+const stripXlfn = (formula: string): string => formula.replace(/"(?:[^"]|"")*"|(?<![A-Za-z0-9_.])_xlfn\.([A-Za-z_][A-Za-z0-9_.]*)(?=\s*\()/gi, (m, fn?: string) => (fn && SHEET_FN_SET.has(fn.toUpperCase()) ? fn : m));
+const addXlfn = (formula: string): string => formula.replace(/"(?:[^"]|"")*"|(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_.]*)(?=\s*\()/gi, (m, fn?: string) => (fn && XLFN_WRITE.has(fn.toUpperCase()) ? `_xlfn.${fn}` : m));
 const value = (v: unknown): CellValue => (typeof v === 'number' || typeof v === 'boolean' ? v : v === null || v === undefined ? null : v instanceof Date ? v.toISOString().slice(0, 10) : text(v) || null);
 
 function styleOf(c: ExcelJS.Cell): SheetStyle | undefined {
@@ -115,7 +119,7 @@ export async function readXlsx(data: ArrayBuffer, fileName: string, existing: Sh
         const f = c.formula, own = f ? undefined : appFormula(c);
         let typed = '';
         if (f) {
-          typed = `=${f}`;
+          typed = `=${stripXlfn(f)}`;
           report.formulas++;
           results[k] = value(c.result);
         } else if (own) {
@@ -208,7 +212,7 @@ export function buildXlsx(sheets: Sheet[]): ExcelJS.Workbook {
           // Excel has no such function: the cell gets the value, its note the formula (read back by readXlsx).
           c.value = (r?.error ? (EXCEL_ERRORS.has(r.error) ? { error: r.error } : r.error) : r?.value ?? null) as ExcelJS.CellValue;
           c.note = `${APP_FORMULA_NOTE}\n${typed}`;
-        } else c.value = { formula: typed.slice(1), ...(result !== undefined && result !== null ? { result } : {}) } as ExcelJS.CellValue;
+        } else c.value = { formula: addXlfn(typed.slice(1)), ...(result !== undefined && result !== null ? { result } : {}) } as ExcelJS.CellValue;
       } else if (typed.startsWith("'")) c.value = typed.slice(1);
       else c.value = (r?.value ?? typed) as ExcelJS.CellValue;
     }

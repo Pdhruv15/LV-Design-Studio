@@ -4,7 +4,7 @@ import { CALC_DISCLAIMER, REPORT_STATUS_TEXT, type ReportStatus } from '../calc/
 import type { Project } from '../types';
 import { fmtFixed } from '../util/format';
 import { fig } from './report';
-import { laBandText, laGenText, laTxText } from './designBasis';
+import { laBandText, laGenRequiredText, laGenText, laTxText } from './designBasis';
 import { NOT_DEFINED, pageFrame } from './reportFrame';
 import { planReport, scopeText, type ReportMeta, type ReportOptions, type Scope, type Section } from './studyReport';
 
@@ -147,7 +147,7 @@ export function buildStudyDocx(project: Project, scope: Scope, sections: Section
         ...(l.tx ? [['Transformers', laTxText(l.tx), `Each loaded to ${n0(l.tx.maxLoadingPct)} % or less, largest size ${fig.plain(l.tx.maxTxKva)} kVA, ${fig.plain(l.tx.voltage)} V`], ['LV incomer per transformer', `${fig.current(l.tx.incomerA)} A`, `${fig.plain(l.tx.kva)} kVA at ${fig.plain(l.tx.voltage)} V`]] as Cell[][]
           : [['Transformers', l.mdKva > 0 ? 'No size fits' : 'No demand', 'Check the transformer sizes, largest size and maximum loading']]),
         ['Essential demand', `${fig.power(l.generatorKw)} kW`, 'Each category\'s demand × its share on the generator. Fire and life safety at full load.'],
-        ['Standby generator', laGenText(l), `${fig.power(l.generatorKvaRequired)} kVA required = ${fig.power(l.generatorKw)} kW ÷ ${fig.ratio(l.pf)} pf × ${fig.ratio(l.genMargin)} margin`]]);
+        ['Standby generator', laGenText(l), laGenRequiredText(l)]]);
       out.push(P('The built-in densities and factors are placeholders until you replace them with your own library. This assessment is a planning estimate. Check it against the load schedules as the design develops.', { italics: true, size: 16 }));
     }
   }

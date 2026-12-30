@@ -1,0 +1,4 @@
+{
+  "title": "Load assessment: LV panels",
+  "text": "A new LV panels tab beside Substations suggests the main LV panel of each substation, its LV panels and an essential board, and places every load line on them. Change any panel, incomer or place; close the substations and boards you are not working on. Create boards on the SLD makes them with their substation, RMU, loads and standby transformer, and pressing it again updates only those boards."
+}

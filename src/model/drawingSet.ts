@@ -7,6 +7,8 @@ import { supplyMode } from '../diagram/supplyPoint';
 import { cableFedFloors, riserSheetKey } from '../diagram/riserSheet';
 import { arrangeSheet, riserBoardOf, busRowsBoardOf, symbolsElsewhere, wayTo, type DrawnProject } from '../diagram/separateBoards';
 import { oneWayDbs } from '../diagram/panelBox';
+import { dbGroupKey, groupEqualDbs } from '../diagram/dbGroups';
+import { failingFeeders } from '../calc/failing';
 import { partMains, partProject, supplyTree, type SldPart } from '../diagram/mvShow';
 import { cableTypeOf } from './cableTypes';
 import { txTags } from './transformers';
@@ -471,11 +473,13 @@ export function drawnProject(whole: Project, set: DrawingSet, s: DrawingSheet): 
   if (isMvView(s)) return partProject(p, { kind: 'mv' });
   const base = sheetProject(p, set, s);
   if (s.kind !== 'system') return base;
-  const d: DrawnProject = { ...base, feeders: fireRatedWays(p, base.feeders), fedFrom: fromSheetLabels(p, set, s), oneWayDbs: oneWayDbs(base) };
+  const each: DrawnProject = { ...base, feeders: fireRatedWays(p, base.feeders), fedFrom: fromSheetLabels(p, set, s), oneWayDbs: oneWayDbs(base) };
+  const d = groupEqualDbs(each, p, () => failingFeeders(whole));
   const riserUp = riserBoardOf(p, set, s, d);
-  if (riserUp) return { ...d, riserUp, elsewhere: symbolsElsewhere(p, d) };
+  // A riser sheet and a busbar in rows have drawings of their own, with every DB.
+  if (riserUp) return { ...each, riserUp, elsewhere: symbolsElsewhere(p, each) };
   const busRows = busRowsBoardOf(p, set, s, d);
-  if (busRows) return { ...d, busRows, elsewhere: symbolsElsewhere(p, d) };
+  if (busRows) return { ...each, busRows, elsewhere: symbolsElsewhere(p, each) };
   const drawing = arrangeSheet(p, set, s, d);
   return { ...drawing, feeders: fireRatedWays(p, drawing.feeders), elsewhere: symbolsElsewhere(p, drawing) };
 }
@@ -770,7 +774,10 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   // The floors and loads of a busbar riser drawn going up (only such sheets: the others keep their hash).
   const up = v >= 5 && s.kind === 'system' && !mv ? riserBoardOf(p, set, s, d as Project) : undefined;
   const standbys = mv ? p.standbyTxs : s.kind === 'system' ? (d as Project).standbyTxs : undefined;
-  const txt = JSON.stringify([d.boards, d.feeders, ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  // DBs drawn one by one that would be one symbol (only such sheets: the others keep their hash).
+  const openKeys = new Set(s.kind === 'system' && !mv ? p.drawing?.openDbs : undefined);
+  const openDbs = openKeys.size ? [...new Set((d as Project).boards.filter((b) => b.typical).map(dbGroupKey))].filter((k) => openKeys.has(k)) : [];
+  const txt = JSON.stringify([d.boards, d.feeders, ...(openDbs.length ? [{ openDbs }] : []), ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);

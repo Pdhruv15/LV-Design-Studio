@@ -1,5 +1,5 @@
 import { groupFactor } from './electrical';
-import { canRead } from './sheetFormula';
+import { canRead, cellAt } from './sheetFormula';
 
 /** What Insert function (Sheets, Formulas tab) shows for each function of sheetFormula.ts: what it gives, and each input's name and
  * unit. sheetFunctionInfo.test.ts checks that every function is here with the inputs it takes. */
@@ -7,11 +7,14 @@ export type FunctionGroup = 'electrical' | 'elv' | 'maths';
 export interface FunctionInput {
   name: string;
   unit?: string;
-  /** number and cells go into the formula as typed; a value that is not a number, a cell or a formula is put in quotes. */
-  kind: 'number' | 'cells' | 'value';
+  /** number and cells go into the formula as typed; a value that is not a number, a cell or a formula is put in quotes;
+   * a format always is, unless it is a cell (0.00 would otherwise go in as the number 0). */
+  kind: 'number' | 'cells' | 'value' | 'format';
   /** May be left out. `usual`: the value then used, when the function has one (from the inputs so far, when it depends on them). */
   optional?: boolean;
   usual?: string | ((typed: string[]) => string | undefined);
+  /** Optional inputs that go together as a pair (both filled or both blank). */
+  pair?: number;
 }
 export interface FunctionInfo { group: FunctionGroup; gives: string; unit?: string; inputs: FunctionInput[] }
 
@@ -52,16 +55,19 @@ export const FUNCTION_INFO: Record<string, FunctionInfo> = {
   ABS: maths('The number without its sign', n('Number')),
   AND: maths('TRUE when every condition is true', v('Condition'), v('Condition 2', true), v('Condition 3', true), v('Condition 4', true)),
   AVERAGE: maths('Average of the numbers', ...LIST),
+  AVERAGEIF: maths('Average of the numbers that meet a condition', cells('Cells to test'), v('Condition, such as >10'), { ...cells('Cells to average'), optional: true }),
   CEILING: maths('Rounds up to a multiple', n('Number'), n('Multiple')),
   CONCATENATE: maths('Joins texts', v('Text'), v('Text 2', true), v('Text 3', true), v('Text 4', true)),
   COUNT: maths('How many cells hold a number', ...LIST),
   COUNTA: maths('How many cells are not blank', ...LIST),
   COUNTIF: maths('How many cells meet a condition', cells('Cells'), v('Condition, such as >10')),
+  COUNTIFS: maths('How many rows meet all the conditions', cells('Cells to test'), v('Condition, such as >10'), { ...cells('Cells to test 2'), optional: true, pair: 2 }, { ...v('Condition 2', true), pair: 2 }, { ...cells('Cells to test 3'), optional: true, pair: 3 }, { ...v('Condition 3', true), pair: 3 }),
   FALSE: maths('The value FALSE'),
   FLOOR: maths('Rounds down to a multiple', n('Number'), n('Multiple')),
   HLOOKUP: maths('Finds a value in the first row and gives one below it', v('Value to find'), cells('Table'), n('Row of the table'), v('Nearest below: TRUE or FALSE', true)),
   IF: maths('One value when a condition is true, another when not', v('Condition, such as A1>10'), v('Value if true'), v('Value if not', true)),
   IFERROR: maths('A value, or another one when it is an error', v('Value'), v('Value if error')),
+  IFS: maths('Value for the first condition that is true', v('Condition, such as A1>10'), v('Value if true'), { ...v('Condition 2', true), pair: 2 }, { ...v('Value if true 2', true), pair: 2 }, { ...v('Condition 3', true), pair: 3 }, { ...v('Value if true 3', true), pair: 3 }),
   INDEX: maths('The cell at a row and column of a table', cells('Table'), n('Row of the table'), o('Column of the table', undefined)),
   INT: maths('Rounds down to a whole number', n('Number')),
   ISBLANK: maths('TRUE when a cell is blank', v('Cell')),
@@ -71,6 +77,7 @@ export const FUNCTION_INFO: Record<string, FunctionInfo> = {
   LOWER: maths('The text in small letters', v('Text')),
   MATCH: maths('The place of a value in a row or column', v('Value to find'), cells('Row or column'), o('0 for an exact match', undefined, '1')),
   MAX: maths('The largest number', ...LIST),
+  MEDIAN: maths('Middle number of the values', ...LIST),
   MID: maths('Letters from inside a text', v('Text'), n('First letter'), n('How many')),
   MIN: maths('The smallest number', ...LIST),
   MOD: maths('What is left after a division', n('Number'), n('Divided by')),
@@ -85,11 +92,14 @@ export const FUNCTION_INFO: Record<string, FunctionInfo> = {
   SQRT: maths('Square root', n('Number')),
   SUM: maths('Adds the numbers', ...LIST),
   SUMIF: maths('Adds the numbers that meet a condition', cells('Cells to test'), v('Condition, such as >10'), { ...cells('Cells to add'), optional: true }),
+  SUMIFS: maths('Adds the numbers that meet all the conditions', cells('Cells to add'), cells('Cells to test'), v('Condition, such as >10'), { ...cells('Cells to test 2'), optional: true, pair: 2 }, { ...v('Condition 2', true), pair: 2 }, { ...cells('Cells to test 3'), optional: true, pair: 3 }, { ...v('Condition 3', true), pair: 3 }),
   SUMPRODUCT: maths('Multiplies the cells side by side, then adds', ...LIST),
+  TEXT: maths('Turns a number into text with a format', v('Value'), { name: 'Format, such as 0.00', kind: 'format' }),
   TRIM: maths('The text without extra spaces', v('Text')),
   TRUE: maths('The value TRUE'),
   UPPER: maths('The text in capitals', v('Text')),
-  VLOOKUP: maths('Finds a value in the first column and gives one beside it', v('Value to find'), cells('Table'), n('Column of the table'), v('Nearest below: TRUE or FALSE', true))
+  VLOOKUP: maths('Finds a value in the first column and gives one beside it', v('Value to find'), cells('Table'), n('Column of the table'), v('Nearest below: TRUE or FALSE', true)),
+  XLOOKUP: maths('Finds a value in a row or column and gives the matching one', v('Value to find'), cells('Lookup cells'), cells('Result cells'), v('Value if not found', true), o('Match mode', undefined, '0'), o('Search order', undefined, '1'))
 };
 
 /** The value used when an input is left blank, if the function has one. */
@@ -98,15 +108,19 @@ export const usualOf = (input: FunctionInput, typed: string[]): string | undefin
 /** The formula for what was typed in the boxes, or what is still wrong. Blank inputs at the end are left off; one before a filled one gets its usual value. */
 export function buildFormula(name: string, typed: string[]): { formula: string } | { problem: string } {
   const { inputs } = FUNCTION_INFO[name], text = inputs.map((_, i) => (typed[i] ?? '').trim().replace(/^=/, ''));
+  const pairFilled = (p: number) => inputs.some((x, j) => x.pair === p && text[j]);
   let last = inputs.length;
-  while (last > 0 && !text[last - 1] && inputs[last - 1].optional) last--;
+  while (last > 0 && !text[last - 1] && inputs[last - 1].optional && !(inputs[last - 1].pair !== undefined && pairFilled(inputs[last - 1].pair!))) last--;
   const args: string[] = [];
   for (let i = 0; i < last; i++) {
-    const input = inputs[i], t = text[i] || (input.optional ? usualOf(input, text) : undefined);
+    const input = inputs[i];
+    if (input.pair !== undefined && !pairFilled(input.pair)) continue;
+    const t = text[i] || (input.optional ? usualOf(input, text) : undefined);
     // One of the "more cells" or further conditions left out in between is skipped.
-    if (t === undefined && input.optional && input.usual === undefined && inputs[last - 1].kind === input.kind && /^(More cells|Condition \d|Text \d)/.test(input.name)) continue;
+    if (t === undefined && input.optional && input.usual === undefined && input.pair === undefined && inputs[last - 1].kind === input.kind && /^(More cells|Condition \d|Text \d)/.test(input.name)) continue;
     if (t === undefined) return { problem: `Give ${input.name}` };
-    if (canRead(t)) args.push(t);
+    if (input.kind === 'format') args.push(cellAt(t) || /^"(?:[^"]|"")*"$/.test(t) ? t : `"${t.replace(/"/g, '""')}"`);
+    else if (canRead(t)) args.push(t);
     else if (input.kind === 'value') args.push(`"${t.replace(/^"|"$/g, '').replace(/"/g, '""')}"`);
     else return { problem: `${input.name}: "${t}" is not a number or a cell` };
   }

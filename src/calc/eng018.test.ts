@@ -14,7 +14,8 @@ function consistent(r: ReturnType<typeof sizeUps>, s: UpsSystem) {
   expect(r.energyKwh).toBeCloseTo((stringV * r.blockAh! * r.strings) / 1000, 9);
   const vEnd = s.chem === 'vrla' ? (stringV / 2) * (s.endCellV ?? 1.75) : stringV * (2.8 / 3.2);
   expect(r.dcCurrentMaxA).toBeCloseTo((r.dcKw * 1000) / vEnd, 9);
-  expect(r.dcBreakerRequiredA).toBeCloseTo(1.25 * r.dcCurrentMaxA, 9);
+  const ratedA = ((r.upsKw ?? 0) * 1000) / s.inverterEff / vEnd;
+  expect(r.dcBreakerRequiredA).toBeCloseTo(1.25 * Math.max(r.dcCurrentMaxA, ratedA), 9);
 }
 
 describe('ENG-018 UPS: battery string voltage vs requested DC bus', () => {

@@ -193,7 +193,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   };
   const noW = 34, all = plans.flatMap((p) => p.g.tapOffs);
   const symX = RX + TAP_W + 8 + Math.max(noW + Math.max(...all.map((t) => textWidth(tapText(t), 9))), (refs ? 16 : 0) + Math.max(...all.map((t) => textWidth(cableText(project, t.feeder, refs), 9)))) + 12;
-  const loadsOf = (t: RiserTapOffItem) => { const s = panelSummary(project, t.board); return [`TCL ${fmtFixed(s.tclKw, 2)} · MDL ${fmtFixed(s.mdlKw, 2)} kW`, ...(o.valuesOf?.(t.feeder) ?? [])].join(' · '); };
+  const loadsOf = (t: RiserTapOffItem) => { const s = panelSummary(project, t.board); return [`TCL ${fmtFixed(s.tclKw, 2)} · MD ${fmtFixed(s.mdlKw, 2)} kW`, ...(o.valuesOf?.(t.feeder) ?? [])].join(' · '); };
   const nameX = symX + 42, colNeed = Math.max(COL_MIN, nameX + Math.max(...all.map((t) => Math.max(textWidth(t.board.id, 11, true), textWidth(loadsOf(t), 9)))) + 6);
   // The room the ways need: their widths, and what the text of any of them runs past them.
   let span = 0, right = 0;
@@ -289,7 +289,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
     foots.push(fx);
     out.push(text(titleX, titleY, `BUSBAR RISER ${name}`.toUpperCase().replace('BUSBAR RISER BUSBAR RISER', 'BUSBAR RISER'), 11, true));
     out.push(text(titleX, titleY + 13, cut(`${g.buswayText}${g.icwKa !== undefined ? ` · Icw ${g.icwKa} kA` : ''} · ${g.lengthM.toFixed(1)} m`, maxW, 9), 9));
-    out.push(text(titleX, titleY + 25, cut(`TCL ${fmtFixed(g.tclKw, 2)} kW · MDL ${fmtFixed(g.result.demandKw, 2)} kW · Ib ${g.designA.toFixed(0)} A · diversity ${g.result.diversity.toFixed(2)} · ${g.tapOffCount} tap-off${g.tapOffCount === 1 ? '' : 's'}`, maxW, 9), 9));
+    out.push(text(titleX, titleY + 25, cut(`TCL ${fmtFixed(g.tclKw, 2)} kW · MD ${fmtFixed(g.result.demandKw, 2)} kW · Ib ${g.designA.toFixed(0)} A · diversity ${g.result.diversity.toFixed(2)} · ${g.tapOffCount} tap-off${g.tapOffCount === 1 ? '' : 's'}`, maxW, 9), 9));
     if (below.length) {
       // The feed: up from the flange and across to the trunking, teeing into it or turning down with it.
       const to = sideNo < 0 ? 1 : -1, ey = Y0 + 30 - (sideNo < 0 ? 0 : sideNo * 14), fy = F0 - 24, w = 4.4;
@@ -319,7 +319,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   out.push(`<rect class="frame-ln" x="${n(dx + 0.6)}" y="${n(F0)}" width="${n(PR - dx - 1.2)}" height="${n(frameH)}" fill="none" stroke="#000" stroke-width="1.2" stroke-dasharray="2 4.4" data-frame="${esc(b.id)}"/>`);
   const idW = textWidth(b.id, 14, true) + 10;
   out.push(text(tx, F0 + 20, b.id, 14, true), text(tx + idW, F0 + 20, cut([bus && `${bus[0]} ${bus[1].replace('BUSBAR', 'busbar')}`, Number.isFinite(isc) && `Isc ${isc.toFixed(1)} kA`].filter(Boolean).join(' · '), tw - idW, 9), 9));
-  out.push(text(tx, F0 + 33, cut([`TCL ${fmtFixed(sm.tclKw, 2)} kW`, `MDL ${fmtFixed(sm.mdlKw, 2)} kW`, boardLocation(project, b)].filter(Boolean).join(' · '), tw, 9), 9));
+  out.push(text(tx, F0 + 33, cut([`TCL ${fmtFixed(sm.tclKw, 2)} kW`, `MD ${fmtFixed(sm.mdlKw, 2)} kW`, ...(sm.aggregateKw === undefined ? [] : [`Aggregate MD ${fmtFixed(sm.aggregateKw, 2)} kW`]), boardLocation(project, b)].filter(Boolean).join(' · '), tw, 9), 9));
   out.push(line(dx + 24, B, PR - 24, B, 3.6, '', 'bus'));
   anchors.set(b.id, { x: dx, y: F0, w: PR - dx, h: frameH });
 

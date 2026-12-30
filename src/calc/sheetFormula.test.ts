@@ -129,8 +129,8 @@ describe('sheet formulas — functions', () => {
 
   it('lists what it has', () => {
     // The app's electrical functions: sheetElectrical.test.ts.
-    expect(SHEET_FUNCTIONS.filter((f) => !APP_FUNCTIONS.includes(f))).toEqual(['ABS', 'AND', 'AVERAGE', 'CEILING', 'CONCATENATE', 'COUNT', 'COUNTA', 'COUNTIF', 'FALSE', 'FLOOR', 'HLOOKUP', 'IF', 'IFERROR', 'INDEX', 'INT', 'ISBLANK', 'ISNUMBER', 'LEFT', 'LEN', 'LOWER', 'MATCH', 'MAX', 'MID', 'MIN', 'MOD', 'NOT', 'OR', 'PI', 'POWER', 'RIGHT', 'ROUND', 'ROUNDDOWN', 'ROUNDUP', 'SQRT', 'SUM', 'SUMIF', 'SUMPRODUCT', 'TRIM', 'TRUE', 'UPPER', 'VLOOKUP']);
-    expect(formulaFunctions('=IF(SUM(A1:A3)>0,XLOOKUP(1,A1:A3,B1:B3),0)').sort()).toEqual(['IF', 'SUM', 'XLOOKUP']);
+    expect(SHEET_FUNCTIONS.filter((f) => !APP_FUNCTIONS.includes(f))).toEqual(['ABS', 'AND', 'AVERAGE', 'AVERAGEIF', 'CEILING', 'CONCATENATE', 'COUNT', 'COUNTA', 'COUNTIF', 'COUNTIFS', 'FALSE', 'FLOOR', 'HLOOKUP', 'IF', 'IFERROR', 'IFS', 'INDEX', 'INT', 'ISBLANK', 'ISNUMBER', 'LEFT', 'LEN', 'LOWER', 'MATCH', 'MAX', 'MEDIAN', 'MID', 'MIN', 'MOD', 'NOT', 'OR', 'PI', 'POWER', 'RIGHT', 'ROUND', 'ROUNDDOWN', 'ROUNDUP', 'SQRT', 'SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT', 'TEXT', 'TRIM', 'TRUE', 'UPPER', 'VLOOKUP', 'XLOOKUP']);
+    expect(formulaFunctions('=IF(SUM(A1:A3)>0,RANK(1,A1:A3),0)').sort()).toEqual(['IF', 'RANK', 'SUM']);
     expect(formulaFunctions('=1+')).toEqual([]);
   });
 });
@@ -164,8 +164,8 @@ describe('sheet formulas — the sheet as a whole', () => {
   });
 
   it('a function it does not have: #NAME?, or the file\'s last value, marked — never dropped', () => {
-    expect(evaluateSheet({ A1: '=XLOOKUP(1,B1:B3,C1:C3)' }).A1).toEqual({ value: null, error: '#NAME?', unsupported: true });
-    const r = evaluateSheet({ A1: '=XLOOKUP(1,B1:B3,C1:C3)', A2: '=A1*2' }, { A1: 42 });
+    expect(evaluateSheet({ A1: '=RANK(1,B1:B3)' }).A1).toEqual({ value: null, error: '#NAME?', unsupported: true });
+    const r = evaluateSheet({ A1: '=RANK(1,B1:B3)', A2: '=A1*2' }, { A1: 42 });
     expect(r.A1).toEqual({ value: 42, unsupported: true });
     expect(r.A2.value).toBe(84);
     // A last value is not used for a formula the sheet can work out, or for one that is simply wrong.
@@ -282,5 +282,111 @@ describe('sheet formulas — the functions schedules from Excel use', () => {
     expect(evaluateSheet({ A1: '=Rates!B2*2' }).A1.error).toBe('#ERROR!');
     expect(evaluateSheet({ A1: '=Rates!B2*2', A2: '=A1+1' }, { A1: 7 })).toEqual({ A1: { value: 7, unsupported: true }, A2: { value: 8 } });
     expect(evaluateSheet({ A1: '=RATE_TABLE' }, { A1: 3 }).A1).toEqual({ value: 3, unsupported: true });
+  });
+
+  it('SUMIFS, COUNTIFS and AVERAGEIF: multi-criteria sums, counts, averages and size checks', () => {
+    const t: SheetCells = { A1: 'L1', A2: 'P1', A3: 'P2', A4: 'A1', A5: 'L2', B1: 1.2, B2: 1.6, B3: 1.2, B4: 5.2, B5: 'note', C1: 'R', C2: 'Y', C3: 'B', C4: 'R', C5: 'R', D1: 2, D2: 3, D3: 4, D4: 5, D5: 6 };
+    expect(v('=SUMIFS(B1:B5,C1:C5,"R")', t)).toBe(6.4);
+    expect(v('=SUMIFS(B1:B5,C1:C5,"R",A1:A5,"L*")', t)).toBe(1.2);
+    expect(v('=SUMIFS(D1:D5,C1:C5,"R",B1:B5,">1")', t)).toBe(7);
+    expect(err('=SUMIFS(B1:B5,C1:C5)', t)).toBe('#VALUE!');
+    expect(err('=SUMIFS(B1:B5,C1:C5,"R",A1:A5)', t)).toBe('#VALUE!');
+    expect(err('=SUMIFS(B1:B5,C1:C4,"R")', t)).toBe('#VALUE!');
+    expect(err('=SUMIFS(B1:B4,A1:B2,"R")', t)).toBe('#VALUE!');
+
+    expect(v('=COUNTIFS(C1:C5,"R")', t)).toBe(3);
+    expect(v('=COUNTIFS(C1:C5,"R",A1:A5,"L*")', t)).toBe(2);
+    expect(v('=COUNTIFS(B1:B5,">=1.2",D1:D5,"<=4")', t)).toBe(3);
+    expect(err('=COUNTIFS()', t)).toBe('#VALUE!');
+    expect(err('=COUNTIFS(C1:C5)', t)).toBe('#VALUE!');
+    expect(err('=COUNTIFS(C1:C5,"R",A1:A5)', t)).toBe('#VALUE!');
+    expect(err('=COUNTIFS(C1:C4,"R",A1:B2,"L*")', t)).toBe('#VALUE!');
+
+    expect(v('=AVERAGEIF(B1:B5,">1")', t)).toBe(2.3);
+    expect(v('=AVERAGEIF(C1:C5,"R",B1:B5)', t)).toBe(3.2);
+    expect(err('=AVERAGEIF(C1:C5,"NONE",B1:B5)', t)).toBe('#DIV/0!');
+    expect(err('=AVERAGEIF(C1:C5,"R",B1:B4)', t)).toBe('#VALUE!');
+  });
+
+  it('IFS evaluates only the branch taken; no true branch is #N/A', () => {
+    expect(v('=IFS(A1>100,"high",A1>50,"mid",TRUE,"low")', { A1: 75 })).toBe('mid');
+    expect(v('=IFS(A1=0,0,1/A1>0,1/A1)', { A1: 0 })).toBe(0);
+    expect(v('=IFS(FALSE,1/0,TRUE,9)')).toBe(9);
+    expect(err('=IFS(FALSE,1,FALSE,2)')).toBe('#N/A');
+    expect(err('=IFS(TRUE,A1:A2)', { A1: 1, A2: 2 })).toBe('#VALUE!');
+    expect(err('=IFS()')).toBe('#VALUE!');
+    expect(err('=IFS(TRUE,1,FALSE)')).toBe('#VALUE!');
+  });
+
+  it('XLOOKUP: exact, nearest on unsorted data, wildcards, search order, ifNotFound and unsupported forms', () => {
+    const t: SheetCells = {
+      A1: 'L1', A2: 'P1', A3: null, A4: 'p1', A5: 10,
+      B1: 100, B2: 200, B3: 300, B4: 400, B5: 500,
+      C1: 20, C2: 10, C3: 20, C4: 5, C5: 30,
+      D1: 'first20', D2: 'ten', D3: 'last20', D4: 'five', D5: 'thirty',
+      F1: 'c', G1: 'a', H1: 'b', F2: 3, G2: 1, H2: 2
+    };
+    expect(v('=XLOOKUP("P1",A1:A5,B1:B5)', t)).toBe(200);
+    expect(v('=XLOOKUP("P1",A1:A5,B1:B5,"none",0,-1)', t)).toBe(400);
+    expect(v('=XLOOKUP(10,A1:A5,B1:B5)', t)).toBe(500);
+    expect(err('=XLOOKUP("10",A1:A5,B1:B5)', t)).toBe('#N/A');
+    expect(err('=XLOOKUP(Z1,A1:A5,B1:B5)', t)).toBe('#N/A');
+    expect(v('=XLOOKUP("X",A1:A5,B1:B5,"missing")', t)).toBe('missing');
+    expect(v('=XLOOKUP("L1",A1:A5,B1:B5,1/0)', t)).toBe(100);
+    expect(v('=XLOOKUP(25,C1:C5,D1:D5,"none",-1)', t)).toBe('first20');
+    expect(v('=XLOOKUP(25,C1:C5,D1:D5,"none",-1,-1)', t)).toBe('last20');
+    expect(v('=XLOOKUP(15,C1:C5,D1:D5,"none",1)', t)).toBe('first20');
+    expect(v('=XLOOKUP(15,C1:C5,D1:D5,"none",1,-1)', t)).toBe('last20');
+    expect(v('=XLOOKUP("ab",F1:H1,F2:H2,"none",-1)', t)).toBe(1);
+    expect(v('=XLOOKUP("ab",F1:H1,F2:H2,"none",1)', t)).toBe(2);
+    expect(v('=XLOOKUP("p?",A1:A5,B1:B5,"none",2)', t)).toBe(200);
+    expect(v('=XLOOKUP("p*",A1:A5,B1:B5,"none",2,-1)', t)).toBe(400);
+    expect(err('=XLOOKUP("L1",A1:B2,B1:B2)', t)).toBe('#VALUE!');
+    expect(err('=XLOOKUP("L1",A1:A5,B1:B4)', t)).toBe('#VALUE!');
+    expect(err('=XLOOKUP("L1",A1:A5,F1:H1)', t)).toBe('#VALUE!');
+    expect(err('=XLOOKUP("L1",A1:A5,B1:B5,"none",3)', t)).toBe('#VALUE!');
+    expect(err('=XLOOKUP("L1",A1:A5,B1:B5,"none",0,0)', t)).toBe('#VALUE!');
+    expect(err('=XLOOKUP("L1",A1:A5,A1:B5)', t)).toBe('#ERROR!');
+    expect(err('=XLOOKUP("a",F1:H1,F1:H2)', t)).toBe('#ERROR!');
+    expect(err('=XLOOKUP(10,C1:C5,D1:D5,"none",0,2)', t)).toBe('#ERROR!');
+    expect(evaluateSheet({ ...t, Z9: '=XLOOKUP(10,C1:C5,D1:D5,"none",0,-2)' }, { Z9: 'cached' }).Z9).toEqual({ value: 'cached', unsupported: true });
+    expect(evaluateSheet({ ...t, Z9: '=XLOOKUP("L1",A1:A5,A1:B5)' }, { Z9: 99 }).Z9).toEqual({ value: 99, unsupported: true });
+  });
+
+  it('MEDIAN: odd and even counts, skips text and blanks in ranges', () => {
+    const t: SheetCells = { A1: 10, A2: 2, A3: 'x', A4: null, A5: 8, A6: 4 };
+    expect(v('=MEDIAN(A1:A5)', t)).toBe(8);
+    expect(v('=MEDIAN(A1:A6)', t)).toBe(6);
+    expect(v('=MEDIAN(A1:A5,20)', t)).toBe(9);
+    expect(err('=MEDIAN(A3:A4)', t)).toBe('#VALUE!');
+    expect(err('=MEDIAN("abc")')).toBe('#VALUE!');
+  });
+
+  it('TEXT: number formats, rounding, blanks, text pass-through and unsupported formats', () => {
+    expect(v('=TEXT(1234.5,"#,##0.00")')).toBe('1,234.50');
+    expect(v('=TEXT(0.256,"0.0%")')).toBe('25.6%');
+    expect(v('=TEXT(0.25,"0%%")')).toBe('2500%%');
+    expect(v('=TEXT(7,"000")')).toBe('007');
+    expect(v('=TEXT(0.5,"#.##")')).toBe('.5');
+    expect(v('=TEXT(12.345,"0.0")')).toBe('12.3');
+    expect(v('=TEXT(-3.2,"0.0")')).toBe('-3.2');
+    expect(v('=TEXT(-0.01,"0.0")')).toBe('0.0');
+    expect(v('=TEXT(63,"0 ""A""")')).toBe('63 A');
+    expect(v('=TEXT(12,"+ (0.0)/""m""")')).toBe('+ (12.0)/m');
+    expect(v('=TEXT(A1,"0.0")')).toBe('0.0');
+    expect(v('=TEXT("hello","0.0")')).toBe('hello');
+    expect(v('=TEXT("12.5","0.00")')).toBe('12.50');
+    expect(err('=TEXT(1)')).toBe('#VALUE!');
+    expect(err('=TEXT(A1:A2,"0.0")', { A1: 1, A2: 2 })).toBe('#VALUE!');
+    for (const fmt of ['yyyy-mm-dd', '0.0;-0.0', '0.0E+00', '0.?', '@', '[Red]0.0', '#,##0,']) {
+      expect(err(`=TEXT(12,"${fmt}")`)).toBe('#ERROR!');
+    }
+    expect(evaluateSheet({ A1: '=TEXT(45000,"yyyy-mm-dd")' }, { A1: '2023-03-15' }).A1).toEqual({ value: '2023-03-15', unsupported: true });
+  });
+
+  it('IFERROR does not hide a function, or a use of one, the app does not have', () => {
+    expect(evaluateSheet({ A1: '=IFERROR(RANK(1,B1:B2),0)' }, { A1: 3 }).A1).toEqual({ value: 3, unsupported: true });
+    expect(evaluateSheet({ A1: '=IFERROR(TEXT(45000,"dd/mm"),"bad")' }, { A1: '15/03' }).A1).toEqual({ value: '15/03', unsupported: true });
+    expect(evaluateSheet({ A1: '=IFERROR(XLOOKUP(1,B1:B2,C1:C2),"none")' }).A1.value).toBe('none');
   });
 });

@@ -172,7 +172,7 @@ export default function BoardFields({ board, onChange, section, building, groups
           </label>
           <label>Diversity factor (DF)
             <input inputMode="decimal" value={board.mdDemandFactor ?? ''} placeholder="from its loads"
-              title="This panel's own DF: MDL = TCL × DF on the SLD summary box and the MD form. Blank = its loads' maximum demand ÷ connected load."
+              title="This panel's own DF: MD = TCL × DF on the SLD summary box and the MD form. Blank = its loads' maximum demand ÷ connected load."
               onChange={(e) => set('mdDemandFactor', e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : +e.target.value)} />
           </label>
           <label>IP rating{text('ipRating', 'e.g. IP42')}</label></>}

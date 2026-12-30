@@ -115,6 +115,8 @@ export interface UpsLeadingResult {
 
 export const VRLA_BLOCK_AH = [7, 9, 12, 18, 26, 33, 40, 55, 65, 75, 100, 120, 150, 200];
 export const LI_MODULE_AH = [50, 100, 105, 150, 200, 280];
+/** Parallel VRLA strings above which the result carries a note (usual practice, not a limit). */
+export const VRLA_MAX_USUAL_STRINGS = 4;
 export const DC_VOLTAGES = [192, 240, 360, 384, 480, 512, 540];
 
 /** Share of the C10 capacity a battery delivers over a backup time. Typical
@@ -177,8 +179,11 @@ export interface UpsResult {
   blockAh: number | undefined;
   totalBlocks: number;
   energyKwh: number; // installed nominal
-  dcCurrentMaxA: number; // at the end of discharge, all strings together (the battery bus)
-  /** Battery-bus (aggregate) DC breaker: the smallest listed rating ≥ 1.25 × the maximum current.
+  dcCurrentMaxA: number; // the load with growth at the end of discharge, all strings together (the battery bus)
+  /** The same current with the UPS at its full kW rating, which it can draw whatever the load is today. */
+  dcCurrentRatedA: number | undefined;
+  /** Battery-bus (aggregate) DC breaker: the smallest listed rating ≥ 1.25 × the current at the UPS's
+   * full rating (of the load with growth when no UPS fits, or when it is more).
    * Undefined when no listed rating is large enough (dcBreakerNoFit) — never the largest instead. */
   dcBreakerA: number | undefined;
   dcBreakerRequiredA: number;
@@ -369,18 +374,22 @@ export function sizeUps(project: Project, s: UpsSystem): UpsResult {
   if (batteryIssue) { blockAh = undefined; notes.push(batteryIssue); }
   if (!blockAh && !batteryIssue) notes.push('More than 8 strings — use a larger block or a higher DC voltage');
   if (strings > 1) notes.push(`${strings} strings in parallel`);
+  if (s.chem === 'vrla' && blockAh && strings > VRLA_MAX_USUAL_STRINGS) notes.push(`More than ${VRLA_MAX_USUAL_STRINGS} VRLA strings in parallel share current unevenly — use larger cells or a higher DC voltage, or confirm with the battery manufacturer`);
+  if (s.chem === 'vrla' && !table && (s.endCellV ?? 1.75) !== 1.75) notes.push(`The capacity estimate is for 1.75 V/cell and does not change with the ${s.endCellV} V/cell entered — use the manufacturer's table for that end voltage`);
   const installedAh = (blockAh ?? 0) * strings;
   const energyKwh = (installedAh * stringV) / 1000;
   // End of discharge: VRLA at the end-cell voltage; Li-ion ≈ 2.8 V of 3.2 V per cell.
 
   // Aggregate battery-bus protection (all strings together), app policy ≥ 1.25 × the end-of-discharge
-  // current. Per-string protection is a separate check. A rating only covers current — DC voltage,
+  // current of the UPS at its full kW rating: sized on today's load it would trip below the rating. Per-string protection is a separate check. A rating only covers current — DC voltage,
   // poles and breaking capacity must be confirmed for the chosen device.
-  const dcBreakerRequiredA = dcCurrentMaxA * 1.25;
+  const dcCurrentRatedA = upsKva ? (upsKva * s.outputPf * 1000) / Math.max(0.5, s.inverterEff) / vEnd : undefined;
+  const dcBreakerBasisA = Math.max(dcCurrentMaxA, dcCurrentRatedA ?? 0);
+  const dcBreakerRequiredA = dcBreakerBasisA * 1.25;
   const dcBreakerMaxA = DC_BREAKERS[DC_BREAKERS.length - 1];
   const dcBreakerA = dcCurrentMaxA > 0 ? DC_BREAKERS.find((a) => a >= dcBreakerRequiredA - 1e-9) : undefined;
   const dcBreakerNoFit = dcCurrentMaxA > 0 && dcBreakerA === undefined;
-  if (dcBreakerNoFit) notes.push(`No suitable DC breaker in the list for the battery bus: ${fig.current(dcBreakerRequiredA)} A needed (1.25 × ${fig.current(dcCurrentMaxA)} A), largest listed ${dcBreakerMaxA} A — choose a DC-rated device for this current (or a different DC arrangement) explicitly.`);
+  if (dcBreakerNoFit) notes.push(`No suitable DC breaker in the list for the battery bus: ${fig.current(dcBreakerRequiredA)} A needed (1.25 × ${fig.current(dcBreakerBasisA)} A), largest listed ${dcBreakerMaxA} A — choose a DC-rated device for this current (or a different DC arrangement) explicitly.`);
   // Runtime with the chosen battery (same factors, solved for t; rate at that t).
   let runtimeMin: number | undefined;
   if (installedAh > 0 && dcKw > 0) {
@@ -420,7 +429,7 @@ export function sizeUps(project: Project, s: UpsSystem): UpsResult {
     ...loadingOf(kva, kw, upsKva, upsKva ? upsKva * s.outputPf : undefined),
     dcKw, blocksPerString, stringV, busMismatch, rate, requiredAh, strings, blockAh,
     totalBlocks: blockAh ? blocksPerString * strings : 0,
-    energyKwh, dcCurrentMaxA, dcBreakerA, dcBreakerRequiredA, dcBreakerMaxA, dcBreakerNoFit, runtimeMin, batteryIssue, batteryBasis: table ? 'manufacturer table' : 'estimate',
+    energyKwh, dcCurrentMaxA, dcCurrentRatedA, dcBreakerA, dcBreakerRequiredA, dcBreakerMaxA, dcBreakerNoFit, runtimeMin, batteryIssue, batteryBasis: table ? 'manufacturer table' : 'estimate',
     tableWattsPerBlock, tableMinutes, usableFraction, usableEnergyKwh: energyKwh * usableFraction,
     stringCurrentA, bmsOk, rechargeHours, rechargeNetA, rechargeIssue, notes
   };

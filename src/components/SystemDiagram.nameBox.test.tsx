@@ -5,6 +5,7 @@ import SystemDiagram, { sldLayout } from './SystemDiagram';
 import { sampleProject } from '../data/sampleProject';
 import { DEFAULT_LAYERS } from '../diagram/annotations';
 import type { Board, Feeder, Project } from '../types';
+import { textWidth } from '../diagram/panelLabels';
 
 const noop = () => {};
 const draw = (p: Project, location = false, whole?: Project) => {
@@ -70,6 +71,14 @@ describe('SLD panel name box', () => {
     expect(x1).toBeGreaterThan(line);
   });
 
+  it('gives the aggregate MD of a main board made from the load assessment, inside its box', () => {
+    const p = project({ generated: 'la:lv:MDB-1', aggregateFactor: 0.9 }), b = box(draw(p), p, 'MDB-1');
+    // Four 5 kW loads at demand factor 1.
+    expect(b.text.join('|')).toMatch(/TCL = 20\.00 kW\|MD = 20\.00 kW\|Aggregate MD(\|)? *= 18\.00 kW/);
+    for (const t of b.text.slice(1).filter((x) => !x.startsWith('LOC'))) expect(textWidth(t, 11), t).toBeLessThanOrEqual(b.x2 - b.x1 - 12);
+    expect(b.x2 < b.line || b.x1 > b.line).toBe(true);
+  });
+
   it('shows only the name and Isc on an end board whose box stands beside the incomer, and everything where there is room', () => {
     const p = project(), host = draw(p);
     for (const id of ['DB-1', LONG]) {
@@ -78,18 +87,18 @@ describe('SLD panel name box', () => {
       expect(text[0]).toBe(id);
       expect(text[1]).toMatch(/^Isc = [\d.]+ kA$/);
     }
-    for (const id of ['MDB-1', 'SMDB-1', 'SMDB-2', 'DB-2']) expect(box(host, p, id).text.join('\n')).toMatch(/TCL = [\s\S]*MDL = [\s\S]*LOC :[\s\S]*Isc = /);
+    for (const id of ['MDB-1', 'SMDB-1', 'SMDB-2', 'DB-2']) expect(box(host, p, id).text.join('\n')).toMatch(/TCL = [\s\S]*MD = [\s\S]*LOC :[\s\S]*Isc = /);
   });
 
   it('keeps the location on an end board while Level and room is shown', () => {
     const p = project(), { text } = box(draw(p, true), p, 'DB-1');
     expect(text.slice(0, 2)).toEqual(['DB-1', 'LOC : Level 1']);
-    expect(text.join()).not.toMatch(/TCL|MDL/);
+    expect(text.join()).not.toMatch(/TCL|MD/);
   });
 
   it('keeps the full box on a sheet that leaves out the boards it feeds', () => {
     const whole = project();
     const sheet: Project = { ...whole, boards: whole.boards.filter((b) => b.kind !== 'DB'), feeders: whole.feeders.filter((f) => f.boardId === 'MDB-1' || f.boardId === 'SMDB-1').map((f) => (f.boardId === 'SMDB-1' ? { ...f, feedsBoardId: undefined } : f)) };
-    expect(box(draw(sheet, false, whole), sheet, 'SMDB-1').text.join()).toMatch(/TCL = .*MDL = /);
+    expect(box(draw(sheet, false, whole), sheet, 'SMDB-1').text.join()).toMatch(/TCL = .*MD = /);
   });
 });
