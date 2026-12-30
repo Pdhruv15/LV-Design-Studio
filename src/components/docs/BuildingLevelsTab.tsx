@@ -3,9 +3,9 @@ import { ask } from '../ConfirmDialog';
 import MenuButton from '../MenuButton';
 import { NumCell, TextCell } from './BuildingCells';
 import type { BuildingInfo, BuildingLevel, BuildingPart, LevelKind, Project, ProjectBuilding } from '../../types';
-import { buildingCount, LEVEL_KINDS, type BuildingSummary, type LevelInfo } from '../../calc/building';
+import { buildingCount, buildingUses, LEVEL_KINDS, type BuildingSummary, type BuildingUse, type LevelInfo } from '../../calc/building';
 import { applyRiserLengths } from '../../calc/buildingDesign';
-import { partHasData, partShown, type BuildingType } from '../../calc/buildingTypes';
+import { levelTakesUnits, levelTypesShown, partHasData, partShown, type BuildingType } from '../../calc/buildingTypes';
 import { txt } from '../../util/format';
 
 const f0 = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
@@ -32,6 +32,18 @@ export function BuildingTypeSelect({ b, types, label, onType, onNewType }: { b: 
   );
 }
 
+/** The type of one level: the building's, or its own in a mixed-use building. */
+function LevelTypeSelect({ l, types, onType, onNewType }: { l: BuildingLevel; types: BuildingType[]; onType: (t?: BuildingType) => void; onNewType: () => void }) {
+  return (
+    <select className="bi-sel" style={{ minWidth: 140 }} aria-label={`Type of ${l.name}`} value={l.typeId ?? ''} onChange={(e) => { if (e.target.value === NEW_TYPE) onNewType(); else onType(types.find((x) => x.id === e.target.value)); }}>
+      <option value="">Same as building</option>
+      {l.typeId && !types.some((t) => t.id === l.typeId) && <option value={l.typeId}>{l.use || l.typeId}</option>}
+      {types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+      <option value={NEW_TYPE}>+ New type…</option>
+    </select>
+  );
+}
+
 /** One level of the building section, drawn in its own table row so it lines up with the figures. */
 function SectionCell({ li, widest, ground }: { li: LevelInfo; widest: number; ground: boolean }) {
   const roof = li.level.kind === 'roof', below = li.level.kind === 'basement';
@@ -51,15 +63,21 @@ function SectionCell({ li, widest, ground }: { li: LevelInfo; widest: number; gr
   );
 }
 
+function UseFigures({ u }: { u: Pick<BuildingUse, 'floors' | 'grossM2' | 'roomsM2' | 'connectedKw' | 'demandKw'> }) {
+  return <><td>{u.floors}</td><td>{u.grossM2 ? txt.size(u.grossM2) : '—'}</td><td>{u.roomsM2 ? txt.size(u.roomsM2) : '—'}</td><td>{u.connectedKw ? txt.power(u.connectedKw) : '—'}</td><td>{u.demandKw ? txt.power(u.demandKw) : '—'}</td><td>{u.grossM2 && u.demandKw ? txt.fixed((u.demandKw * 1000) / u.grossM2, 1) : '—'}</td></>;
+}
+
 /** Building and levels: the building's details, its riser, and its levels with the roof at the top. */
-export default function BuildingLevelsTab({ project, info, b, sum, types, own, onChange, onInfo, onBuilding, onType, onNewType, onUnits, onRooms, onStatus }: {
+export default function BuildingLevelsTab({ project, info, b, sum, types, own, onChange, onInfo, onBuilding, onType, onLevelType, onNewType, onUnits, onRooms, onStatus }: {
   project: Project; info: BuildingInfo; b: ProjectBuilding; sum: BuildingSummary; types: BuildingType[]; own: BuildingType[];
   onChange: (p: Project) => void; onInfo: (i: BuildingInfo) => void; onBuilding: (patch: Partial<ProjectBuilding>) => void;
-  onType: (t: BuildingType) => void; onNewType: () => void; onUnits: (levelId: string) => void; onRooms: (levelId: string) => void; onStatus: (m: string) => void;
+  onType: (t: BuildingType) => void; onLevelType: (levelId: string, t?: BuildingType) => void; onNewType: (levelId?: string) => void; onUnits: (levelId: string) => void; onRooms: (levelId: string) => void; onStatus: (m: string) => void;
 }) {
   const setLevel = (id: string, patch: Partial<BuildingLevel>) => onBuilding({ levels: b.levels.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
   const setRiser = (patch: NonNullable<ProjectBuilding['riser']>) => onBuilding({ riser: { ...b.riser, ...patch } });
   const riser = partShown(b, 'riser', own), units = partShown(b, 'units', own);
+  const typed = levelTypesShown(b), held = b.levels.some((l) => l.typeId);
+  const uses = typed ? buildingUses(info, b, sum) : [];
 
   const addLevel = (kind: LevelKind) => {
     let n = b.levels.length + 1;
@@ -99,7 +117,7 @@ export default function BuildingLevelsTab({ project, info, b, sum, types, own, o
         <tbody><tr>
           <td><TextCell label="Building name" value={b.name} onSet={(v) => onBuilding({ name: v })} /></td>
           <td>
-            <BuildingTypeSelect b={b} types={types} label="Building type" onType={onType} onNewType={onNewType} />
+            <BuildingTypeSelect b={b} types={types} label="Building type" onType={onType} onNewType={() => onNewType()} />
           </td>
           <td><NumCell label="Quantity" value={buildingCount(b)} onSet={(v) => onBuilding({ count: quantityOf(v) })} /></td>
           <td><NumCell label="Plot area (m²)" value={b.plotAreaM2} onSet={(v) => onBuilding({ plotAreaM2: v })} /></td>
@@ -118,7 +136,9 @@ export default function BuildingLevelsTab({ project, info, b, sum, types, own, o
           <td><div className="bi-parts">{PARTS.map(({ part, label, why }) => {
             const on = partShown(b, part, own, info.rooms), held = partHasData(b, part, info.rooms);
             return <button key={part} className="chip sm" aria-pressed={on} disabled={held} title={held ? why : on ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} onClick={() => onBuilding({ parts: { ...b.parts, [part]: !on } })}>{label}</button>;
-          })}</div></td>
+          })}
+            <button className="chip sm" aria-pressed={typed} disabled={held} title={held ? 'Levels have a type of their own: set them to Same as building first' : typed ? 'Hide the type of each level' : 'Mixed use: give a level a type of its own'} onClick={() => onBuilding({ levelTypes: typed ? undefined : true })}>Type per level</button>
+          </div></td>
         </tr></tbody>
       </table>
 
@@ -126,7 +146,7 @@ export default function BuildingLevelsTab({ project, info, b, sum, types, own, o
         <MenuButton label="+ Level" align="right">{(close) => LEVEL_KINDS.map((k) => <button key={k.value} onClick={() => { close(); addLevel(k.value); }}>{k.label}</button>)}</MenuButton>
       </h4>
       <table className="lg-table lg-cells bi-cells">
-        <thead><tr><th>Section</th><th>Level</th><th>Kind</th><th>Floors</th><th>Floor height (m)</th><th>Gross area / floor (m²)</th><th>Level (m)</th><th>Rooms</th>{units && <th>Flats / floor</th>}<th>{units ? 'Rooms and flats (m²)' : 'Rooms area (m²)'}</th><th>Demand / floor (kW)</th><th>Demand (kW)</th><th>Order</th><th /></tr></thead>
+        <thead><tr><th>Section</th><th>Level</th><th>Kind</th>{typed && <th title="The use of this level in a mixed-use building">Type</th>}<th>Floors</th><th>Floor height (m)</th><th>Gross area / floor (m²)</th><th>Level (m)</th><th>Rooms</th>{units && <th>Flats / floor</th>}<th>{units ? 'Rooms and flats (m²)' : 'Rooms area (m²)'}</th><th>Demand / floor (kW)</th><th>Demand (kW)</th><th>Order</th><th /></tr></thead>
         <tbody>
           {shown.map((li) => {
             const l = li.level, i = b.levels.findIndex((x) => x.id === l.id);
@@ -139,12 +159,13 @@ export default function BuildingLevelsTab({ project, info, b, sum, types, own, o
                     {LEVEL_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
                   </select>
                 </td>
+                {typed && <td><LevelTypeSelect l={l} types={types} onType={(t) => onLevelType(l.id, t)} onNewType={() => onNewType(l.id)} /></td>}
                 <td><NumCell label={`Floors of ${l.name}`} value={l.count ?? 1} onSet={(v) => setLevel(l.id, { count: v && v > 1 ? Math.round(v) : undefined })} /></td>
                 <td><NumCell label={`Floor height of ${l.name}`} value={l.heightM} onSet={(v) => v && v > 0 && setLevel(l.id, { heightM: v })} /></td>
                 <td className="bi-gross"><NumCell label={`Gross area per floor of ${l.name}`} value={l.grossM2} onSet={(v) => setLevel(l.id, { grossM2: v })} /></td>
                 <td>{li.elevationM > 0 ? '+' : ''}{f1(li.elevationM)}{li.count > 1 ? ` to ${li.elevationM + l.heightM * (li.count - 1) > 0 ? '+' : ''}${f1(li.elevationM + l.heightM * (li.count - 1))}` : ''}</td>
                 <td><button className="linkish" title="Open the rooms of this level" onClick={() => onRooms(l.id)}>{roomsOn(l.id)}</button></td>
-                {units && <td className="bi-wrap"><button className="linkish" onClick={() => onUnits(l.id)} title="Flats / tenants on each of these floors">{l.units?.length ? l.units.map((u) => `${u.count} × ${info.unitTypes?.find((t) => t.id === u.unitTypeId)?.name ?? '?'}`).join(', ') : '+ flats'}</button></td>}
+                {units && <td className="bi-wrap">{levelTakesUnits(b, l, own) && <button className="linkish" onClick={() => onUnits(l.id)} title="Flats / tenants on each of these floors">{l.units?.length ? l.units.map((u) => `${u.count} × ${info.unitTypes?.find((t) => t.id === u.unitTypeId)?.name ?? '?'}`).join(', ') : '+ flats'}</button>}</td>}
                 <td>{li.roomsM2 ? txt.size(li.roomsM2) : '—'}</td>
                 <td>{li.demandKw ? txt.power(li.perFloorDemandKw) : '—'}</td>
                 <td>{li.demandKw ? txt.power(li.demandKw) : '—'}</td>
@@ -153,14 +174,24 @@ export default function BuildingLevelsTab({ project, info, b, sum, types, own, o
               </tr>
             );
           })}
-          {!shown.length && <tr><td colSpan={units ? 14 : 13} className="m">No levels yet. Add them with + Level.</td></tr>}
+          {!shown.length && <tr><td colSpan={13 + (units ? 1 : 0) + (typed ? 1 : 0)} className="m">No levels yet. Add them with + Level.</td></tr>}
           {shown.length > 0 && <tr className="bi-total">
-            <td /><td className="l">Total</td><td /><td>{sum.floors}</td><td>{txt.fixed(sum.heightM, 1)} above ground</td><td>{sum.gfaFromLevels ? txt.size(sum.gfaFromLevels) : '—'}</td><td />
+            <td /><td className="l">Total</td><td />{typed && <td />}<td>{sum.floors}</td><td>{txt.fixed(sum.heightM, 1)} above ground</td><td>{sum.gfaFromLevels ? txt.size(sum.gfaFromLevels) : '—'}</td><td />
             <td>{info.rooms.filter((r) => r.buildingId === b.id).length}</td>{units && <td>{flatsPlaced ? `${flatsPlaced} flats` : '—'}</td>}<td>{sum.roomsM2 ? txt.size(sum.roomsM2) : '—'}</td><td /><td>{sum.demandKw ? txt.power(sum.demandKw) : '—'}</td><td /><td />
           </tr>}
         </tbody>
       </table>
       <p className="lg-hint">The number under Rooms opens the Rooms tab on that level.</p>
+      {uses.length > 1 && <>
+        <h4 className="bi-h">Uses <span className="m">worked out from the levels; nothing to type</span></h4>
+        <table className="lg-table lg-cells bi-cells">
+          <thead><tr><th>Type</th><th>Levels</th><th>Floors</th><th>Gross area (m²)</th><th>Rooms and flats (m²)</th><th>Connected (kW)</th><th>Demand (kW)</th><th>Demand W/m² of gross area</th></tr></thead>
+          <tbody>
+            {uses.map((u) => <tr key={u.typeId ?? ''}><td className="l"><b>{u.label || 'Building type not set'}</b></td><td className="l">{u.where}</td><UseFigures u={u} /></tr>)}
+            <tr className="bi-total"><td className="l">Total</td><td /><UseFigures u={{ floors: sum.floors, grossM2: sum.gfaFromLevels, roomsM2: sum.roomsM2, connectedKw: sum.connectedKw, demandKw: sum.demandKw }} /></tr>
+          </tbody>
+        </table>
+      </>}
     </>
   );
 }

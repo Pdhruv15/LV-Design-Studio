@@ -1,0 +1,421 @@
+<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><title>Building information: a type per level</title><style>
+
+
+:root {
+  
+  --bg: #15171A;          
+  --panel: #1D2024;       
+  --p2: #26292E;          
+  --line: #353A41;        
+  --line-strong: #4A5058; 
+  --tx: #E6E8EB;          
+  --mut: #A3ABB5;         
+  --acc: #F5B301;         
+  --on-acc: #1D2024;      
+  --bus: #ffb347;         
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  
+  --field-line: #6C7580;
+  --field-line-hover: #8A939E;
+
+  
+  --res-cur: #7fd1ff;
+  --sel: #4aa8ff;         
+  --elv-dev: #ff5fa2;     
+  --res-fault: #ff9f43;
+  --res-pf: #b784ff;
+  --ph-r: #ff6b6b;
+  --ph-y: #f5c04a;
+  --ph-b: #4aa8ff;
+  --ph-ryb: #b784ff;
+
+  
+  --canvas-bg: var(--bg);
+  --canvas-ink: var(--tx);         
+  --canvas-grid: #272a2f;          
+  --canvas-grid-major: var(--line);
+  
+  --pit-pass: color-mix(in srgb, var(--ok) 70%, var(--bg));
+  --pit-fail: color-mix(in srgb, var(--bad) 70%, var(--bg));
+  --pit-untested: color-mix(in srgb, var(--mut) 35%, var(--bg));
+
+  
+  --backdrop: rgba(2, 6, 14, .6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);    
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-palette: 0 18px 48px rgba(0, 0, 0, .5);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35); 
+  --shadow-drawer: 0 -6px 18px rgba(0, 0, 0, .25); 
+  --shadow-side: -8px 0 24px rgba(0, 0, 0, .2);    
+  --row-sub: rgba(255, 255, 255, .015);         
+
+  
+  --border: var(--line);
+  --accent: var(--acc);
+  --fg: var(--tx);
+  --muted: var(--mut);
+
+  
+  
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --gutter: var(--space-4);
+
+  color-scheme: dark;
+  
+  --curve-1: #4aa8ff;
+  --curve-2: #b784ff;
+  --curve-3: #37d6c6;
+  --curve-4: #ff8fb1;
+  --curve-5: #9fd356;
+  --curve-6: #f5c04a;
+  --curve-7: #ff9f43;
+  --curve-8: #7fd1ff;
+}
+
+
+:root[data-theme="light"] {
+  --bg: #F5F3EF;
+  --panel: #ffffff;
+  --p2: #EFECE5;
+  --line: #DCD7CC;
+  --line-strong: #C2BBAC;
+  --tx: #272420;
+  --mut: #5D574C;
+  --acc: #875800;
+  --on-acc: #ffffff;
+  --bus: #a64b07;
+  --ok: #177336;
+  --warn: #8a5d00;
+  --bad: #cf222e;
+  --field-line: #857E70;
+  --field-line-hover: #6B6557;
+  --res-cur: #0369a1;
+  --sel: #1D5FBF;         
+  --elv-dev: #c0267a;     
+  --res-fault: #c2410c;
+  --res-pf: #7e22ce;
+  --ph-r: #c81e1e;
+  --ph-y: #8a5d00;
+  --ph-b: #1f69c9;
+  --ph-ryb: #7e22ce;
+  --canvas-grid: #e7e4dc;
+  --backdrop: rgba(20, 32, 53, .35);
+  --shadow-pop: 0 8px 24px rgba(20, 32, 53, .16);
+  --shadow-modal: 0 12px 32px rgba(20, 32, 53, .18);
+  --shadow-palette: 0 18px 48px rgba(20, 32, 53, .22);
+  --shadow-paper: 0 2px 10px rgba(20, 32, 53, .18);
+  --shadow-drawer: 0 -6px 18px rgba(20, 32, 53, .12);
+  --shadow-side: -8px 0 24px rgba(20, 32, 53, .12);
+  --row-sub: rgba(20, 32, 53, .025);
+  color-scheme: light;
+  --curve-1: #1f69c9;
+  --curve-2: #7c3aed;
+  --curve-3: #0f7f74;
+  --curve-4: #c2185b;
+  --curve-5: #4d7c0f;
+  --curve-6: #a16207;
+  --curve-7: #c2410c;
+  --curve-8: #0369a1;
+}
+
+
+:root[data-palette="blueprint"] {
+  --bg: #0C1526;
+  --panel: #122036;
+  --p2: #172843;
+  --line: #2A4062;
+  --line-strong: #3D587F;
+  --tx: #DEE8F5;
+  --mut: #9BAFCB;
+  --acc: #53B4FF;
+  --on-acc: #0A1B2E;
+  --field-line: #5E84AE;
+  --field-line-hover: #7EA2C8;
+  --canvas-grid: #1d2d47;
+}
+
+
+:root[data-palette="blueprint"][data-theme="light"] {
+  --bg: #EDF3FA;
+  --panel: #ffffff;
+  --p2: #E4EDF6;
+  --line: #C9D8E8;
+  --line-strong: #A7BED6;
+  --tx: #142D4A;
+  --mut: #4A647F;
+  --acc: #1D5FBF;
+  --on-acc: #ffffff;
+  --field-line: #74879B;
+  --field-line-hover: #5C7288;
+  --canvas-grid: #d9e4f0;
+}
+
+body{background:var(--bg);color:var(--tx);font:13px/1.4 -apple-system,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:var(--control-h);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--p2);color:var(--tx);white-space:nowrap;line-height:1.2;text-decoration:none;transition:border-color .12s,background-color .12s}
+.chip:hover:not(:disabled){border-color:var(--line-strong);background:color-mix(in srgb,var(--p2) 80%,var(--acc))}
+.chip.on,.chip[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th{text-align:left;font-size:var(--fs-xs);font-weight:600;letter-spacing:.02em;color:var(--mut);padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:var(--space-1) var(--space-3);height:32px;border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent);white-space:nowrap}
+.stage-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);flex-wrap:wrap;min-height:var(--control-h)}
+.stage-head h3{margin:0;font-size:18px;font-weight:600;line-height:1.3}
+.stage-title{display:flex;align-items:center;gap:var(--space-2) var(--space-3);flex-wrap:wrap;min-width:0}
+.icon-btn.info-btn:hover{color:var(--acc)}
+.stage-title .ls-supply{font-size:var(--fs-sm);padding-left:var(--space-3);border-left:1px solid var(--line)}
+.chip.primary{background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+.chip.primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#fff);border-color:color-mix(in srgb,var(--acc) 85%,#fff)}
+.chip.bad-btn{border-color:color-mix(in srgb,var(--bad) 70%,transparent);color:var(--bad);background:transparent}
+.chip.bad-btn:hover:not(:disabled){border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.chip:disabled,.chip[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.linkish{color:var(--acc);margin-left:10px;text-decoration:underline}
+.stage-head > div:last-child{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.stage-head .sld-tabs{display:flex;align-items:center;gap:var(--space-2)}
+.card{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel);padding:var(--space-4);min-width:0;overflow-x:auto}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:26px;color:var(--mut);padding:0 var(--space-1);border-radius:var(--radius-sm)}
+.icon-btn:hover{color:var(--bad);background:var(--p2)}
+.icon-btn.md-del-blocked{opacity:.4}
+.bi-num,.bi-text,.bi-sel{background:var(--p2);border:1px solid var(--field-line);border-radius:6px;padding:4px 7px;color:var(--tx);font:inherit}
+.bi-bar-row{display:grid;grid-template-columns:44px 1fr 90px;gap:8px;align-items:center;font-size:12px}
+.bi-bar-track{position:relative;height:12px;background:color-mix(in srgb,var(--acc) 10%,transparent);border-radius:3px}
+.bi-bar-fill{position:absolute;left:0;top:0;bottom:0;background:var(--acc);opacity:.45;border-radius:3px}
+.bi-bar-dem{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:3px}
+.bi-bar-val{text-align:right;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 12px;cursor:pointer;color:inherit;font:inherit}
+.seg button:hover:not(.on){background:var(--p2)}
+.seg button.on{background:var(--acc);color:var(--on-acc)}
+.chip-lite{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.menu-btn{position:relative;display:inline-block}
+.menu-pop{position:absolute;top:calc(100% + 4px);z-index:30;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow-pop);padding:6px;display:flex;flex-direction:column;gap:2px}
+.menu-pop.left{left:0}.menu-pop.right{right:0}
+.menu-pop > button{background:transparent;border:0;color:inherit;font:inherit;text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer}
+.menu-pop > button:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.menu-pop > button:disabled{opacity:.5;cursor:default}
+.menu-pop .mp-h{font-size:11px;text-transform:uppercase;color:var(--mut);padding:6px 10px 2px}
+.menu-pop label{padding:3px 10px;display:flex;gap:6px;align-items:center}
+.menu-pop select{width:100%}
+.menu-pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.la-kpis.strip{grid-template-columns:repeat(6,1fr)}
+.la-tabs .lg-tab{display:flex;gap:8px;align-items:center}
+.la-n{width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:inline-grid;place-items:center;font-size:11px}
+.la-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.la-kpis div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--p2);display:flex;flex-direction:column}
+.la-kpis b{font-size:18px}
+.la-kpis span{font-size:11px;color:var(--mut)}
+.la-bar{height:8px;background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:4px;overflow:hidden;min-width:50px}
+.la-bar i{display:block;height:100%;background:var(--acc)}
+.la-flag{border-radius:8px;padding:8px 10px;font-size:12px;margin-top:8px;border:1px solid var(--line)}
+.la-flag.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent);color:var(--ok)}
+.la-flag.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent);color:var(--warn)}
+.la-c2d{display:flex;gap:2px 8px;align-items:center;flex-wrap:wrap}
+.la-c2d .la-bar{flex:0 0 80px}
+.la-c2d span{white-space:normal}
+.la-c2d-fig b{white-space:nowrap}
+.chip-lite.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+.chip-lite.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.lg-tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line);margin-bottom:var(--space-3)}
+.lg-tab{padding:6px 14px;border:1px solid var(--line);border-bottom:none;border-radius:var(--radius-sm) var(--radius-sm) 0 0;background:var(--bg);color:var(--mut)}
+.lg-tab.on{background:var(--p2);color:var(--tx);font-weight:600;border-color:var(--line-strong);box-shadow:inset 0 2px 0 var(--acc)}
+.lg-tab.add{border-style:dashed;border-bottom-style:none;color:var(--acc)}
+.lg-types{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center;margin-bottom:var(--space-2)}
+.lg-table{width:100%;border-collapse:collapse;table-layout:auto}
+.lg-table th,.lg-table td{border:1px solid var(--line);padding:2px 6px;text-align:center;white-space:nowrap;line-height:1.5}
+.lg-table th{background:var(--p2);color:var(--mut);font-weight:600;white-space:normal}
+.lg-table th.ctl{color:var(--tx);box-shadow:inset 0 -2px 0 var(--acc)}
+.lg-table td.l{text-align:left}
+.lg-table td.c{background:var(--panel)}
+.lg-table td.inh{color:var(--mut);font-style:italic}
+.lg-table td.ovr{font-weight:600;box-shadow:inset 3px 0 0 var(--acc)}
+.lg-table tr.lg-gv td{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600}
+.lg-table td.lg-m{background:var(--panel);font-weight:700;vertical-align:middle}
+.lg-table .bi-num{width:58px;text-align:right}
+.lg-cells td{height:26px}
+.lg-cells td:has(>.field,>.bi-text,>.bi-sel){padding:0;background:var(--p2)}
+.lg-cells .field{display:block}
+.lg-cells .bi-num,.lg-cells .bi-text,.lg-cells .bi-sel{display:block;width:100% !important;height:26px;box-sizing:border-box;padding:0 6px;border:0;border-radius:0;background-color:transparent}
+.lg-cells .bi-num{text-align:center}
+.lg-cells:not(.lg-sum) .bi-num{min-width:56px}
+.lg-cells textarea.bi-text{height:auto;min-height:26px;padding:4px 6px}
+.lg-cells td:has(>.lg-ess){background:var(--p2)}
+.lg-cells .lg-ess .bi-num{min-width:0;width:40px !important}
+.lg-cells .bi-num:focus,.lg-cells .bi-text:focus,.lg-cells .bi-sel:focus{outline:2px solid var(--acc);outline-offset:-2px}
+.lg-cells .has-error .bi-num{outline:2px solid var(--bad);outline-offset:-2px}
+.lg-hint{color:var(--mut);font-size:var(--fs-xs);margin:var(--space-2) 0 0}
+/* mockup only */
+html,body{height:auto}
+body{width:1720px;margin:0 auto;padding:28px 0 40px;box-sizing:border-box}
+.doc{padding:0 24px}
+.doc h1{font-size:22px;font-weight:600;margin:0 0 6px}.doc h2{font-size:16px;font-weight:600;margin:34px 0 6px}
+.doc p{margin:0 0 8px;max-width:100ch;color:var(--mut)}
+.m{color:var(--mut)}
+.frame{border:1px solid var(--line-strong);border-radius:10px;background:var(--bg);padding:14px 16px 18px;margin:0 24px;break-inside:avoid}
+.frame h4{margin:18px 0 8px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.frame h4 .m{font-weight:400;font-size:12px}.sp{flex:1}
+.head{display:flex;align-items:center;gap:10px;margin-bottom:12px}.head h3{margin:0;font-size:18px;font-weight:600}
+.chip svg,.menu-pop svg{flex:none}
+.la-kpis.strip{grid-template-columns:repeat(6,1fr)}
+.la-kpis .miss b{color:var(--warn);font-size:14px;line-height:25px}
+.lg-table td.n{font-variant-numeric:tabular-nums}
+.lg-table td.tot,.lg-table tr.tot td{font-weight:700;background:var(--p2)}
+.lg-table td{height:26px}
+.in{background:var(--p2);padding:0 6px}
+.sel{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.lg-table td.in{background:var(--p2)}.lg-table td.in.l{padding-left:8px}
+.ph{color:var(--mut);font-style:italic}
+.ico{display:inline-flex;gap:2px;color:var(--mut)}
+.secn{padding:0!important;width:120px;background:var(--bg)!important;border-top:0!important;border-bottom:0!important}
+.secn svg{display:block}
+.two{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:start}
+.menus{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}.menus .menu-pop{position:static}
+.menus b{display:block;font-size:12px;margin-bottom:6px;font-weight:600}
+.st{font-weight:600}.ok{color:var(--ok)}.warn{color:var(--warn)}
+.bi-bar-row{grid-template-columns:44px 1fr 90px}
+.map{border-collapse:collapse;width:auto;min-width:0}.map td,.map th{border:1px solid var(--line);white-space:normal;padding:5px 10px;height:auto}
+ol.q{margin:4px 0 0;padding-left:20px;max-width:105ch}ol.q li{margin:5px 0}
+.lg-tabs{flex-wrap:nowrap}
+.theme{position:absolute;right:24px;top:28px}body{position:relative}
+@media print{.theme{display:none}}
+.modal-backdrop{position:fixed;inset:0;background:var(--backdrop);display:flex;align-items:center;justify-content:center;z-index:50;padding:var(--space-5)}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-5);width:100%;max-width:560px;max-height:calc(100vh - 2 * var(--space-5));overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-3);box-shadow:var(--shadow-modal)}
+.modal h3{margin:0;font-size:16px;font-weight:600;line-height:1.3}
+.modal label{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--fs-sm);color:var(--mut)}
+.modal label.row{flex-direction:row;align-items:center;gap:var(--space-2);font-size:var(--fs-md);color:var(--tx)}
+.modal-backdrop>[tabindex="-1"]:focus{outline:none}
+.modal .form-field label{display:block;font-size:var(--fs-sm);color:var(--mut)}
+.modal-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);margin-top:var(--space-1);border-top:1px solid var(--line)}
+.modal-sub{margin:var(--space-1) 0 0;font-size:var(--fs-md)}
+.modal label.ft-row.tick{flex-direction:row;align-items:center;gap:6px;font-size:12px;color:var(--tx)}
+.bi-table{margin-bottom:6px}
+.bi-table td{padding:5px 8px}
+.bi-table tr.on td{background:var(--p2)}
+.bi-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 14px}
+.modal.project-settings{max-width:640px;padding:var(--space-4) 20px;gap:10px}
+.modal .settings-tick{flex-direction:row;align-items:flex-start;gap:var(--space-2)}.settings-tick input{flex:none;margin:2px 0 0}.settings-tick b{display:block;font-weight:400;font-size:var(--fs-md);color:var(--tx)}
+.bi-table.compact td,.bi-table.compact th{padding:2px 4px}
+.modal.cm{max-width:1300px;width:96vw}
+.modal.bh{max-width:1280px;width:96vw}
+.modal.bh-guided{max-height:94vh;overflow:hidden;gap:14px}
+.modal.circuit-edit{max-width:640px}
+.modal.row-edit{max-width:720px}
+.la-table td,.la-table th{white-space:nowrap}
+.la-table tfoot td{border-top:1px solid var(--line)}
+.la-link{margin-bottom:14px}
+.la-link-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.la-link-head label{display:inline-flex;gap:4px;align-items:center;font-size:12px}
+.la-link .bi-actions{margin-bottom:0}
+.la-result{border:1px dashed var(--line);border-radius:8px;padding:6px 10px;margin:10px 0;font-size:12px}
+.la-take{margin:6px 0}
+.bi-table td.la-c2d-from{white-space:normal;min-width:110px}
+.bi-table td.la-c2d-fig{white-space:normal}
+.modal .export-bar{margin:var(--space-1) 0 0;padding:var(--space-3) 0 0;border-width:1px 0 0;border-radius:0;background:none}
+.modal.whats-new{max-width:620px}
+.modal.whats-new h4{margin:var(--space-2) 0 0;font-size:var(--fs-md)}
+.lg-tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line);margin-bottom:var(--space-3)}
+.lg-tab{padding:6px 14px;border:1px solid var(--line);border-bottom:none;border-radius:var(--radius-sm) var(--radius-sm) 0 0;background:var(--bg);color:var(--mut)}
+.lg-tab.on{background:var(--p2);color:var(--tx);font-weight:600;border-color:var(--line-strong);box-shadow:inset 0 2px 0 var(--acc)}
+.lg-tab.add{border-style:dashed;border-bottom-style:none;color:var(--acc)}
+.lg-table{width:100%;border-collapse:collapse;table-layout:auto}
+.lg-table th,.lg-table td{border:1px solid var(--line);padding:2px 6px;text-align:center;white-space:nowrap;line-height:1.5}
+.lg-table th{background:var(--p2);color:var(--mut);font-weight:600;white-space:normal}
+.lg-table th.ctl{color:var(--tx);box-shadow:inset 0 -2px 0 var(--acc)}
+.lg-table td.l{text-align:left}
+.lg-table td.c{background:var(--panel)}
+.lg-table td.inh{color:var(--mut);font-style:italic}
+.lg-table td.ovr{font-weight:600;box-shadow:inset 3px 0 0 var(--acc)}
+.lg-table tr.lg-gv td{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600}
+.lg-table td.lg-m{background:var(--panel);font-weight:700;vertical-align:middle}
+.lg-table .bi-num{width:58px;text-align:right}
+.lg-cells td{height:26px}
+.lg-cells td:has(>.field,>.bi-text,>.bi-sel){padding:0;background:var(--p2)}
+.lg-cells .field{display:block}
+.lg-cells .bi-num,.lg-cells .bi-text,.lg-cells .bi-sel{display:block;width:100% !important;height:26px;box-sizing:border-box;padding:0 6px;border:0;border-radius:0;background-color:transparent}
+.lg-cells .bi-num{text-align:center}
+.lg-cells:not(.lg-sum) .bi-num{min-width:56px}
+.lg-cells textarea.bi-text{height:auto;min-height:26px;padding:4px 6px}
+.lg-cells td:has(>.lg-ess){background:var(--p2)}
+.lg-items{font-size:12px}
+.lg-items th{font-size:11px}
+.lg-items th,.lg-items td{padding:2px 3px}
+.lg-items .bi-num{min-width:44px !important;padding:0 2px}
+.lg-items .icon-btn{padding:2px}
+.lg-ess{display:flex;align-items:center;justify-content:center;gap:4px}
+.lg-cells .lg-ess .bi-num{min-width:0;width:40px !important}
+.lg-cells .bi-num:focus,.lg-cells .bi-text:focus,.lg-cells .bi-sel:focus{outline:2px solid var(--acc);outline-offset:-2px}
+.lg-cells .has-error .bi-num{outline:2px solid var(--bad);outline-offset:-2px}
+.lg-res{width:min(560px,100%);margin-left:auto;margin-top:var(--space-2);border-collapse:collapse}
+.lg-res td,.lg-res th{border:1px solid var(--line);padding:3px 8px;background:var(--panel)}
+.lg-res th{background:var(--p2);color:var(--mut);font-weight:600}
+.lg-res th:first-child{text-align:left}
+.lg-res td.v{text-align:right;font-variant-numeric:tabular-nums;width:120px}
+.lg-res td.u{color:var(--mut);width:60px}
+.lg-res td.v .bi-num{width:80px;text-align:right}
+.lg-res tr.hi td{background:color-mix(in srgb,var(--acc) 20%,var(--panel));font-weight:700}
+.lg-tabs + .bi-h,.bi-two > div > .bi-h:first-child{margin-top:0}
+.lg-table tr.bi-total td{background:var(--p2);font-weight:700}
+.lg-table td.bi-wrap{white-space:normal;min-width:120px}
+.lg-table.bi-ck{min-width:0;margin-bottom:var(--space-2)}
+.lg-table.bi-ck td.la-c2d-from{white-space:normal;text-align:left}
+.lg-table.bi-ck td.la-c2d-fig{text-align:left}
+.lg-table td.bi-section{padding:0;width:120px;min-width:120px;background:var(--bg);border-top:0;border-bottom:0}
+.lg-hint{color:var(--mut);font-size:var(--fs-xs);margin:var(--space-2) 0 0}.frame{margin:0 0 22px}.secn{padding:0!important}.new{background:color-mix(in srgb,var(--acc) 10%,transparent)!important}
+.pop{border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);padding:6px 0;width:260px;box-shadow:0 6px 20px #0003}.pop b{display:block;padding:5px 12px;color:var(--mut);font-size:12px}.pop span{display:block;padding:5px 12px}.pop .on{background:var(--p2)}
+.paper{background:#fff;color:#000;border:1px solid #999;padding:22px;width:900px;font:13px Arial}.paper table{width:100%;border-collapse:collapse}.paper td,.paper th{border:1px solid #999;padding:5px 8px;text-align:left;background:#fff;color:#000}.paper h3{margin:0 0 8px}
+.dlg{width:640px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel);padding:18px 20px;margin:0 0 22px;box-shadow:0 8px 26px #0003}.dlg h3{margin:0 0 12px}.dlg p{margin:9px 0}.dlg .foot{display:flex;gap:8px;align-items:center;margin-top:14px}.dlg .foot .m{flex:1}
+.lk td,.lk th{text-align:left!important}</style></head><body><div class="doc"><h1>A type for each level</h1><p>For mixed-use buildings, such as shops below offices below flats. The building keeps its own type; a level can have another one. The building and all its values are made up. Shaded cells are new.</p></div><div id="out"></div><script>
+const ch='<svg width="9" height="6" viewBox="0 0 9 6"><path d="M1 1l3.5 3.5L8 1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+const up='<svg width="9" height="6" viewBox="0 0 9 6"><path d="M1 5l3.5-3.5L8 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+const xx='<svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+const f0=n=>Math.round(n).toLocaleString('en-US'),f1=n=>n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+const T={living:['Flat: living / dining',150,.7,150],bedroom:['Flat: bedroom',140,.7,100],kitchen:['Flat: kitchen',350,.6,300],bathroom:['Flat: bathroom',300,.6,150],lobby:['Lobby / corridor',40,.9,200],retail:['Retail / shop',120,.8,500],gym:['Gym / amenity',80,.8,300],toilet:['Toilet / pantry',30,.8,200],parking:['Car park',10,.9,75],plant:['Plant / electrical room',20,.8,300]};
+const L=[{k:'R',n:'Roof',kind:'Roof',c:1,h:3,g:120},{k:'T',n:'Typical floors',kind:'Typical',c:5,h:3.6,g:750,u:[['2BR',4],['1BR',2]]},{k:'G',n:'Ground',kind:'Ground',c:1,h:4.5,g:800},{k:'B1',n:'Basement 1',kind:'Basement',c:1,h:3.5,g:900}];
+const U={'2BR':['2BR flat',[['Living / dining','living',35],['Bedroom 1','bedroom',16],['Bedroom 2','bedroom',14],['Kitchen','kitchen',10],['Bathroom 1','bathroom',5],['Bathroom 2','bathroom',4]]],'1BR':['1BR flat',[['Living / dining','living',28],['Bedroom','bedroom',15],['Kitchen','kitchen',8],['Bathroom','bathroom',5]]]};
+const RM=[['R','Lift machine room','plant',25,1,'DB-R'],['T','Corridor','lobby',95,1,'DB-TYP'],['T','Electrical room','plant',6,1,'DB-TYP'],['G','Entrance lobby','lobby',120,1,'DB-G'],['G','Shop','retail',90,3,'SMDB-SH'],['G','Gym','gym',110,1,'DB-G'],['G','Toilets','toilet',20,1,'DB-G'],['B1','Car park','parking',760,1,'DB-B1'],['B1','Pump room','plant',40,1,'DB-B1'],['B1','LV room','plant',45,1,'']];
+const inp=(v,l)=>`<td class="in${l?' l':''}">${v}</td>`,sel=v=>`<td class="in l"><span class="sel"><span>${v||'<span class="ph">not set</span>'}</span>${ch}</span></td>`,del=`<td><span class="ico">${xx}</span></td>`;
+const kp=a=>`<div class="la-kpis strip">${a.map(([s,b,x])=>`<div class="${x||''}"><span>${s}</span><b>${b}</b></div>`).join('')}</div>`;
+const tb=(h,b,c='')=>`<table class="lg-table lg-cells ${c}"><thead>${h}</thead><tbody>${b}</tbody></table>`,tr=a=>`<tr>${a.map(x=>`<th>${x}</th>`).join('')}</tr>`;
+
+T.office=['Office',100,.8,500];
+const Z=[
+ {k:'R',n:'Roof',kind:'Roof',c:1,h:3,g:150,t:'',rm:[['Lift machine room','plant',30,1]]},
+ {k:'F',n:'Flats 4 to 9',kind:'Typical',c:6,h:3.6,g:750,t:'Residential tower',rm:[['Corridor','lobby',95,1]],u:[['2BR',4],['1BR',2]]},
+ {k:'O',n:'Offices 1 to 3',kind:'Typical',c:3,h:3.9,g:800,t:'Office',rm:[['Open office','office',560,1],['Corridor','lobby',90,1],['Toilets','toilet',40,1]]},
+ {k:'G',n:'Ground',kind:'Ground',c:1,h:5,g:850,t:'Retail mall',rm:[['Shop','retail',110,4],['Entrance lobby','lobby',100,1]]},
+ {k:'B1',n:'Basement 1',kind:'Basement',c:1,h:3.5,g:900,t:'',rm:[['Car park','parking',760,1],['Pump room','plant',40,1]]}];
+const unit=k=>U[k][1].reduce((s,r)=>{const c=r[2]*T[r[1]][1]/1000;return{a:s.a+r[2],c:s.c+c,d:s.d+c*T[r[1]][2]}},{a:0,c:0,d:0});
+const F=l=>{const s={a:0,c:0,d:0};l.rm.forEach(([,t,m,n])=>{const a=m*n*l.c,c=a*T[t][1]/1000;s.a+=a;s.c+=c;s.d+=c*T[t][2]});(l.u||[]).forEach(([k,n])=>{const u=unit(k);for(const q in s)s[q]+=u[q]*n*l.c});return s};
+const sum=ls=>ls.reduce((s,l)=>{const x=F(l);return{a:s.a+x.a,c:s.c+x.c,d:s.d+x.d,g:s.g+l.g*l.c,f:s.f+l.c}},{a:0,c:0,d:0,g:0,f:0});
+const A=sum(Z),elev={R:'+38.3',F:'+16.7',O:'+5.0',G:'0.0',B1:'-3.5'};
+const secn=l=>{const h=l.k==='F'?72:l.k==='O'?48:34,x0=l.k==='B1'?14:l.k==='R'?44:22,x1=120-x0;let s=`<rect x="${x0}" width="${x1-x0}" height="${h}" fill="color-mix(in srgb,var(--acc) 18%,var(--bg))" stroke="var(--mut)"/>`;for(let i=1;i<l.c;i++)s+=`<path d="M${x0} ${h*i/l.c}H${x1}" stroke="var(--mut)" stroke-width=".8"/>`;if(l.k==='G')s+=`<path d="M0 ${h-1}H120" stroke="var(--tx)" stroke-width="2"/>`;return`<td class="secn"><svg width="120" height="${h}" style="display:block;margin:auto">${s}</svg></td>`};
+const nw=x=>x.replace('class="in l"','class="in l new"');
+const hd=`<div class="head"><h3>Building information</h3><button class="chip"><b>Block B</b> ${ch}</button><button class="chip">+ Building</button><span class="sp"></span><button class="chip">Import ${ch}</button><button class="chip">Export ${ch}</button><button class="chip">Common services…</button><button class="chip primary">Generate DBs…</button></div>`;
+const tabs=i=>`<div class="lg-tabs la-tabs">${['Building and levels','Rooms','Flats','Room types','Checks'].map((n,j)=>`<button class="lg-tab${i===j?' on':''}"><span class="la-n">${j+1}</span>${n}</button>`).join('')}</div>`;
+const uses=[['Residential tower',Z.filter(l=>!l.t||l.t==='Residential tower'),'4 to 9, basement, roof'],['Office',Z.filter(l=>l.t==='Office'),'1 to 3'],['Retail mall',Z.filter(l=>l.t==='Retail mall'),'Ground']];
+const doc=(h,p)=>`<div class="doc"><h2>${h}</h2><p>${p}</p></div>`;
+out.innerHTML=doc('1. Building and levels','"Type per level" is a fourth button under Parts shown. It adds the Type column. A level left on "Same as building" follows the building. The Uses grid appears below when there is more than one type.')+
+`<div class="frame">${hd}${kp([['Floors','B + G + 9 + R'],['GFA',f0(A.g)+' m²'],['Height','41.3 m'],['Rooms and flats',f0(A.a)+' m²'],['Connected load',f0(A.c)+' kW'],['Demand',f0(A.d)+' kW']])}${tabs(0)}<h4>Building</h4>${tb(tr(['Name','Building type','Quantity','Plot area (m²)','GFA (m²)','Built-up area (m²)','Parts shown']),`<tr>${inp('Block B',1)}${sel('Residential tower')}${inp(1)}${inp('1,600')}${inp(`<span class="ph">${f0(A.g)} from levels</span>`)}${inp('<span class="ph">same as GFA</span>')}<td><button class="chip sm on">Flats</button> <button class="chip sm">Riser</button> <button class="chip sm">Equipment</button> <button class="chip sm on new">Type per level</button></td></tr>`)}
+<h4>Levels <span class="m">roof at the top, as on a section</span><span class="sp"></span><button class="chip sm">+ Level ${ch}</button></h4>${tb(tr(['Section','Level','Kind','Type','Floors','Floor height (m)','Gross area / floor (m²)','Level (m)','Rooms','Flats / floor','Rooms and flats (m²)','Demand / floor (kW)','Demand (kW)','']),Z.map(l=>{const x=F(l);return`<tr>${secn(l)}${inp(l.n,1)}${sel(l.kind)}${nw(sel(l.t||'<span class="ph">Same as building</span>'))}${inp(l.c)}${inp(f1(l.h))}${inp(f0(l.g))}<td>${elev[l.k]}</td><td><button class="linkish" style="margin:0">${l.rm.length}</button></td><td>${l.u?'4 × 2BR, 2 × 1BR':l.t&&l.t!=='Residential tower'?'':'<button class="linkish" style="margin:0">+ flats</button>'}</td><td>${f0(x.a)}</td><td>${f1(x.d/l.c)}</td><td>${f1(x.d)}</td>${del}</tr>`}).join('')+`<tr class="tot"><td></td><td class="l">Total</td><td></td><td></td><td>${A.f}</td><td>41.3 above ground</td><td>${f0(A.g)}</td><td></td><td>9</td><td>36 flats</td><td>${f0(A.a)}</td><td></td><td>${f1(A.d)}</td><td></td></tr>`)}
+<h4>Uses <span class="m">worked out from the levels; nothing to type</span></h4>${tb(tr(['Type','Levels','Floors','Gross area (m²)','Rooms and flats (m²)','Connected (kW)','Demand (kW)','Demand W/m² of gross area']),uses.map(([n,ls,w])=>{const s=sum(ls);return`<tr><td class="l new"><b>${n}</b></td><td class="l new">${w}</td>${[s.f,f0(s.g),f0(s.a),f1(s.c),f1(s.d),f1(s.d*1000/s.g)].map(v=>`<td class="new">${v}</td>`).join('')}</tr>`}).join('')+`<tr class="tot"><td class="l">Total</td><td></td><td>${A.f}</td><td>${f0(A.g)}</td><td>${f0(A.a)}</td><td>${f1(A.c)}</td><td>${f1(A.d)}</td><td>${f1(A.d*1000/A.g)}</td></tr>`)}</div>`+
+doc('2. Rooms: the usual room types of that level come first','On an office level, the Type list starts with office room types. The others stay available below. "+ Room" on that level starts with the first of them.')+
+`<div class="frame" style="display:flex;gap:26px;align-items:flex-start"><div style="flex:1">${tb(tr(['Level','Room','Type','Area (m²)','Same rooms','Connected (kW)','Demand (kW)']),Z[2].rm.map(([n,t,m,q])=>{const c=m*q*3*T[t][1]/1000;return`<tr>${sel('Offices 1 to 3')}${inp(n,1)}${sel(T[t][0])}${inp(m)}${inp(q)}<td>${f1(c)}</td><td>${f1(c*T[t][2])}</td></tr>`}).join(''))}</div><div class="pop"><b>Usual for Office</b><span class="on">Office</span><span>Lobby / corridor</span><span>Toilet / pantry</span><span>Plant / electrical room</span><b>Other room types</b><span>Flat: living / dining</span><span>Retail / shop</span><span>Car park</span></div></div>`+
+doc('3. What the level type changes','Loads still come from the rooms. The type never changes a figure you entered.')+
+`<div class="frame" style="width:1100px">${tb(tr(['Where','What it does']),[['Room types','Adds the usual room types of that type to the project when they are missing'],['Flats / floor','"+ flats" shows on levels whose type has flats or tenants. Flats already placed always show'],['Equipment (kW)','The Rooms columns show when any level has a type with equipment, such as Hospital'],['Load assessment','Stays one assessment for the building, taken from the rooms as today'],['Generate DBs, riser, ELV','No change'],['+ New type…','Your own types can be used on a level too']].map(r=>`<tr><td class="l"><b>${r[0]}</b></td><td class="l">${r[1]}</td></tr>`).join(''))}</div>`+
+doc('4. Building summary (PDF and Excel)','Only the Use line changes, and only when a level has its own type. Black and white as today.')+
+`<div class="frame paper"><h3>Block B: building load summary</h3><table><tr><th>Use</th><td>Mixed: Residential tower (levels 4 to 9), Office (1 to 3), Retail mall (Ground)</td></tr><tr><th>Floors</th><td>B + G + 9 + R</td></tr><tr><th>GFA</th><td>${f0(A.g)} m²</td></tr></table></div>`+
+doc('For your decision','')+`<div class="frame" style="width:1100px">${tb(tr(['','Question','Recommended']),[['T1','Where to turn it on','"Type per level" button under Parts shown, off at first'],['T2','Uses grid','Below Levels, read only'],['T3','Load assessment','One for the building, as today'],['T4','Building summary Use line','"Mixed: …" as drawn']].map(r=>`<tr><td><b>${r[0]}</b></td><td class="l">${r[1]}</td><td class="l">${r[2]}</td></tr>`).join(''))}</div>`;
+
+</script></body></html>
