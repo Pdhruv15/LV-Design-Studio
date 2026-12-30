@@ -1,9 +1,11 @@
+import type { Project } from '../../types';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { ask } from '../ConfirmDialog';
 import { CheckedNum } from '../ui';
 import { LoadTransformersTab } from './LoadTransformersTab';
 import { LoadSubstationsTab } from './LoadSubstationsTab';
+import { LoadPanelsTab } from './LoadPanelsTab';
 import { LoadTemplatesTab } from './LoadTemplatesTab';
 import { siteSummary } from '../../calc/laSiteSummary';
 import type { LaResult, LoadAssessment } from '../../calc/loadAssessment';
@@ -52,7 +54,7 @@ function DemandSwitch({ groups, onChange }: { groups: LaGroup[]; onChange: (grou
  * services …). The group's power factor, demand factor and diversity factor are the defaults of its items; an
  * item that types its own is an override (right-click it to go back to the group's). Step 1 of the supply
  * chain: it only calculates the load — substations, transformers and panels come later. */
-export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onOpenRooms }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void; onExportGroup?: (g: LaGroup, letter: string) => void; onOpenRooms?: () => void }) {
+export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onOpenRooms, onAddPanels, project }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void; onExportGroup?: (g: LaGroup, letter: string) => void; onOpenRooms?: () => void; onAddPanels?: () => void; project?: Project }) {
   const groups = a.groups ?? [];
   const hide = a.groupHide ?? [];
   const [tab, setTab] = useState<string>('summary');
@@ -81,6 +83,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onOpenRooms }: 
       {groups.map((x, i) => <button key={x.id} className={`lg-tab${tab === x.id ? ' on' : ''}`} role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}>{groupLetter(i)} · {x.name}</button>)}
       <button className={`lg-tab${tab === 'transformers' ? ' on' : ''}`} role="tab" aria-selected={tab === 'transformers'} onClick={() => setTab('transformers')}>Transformers</button>
       <button className={`lg-tab${tab === 'substations' ? ' on' : ''}`} role="tab" aria-selected={tab === 'substations'} onClick={() => setTab('substations')}>Substations</button>
+      <button className={`lg-tab${tab === 'panels' ? ' on' : ''}`} role="tab" aria-selected={tab === 'panels'} onClick={() => setTab('panels')}>LV panels</button>
       <button className="lg-tab add" onClick={() => addGroup('units')} title="A class of similar units: villas, flats, back of house">+ Add group</button>
       <button className="lg-tab add" onClick={() => addGroup('services')} title="Plant that does not repeat: fire pumps, chillers, lifts">+ Add services group</button>
       <button className={`lg-tab add${tab === 'templates' ? ' on' : ''}`} onClick={() => setTab('templates')} title="A ready villa or apartment to start from">+ Add from template</button>
@@ -89,6 +92,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onOpenRooms }: 
 
   if (tab === 'transformers') return <div>{tabs}<LoadTransformersTab a={{ ...a, groups }} r={r} onChange={onChange} /></div>;
   if (tab === 'substations') return <div>{tabs}<LoadSubstationsTab a={{ ...a, groups }} r={r} onChange={onChange} /></div>;
+  if (tab === 'panels') return <div>{tabs}<LoadPanelsTab a={{ ...a, groups }} r={r} onChange={onChange} onAddPanels={onAddPanels} project={project} /></div>;
   const demand = <DemandSwitch groups={groups} onChange={setGroups} />;
   if (tab === 'templates') return <div>{tabs}{demand}<LoadTemplatesTab groups={groups} coincidence={a.supply.coincidence || 1} onAdd={(x) => { setGroups(x.groups); setTypeSel({ ...typeSel, [x.groupId]: x.typeId }); setTab(x.groupId); }} /></div>;
   if (!g) return <div>{tabs}{demand}<SummaryTab a={a} r={r} groups={groups} onOpen={setTab} onChange={onChange} /></div>;
@@ -288,7 +292,7 @@ function SummaryTab({ a, r, groups, onOpen, onChange }: { a: LoadAssessment; r: 
           {row(`Rated current at ${f0(x.voltage)} V, three-phase`, f0(x.currentA), 'A')}
           {row('Essential load, all groups', f0(x.essentialKva), 'kVA', true)}
           {row('Essential load, all groups', f0(x.essentialKw), 'kW')}
-          {row(`Standby generator required (essential kVA × margin ${f2(x.genMargin)}; without spare and coincidence)`, f0(x.generatorKva), 'kVA')}
+          {row(`Standby generator required (essential load × margin ${f2(x.genMargin)}, in kVA and kW; without spare and coincidence)`, f0(x.generatorKva), 'kVA')}
         </tbody>
       </table>
       <p className="lg-hint">Typed here: coincidence factor, spare % and Remarks. Qty is read from the unit types on the group tab. Per-unit figures of a group with several unit types are averages.</p>

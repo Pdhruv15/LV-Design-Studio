@@ -1,0 +1,4 @@
+{
+  "title": "Solar strings and UPS battery breaker",
+  "text": "Solar PV now picks a string length that keeps the inverter input current within its limit whenever one exists. The UPS battery breaker is sized for the full UPS rating, not only today's load with growth, so it may be larger than before."
+}

@@ -1,3 +1,4 @@
+import { dbGroupKey, shortRefs, type DbGroup } from '../diagram/dbGroups';
 import type { FeederResult } from '../calc/electrical';
 import { breakerTypeOf } from '../calc/earthing';
 import { failReasons, patchStatus, quickFixes } from '../calc/quickFix';
@@ -32,6 +33,8 @@ import { txt } from '../util/format';
 export type SldTarget =
   | { kind: 'board'; id: string }
   | { kind: 'feeder'; id: string }
+  /** Equal DBs drawn as one symbol (src/diagram/dbGroups.ts); `id` is the board drawn for them. */
+  | { kind: 'dbgroup'; id: string; group: DbGroup }
   | { kind: 'supply'; boardId: string }
   /** A short circuit study's transformer in line on a circuit (`Feeder.inlineTx`). */
   | { kind: 'inlinetx'; feederId: string }
@@ -73,11 +76,11 @@ export const SLD_MENU_ACTIONS: readonly string[] = [
   'edit', 'schedule', 'diagram', 'add', 'copy', 'paste', 'duplicate', 'repeat', 'move', 'supplyfrom', 'addupstream', 'connectto', 'moveto', 'order', 'rename', 'cabletype', 'lengthchecked', 'delete', 'plan', 'zoom', 'properties',
   'quickfix', 'editcable', 'change', 'together', 'similar', 'below', 'select', 'deselect', 'txsizing', 'hv', 'addsupply', 'scenario', 'tieop', 'tierating', 'tieremove',
   'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'rmuloop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove', 'inltxremove',
-  'mvadd', 'mvcoupler', 'mvgrid', 'mvsets', 'mvnplus1', 'mvoff', 'mvremove'
+  'mvadd', 'mvcoupler', 'mvgrid', 'mvsets', 'mvnplus1', 'mvoff', 'mvremove', 'showdbs', 'groupdbs'
 ];
 
 /** Actions the drawing does itself (its view, its cable editor); the page is not told of them. */
-export const SLD_VIEW_ACTIONS: readonly string[] = ['fit', 'branch', 'showall', 'grid', 'text', 'editcable', 'move', 'supplyfrom', 'connectto', 'moveto', 'similar', 'below', 'select', 'deselect'];
+export const SLD_VIEW_ACTIONS: readonly string[] = ['fit', 'branch', 'showall', 'grid', 'text', 'editcable', 'move', 'supplyfrom', 'connectto', 'moveto', 'similar', 'below', 'select', 'deselect', 'showdbs', 'groupdbs'];
 
 /** Where a menu opens: the system diagram, or one board's tab (which leaves off the rows whose tools live only on the system diagram). */
 export type SldWhere = 'system' | 'board';
@@ -190,7 +193,7 @@ function boardMenu(s: SldMenuState, id: string, where: SldWhere, here?: string) 
       },
       ...(sys ? [faultPointList(project, { boardId: id })] : []),
       row(`Delete ${id} and everything below…`, 'delete', { key: 'Del', icon: 'delete', bad: true })],
-    [...view(id, sys), ...(sys && s.branch !== id ? [row('Show this branch only', 'branch', { icon: 'isolate' })] : [])],
+    [...(sys && b.typical && project.drawing?.openDbs?.includes(dbGroupKey(b)) ? [row('Group equal DBs', `groupdbs|${dbGroupKey(b)}`, { icon: 'layers' })] : []), ...view(id, sys), ...(sys && s.branch !== id ? [row('Show this branch only', 'branch', { icon: 'isolate' })] : [])],
     sys && branchItems(project, id).length ? [row('Select everything below', 'below', { icon: 'similar' })] : [],
     local ? props() : []
   );
@@ -519,12 +522,27 @@ function mvSrcMenu(s: SldMenuState, id: string) {
   return { head: { icon: 'hv', title: src.name, detail } satisfies CtxHead, items, label: `${src.name} menu` };
 }
 
+/** Equal DBs drawn as one symbol: edits go to the typical DB, which they all follow. */
+function dbGroupMenu(s: SldMenuState, g: DbGroup) {
+  if (!s.project.boards.some((b) => b.id === g.lead)) return null;
+  return {
+    head: { icon: 'board', title: shortRefs(g.ids), detail: `${g.name} · ${g.ids.length} nos.` } satisfies CtxHead,
+    items: groups(
+      [row(`Edit typical DB (${g.lead})…`, 'edit', { key: 'F2', icon: 'edtext' }), row('Load schedule', 'schedule', { icon: 'schedule' }), row('Show each DB', `showdbs|${g.key}`, { icon: 'layers' })],
+      [row('Zoom to', 'zoom', { key: 'Z' })],
+      props()
+    ),
+    label: `${g.label} menu`
+  };
+}
+
 /** The menu of a target: its header, its rows and the label of the menu; null when the target is gone. `here` is the board
  * on screen on the Board tab (its own Board diagram row is left off). */
 export function sldMenu(s: SldMenuState, t: SldTarget, where: SldWhere = 'system', here?: string): { head: CtxHead; items: CtxEntry[]; label: string } | null {
   switch (t.kind) {
     case 'board': return boardMenu(s, t.id, where, here);
     case 'feeder': return loadMenu(s, t.id, where);
+    case 'dbgroup': return dbGroupMenu(s, t.group);
     case 'supply': return supplyMenu(s, t.boardId);
     case 'inlinetx': return inlineTxMenu(s, t.feederId);
     case 'tie': return tieMenu(s, t.id);

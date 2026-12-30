@@ -55,8 +55,9 @@ describe('one definition of the size lists', () => {
     expect(generatorSizes()).toEqual(GENERATOR_KVA);
     expect(GENERATOR_KVA).toHaveLength(22);
     const a = newAssessment(DEFAULT_TYPES[0], { gfaM2: 24000, floors: 20, parkingM2: 8000 }, { types: [] });
-    // 794 kVA needed: 800 kVA from the standard sizes, 900 kVA from the catalogue.
-    expect(assess(a).generatorKva).toBe(800);
+    // 571.7 kW × 1.25 ÷ 0.8 = 893 kVA needed: 1000 kVA from the standard sizes, 900 kVA from the catalogue.
+    expect(assess(a).generatorKvaRequired).toBeCloseTo(893, 0);
+    expect(assess(a).generatorKva).toBe(1000);
     catalogue();
     expect(generatorSizes()).toEqual([500, 900]);
     expect(assess(a).generatorKva).toBe(900);

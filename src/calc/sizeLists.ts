@@ -50,6 +50,8 @@ export const txSizeChoices = (inUse?: TxSizeList) => TX_SIZE_LISTS.filter((l) =>
 export const txSizeListText = (kind: TxSizeList): string => (kind === 'dewa' ? 'DEWA standard size (500 / 1000 / 1500 kVA)' : kind === 'catalogue' ? 'size of the Transformers catalogue' : 'market standard size (100 to 3150 kVA)');
 
 /** Standard generator set sizes. */
+/** Rated PF of a standard generator set (typical 3-phase rating): rated kW = 0.8 × rated kVA. */
+export const GENERATOR_RATED_PF = 0.8;
 export const GENERATOR_KVA = [20, 30, 45, 60, 80, 100, 125, 150, 200, 250, 300, 350, 400, 500, 630, 750, 800, 1000, 1250, 1500, 2000, 2500];
 
 /** Generator sizes to pick from: the Generators catalogue, else the standard sizes. */

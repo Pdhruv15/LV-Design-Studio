@@ -1,0 +1,4 @@
+{
+  "title": "SLD: equal DBs as one symbol",
+  "text": "Equal DBs of one villa or flat type on a panel are drawn as one symbol, such as DB-A-01 to 10 (10 nos.), on the screen and on the SLD sheets. A DB you changed, with another breaker or cable size, or failing a check keeps its own symbol. Right-click a symbol and choose Show each DB to draw them all. Loads, cables and the BOQ still count every DB."
+}

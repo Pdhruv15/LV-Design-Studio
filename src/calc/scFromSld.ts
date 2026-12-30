@@ -10,7 +10,7 @@ import { BUSWAY_R_DATA_TO_20C, buswayTapOf } from './busway';
 import { baseMvaOf, peakFactor } from './perUnit';
 import { solveSketch, SC_MOTOR_PF, type ScBus, type ScFaultPoint, type ScResult, type ScSketch, type ScSolution } from './scSketch';
 import { transformerPrimaryKv } from './transformerVoltage';
-import { alternateOf, asNormallyFed, feederGrid } from './mvAlternate';
+import { asNormallyFed } from './mvAlternate';
 import { supplyIncomerFeeder, type Board, type Feeder, type FaultPoint, type GridSource, type Project } from '../types';
 import type { FaultPointResult } from './faultPoints';
 import { typicalImpedancePct } from './sizeLists';
@@ -309,13 +309,12 @@ function withMinimum(solution: ScSolution, low: ScSolution): ScSolution {
   return { ...solution, buses: merge(solution.buses, low.buses), faultPoints: merge(solution.faultPoints, low.faultPoints) };
 }
 
-/** The study of a grid source's MV busbar as normally fed (no changeover). A supply that is only an alternate feeds no
- * board then, so the study has no source for it; its grid is added here, with the sources already on its busbar. */
+/** The study of a grid source's MV busbar as normally fed (no changeover). A supply with no board on it
+ * (none drawn yet, or only an alternate) has no source in the study; its grid is added here, with the sources already on its busbar. */
 export function scMvBusStudy(project: Project, grid: GridSource): ScStudy {
   const study = scStudyOf(asNormallyFed(project));
   const mva = gridFaultMva(grid), busId = `MV:${grid.id}`;
   if (grid.off || !mva || study.sketch.sources.some((s) => s.id === grid.id) || !study.sketch.buses.some((b) => b.id === busId)) return study;
-  if (!(project.rmus ?? []).some((r) => { const a = alternateOf(project, r.name); return a && feederGrid(project, a.alt)?.id === grid.id; })) return study;
   const sketch = { ...study.sketch, sources: [...study.sketch.sources, { id: grid.id, busId, kv: grid.kv, faultMva: mva, faultMvaMin: gridMin(grid), xr: gridAtMvBus(grid).xr }] };
   return { ...study, sketch, solution: solveSketch(sketch) };
 }

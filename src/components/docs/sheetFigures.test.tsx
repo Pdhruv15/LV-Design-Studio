@@ -51,7 +51,7 @@ describe('figures on a sheet that draws part of the network', () => {
     const r = { ...project.busRisers![0], diversity: 0.5 };
     const t = await texts(0, { ...project, busRisers: [r] });
     const z = sizeRiser(project, r);
-    expect(t.some((x) => x.includes(`MDL ${z.demandKw.toFixed(2)} kW · Ib ${z.designA.toFixed(0)} A`))).toBe(true);
+    expect(t.some((x) => x.includes(`MD ${z.demandKw.toFixed(2)} kW · Ib ${z.designA.toFixed(0)} A`))).toBe(true);
   });
 
   it('gives a main board the same earth pits on its own sheet as in the whole project', async () => {
