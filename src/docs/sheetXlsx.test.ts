@@ -24,9 +24,9 @@ async function officeFile(): Promise<ArrayBuffer> {
   ws.getCell('A10').value = new Date(Date.UTC(2026, 10, 13));
   ws.getCell('A11').value = { richText: [{ text: 'Rich ' }, { text: 'text', font: { bold: true } }] };
   ws.getCell('A12').value = true;
-  ws.getCell('B8').value = { formula: 'XLOOKUP(A2,A2:A4,H2:H4)', result: 1.2 };
+  ws.getCell('B8').value = { formula: 'RANK(H2,H2:H4)', result: 3 };
   ws.getCell('B9').value = { formula: 'Rates!B2*2', result: 14 };
-  ws.getCell('B10').value = { formula: 'B8+B9', result: 15.2 };
+  ws.getCell('B10').value = { formula: 'B8+B9', result: 17 };
   ws.getCell('B11').value = { formula: 'IF(A12,"yes!","no")', result: 'yes!' };
   ws.mergeCells('D8:F8');
   ws.getCell('D8').value = 'Merged heading';
@@ -74,14 +74,14 @@ describe('Sheets — opening an Excel file', () => {
   it('a formula the app cannot work out keeps the file\'s value, is marked, and the cells using it still work', async () => {
     const { sheets, report } = await readXlsx(await officeFile(), 'f.xlsx');
     const s = sheets[0], v = sheetValues(s);
-    expect(s.cells.B8).toBe('=XLOOKUP(A2,A2:A4,H2:H4)');
-    expect(v.B8).toEqual({ value: 1.2, unsupported: true });
+    expect(s.cells.B8).toBe('=RANK(H2,H2:H4)');
+    expect(v.B8).toEqual({ value: 3, unsupported: true });
     expect(v.B9).toEqual({ value: 14, unsupported: true });
-    expect(v.B10).toEqual({ value: 15.2 });
+    expect(v.B10).toEqual({ value: 17 });
     expect(Object.keys(s.kept!).sort()).toEqual(['B8', 'B9']);
-    expect(report).toMatchObject({ sheets: 2, formulas: 12, keptFormulas: 2, keptBecause: ['XLOOKUP', 'another sheet'], mergedAreas: 1, cut: [] });
+    expect(report).toMatchObject({ sheets: 2, formulas: 12, keptFormulas: 2, keptBecause: ['RANK', 'another sheet'], mergedAreas: 1, cut: [] });
     expect(s.merges).toEqual([{ r0: 8, c0: 4, r1: 8, c1: 6 }]);
-    expect(reportText('f.xlsx', report)).toBe("Opened f.xlsx: 2 sheets, 56 cells, 12 formulas · 2 kept with the file's value (XLOOKUP; another sheet) · 1 merged area.");
+    expect(reportText('f.xlsx', report)).toBe("Opened f.xlsx: 2 sheets, 56 cells, 12 formulas · 2 kept with the file's value (RANK; another sheet) · 1 merged area.");
   });
 
   it('once the engineer retypes such a cell, the file\'s old value is no longer used', async () => {
@@ -227,7 +227,7 @@ describe('Sheets — saving an Excel file', () => {
   it('a formula kept from a file goes back into the saved file unchanged, with its value', async () => {
     const s = (await readXlsx(await officeFile(), 'f.xlsx')).sheets[0];
     const ws = buildXlsx([s]).getWorksheet('DB-GF-01')!;
-    expect(ws.getCell('B8').value).toEqual({ formula: 'XLOOKUP(A2,A2:A4,H2:H4)', result: 1.2 });
+    expect(ws.getCell('B8').value).toEqual({ formula: 'RANK(H2,H2:H4)', result: 3 });
     expect(ws.getCell('B9').value).toEqual({ formula: 'Rates!B2*2', result: 14 });
     expect(ws.getCell('H5').value).toEqual({ formula: 'SUM(H2:H4)', result: 8 });
   });
@@ -257,5 +257,31 @@ describe('Sheets — saving an Excel file', () => {
     ws.getCell('A2').note = 'LV Design Studio formula:\nnot a formula';
     const back = (await readXlsx((await wb.xlsx.writeBuffer()) as ArrayBuffer, 'x.xlsx')).sheets[0];
     expect(back.cells).toEqual({ A1: '12', A2: '5' });
+  });
+
+  it('handles _xlfn. on IFS and XLOOKUP, leaves quotes and unknown prefixed functions alone, and keeps unsupported forms', async () => {
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('S');
+    ws.getCell('A1').value = 'L1'; ws.getCell('B1').value = 10;
+    ws.getCell('A2').value = 'P1'; ws.getCell('B2').value = 20;
+    ws.getCell('C1').value = { formula: '_XLFN.xlookup("P1",A1:A2,B1:B2)', result: 20 };
+    ws.getCell('C2').value = { formula: '_xlfn.IFS(B1>5,"XLOOKUP(1,2,3)",TRUE,"_xlfn.IFS(1,2)")', result: 'XLOOKUP(1,2,3)' };
+    ws.getCell('C3').value = { formula: '_xlfn.UNIQUE(A1:A2)', result: 'L1' };
+    ws.getCell('C4').value = { formula: 'TEXT(B1,"yyyy-mm-dd")', result: '1900-01-10' };
+    const opened = (await readXlsx((await wb.xlsx.writeBuffer()) as ArrayBuffer, 'xlfn.xlsx')).sheets[0];
+    expect(opened.cells.C1).toBe('=xlookup("P1",A1:A2,B1:B2)');
+    expect(opened.cells.C2).toBe('=IFS(B1>5,"XLOOKUP(1,2,3)",TRUE,"_xlfn.IFS(1,2)")');
+    expect(opened.cells.C3).toBe('=_xlfn.UNIQUE(A1:A2)');
+    expect(sheetValues(opened).C1).toEqual({ value: 20 });
+    expect(sheetValues(opened).C2).toEqual({ value: 'XLOOKUP(1,2,3)' });
+    expect(sheetValues(opened).C3).toEqual({ value: 'L1', unsupported: true });
+    expect(sheetValues(opened).C4).toEqual({ value: '1900-01-10', unsupported: true });
+
+    const withApp = withCells(opened, { C5: '=IFS(AMPS(10,0.9)>20,32,TRUE,20)' });
+    const savedWs = buildXlsx([withApp]).getWorksheet('S')!;
+    expect(savedWs.getCell('C1').value).toEqual({ formula: '_xlfn.xlookup("P1",A1:A2,B1:B2)', result: 20 });
+    expect(savedWs.getCell('C2').value).toEqual({ formula: '_xlfn.IFS(B1>5,"XLOOKUP(1,2,3)",TRUE,"_xlfn.IFS(1,2)")', result: 'XLOOKUP(1,2,3)' });
+    expect(savedWs.getCell('C3').value).toEqual({ formula: '_xlfn.UNIQUE(A1:A2)', result: 'L1' });
+    expect(savedWs.getCell('C4').value).toEqual({ formula: 'TEXT(B1,"yyyy-mm-dd")', result: '1900-01-10' });
+    expect(savedWs.getCell('C5').note).toBe('LV Design Studio formula:\n=IFS(AMPS(10,0.9)>20,32,TRUE,20)');
   });
 });
