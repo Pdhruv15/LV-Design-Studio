@@ -69,7 +69,7 @@ describe('Specification page', () => {
     act(() => document.querySelector<HTMLInputElement>('input[aria-label="Include Fire alarm"]')!.click());
     expect(spec().sections.find((s) => s.title === 'Fire alarm')!.included).toBe(true);
     expect(sectionButton('Fire alarm').textContent).toBe('11Fire alarm');
-    expect(document.querySelector('.spx-strip')!.textContent).toContain('12 of 19 sections included');
+    expect(document.querySelector('.spx-strip')!.textContent).toContain('12 of 19 sections');
   });
 
   describe('the section list in groups', () => {
@@ -567,7 +567,7 @@ describe('Specification page', () => {
       expect(box('Client').placeholder).toBe('From the project: Owner Co');
       type('Document number', 'E-001'); type('Status', 'For tender'); type('Main contractor', 'Build Co');
       expect(spec().info).toEqual({ number: 'E-001', status: 'For tender', mainContractor: 'Build Co' });
-      expect(document.querySelector('.spx-strip')!.textContent).toContain('E-001 · For tender');
+      expect(document.querySelector('.spx-strip span[title]')!.getAttribute('title')).toContain('E-001 · For tender');
       expect(changes).toBe(3);
     });
 
@@ -600,7 +600,7 @@ describe('Specification page', () => {
       expect(spec().setup).toMatchObject({ paper: 'A3', landscape: true, watermark: 'DRAFT' });
       expect(spec().setup!.marginsMm).toMatchObject({ top: 30, left: 60 });
       expect(document.querySelector('.spx-foot')!.textContent).toContain('Electrical specification — 1/1');
-      expect(document.querySelector('.spx-strip')!.textContent).toContain('A3 landscape · watermark DRAFT');
+      expect(document.querySelector('.spx-strip span[title]')!.getAttribute('title')).toContain('A3 landscape · watermark DRAFT');
       await act(async () => { tool('Export PDF').click(); await vi.waitFor(() => expect(saved.length).toBe(1)); });
       expect(saved[0].html).toContain('size: A3 landscape; margin: 30mm');
       expect(saved[0].html).toContain('<div class="wm"><span>DRAFT</span></div>');
@@ -622,7 +622,7 @@ describe('Specification page', () => {
       expect(saved[0].html).toContain('class="l2"');
       press('Cover page'); press('Contents page');
       expect(spec().setup).toMatchObject({ cover: { on: false }, contents: { on: false } });
-      expect(document.querySelector('.spx-strip')!.textContent).toContain('No cover page · no contents page');
+      expect(document.querySelector('.spx-strip span[title]')!.getAttribute('title')).toContain('No cover page · no contents page');
       expect(document.querySelector<HTMLInputElement>('input[aria-label="Cover: Logo"]')!.disabled).toBe(true);
     });
 
@@ -688,7 +688,7 @@ describe('Specification page — live schedules on the Insert tab', () => {
     render({ ...last, sheets: { sheets: [] } } as unknown as Project);
     expect(document.querySelector('.spx-tb .spx-m')!.textContent).toBe('DATA REQUIRED: the sheet “Finishes” is no longer in the project');
     expect(button('Change to a table I can edit').disabled).toBe(true);
-    expect(document.querySelector('.spx-strip .bad')!.textContent).toContain('Sheet Finishes');
+    expect(document.querySelector('.spx-strip .bad[title]')!.getAttribute('title')).toContain('Sheet Finishes');
   });
 });
 

@@ -36,12 +36,12 @@ import {
  * It has the section list, the page with clause editing, the File, Home, Specification, Insert and Review tabs of the ribbon (Specification: document information, parties, page setup, header, footer, logo and watermark), and export to Word and PDF; the clause library and the office template follow (docs/notes/Future development, Specification writer). */
 
 const CSS = `${RIBBON_CSS}
-.spx { display: flex; flex-direction: column; gap: 12px; color: var(--tx); min-width: 0; padding: var(--space-3) var(--gutter); }
-.spx h3 { margin: 0; font-size: 18px; }
+.spx { display: flex; flex-direction: column; gap: 6px; color: var(--tx); min-width: 0; }
 .spx-note { font-size: 12px; color: var(--mut); margin: 0; }
-.spx-strip { display: flex; flex-wrap: wrap; gap: 8px 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--p2); padding: 10px 12px; font-size: 12px; color: var(--mut); }
+.spx-strip { display: flex; gap: 16px; min-width: 0; padding-left: 16px; font-size: 12px; color: var(--mut); }
+.spx-strip span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .spx-strip b { color: var(--tx); font-weight: 600; }
-.spx-strip .bad { color: var(--bad); font-weight: 600; }
+.spx-strip .bad { color: var(--bad); font-weight: 600; flex: none; }
 .spx-cols { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(220px, 280px); gap: 14px; align-items: start; }
 @media (max-width: 1100px) { .spx-cols { grid-template-columns: 1fr; } }
 .spx-card { border: 1px solid var(--line); border-radius: 9px; background: var(--panel); padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -53,7 +53,7 @@ const CSS = `${RIBBON_CSS}
 .spx-sec input { width: 16px; height: 16px; accent-color: var(--acc); flex: none; }
 .spx-sec button { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 6px 0; cursor: pointer; display: flex; gap: 8px; }
 .spx-sec-n { width: 20px; color: var(--mut); flex: none; }
-.prb .spx-insert { height: 28px; max-width: 160px; }
+.prb .spx-insert { height: 26px; max-width: 160px; }
 .spx-paper, .spx-line { scroll-margin-top: calc(var(--prb-h, 0px) + 8px); }
 .spx-secs { gap: 0; position: sticky; top: calc(var(--prb-h, 0px) + 8px); max-height: calc(100vh - 150px - var(--prb-h, 0px)); overflow-y: auto; }
 @media (max-width: 1100px) { .spx-secs { position: static; max-height: none; } }
@@ -934,10 +934,20 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   return (
     <div className="spx" onMouseDown={stayInEditor}>
       <style>{CSS}</style>
-      <h3>Specification</h3>
-      <p className="spx-note">The project specification, electrical and ELV. Tick the sections, edit the clauses in your own wording, and put project values in a clause as fields — they follow the design. The starter text is plain wording to edit, not text of any standard. Export Word gives a file to finish in Word; Export PDF a black-and-white document.</p>
-
-      <PageRibbon label="Specification tools" tab={tab} onTab={setTab} tabs={[{ id: 'file', name: 'File' }, { id: 'home', name: 'Home' }, { id: 'setup', name: 'Specification' }, { id: 'insert', name: 'Insert' }, { id: 'review', name: 'Review' }]}>
+      <PageRibbon label="Specification tools" tab={tab} onTab={setTab} tabs={[{ id: 'file', name: 'File' }, { id: 'home', name: 'Home' }, { id: 'setup', name: 'Specification' }, { id: 'insert', name: 'Insert' }, { id: 'review', name: 'Review' }]}
+        aside={
+          <div className="spx-strip">
+            <span title={[`Document: ${doc.title}`, info.number?.trim(), info.status?.trim(), setup.cover.on ? 'Cover page' : 'No cover page', setup.contents.on ? 'contents page' : 'no contents page', `${setup.paper} ${setup.landscape ? 'landscape' : 'portrait'}`, setup.watermark ? `watermark ${setup.watermark}` : ''].filter(Boolean).join(' · ')}><b>{doc.title}</b></span>
+            <span>{lastRev ? (changes.issued ? <>Revision <b>{lastRev.id}</b> issued {fmtDate(lastRev.date)}</> : <>Draft of revision <b>{changes.rev}</b> · {changes.count} change{changes.count === 1 ? '' : 's'} since {changes.base}</>) : 'No revision issued'}</span>
+            <span>{included} of {doc.sections.length} sections</span>
+            <span>{view.blocks.reduce((n, b) => n + b.lines.reduce((m, l) => m + l.runs.filter((r) => 'field' in r && !r.ref).length, 0), 0)} project values</span>
+            {view.missing.length ? <span className="bad" title={`Missing: ${[...new Set(view.missing.map((m) => m.label))].join(', ')}`}>{view.missing.length} missing</span> : <span>None missing</span>}
+            {view.broken.length > 0 && <span className="bad">{view.broken.length} reference{view.broken.length === 1 ? '' : 's'} to look at</span>}
+            {diffCount > 0 && <span>{diffCount} typed value{diffCount === 1 ? ' differs' : 's differ'} from the project</span>}
+            {matchRows.length > 0 && <span>Match project: {matchRows.length} to look at</span>}
+          </div>
+        }
+      >
         {tab === 'file' ? (
           <>
             <Group name="Specification">
@@ -1146,19 +1156,6 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           </>
         )}
       </PageRibbon>
-
-      <div className="spx-strip">
-        <span>Document: <b>{doc.title}</b>{info.number?.trim() ? <> · {info.number.trim()}</> : null}{info.status?.trim() ? <> · {info.status.trim()}</> : null}</span>
-        <span>{setup.cover.on ? 'Cover page' : 'No cover page'} · {setup.contents.on ? 'contents page' : 'no contents page'}</span>
-        <span>{setup.paper} {setup.landscape ? 'landscape' : 'portrait'}{setup.watermark ? <> · watermark <b>{setup.watermark}</b></> : null}</span>
-        <span>{lastRev ? (changes.issued ? <>Revision <b>{lastRev.id}</b> issued {fmtDate(lastRev.date)}</> : <>Draft of revision <b>{changes.rev}</b> · {changes.count} change{changes.count === 1 ? '' : 's'} since {changes.base}</>) : 'No revision issued yet'}</span>
-        <span>{included} of {doc.sections.length} sections included</span>
-        <span>{view.blocks.reduce((n, b) => n + b.lines.reduce((m, l) => m + l.runs.filter((r) => 'field' in r && !r.ref).length, 0), 0)} project values</span>
-        {view.missing.length ? <span className="bad">{view.missing.length} missing: {[...new Set(view.missing.map((m) => m.label))].join(', ')}</span> : <span>None missing</span>}
-        {view.broken.length > 0 && <span className="bad">{view.broken.length} reference{view.broken.length === 1 ? '' : 's'} to look at</span>}
-        {diffCount > 0 && <span>{diffCount} typed value{diffCount === 1 ? ' differs' : 's differ'} from the project</span>}
-        {matchRows.length > 0 && <span>Match project: {matchRows.length} to look at</span>}
-      </div>
 
       <input ref={picFile} type="file" accept="image/png,image/jpeg" aria-label="Picture file" hidden onChange={(e) => { addPicture(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
       <input ref={logoFile} type="file" accept="image/png,image/jpeg" aria-label="Logo picture" hidden onChange={(e) => { readLogo(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
