@@ -2,7 +2,7 @@ import { AddBoardIcon, BoardPropsIcon, EllipseIcon, TransformerIcon, TxGenSizing
 import { DimAlignedIcon, DimAngularIcon, DimArcLengthIcon, DimBaselineIcon, DimBreakIcon, DimContinueIcon, DimDiameterIcon, DimJoggedIcon, DimLinearIcon, DimOrdinateIcon, DimQuickIcon, DimRadiusIcon, DimTextIcon } from './icons/dimIcons';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as KeyEvent } from 'react';
 import {
-  BatteryCharging, Building2, Cable, ClipboardCheck, MessageSquareWarning, Inbox, CircuitBoard, Ellipsis, FileDown, FileSignature, FileSpreadsheet, FileText, GitPullRequestArrow, Send, Stamp,
+  BatteryCharging, Building2, FileUp, Cable, ClipboardCheck, MessageSquareWarning, Inbox, CircuitBoard, Ellipsis, FileDown, FileSignature, FileSpreadsheet, FileText, GitPullRequestArrow, Send, Stamp,
   Gauge, Hand, LayoutGrid, ListTree, MousePointer2, Pencil, Receipt, Scale, Settings2, ShieldCheck, Sun,
   ChevronDown, ChevronUp, Waypoints, Lock, CircleArrowRight, MessageCircleQuestion, Route, Database, BookOpen, GitCompare, History, Percent, BadgePercent, Play, AlignVerticalSpaceAround, LayoutDashboard, LifeBuoy, Braces, PanelBottom, Files, FilePlus2, FolderOpen, Save, UserRound, FolderCog, Clock, Network, House, Redo2, Rows3, Table2, Trash2, TrendingDown, Undo2, Zap, type LucideIcon, BatteryFull, Box, ChartColumnBig, Cctv } from 'lucide-react';
 import { BringToFront, Frame, LayoutTemplate, Printer, Crop, Plus, ChevronRight, LightbulbOff, Snowflake, LockOpen, Focus, CircleCheck, Layers3, ArrowDownRight, Cloud, FileSearch, ListOrdered } from 'lucide-react';
@@ -220,6 +220,8 @@ export interface RibbonActions {
   /** The MV side tab's row tools: the tab on screen and what Add, Fill down, Edit, Delete, Copy and Paste act on. Published by
    * the MV side page while it is on screen; without it they are greyed. */
   mvSide?: MvSideRibbon;
+  /** The exchange with MV Design Studio, on the MV side tab. `inUse`: an imported supply is used by the calculations. */
+  mvExchange?: { inUse: boolean; onExport: () => void; onImport: () => void; onShow: () => void; onStop: () => void };
   // Home: projects
   onNew: () => void;
   onSave: () => void;
@@ -459,7 +461,7 @@ export const CAPTIONS: Record<RibbonTab, string[]> = {
   detailed: ['Run', 'Calculate', 'Stage'],
   cad: ['Draw', 'Modify', 'Text', 'Blocks', 'Layers', 'Properties', 'Measure and view', 'Markup', 'On panels', 'Sheet',
     'Rooms', 'Cables and boards', 'Devices', 'Level', 'Edit devices', 'Wiring', 'Reference', 'Sheet set', 'Layout', 'Layout viewports', 'Plot', 'Publish', 'Export', 'Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Tables', 'Markup'],
-  mv: ['MV side', 'Rows', 'Copy and undo'],
+  mv: ['MV side', 'Rows', 'Copy and undo', 'MV Design Studio'],
   sheets: [],
   spec: [],
   reports: ['Schedules', 'Drawings and reports'],
@@ -980,12 +982,23 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     ]
   ];
 
+  const mvx = a.mvExchange;
+  const exchangeGroup: Tool[] = !mvx ? [] : [
+    { label: 'Export LV demand', icon: FileUp, title: 'Export the demand on each transformer to a file, to import in MV Design Studio', onClick: mvx.onExport },
+    { label: 'Import MV supply', icon: FileDown, sub: mvx.inUse ? 'in use' : undefined, title: 'Read what supplies each transformer from an MV Design Studio file and use it in the calculations', onClick: mvx.onImport,
+      menu: mvx.inUse ? [
+        { label: 'Import a newer file…', title: 'Choose another MV supply file', onClick: mvx.onImport },
+        { label: 'Show what was imported', title: 'The imported file and the fault levels with and without it', onClick: mvx.onShow },
+        { label: 'Stop using it', title: 'Back to the MV side as entered in this project', onClick: mvx.onStop }
+      ] : undefined }
+  ];
+
   const stageGroups: Record<Exclude<RibbonTab, 'schedule' | 'sld'>, Tool[][]> = {
     mv: [[
       view('mv-side', 'MV side', Zap, 'MV side: substation schedule, grid supply, generators and sync panel, transformers and RMUs'),
       view('sizing', 'Tx & Gen sizing', TxGenSizingIcon, 'Transformer and generator sizing: size list, duty / standby, generator boards and motor start'),
       view('substation-area', 'Substation area', Building2, 'Minimum substation, RMU and LV room areas (Dubai Municipality DM-D-013)')
-    ], ...mvGroups],
+    ], ...mvGroups, ...(exchangeGroup.length ? [exchangeGroup] : [])],
     sheets: [],
     spec: [],
     home: [

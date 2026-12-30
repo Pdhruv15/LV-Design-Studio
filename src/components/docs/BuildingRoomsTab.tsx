@@ -2,11 +2,12 @@ import { X } from 'lucide-react';
 import { NumCell, TextCell } from './BuildingCells';
 import type { BuildingInfo, BuildingRoom, Project, ProjectBuilding } from '../../types';
 import { nextRoomId, roomLoad, roomTypesOf } from '../../calc/building';
+import { usualRoomTypes, type BuildingType } from '../../calc/buildingTypes';
 import { txt } from '../../util/format';
 
 /** Every room of the building, roof first, or those of one level. `equipment` adds the equipment kW and its demand factor. */
-export default function BuildingRoomsTab({ project, info, b, level, equipment, onLevel, onInfo, onPaste }: {
-  project: Project; info: BuildingInfo; b: ProjectBuilding; level: string; equipment: boolean; onLevel: (id: string) => void; onInfo: (i: BuildingInfo) => void; onPaste: () => void;
+export default function BuildingRoomsTab({ project, info, b, own, level, equipment, onLevel, onInfo, onPaste }: {
+  project: Project; info: BuildingInfo; b: ProjectBuilding; own: BuildingType[]; level: string; equipment: boolean; onLevel: (id: string) => void; onInfo: (i: BuildingInfo) => void; onPaste: () => void;
 }) {
   const types = roomTypesOf(info);
   const setRoom = (id: string, patch: Partial<BuildingRoom>) => onInfo({ ...info, rooms: info.rooms.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
@@ -19,7 +20,7 @@ export default function BuildingRoomsTab({ project, info, b, level, equipment, o
   const addRoom = () => {
     const levelId = level || b.levels.find((l) => l.kind === 'typical')?.id || b.levels[0]?.id;
     if (!levelId) return;
-    onInfo({ ...info, rooms: [...info.rooms, { id: nextRoomId(info.rooms), buildingId: b.id, levelId, name: 'Room', type: types[0]?.id ?? 'office', areaM2: 50 }] });
+    onInfo({ ...info, rooms: [...info.rooms, { id: nextRoomId(info.rooms), buildingId: b.id, levelId, name: 'Room', type: (usualRoomTypes(b, levelId, types, own)?.types ?? types)[0]?.id ?? 'office', areaM2: 50 }] });
   };
   return (
     <>
@@ -34,7 +35,8 @@ export default function BuildingRoomsTab({ project, info, b, level, equipment, o
         <thead><tr><th>Level</th><th>Room</th><th>Type</th><th>Area (m²)</th><th>Same rooms</th><th>Rooms in total</th><th>Total area (m²)</th><th>W/m²</th>{equipment && <><th title="Connected kW of machines, chargers and similar, on top of area × W/m². For each of the same rooms.">Equipment (kW)</th><th title="0 to 1. Blank is 1: all of it runs at the same time.">Equipment demand factor</th></>}<th>Connected (kW)</th><th>Demand (kW)</th><th>Served by</th><th /></tr></thead>
         <tbody>
           {rooms.map((r, i) => {
-            const x = loads[i];
+            const x = loads[i], usual = usualRoomTypes(b, r.levelId, types, own);
+            const list = (of: typeof types) => of.map((t) => <option key={t.id} value={t.id}>{t.label}</option>);
             return (
               <tr key={r.id}>
                 <td>
@@ -45,7 +47,7 @@ export default function BuildingRoomsTab({ project, info, b, level, equipment, o
                 <td><TextCell label="Room name" value={r.name} onSet={(v) => setRoom(r.id, { name: v })} /></td>
                 <td>
                   <select className="bi-sel" aria-label={`Type of ${r.name}`} value={r.type} onChange={(e) => setRoom(r.id, { type: e.target.value })}>
-                    {types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    {usual ? <><optgroup label={`Usual for ${usual.label}`}>{list(usual.types)}</optgroup><optgroup label="Other room types">{list(types.filter((t) => !usual.types.includes(t)))}</optgroup></> : list(types)}
                     {!types.some((t) => t.id === r.type) && <option value={r.type}>{r.type} (unknown)</option>}
                   </select>
                 </td>

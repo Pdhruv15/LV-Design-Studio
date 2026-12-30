@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import type { Board, Feeder, Project } from '../types';
 import { buildBom } from './bom';
-import { BUSWAY_R_OPERATING_FACTOR, riserVd, sizeRiser, type BusRiser } from './busbar';
+import { BUSWAY_R_OPERATING_FACTOR, riserVd, runsBothWays, sizeRiser, type BusRiser } from './busbar';
 import { buswayTapOf } from './busway';
 import { upstreamVoltageDropPct } from './electrical';
 import { vdCases } from './voltageRise';
@@ -77,6 +77,7 @@ describe('busbar riser to floors below its source board', () => {
     expect(tee(['B1', 'L1'])[0].description).toMatch(/^Busbar trunking .+ Cu, tee unit$/);
     expect(tee(['B2', 'B1'])).toEqual([]);
     expect(tee(['L1', 'L2'])).toEqual([]);
+    expect([['B1', 'L1'], ['B2', 'B1'], ['L1', 'L2']].map((x) => runsBothWays(size(project(x))))).toEqual([true, false, false]);
     expect(size(project(['B2', 'B1'])).vdEndFloor).toBe('B2');
   });
 
