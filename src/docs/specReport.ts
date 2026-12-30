@@ -1,5 +1,6 @@
 import { changeRows, deletedBySection, marksOf, specChanges } from '../model/specRevisions';
 import { captionText, lineText, missingText, slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, SPEC_PARTIES, type SpecDoc, type SpecLine, type SpecPage, type SpecRun, type SpecStyle, type SpecView } from '../model/specDoc';
+import { tableGrid, type GridCell } from '../model/specTable';
 import { cleanStyle, headingPt, specStyle } from '../model/specStyle';
 import type { Project } from '../types';
 import { cssImage, cssStr } from './printDoc';
@@ -90,8 +91,16 @@ export function styleCss(s: SpecStyle): string {
   return `\n  ${out.join('\n  ')}`;
 }
 
+/** Encodes a centred diagonal watermark SVG for a CSS `@page` margin box (used when a document mixes portrait and landscape pages). */
+function watermarkSvgUrl(text: string, w: number, h: number): string {
+  const sw = cssNum(w), sh = cssNum(h), cx = cssNum(w / 2), cy = cssNum(h / 2);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${sw}mm' height='${sh}mm' viewBox='0 0 ${sw} ${sh}'><text x='${cx}' y='${cy}' text-anchor='middle' dominant-baseline='central' font-family='Arial, sans-serif' font-size='29.6' font-weight='700' letter-spacing='2.4' fill='#000' fill-opacity='0.1' transform='rotate(-40 ${cx} ${cy})'>${esc(text)}</text></svg>`;
+  const enc = encodeURIComponent(svg).replace(/[()']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `data:image/svg+xml,${enc}`;
+}
+
 /** The @page rule: paper, margins, and the three header and three footer boxes (text, page numbers or the logo). */
-function pageCss(doc: SpecDoc, project: Project, s: SpecPage, font?: string): string {
+function pageCss(doc: SpecDoc, project: Project, s: SpecPage, font?: string, wmUrl?: string): string {
   const logo = cssImage(s.logo);
   const boxFont = font ? `"${font}", Arial, sans-serif` : 'Arial, sans-serif';
   const box = (where: 'top' | 'bottom', i: number, text: string) => {
@@ -102,9 +111,10 @@ function pageCss(doc: SpecDoc, project: Project, s: SpecPage, font?: string): st
     return `@${where}-${side} { content: ${content}; font: 8pt ${boxFont}; color: #000; ${line} }`;
   };
   const m = s.marginsMm;
+  const wm = wmUrl ? `\n  @left-middle { content: url("${wmUrl}"); text-align: left; vertical-align: middle; }` : '';
   return `@page { size: ${s.paper} ${s.landscape ? 'landscape' : 'portrait'}; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm;
   ${s.header.map((x, i) => box('top', i, x)).join('\n  ')}
-  ${s.footer.map((x, i) => box('bottom', i, x)).join('\n  ')}
+  ${s.footer.map((x, i) => box('bottom', i, x)).join('\n  ')}${wm}
 }`;
 }
 /** How the PDF is printed: the paper of the page setup, the document's own header, footer and page numbers. */
@@ -131,15 +141,35 @@ export function missingList(v: SpecView): { label: string; clauses: string[] }[]
   return [...by].map(([label, clauses]) => ({ label, clauses }));
 }
 /** A table of many columns (a live cable schedule) prints smaller, so it stays within the page. */
-export const wideTable = (rows: string[][]): boolean => (rows[0]?.length ?? 0) > 10;
+export const wideTable = (rows: string[][], landscape = false): boolean => (rows[0]?.length ?? 0) > (landscape ? 14 : 10);
 /** A table or a picture of the text, with its numbered caption (above a table, under a picture). A picture that is
  * not a plain PNG or JPEG is left out, its caption kept. */
-function blockHtml(l: SpecLine, mark = { cls: '', tri: '' }): string {
-  const cap = lineHtml(l), caption = `<figcaption>${mark.tri}${esc(l.label ?? '')}${cap.trim() ? ` — ${cap}` : ''}</figcaption>`, brk = `${l.breakBefore ? ' brk' : ''}${mark.cls}`;
+function blockHtml(l: SpecLine, mark = { cls: '', tri: '' }, prev?: SpecLine): string {
+  const cap = lineHtml(l), caption = `<figcaption>${mark.tri}${esc(l.label ?? '')}${cap.trim() ? ` — ${cap}` : ''}</figcaption>`, 
+    // The first table of a landscape page starts that page by itself; a page break asked for between two such tables holds.
+    brk = `${l.breakBefore && (!l.landscape || prev?.landscape) ? ' brk' : ''}${mark.cls}`;
   if (l.table) {
-    const row = (cells: string[], tag: 'th' | 'td') => `<tr>${cells.map((c) => `<${tag}>${l.live?.missing ? `<span class="req">${esc(c)}</span>` : esc(c)}</${tag}>`).join('')}</tr>`;
-    const [head, ...rest] = l.table.rows;
-    return `<figure class="blk${brk}">${caption}<table class="tb${wideTable(l.table.rows) ? ' wide' : ''}">${l.table.header ? `<thead>${row(head, 'th')}</thead>` : ''}<tbody>${(l.table.header ? rest : l.table.rows).map((x) => row(x, 'td')).join('')}</tbody></table></figure>`;
+    const wide = wideTable(l.table.rows, !!l.landscape) ? ' wide' : '';
+    if (l.live) {
+      const row = (cells: string[], tag: 'th' | 'td') => `<tr>${cells.map((c) => `<${tag}>${l.live?.missing ? `<span class="req">${esc(c)}</span>` : esc(c)}</${tag}>`).join('')}</tr>`;
+      const [head, ...rest] = l.table.rows;
+      return `<figure class="blk${brk}">${caption}<table class="tb${wide}">${l.table.header ? `<thead>${row(head, 'th')}</thead>` : ''}<tbody>${(l.table.header ? rest : l.table.rows).map((x) => row(x, 'td')).join('')}</tbody></table></figure>`;
+    }
+    const grid = tableGrid(l.table), nc = l.table.rows[0]?.length ?? 1, hasW = !!l.table.widths?.length;
+    const colgroup = hasW ? `<colgroup>${l.table.widths!.map((w) => `<col style="width: ${w}%">`).join('')}</colgroup>` : '';
+    const tblStyle = hasW ? ' style="table-layout: fixed"' : '';
+    const row = (cells: GridCell[], tag: 'th' | 'td') => `<tr>${cells.map((c) => {
+      const rs = c.rs > 1 ? ` rowspan="${c.rs}"` : '', cs = c.cs > 1 ? ` colspan="${c.cs}"` : '';
+      const styles: string[] = [];
+      if (c.align && c.align !== (tag === 'th' ? 'center' : 'left')) styles.push(`text-align: ${c.align}`);
+      if (c.b && tag === 'td') styles.push('font-weight: 700');
+      const style = styles.length ? ` style="${styles.join('; ')}"` : '';
+      return `<${tag}${rs}${cs}${style}>${esc(c.text)}</${tag}>`;
+    }).join('')}</tr>`;
+    const note = l.table.note?.trim() ? l.table.note : undefined;
+    const noteRow = note ? `<tr style="break-before: avoid"><td${nc > 1 ? ` colspan="${nc}"` : ''}>${esc(note)}</td></tr>` : '';
+    const [head, ...rest] = grid;
+    return `<figure class="blk${brk}">${caption}<table class="tb${wide}"${tblStyle}>${colgroup}${l.table.header && head ? `<thead>${row(head, 'th')}</thead>` : ''}<tbody>${(l.table.header ? rest : grid).map((x) => row(x, 'td')).join('')}${noteRow}</tbody></table></figure>`;
   }
   const ok = l.image && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(l.image.src);
   return `<figure class="blk pic${brk}">${ok ? `<img src="${l.image!.src}" style="width: ${l.image!.widthPct}%" alt="">` : ''}${caption}</figure>`;
@@ -151,7 +181,25 @@ export function buildSpecHtml(project: Project, doc: SpecDoc, pages: Record<stri
   const fields = new Map(specFields(project, doc).map((f) => [f.key, f.value]));
   const infoTable = (rows: [string, string][]) => (rows.length ? `<table class="info">${rows.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(x)}</td></tr>`).join('')}</table>` : '');
   const stamp = esc(specStamp(doc, project));
-  const mark = setup.watermark ? `<div class="wm"><span>${esc(setup.watermark)}</span></div>` : '';
+  const hasFixedWidth = v.blocks.some((b) => b.lines.some((l) => !l.live && !!l.table?.widths?.length));
+  const hasLandscape = v.blocks.some((b) => b.lines.some((l) => !!l.landscape));
+  const pageWm = hasLandscape && !!setup.watermark;
+  const [paperW, paperH] = SPEC_PAPER_MM[setup.paper];
+  const wmPortrait = pageWm ? watermarkSvgUrl(setup.watermark!, paperW, paperH - setup.marginsMm.top - setup.marginsMm.bottom) : undefined;
+  const wmLandscape = pageWm ? watermarkSvgUrl(setup.watermark!, paperH, paperW - setup.marginsMm.top - setup.marginsMm.bottom) : undefined;
+  const wmCover = pageWm && setup.cover.on ? watermarkSvgUrl(setup.watermark!, paperW, paperH - 36) : undefined;
+  const extraRules: string[] = [];
+  if (hasFixedWidth) extraRules.push('table.tb[style*="table-layout: fixed"] th, table.tb[style*="table-layout: fixed"] td { overflow-wrap: anywhere; }');
+  if (hasLandscape) {
+    extraRules.push('.ls { page: landscape; }');
+    const lsWm = wmLandscape ? ` @left-middle { content: url("${wmLandscape}"); text-align: left; vertical-align: middle; }` : '';
+    extraRules.push(`@page landscape { size: ${setup.paper} landscape;${lsWm} }`);
+    if (wmCover) extraRules.push(`@page cover { @left-middle { content: url("${wmCover}"); text-align: left; vertical-align: middle; } }`);
+  }
+  const extraCss = extraRules.length ? `\n  ${extraRules.join('\n  ')}` : '';
+  const mark = pageWm
+    ? [wmPortrait!, wmLandscape!, ...(wmCover ? [wmCover] : [])].map((u) => `<img src="${u}" alt="" style="position:absolute;width:0;height:0">`).join('')
+    : setup.watermark ? `<div class="wm"><span>${esc(setup.watermark)}</span></div>` : '';
   const warn = missing.length ? `<div class="missing"><b>DATA REQUIRED</b> — the project has no value for: ${missing.map((m) => `${esc(m.label)} (${esc(m.clauses.join(', '))})`).join('; ')}.</div>` : '';
   const brokenClauses = [...new Set(v.broken.map((x) => x.clauseNo || `section ${x.sectionNo}`))];
   const refWarn = brokenClauses.length ? `<div class="missing"><b>REFERENCE REQUIRED</b> — a clause it refers to is not in this specification: ${esc(brokenClauses.join(', '))}.</div>` : '';
@@ -186,18 +234,32 @@ ${c.note ? `<div class="cnote">${esc(c.note)}</div>` : ''}</section>`;
     const h2 = st.title === 'capitals-line' && !b.appendix
       ? `<h2 class="sn${head.cls}"><span>${head.tri}${esc(b.no)}</span><span>${esc(b.title)}</span></h2>`
       : `<h2${head.cls ? ` class="${head.cls.trim()}"` : ''}>${head.tri}${esc(b.heading)}</h2>`;
-    return `<section id="${specAnchor(b.id)}">${destMarker(specAnchor(b.id), b.heading)}${h2}${struck(b.id, '')}${b.lines.map((l) => {
+    const renderLine = (l: SpecLine, prev?: SpecLine) => {
       const m = marked(!fresh && ch.lines.has(l.id));
-      if (l.table || l.image) return blockHtml(l, m) + struck(b.id, l.id);
+      if (l.table || l.image) return blockHtml(l, m, prev);
       const id = specAnchor(b.id, l.id), anchored = l.kind === 'heading' && setup.contents.on && setup.contents.headings;
-      return `<div${anchored ? ` id="${id}"` : ''} class="cl ${l.kind === 'heading' ? 'h' : l.kind === 'note' ? 'n' : ''}${l.level ? ` l${l.level}` : ''}${l.justify ? ' j' : ''}${l.breakBefore ? ' brk' : ''}${m.cls}"><span>${anchored ? `<a class="dest" href="#${id}"></a>` : ''}${m.tri}${esc(l.no)}</span><span>${lineHtml(l)}</span></div>${struck(b.id, l.id)}`;
-    }).join('')}</section>`;
+      return `<div${anchored ? ` id="${id}"` : ''} class="cl ${l.kind === 'heading' ? 'h' : l.kind === 'note' ? 'n' : ''}${l.level ? ` l${l.level}` : ''}${l.justify ? ' j' : ''}${l.breakBefore ? ' brk' : ''}${m.cls}"><span>${anchored ? `<a class="dest" href="#${id}"></a>` : ''}${m.tri}${esc(l.no)}</span><span>${lineHtml(l)}</span></div>`;
+    };
+    const startsLs = !!b.lines[0]?.landscape;
+    let inLs = startsLs;
+    let inner = `${startsLs ? '<div class="ls">' : ''}${destMarker(specAnchor(b.id), b.heading)}${h2}${struck(b.id, '')}`;
+    for (let i = 0; i < b.lines.length; i++) {
+      const l = b.lines[i], isLs = !!l.landscape;
+      if (isLs && !inLs) { inner += '<div class="ls">'; inLs = true; }
+      else if (!isLs && inLs) { inner += '</div>'; inLs = false; }
+      inner += renderLine(l, b.lines[i - 1]);
+      const tail = struck(b.id, l.id);
+      if (inLs && !b.lines[i + 1]?.landscape) { inner += '</div>'; inLs = false; }
+      inner += tail;
+    }
+    if (inLs) inner += '</div>';
+    return `<section id="${specAnchor(b.id)}">${inner}</section>`;
   }).join('');
   const rows = on && mk.list ? changeRows(doc, v, ch, project) : [];
   const list = on && mk.list ? `<section><h2>Changes in revision ${esc(ch.rev)}${ch.issued ? '' : ' (draft)'}</h2><div class="meta">Compared with revision ${esc(ch.base!)}.</div>${rows.length ? `<table class="rev"><tr><th>Clause</th><th>Change</th><th>Text</th></tr>${rows.map((r) => `<tr><td>${esc(r.ref)}</td><td>${esc(r.what)}</td><td>${esc(r.text)}</td></tr>`).join('')}</table>` : '<p>No changes.</p>'}</section>` : '';
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(doc.title)}</title><style>${pageCss(doc, project, setup, st.font)}${CSS}${styleCss(st)}</style></head><body>${mark}${front}${list}${sections}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(doc.title)}</title><style>${pageCss(doc, project, setup, st.font, wmPortrait)}${CSS}${styleCss(st)}${extraCss}</style></head><body>${mark}${front}${list}${sections}</body></html>`;
 }
 
 /** The specification as plain text lines (number, tab, text), for a quick copy or a check. */
 export const specPlainText = (project: Project, doc: SpecDoc): string =>
-  specView(doc, project).blocks.map((b) => [b.appendix ? b.heading : `${b.no}\t${b.title}`, ...b.lines.flatMap((l) => (l.table ? [captionText(l), ...l.table.rows.map((r) => r.join('\t'))] : l.image ? [captionText(l)] : [`${'\t'.repeat(l.kind === 'heading' ? 0 : l.level)}${l.no}\t${lineText(l)}`]))].join('\n')).join('\n\n');
+  specView(doc, project).blocks.map((b) => [b.appendix ? b.heading : `${b.no}\t${b.title}`, ...b.lines.flatMap((l) => (l.table ? [captionText(l), ...l.table.rows.map((r) => r.join('\t')), ...(l.table.note?.trim() ? [l.table.note] : [])] : l.image ? [captionText(l)] : [`${'\t'.repeat(l.kind === 'heading' ? 0 : l.level)}${l.no}\t${lineText(l)}`]))].join('\n')).join('\n\n');

@@ -75,8 +75,7 @@ function mvInputs(project: Project, key: StudyKey): unknown[] {
     ...(project.gridSources?.length ? [[project.gridSources, project.rmus ?? null, project.boards.map((b) => b.rmu ?? null)]] : []),
     ...(project.mvSources?.length ? [project.mvSources] : []),
     ...(project.mvLinks?.length ? [project.mvLinks] : []),
-    ...(project.mvLinksParallel ? [{ mvLinksParallel: true }] : []),
-    ...(project.mvSupply ? [project.mvSupply, project.boards.map((b) => b.rmu ?? null)] : [])
+    ...(project.mvLinksParallel ? [{ mvLinksParallel: true }] : [])
   ];
 }
 

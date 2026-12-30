@@ -94,3 +94,31 @@ describe('letters that grow in lower case', () => {
     expect(replaceHits(d, findInSpec(d, 'copper'), 'tinned').sections[0].clauses[0].text).toBe('İİ tinned bar');
   });
 });
+
+describe('specification search — table note row', () => {
+  it('finds and replaces matches in the table note using cell: [rows.length, 0]', () => {
+    const d: SpecDoc = {
+      title: 'Spec',
+      sections: [{
+        id: 'S1', title: 'General', included: true,
+        clauses: [{ id: 'C1', kind: 'table', text: 'Ratings', table: { rows: [['Item', 'Value'], ['Copper', '100']], note: 'Copper note and copper again.' } }]
+      }]
+    };
+    const hits = findInSpec(d, 'copper', { matchCase: false, wholeWord: true });
+    expect(hits).toEqual([
+      { sectionId: 'S1', clauseId: 'C1', start: 0, end: 6, cell: [1, 0] },
+      { sectionId: 'S1', clauseId: 'C1', start: 0, end: 6, cell: [2, 0] },
+      { sectionId: 'S1', clauseId: 'C1', start: 16, end: 22, cell: [2, 0] }
+    ]);
+    const replaced = replaceHits(d, hits, 'tinned');
+    expect(replaced.sections[0].clauses[0].table).toEqual({
+      rows: [['Item', 'Value'], ['tinned', '100']],
+      note: 'tinned note and tinned again.'
+    });
+  });
+
+  it('a note that is not text is passed over', () => {
+    const d = { title: 'T', sections: [{ id: 'S1', title: 'G', included: true, clauses: [{ id: 'C1', kind: 'table', text: '', table: { rows: [['a']], note: 5 } }] }] } as unknown as SpecDoc;
+    expect(findInSpec(d, '5')).toEqual([]);
+  });
+});
