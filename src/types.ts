@@ -1229,6 +1229,8 @@ export interface BuildingLevel {
   count?: number; // identical floors (typical), default 1
   /** Flats / tenants on each of these floors: unit type and how many per floor. */
   units?: { unitTypeId: string; count: number }[];
+  typeId?: string; // building type of this level in a mixed-use building; absent: the building's
+  use?: string; // the label of that type, e.g. "Office"
 }
 
 export type BuildingPart = 'units' | 'riser' | 'equipment';
@@ -1240,6 +1242,7 @@ export interface ProjectBuilding {
   typeId?: string; // building type id; absent = older project, no type chosen
   parts?: Partial<Record<BuildingPart, boolean>>; // parts the user turned on or off, over the type's own
   use?: string; // e.g. "Residential tower"
+  levelTypes?: boolean; // the Type column of the levels is shown; always when a level has its own type
   plotAreaM2?: number;
   buaM2?: number; // built-up area (DEWA forms); the GFA when absent
   gfaM2?: number; // typed in; else the sum of the levels
