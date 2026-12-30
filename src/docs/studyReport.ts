@@ -39,6 +39,7 @@ import { GENERATOR_XD_TRANSIENT_PCT, MOTOR_START_DIP_LIMIT_PCT } from '../calc/m
 import type { ResultLayers } from '../diagram/annotations';
 import type { ColorBy } from '../diagram/heatmap';
 import { currentRevision } from '../model/revisions';
+import { lvSupplied } from '../types';
 import type { Board, Feeder, GridSource, MvRelay, MvSource, MvSourceKind, Project, StudyReportKind, StudyReportSetup } from '../types';
 import { columnClass, dropBlankColumns, esc, fig, Figure, isNumericCell, REPORT_CSS, reportStatusOf } from './report';
 import { PRINT, statusSpan } from './printStyles';
@@ -689,13 +690,14 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const statuses = [...pb.map((x) => x.status), ...ub.map((x) => x.status), ...uc.map((x) => x.status)];
     const unassigned = [...new Map(pb.flatMap((x) => x.unassigned).map((f) => [f.id, f])).values()];
     const circuitHeaders = ['Circuit', 'Board', 'Phase', 'Lowest end voltage (V)', 'Drop from main busbar (%)', 'Result'];
-    const circuitRow = (x: typeof uc[number]): Cell[] => [tag(x.feeder), x.feeder.boardId, x.phase === 'RYB' ? (x.feeder.cores === 2 ? 'not set (lowest)' : '3-phase') : x.phase, fig.volts(x.endV), fig.pct(x.vdPct), S(x.status)];
+    const circuitRow = (x: typeof uc[number]): Cell[] => [tag(x.feeder), x.feeder.boardId, x.phase === 'RYB' ? (x.feeder.cores === 2 ? 'not set (lowest)' : '3-phase') : x.phase, fig.volts(x.endV), fig.pct(x.vdPct), Number.isFinite(x.vdPct) ? S(x.status) : { v: REPORT_STATUS_TEXT.data, s: 'data' as const }];
     return {
       key, title: info.title, statuses,
       criteria: [['Current unbalance', `≤ ${PHASE_UNBALANCE_CHECK_PCT} %`], ['Voltage unbalance', `≤ ${VOLTAGE_UNBALANCE_LIMIT_PCT} % (IEC 61000-2-2)`], ['VD limit', `${p.vdLimitPct} %`]],
       method: [
-        `Demand per phase (R/Y/B) at U0 = ${fig.plain(p.voltageV / Math.sqrt(3))} V; fundamental frequency only (triplen harmonics excluded).`,
-        `Unbalanced load flow: per-phase backward / forward sweep with the neutral conductor (${p.vdTempC !== undefined ? `${p.vdTempC} °C` : '1.2 × R20'}); voltage unbalance = negative ÷ positive sequence.${uf.converged ? '' : ` Did not converge in ${uf.iterations} iterations.`}`
+        `Demand per phase (R/Y/B) at U0 = ${systemVoltagesV(p).length > 1 ? "each board's line voltage ÷ √3" : `${fig.plain(p.voltageV / Math.sqrt(3))} V`}; fundamental frequency only (triplen harmonics excluded).`,
+        `Unbalanced load flow: per-phase backward / forward sweep with the neutral conductor (${p.vdTempC !== undefined ? `${p.vdTempC} °C` : '1.2 × R20'}); voltage unbalance = negative ÷ positive sequence.${uf.converged ? '' : ` Did not converge in ${uf.iterations} iterations.`}`,
+        ...(scope.boards.some(lvSupplied) ? ['Main boards on an LV supply: voltages are worked from the supply point at nominal voltage, less the drop already used upstream and that of the incoming cable; the source impedance is not included.'] : [])
       ],
       summary: [{ label: 'Boards checked', value: tally(statuses), status: worst(statuses) },
         ...(unassigned.length ? [{ label: 'Single-phase circuits without a phase', value: `${unassigned.length} (${unassigned.slice(0, 8).map((f) => f.id).join(', ')}${unassigned.length > 8 ? ' …' : ''}) — spread evenly, unbalance may be understated`, status: 'warn' as const }] : [])],
@@ -713,7 +715,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
               u ? { v: `${fig.pct(u.vdPct.R)} / ${fig.pct(u.vdPct.Y)} / ${fig.pct(u.vdPct.B)}`, s: u.vdPct[u.worstPhase] > p.vdLimitPct + 1e-9 ? 'bad' as const : u.vdPct[u.worstPhase] > p.vdLimitPct * 0.85 ? 'warn' as const : 'ok' as const } : '—',
               u ? { v: String(fig.fixed(u.unbalancePct, 1)), s: u.unbalancePct > VOLTAGE_UNBALANCE_LIMIT_PCT + 1e-9 ? 'warn' as const : 'ok' as const } : '—',
               x.unassigned.length ? { v: x.unassigned.length, s: 'warn' as const } : 0,
-              S(rowStatus)
+              u && !Number.isFinite(u.vdPct[u.worstPhase]) ? { v: REPORT_STATUS_TEXT.data, s: 'data' as const } : S(rowStatus)
             ];
           }) },
         ...(badUc.length ? [{ title: 'Unbalanced load flow — circuits exceeding limit', headers: circuitHeaders, rows: badUc.map(circuitRow) }] : []),
