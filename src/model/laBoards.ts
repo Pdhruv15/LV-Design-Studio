@@ -27,7 +27,7 @@ export function lvLoads(x: LvStage): LvLoad[] {
   const out: LvLoad[] = [];
   for (const l of x.lines) for (const p of l.parts) {
     const add = (panel: string | undefined, name: string, key: string, items: LvItem[], essential: boolean, life: boolean) => {
-      const share = (i: LvItem) => (i.life ? (life ? 1 : 0) : life ? 0 : essential ? i.essentialShare : 1 - i.essentialShare) / l.parts.length;
+      const share = (i: LvItem) => (i.life ? (life ? 1 : 0) : life ? 0 : essential ? i.essentialShare : 1 - i.essentialShare) * p.shares[i.type];
       let kw = 0, kva = 0, demand = 0;
       for (const i of items) { const k = i.kw * share(i) * (life ? i.demandFactor : 1); kw += k; kva += k / i.pf; demand += life ? k : k * i.demandFactor; } // fire-only: at its full load
       if (!panel || !(round(kw) > 0)) return;
@@ -59,10 +59,17 @@ const diversityOf = (a: LoadAssessment): number | undefined => (a.supply.coincid
 
 const subName = (s: LvSubstation) => (s.name ? `${s.ref} ${s.name}` : s.ref);
 
-export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsResult | undefined {
+/** `only`: the panels to have on the SLD, by their reference in the assessment; absent: all. A panel in detailed design
+ * is left exactly as it is. */
+export function createLaBoards(project: Project, a: LoadAssessment, only?: ReadonlySet<string>): LaBoardsResult | undefined {
   const x = lvStage(a, assess(a));
   if (!x) return undefined;
   let p = project;
+  const onSld = (id: string) => !only || only.has(id);
+  const tagged = new Map(project.boards.filter((b) => b.generated?.startsWith(LA_LV)).map((b) => [b.generated!.slice(LA_LV.length), b]));
+  const detailed = (id: string) => !!tagged.get(id)?.laDetailed;
+  const panelsOn = x.panels.filter((q) => onSld(q.id));
+  const mainsOf = (s: LvSubstation) => s.mains.filter((m) => !only || tagged.has(m.id) || m.panels.some((q) => onSld(q.id)));
   const taken = new Set([...p.boards.map((b) => b.id), ...p.feeders.map((f) => f.id)]);
   const unique = (base: string) => { let id = base; for (let n = 2; taken.has(id); n++) id = `${base}-${n}`; taken.add(id); return id; };
   const created: string[] = [], updated: string[] = [];
@@ -82,15 +89,17 @@ export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsRes
   const spares = p.boards.filter((b) => b.generated === LA_MDB && !b.upstreamId);
   const boardOf = new Map<string, string>();
   const newMains = new Set<string>();
-  for (const [ss, s] of x.subs.entries()) {
-    const tags = s.mains.map((m) => `${LA_LV}${m.id}`);
+  for (const s of x.subs) {
+    const mains = mainsOf(s);
+    if (!mains.length) continue;
+    const tags = mains.map((m) => `${LA_LV}${m.id}`);
     const need = s.mains.length + (s.standby ? 1 : 0), config = `RR${'T'.repeat(Math.max(1, need))}`, substation = subName(s);
     const own = clean(p.boards.find((b) => b.generated && tags.includes(b.generated) && clean(b.rmu))?.rmu);
     const rmu = own ?? nextRmus(p, 1)[0], record = (p.rmus ?? []).find((r) => r.name === rmu);
     p = { ...p, rmus: record
       ? p.rmus!.map((r) => (r === record ? { ...r, substation, ...(rmuWays(r.config ?? 'RRTT').tOff < need ? { config } : {}) } : r))
       : [...(p.rmus ?? []), { name: rmu, config, substation }] };
-    s.mains.forEach((m, i) => {
+    mains.forEach((m, i) => {
       const spare = p.boards.some((b) => b.generated === tags[i]) ? undefined : spares.shift();
       const id = put(tags[i], m.id, (b) => {
         const { ratedCurrentA: _r, ...rest } = b ?? ({} as Board);
@@ -106,8 +115,10 @@ export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsRes
       if (created.includes(id) || spare) newMains.add(id);
       boardOf.set(m.id, id);
     });
-    for (const q of s.mains.flatMap((m) => m.panels)) {
-      const up = boardOf.get(x.subs[ss].mains[q.section].id)!;
+    for (const q of mains.flatMap((m) => m.panels)) {
+      if (!onSld(q.id)) continue;
+      if (detailed(q.id)) { boardOf.set(q.id, tagged.get(q.id)!.id); continue; }
+      const up = boardOf.get(s.mains[q.section].id)!;
       const id = put(`${LA_LV}${q.id}`, q.id, () => ({ name: q.name, kind: q.kind === 'essential' ? 'ESMDB' : 'SMDB', upstreamId: up, ...(q.incomer ? { ratedCurrentA: q.incomer } : {}) }));
       boardOf.set(q.id, id);
     }
@@ -116,10 +127,12 @@ export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsRes
 
   // The load feeders are made afresh, each keeping its reference and the cable length typed on it.
   const before = new Map(p.feeders.filter((f) => f.fromRoom?.startsWith(LOAD)).map((f) => [f.fromRoom!, f]));
-  const mine = (f: Feeder) => !!f.fromRoom?.startsWith(LOAD) || (!!f.fromRoom?.startsWith('la:') && p.boards.some((b) => b.id === f.boardId && isLaBoard(b)));
+  const frozen = new Set(p.boards.filter((b) => b.laDetailed).map((b) => b.id));
+  const mine = (f: Feeder) => (!!f.fromRoom?.startsWith(LOAD) || (!!f.fromRoom?.startsWith('la:') && p.boards.some((b) => b.id === f.boardId && isLaBoard(b)))) && !frozen.has(f.boardId);
   p = { ...p, feeders: p.feeders.filter((f) => !mine(f)) };
   const incomers: { feeder: string; panel: LvPanel }[] = [], loads: string[] = [];
-  for (const q of x.panels) {
+  for (const q of panelsOn) {
+    if (detailed(q.id)) continue;
     const id = boardOf.get(q.id)!, up = p.boards.find((b) => b.id === id)!.upstreamId!;
     const have = p.feeders.find((f) => f.feedsBoardId === id);
     const start = { boardId: up, cableCsaMm2: 6, parallel: undefined, breakerRatingA: q.incomer ?? 100 };
@@ -129,6 +142,7 @@ export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsRes
     incomers.push({ feeder: fid, panel: q });
   }
   for (const l of lvLoads(x)) {
+    if (!onSld(l.panel) || detailed(l.panel)) continue;
     const board = boardOf.get(l.panel)!, old = before.get(l.tag), motor = l.loadType === 'motor' || l.loadType === 'fire-pump';
     let n = 1;
     while (taken.has(`${board}-F${n}`) && !(old && old.id === `${board}-F${n}`)) n++;
@@ -160,7 +174,8 @@ export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsRes
   // Standby transformers; without one, new sections side by side get a normally open coupler.
   const standbys: string[] = [];
   for (const s of x.subs) {
-    const ids = s.mains.map((m) => boardOf.get(m.id)!);
+    const mains = mainsOf(s), ids = mains.map((m) => boardOf.get(m.id)!);
+    if (!ids.length) continue;
     const old = (p.standbyTxs ?? []).find((t) => t.generated && t.boards.some((id) => ids.includes(id)));
     const user = !old && ids.some((id) => standbyFor(p, id));
     if (s.standby && !user) {
@@ -180,7 +195,7 @@ export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsRes
       for (let i = 0; i + 1 < ids.length; i++) {
         const [l, r] = [ids[i], ids[i + 1]];
         if (!(old || newMains.has(l) || newMains.has(r)) || (p.ties ?? []).some((t) => (t.a === l && t.b === r) || (t.a === r && t.b === l))) continue;
-        p = { ...p, ties: [...(p.ties ?? []), { id: `BC-${l}-${r}`, a: l, b: r, ratingA: Math.min(s.mains[i].incomer ?? 0, s.mains[i + 1].incomer ?? 0) }] };
+        p = { ...p, ties: [...(p.ties ?? []), { id: `BC-${l}-${r}`, a: l, b: r, ratingA: Math.min(mains[i].incomer ?? 0, mains[i + 1].incomer ?? 0) }] };
       }
     }
   }
@@ -195,7 +210,7 @@ export function createLaBoards(project: Project, a: LoadAssessment): LaBoardsRes
     p = { ...p, feeders: p.feeders.map((y) => (y === f ? next : y)) };
   }
   // The essential boards get their generator through a changeover switch; one you chose stays unless it is too small.
-  for (const q of x.panels.filter((y) => y.kind === 'essential')) {
+  for (const q of panelsOn.filter((y) => y.kind === 'essential' && !detailed(y.id))) {
     const id = boardOf.get(q.id)!, kva = q.designKva > 0 ? generatorForBoard(p, id) : undefined;
     if (!kva) continue;
     p = { ...p, boards: p.boards.map((b) => (b.id !== id || (b.standby && b.standby.kva >= kva) ? b : { ...b, standby: { changeover: 'ATS' as const, ...b.standby, kva } })) };
@@ -212,15 +227,18 @@ function laSpacePlan(project: Project, a: LoadAssessment, x: LvStage, boardOf: M
   if (plan.areas.some((r) => r.from !== 'la') || (!plan.transformers.every((t) => t.from === 'la')) || (!plan.transformers.length && plan.panels.length)) return undefined;
   const transformers: PlanTransformer[] = [], panels: PlanPanel[] = [], areas: SpaceArea[] = [];
   for (const s of x.subs) {
-    const building = subName(s), rmu = clean(project.boards.find((b) => b.id === boardOf.get(s.mains[0].id))?.rmu);
-    for (const m of s.mains) {
+    const building = subName(s), mains = s.mains.filter((m) => boardOf.has(m.id));
+    if (!mains.length) continue;
+    const rmu = clean(project.boards.find((b) => b.id === boardOf.get(mains[0].id))?.rmu);
+    for (const m of mains) {
       transformers.push({ id: m.tx, kva: x.txKva, rmu, substation: building, from: 'la' });
       panels.push({ id: boardOf.get(m.id)!, building, kind: 'MDB', transformer: m.tx });
-      for (const q of m.panels) panels.push({ id: boardOf.get(q.id)!, building, kind: 'SMDB', location: q.name, parent: boardOf.get(m.id)! });
+      for (const q of m.panels) if (boardOf.has(q.id)) panels.push({ id: boardOf.get(q.id)!, building, kind: 'SMDB', location: q.name, parent: boardOf.get(m.id)! });
     }
     if (s.standby) transformers.push({ id: s.standby.id, kva: s.standby.kva, rmu, substation: building, standby: true, from: 'la' });
   }
   for (const l of lvLoads(x)) {
+    if (!boardOf.has(l.panel)) continue;
     const q = x.panels.find((y) => y.id === l.panel)!;
     areas.push({ id: l.tag, building: subName(x.subs[q.ss]), name: l.name, use: 'services', kw: l.kw, demandFactor: l.life ? 0 : l.demandFactor, panel: boardOf.get(l.panel), from: 'la', ...(l.essential ? { genShare: 1 } : {}) });
   }
@@ -228,18 +246,21 @@ function laSpacePlan(project: Project, a: LoadAssessment, x: LvStage, boardOf: M
   return { ...rest, areas, panels, transformers, settings: { ...withAssessmentSettings(plan.settings, a), transformerKva: x.txKva, maxTransformersPerRmu: Math.max(plan.settings.maxTransformersPerRmu, ...x.subs.map((s) => s.units)) } };
 }
 
-/** Whether the boards made from the LV panels still match the assessment. Undefined when there are none. */
+/** Whether the boards made from the LV panels still match the assessment, those in detailed design apart. A panel that is
+ * not on the SLD does not count. Undefined when there are no boards. */
 export function laBoardsStep(project: Project, a: LoadAssessment): { boards: string[]; inStep: boolean; boardsKw: number; assessmentKw: number } | undefined {
   const boards = project.boards.filter((b) => b.generated?.startsWith(LA_LV));
   if (!boards.length) return undefined;
   const x = lvStage(a, assess(a));
-  const want = x ? lvLoads(x) : [], have = project.feeders.filter((f) => f.fromRoom?.startsWith(LOAD));
+  const concept = new Set(boards.filter((b) => !b.laDetailed).map((b) => b.generated!.slice(LA_LV.length)));
+  const ids = new Set(boards.filter((b) => !b.laDetailed).map((b) => b.id));
+  const want = x ? lvLoads(x).filter((l) => concept.has(l.panel)) : [], have = project.feeders.filter((f) => f.fromRoom?.startsWith(LOAD) && ids.has(f.boardId));
   const kw = (xs: { kw: number; demandFactor: number; life: boolean }[]) => xs.filter((l) => !l.life).reduce((s, l) => s + l.kw * l.demandFactor, 0);
   const byTag = new Map(have.map((f) => [f.fromRoom!, f])), byBoard = new Map(boards.map((b) => [b.generated!, b]));
   const inStep = !!x && want.length === have.length
     && want.every((l) => { const f = byTag.get(l.tag); return !!f && Math.abs(f.loadKw - l.kw) < 0.01 && Math.abs(f.demandFactor - l.demandFactor) < 1e-3 && f.boardId === byBoard.get(`${LA_LV}${l.panel}`)?.id; })
-    && boards.length === x.mains.length + x.panels.length
-    && x.mains.every((m) => byBoard.get(`${LA_LV}${m.id}`)?.sourceKva === x.txKva && byBoard.get(`${LA_LV}${m.id}`)?.aggregateFactor === diversityOf(a))
-    && x.panels.every((q) => byBoard.get(`${LA_LV}${q.id}`)?.upstreamId === byBoard.get(`${LA_LV}${q.main}`)?.id);
+    && boards.every((b) => x.mains.some((m) => b.generated === `${LA_LV}${m.id}`) || x.panels.some((q) => b.generated === `${LA_LV}${q.id}`))
+    && x.mains.filter((m) => byBoard.has(`${LA_LV}${m.id}`)).every((m) => byBoard.get(`${LA_LV}${m.id}`)?.sourceKva === x.txKva && byBoard.get(`${LA_LV}${m.id}`)?.aggregateFactor === diversityOf(a))
+    && x.panels.filter((q) => concept.has(q.id)).every((q) => byBoard.get(`${LA_LV}${q.id}`)?.upstreamId === byBoard.get(`${LA_LV}${q.main}`)?.id);
   return { boards: boards.filter((b) => !b.upstreamId).map((b) => b.id), inStep, boardsKw: kw(have.map((f) => ({ kw: f.loadKw, demandFactor: f.demandFactor, life: !!f.fireOnly }))), assessmentKw: kw(want) };
 }

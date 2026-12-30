@@ -1,0 +1,4 @@
+{
+  "title": "Add panels from the load assessment to the SLD",
+  "text": "On the SLD tab, From assessment lists every panel of the load assessment. Tick the ones you want, each as one load or as DBs. A concept panel then follows the assessment by itself; a panel with DBs is never changed by it, and the list shows the difference in kW and the loading of the transformer. The substation, RMU and standby transformer come with the panels."
+}

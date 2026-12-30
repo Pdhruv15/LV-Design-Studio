@@ -54,7 +54,7 @@ describe('ssStage options', () => {
 describe('ssStage split', () => {
   it('shares by duty units until a share is typed, and the substations add up to the site', () => {
     const x = run(site({ count: 3 }, 4, { coincidence: 0.9, sparePct: 10 }));
-    expect(x.lines[0].pct).toEqual([50, 25, 25]);
+    expect(x.lines[0].pct).toEqual([50, 30, 20]); // 10 whole units: 5, 3 and 2
     expect(x.rooms.reduce((s, r) => s + r.mdKva, 0)).toBeCloseTo(x.mdKva, 6);
     expect(x.mdKva).toBeCloseTo(5000 * 0.9 * 1.1, 6);
   });

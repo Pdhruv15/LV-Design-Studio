@@ -1,7 +1,7 @@
 import type { Board, Feeder, Project } from '../types';
 import type { PhaseKw } from './loadSchedule';
 import { aggregateFactorOf, boardOf, feedersOn } from './network';
-import { isLaPanel } from './laTags';
+import { isLaDb, isLaPanel } from './laTags';
 import { recordedPQ } from '../model/existing';
 import { normalTotals } from './summary';
 import { dutyOf, fireLoad } from './circuitDuty';
@@ -63,10 +63,10 @@ export function panelDf(project: Project, board: Board): number {
   return kw > 0 ? Math.round(Math.min(1, t.demandKw / aggregateFactorOf(board) / kw) * 100) / 100 : 1;
 }
 
-/** MD of a panel made from the load assessment: the sum of its loads, each after its own demand factor, before the
+/** MD of a panel or a villa or flat DB made from the load assessment: the sum of its loads, each after its own demand factor, before the
  * diversity of the aggregate MD. Undefined for any other board, and where a DF is typed on the panel. */
-function ownMdKw(project: Project, board: Board): number | undefined {
-  if (!isLaPanel(board) || board.mdDemandFactor !== undefined) return undefined;
+export function ownMdKw(project: Project, board: Board): number | undefined {
+  if (!(isLaPanel(board) || isLaDb(board)) || board.mdDemandFactor !== undefined) return undefined;
   return normalTotals(project, board.id).demandKw / aggregateFactorOf(board);
 }
 
