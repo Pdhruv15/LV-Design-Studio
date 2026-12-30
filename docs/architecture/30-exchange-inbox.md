@@ -80,7 +80,3 @@ Stored in the project file: `Project.exchange` (`src/types.ts:518`) = `{ log: Ex
 ---
 
 *Public summary: describes what the module does and how it connects. The engineering review of open issues is kept separately.*
-
-## MV Design Studio exchange
-
-MV side tab → **Export LV demand** writes an `lv-demand` package; **Import MV supply** reads an `mv-supply` package (both in `src/exchange/mvBridge.ts`), shows each transformer's LV fault level with and without it (`src/components/MvSupplyDialog.tsx`), and stores it as `Project.mvSupply`. For the transformers it covers, calculations take the supply from it (`src/calc/importedSupply.ts`, read by `gridSourceOf`, `changeoverSources`, `meshGridOf` and the MV source lists); the project's MV side is kept as entered. A renamed board keeps its match.

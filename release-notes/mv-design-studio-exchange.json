@@ -1,4 +1,0 @@
-{
-  "title": "Exchange files with MV Design Studio",
-  "text": "On the MV side tab, Export LV demand writes each transformer's load to a file, and Import MV supply uses the supply worked out in MV Design Studio after showing how the LV fault levels change."
-}

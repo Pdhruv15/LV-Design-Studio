@@ -108,8 +108,6 @@ export function renamePanels(project: Project, pairs: { from: string; to: string
   return {
     ...next,
     ...(project.ties ? { ties: project.ties.map((t) => ({ ...t, a: map.get(t.a) ?? t.a, b: map.get(t.b) ?? t.b })) } : {}),
-    // The imported MV supply names its transformers by their main board.
-    ...(project.mvSupply ? { mvSupply: { ...project.mvSupply, transformers: project.mvSupply.transformers.map((t) => ({ ...t, boardId: map.get(t.boardId) ?? t.boardId })) } } : {}),
     ...(project.standbyTxs ? { standbyTxs: project.standbyTxs.map((s) => ({ ...s, boards: s.boards.map((id) => map.get(id) ?? id) })) } : {}),
     boards: project.boards.map((b) => {
       const c = walk(b) as Board;
