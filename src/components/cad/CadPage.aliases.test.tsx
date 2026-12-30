@@ -207,16 +207,15 @@ describe('CAD command aliases (2026-11-14)', () => {
     expect(ray.pts[1][1]).toBeCloseTo(10000, 9);
   });
 
-  it('LA opens the layer palette, LAYERS shows the Layers panel', async () => {
+  it('LA opens the layer palette, and so does LAYERS', async () => {
     await start();
-    const side = state.showLayers;
+    const palette = () => !!document.querySelector('[aria-label="Layer palette"]');
     await command('LA');
-    await until(() => !!document.querySelector('[aria-label="Layer palette"]'));
-    expect(state.showLayers).toBe(side);
+    await until(palette);
     await command('LA');
-    await until(() => !document.querySelector('[aria-label="Layer palette"]'));
+    await until(() => !palette());
     await command('LAYERS');
-    await until(() => state.showLayers === !side);
+    await until(palette);
   });
 
   it('MA then a click on a drawn line hands over to the properties match, asking for the destination', async () => {

@@ -251,8 +251,11 @@ describe('Design CAD typed object-property and LTSCALE commands', () => {
     const layerLtBtn = document.querySelector('button[aria-label="LV-SKETCH linetype"]') as HTMLButtonElement;
     expect(layerLtBtn).not.toBeNull();
     act(() => layerLtBtn.click());
-    const lb = document.querySelector('[role="listbox"][aria-label="LV-SKETCH linetype list"]')!;
-    expect([...lb.querySelectorAll('[role="option"]')].map((el) => el.textContent).slice(-1)).toEqual(['SITE_FENCE']);
+    const lb = document.querySelector('table[aria-label="Linetypes"]')!;
+    expect([...lb.querySelectorAll('tbody tr td:first-child')].map((el) => el.textContent).slice(-1)).toEqual(['SITE_FENCE']);
+    // It is in use as the new objects' linetype, so there is nothing for Delete unused to remove.
+    expect([...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Delete unused')!.disabled).toBe(true);
+    act(() => { [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Select linetype"] button')].find((b) => b.textContent === 'Cancel')!.click(); });
 
     // Draw a line using SITE_FENCE, then reload site.lin with an updated pattern: the already-drawn object's effective pattern updates.
     const { sketchOf } = await import('../../model/cadSketch');
@@ -275,7 +278,7 @@ describe('Design CAD typed object-property and LTSCALE commands', () => {
 describe('LAYERSTATE', () => {
   it('opens the layer palette with its Layer states list, by either name', async () => {
     await openSample();
-    const list = () => document.querySelector('[role="dialog"][aria-label="Layer states"]');
+    const list = () => document.querySelector('[role="dialog"][aria-label="Layer states manager"]');
     await command('LAS');
     await until(() => !!list());
     await command('LM');

@@ -416,14 +416,15 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     const bg = colour('--cad-bg', BG), ink = colour('--cad-ink', '#E6E8EB');
     // Stored colours too faint on this background are drawn lighter or darker (each worked out once per draw).
     const bgRgb = cssRgb(bg), shown = new Map<number, string>();
-    // A layer given a colour or transparency in the layer manager shows with it.
+    // A layer given a colour, transparency or lock fade in the layer manager shows with it.
+    const lockFadeAlpha = transparencyAlpha(draft.layerSettings?.lockFadePct ?? 0);
     const layerColour: Record<number, string> = {};
     const layerAlpha: Record<number, number> = {};
     view.info.layers.forEach((l, i) => {
       const st = styleOf(layerStyle, l.name);
       const c = colourCss(st.color);
       if (c) layerColour[i] = c;
-      const a = transparencyAlpha(st.transparency);
+      const a = transparencyAlpha(st.transparency) * (st.lock ? lockFadeAlpha : 1);
       if (a < 1) layerAlpha[i] = a;
     });
     const shade = (rgb: number) => {
@@ -684,7 +685,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     for (const it of sketch) {
       const ef = effective(it, layerStyle, linetypes);
       if (ef.hidden) continue;
-      const ia = (fadeExcept && !fadeExcept.has(it.id.split(':')[0]) ? 0.35 : 1) * transparencyAlpha(ef.transparency);
+      const ia = (fadeExcept && !fadeExcept.has(it.id.split(':')[0]) ? 0.35 : 1) * transparencyAlpha(ef.transparency) * (ef.lock ? lockFadeAlpha : 1);
       ctx.globalAlpha = ia;
       if ((it.kind === 'text' && !it.frame) || it.kind === 'mtext') { drawLabel(it); continue; } // a framed text's frame is drawn with the lines first
       if (it.kind === 'point') {
@@ -862,7 +863,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
         ctx.fillText(fittingLabel(f), sx + fpx * 1.2, sy - fpx * 1.2);
       }
     }
-  }, [t, size, batches, coarse, fills, gone, layersOn, toggles.grid, toggles.lwt, draft.gridMm, draft.gridMajor, view, highlight, pickedObjects, draft.pickLook, draft.selColor, devices, wiring, sketch, selectedSketch, unitsPerMm, ltScale, linetypes, labels, covers, gaps, theme, dprKey, gridDots, swGone, layerStyle, refPaths, pointStyle, attDisp, fadeExcept]); // eslint-disable-line react-hooks/exhaustive-deps -- colours read from CSS each draw
+  }, [t, size, batches, coarse, fills, gone, layersOn, toggles.grid, toggles.lwt, draft.gridMm, draft.gridMajor, view, highlight, pickedObjects, draft.pickLook, draft.selColor, devices, wiring, sketch, selectedSketch, unitsPerMm, ltScale, linetypes, labels, covers, gaps, theme, dprKey, gridDots, swGone, layerStyle, refPaths, pointStyle, attDisp, fadeExcept, draft.layerSettings?.lockFadePct]); // eslint-disable-line react-hooks/exhaustive-deps -- colours read from CSS each draw
 
   /** The cursor: crosshair and pick box, and the snap marker with its name. */
   function drawCursor(at: Pt | null, snap?: { p: Pt; kind: number }, guide?: Landing['guide']) {

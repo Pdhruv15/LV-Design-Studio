@@ -28,7 +28,7 @@ const sheets = (over: Partial<NonNullable<RibbonActions['sheets']>> = {}): Ribbo
 /** The ribbon on Design CAD with a drawing open; `over` changes Design CAD's actions, `a` the rest. */
 function show(over: Partial<Cad> = {}, a: Partial<RibbonActions> = {}) {
   const cad = {
-    tool: 'none', onTool: vi.fn(), onOpen: vi.fn(), onSave: vi.fn(), onSaveDwg: vi.fn(), onClose: vi.fn(), onDelete: noop, hasSelection: false, onLayers: noop, layersOn: true, hasDrawing: true,
+    tool: 'none', onTool: vi.fn(), onOpen: vi.fn(), onSave: vi.fn(), onSaveDwg: vi.fn(), onClose: vi.fn(), onDelete: noop, hasSelection: false, onLayers: noop, hasDrawing: true,
     file: { plans: [{ label: 'Ground floor · gf.dwg', title: 'Open gf.dwg', onClick: vi.fn() }], level: 'Ground floor', levelTitle: 'The level', levels: [{ label: 'Ground floor', title: '', onClick: noop }], unit: 'mm', unitTitle: 'The units', units: [{ label: 'Millimetres ✓', title: '', onClick: noop }] },
     onRoles: noop, rolesOn: false, onAddFound: noop, onSchedules: noop, onPlaceBoard: noop, placingBoard: false, onCoverage: noop, coverageOn: false, onCopyLevels: noop, onWireAll: noop, onTags: noop, tagsOn: false,
     onCommand: vi.fn(), onLayoutCmd: vi.fn(), onLabels: vi.fn(), onProps: vi.fn(), onLayerManager: vi.fn(), onSetProps: vi.fn(), info: INFO, ...over
