@@ -1,0 +1,1179 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>MV sync panel schedule (proposal, 2026-12-30)</title>
+<style>
+:root {
+  /* ---- Colour: Graphite dark (default) — neutral charcoal, no blue cast, brand amber ---- */
+  --bg: #15171A;          /* canvas behind panels; diagram background */
+  --panel: #1D2024;       /* header, sidebar, cards, dialogs */
+  --p2: #26292E;          /* raised: inputs, chips, hover rows */
+  --line: #353A41;        /* dividers, card edges */
+  --line-strong: #4A5058; /* hover edges */
+  --tx: #E6E8EB;          /* body text */
+  --mut: #A3ABB5;         /* labels, captions, table headers */
+  --acc: #F5B301;         /* primary action, selection, focus */
+  --on-acc: #1D2024;      /* text on --acc */
+  --bus: #ffb347;         /* SLD busbars */
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  /* Form control edges: at least 3:1 against the panel and the field fill (WCAG non-text contrast) */
+  --field-line: #6C7580;
+  --field-line-hover: #8A939E;
+
+  /* Diagram result labels and phase colours */
+  --res-cur: #7fd1ff;
+  --sel: #4aa8ff;         /* picked objects and grips in Design CAD */
+  --elv-dev: #ff5fa2;     /* ELV devices on the plan: apart from LV yellow and the selection blue */
+  --res-fault: #ff9f43;
+  --res-pf: #b784ff;
+  --ph-r: #ff6b6b;
+  --ph-y: #f5c04a;
+  --ph-b: #4aa8ff;
+  --ph-ryb: #b784ff;
+
+  /* Drawing surfaces: the SLD, riser, earthing, lux plan and Design CAD share one canvas and grid */
+  --canvas-bg: var(--bg);
+  --canvas-ink: var(--tx);         /* lines and text in the drawing's default colour */
+  --canvas-grid: #272a2f;          /* minor grid: --line at 55 % over --bg */
+  --canvas-grid-major: var(--line);
+  /* Earth pit test status on the earthing drawing and its key */
+  --pit-pass: color-mix(in srgb, var(--ok) 70%, var(--bg));
+  --pit-fail: color-mix(in srgb, var(--bad) 70%, var(--bg));
+  --pit-untested: color-mix(in srgb, var(--mut) 35%, var(--bg));
+
+  /* Overlays and elevation */
+  --backdrop: rgba(2, 6, 14, .6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);    /* menus, popovers, hover cards */
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-palette: 0 18px 48px rgba(0, 0, 0, .5);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35); /* white drawing sheets */
+  --shadow-drawer: 0 -6px 18px rgba(0, 0, 0, .25); /* bottom drawers, cast upward */
+  --shadow-side: -8px 0 24px rgba(0, 0, 0, .2);    /* right-hand panels, cast left */
+  --row-sub: rgba(255, 255, 255, .015);         /* indented sub-rows in tables */
+
+  /* Aliases: names some screens used without them ever being defined, which made
+     those screens fall back to a second, light-theme palette. Kept as aliases so
+     every screen resolves to the same tokens. Prefer the short names in new CSS. */
+  --border: var(--line);
+  --accent: var(--acc);
+  --fg: var(--tx);
+  --muted: var(--mut);
+
+  /* ---- Spacing, size, radius, type (theme independent) ---- */
+  /* 4px spacing grid, control sizes and radii shared by every component */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --gutter: var(--space-4);
+
+  color-scheme: dark;
+  /* Chart series (protection curves): one colour per curve, >=3:1 on the chart background. */
+  --curve-1: #4aa8ff;
+  --curve-2: #b784ff;
+  --curve-3: #37d6c6;
+  --curve-4: #ff8fb1;
+  --curve-5: #9fd356;
+  --curve-6: #f5c04a;
+  --curve-7: #ff9f43;
+  --curve-8: #7fd1ff;
+}
+*{box-sizing:border-box}
+html,body,#root{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 -apple-system,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){background:var(--p2);color:var(--tx);border:1px solid var(--field-line);border-radius:var(--radius-sm);padding:var(--space-1) var(--space-2);font:inherit}
+:where(input,textarea)::placeholder{color:var(--mut);opacity:1}
+:where(input,select,textarea):hover:not(:disabled){border-color:var(--field-line-hover)}
+:where(input,select,textarea):focus-visible{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
+:where(input,select,textarea):disabled{opacity:.55;cursor:not-allowed}
+:where(input[type=checkbox],input[type=radio]){accent-color:var(--acc);width:14px;height:14px;margin:0}
+:where(.modal,.form-kv,.tbd-side,.tool-panel,.setting,.engine-controls,.results-bar,.rev-issue,.bh-guided,.pfc-design) :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select){min-height:var(--control-h)}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:var(--control-h);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--p2);color:var(--tx);white-space:nowrap;line-height:1.2;text-decoration:none;transition:border-color .12s,background-color .12s}
+.chip:hover:not(:disabled){border-color:var(--line-strong);background:color-mix(in srgb,var(--p2) 80%,var(--acc))}
+.chip.on,.chip[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+td .chip,.chip.sm{min-height:var(--control-h-sm);padding:0 var(--space-2);font-size:var(--fs-sm)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.bad{color:var(--bad)}
+.icon-btn.info-btn:hover{color:var(--acc)}
+.stage-title .ls-supply{font-size:var(--fs-sm);padding-left:var(--space-3);border-left:1px solid var(--line)}
+.chip.primary{background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+.chip.primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#fff);border-color:color-mix(in srgb,var(--acc) 85%,#fff)}
+.chip.bad-btn{border-color:color-mix(in srgb,var(--bad) 70%,transparent);color:var(--bad);background:transparent}
+.chip.bad-btn:hover:not(:disabled){border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.modal-backdrop{position:fixed;inset:0;background:var(--backdrop);display:flex;align-items:center;justify-content:center;z-index:50;padding:var(--space-5)}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-5);width:100%;max-width:560px;max-height:calc(100vh - 2 * var(--space-5));overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-3);box-shadow:var(--shadow-modal)}
+.modal h3{margin:0;font-size:16px;font-weight:600;line-height:1.3}
+.modal label{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--fs-sm);color:var(--mut)}
+.modal label.row{flex-direction:row;align-items:center;gap:var(--space-2);font-size:var(--fs-md);color:var(--tx)}
+.modal-backdrop>[tabindex="-1"]:focus{outline:none}
+input[aria-invalid=true]{border-color:var(--bad) !important;box-shadow:0 0 0 1px var(--bad)}
+.modal .form-field label{display:block;font-size:var(--fs-sm);color:var(--mut)}
+.modal-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);margin-top:var(--space-1);border-top:1px solid var(--line)}
+.chip:disabled,.chip[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.sysdiag-tools .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.sd-shown .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.ls-spare-add{align-items:center}
+.ls-spare-add label{display:inline-flex;align-items:center;gap:4px;padding:0 10px;font-size:12px;border-left:1px solid var(--line)}
+table.ls tr.ls-spare td{color:var(--mut)}
+select.chip{padding:0 var(--space-2)}
+.modal-sub{margin:var(--space-1) 0 0;font-size:var(--fs-md)}
+.ls-head{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:8px 10px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.ls-head label{display:inline-flex;gap:6px;align-items:center}
+.ls-head input,.ls-head select{padding:3px 6px}
+.ls-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.ls-actions .chip{display:inline-flex;align-items:center;gap:5px}
+.ls-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:26px;color:var(--mut);padding:0 var(--space-1);border-radius:var(--radius-sm)}
+.icon-btn:hover{color:var(--bad);background:var(--p2)}
+.icon-btn.md-del-blocked{opacity:.4}
+.ls-missing{margin:0 0 8px;padding:6px 10px;border:1px solid var(--warn);border-radius:6px}
+.db-bar .chip,.stage-head .chip{display:inline-flex;align-items:center;gap:5px}
+.form-tabs{margin:4px 0 10px}
+.form-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.md-form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.md-head{display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:4px 16px;margin-bottom:8px;font-size:var(--fs-sm)}
+.md-head span{color:var(--mut)}
+.md-title{font-weight:700;text-align:center;font-size:var(--fs-md);grid-row:span 1}
+.md-foot{margin-top:8px;font-size:var(--fs-sm);display:grid;gap:6px}
+.md-connected{color:var(--mut)}
+.md-demand{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.md-demand .chip{margin-left:auto}
+.md-blank{color:var(--mut)}
+.rev-table td.rev-actions .chip{margin-right:6px}
+.md-rev{margin-left:10px;color:var(--acc);font-weight:600}
+.section-title .chip{margin-left:6px;font-size:var(--fs-sm);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.sr-type-list .chip.on{background:var(--acc);color:var(--on-acc)}
+.palette-acts .icon-btn{padding:1px 3px;font-size:11px;opacity:0}
+.palette-item:hover .palette-acts .icon-btn,.palette-acts .fav.on{opacity:1}
+.sysdiag-tools .chip.on{border-color:var(--acc);color:var(--acc)}
+.gx-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.gx{border-collapse:collapse;width:100%;font-size:var(--fs-sm)}
+.gx th{position:sticky;top:0;z-index:1;background:var(--panel);color:var(--mut);font-weight:600;font-size:var(--fs-xs);letter-spacing:.02em;padding:6px 6px;border-bottom:1px solid var(--line);border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);white-space:normal;line-height:1.2;vertical-align:bottom}
+.gx thead tr:first-child th.gx-group{color:var(--tx);text-align:center;border-bottom:1px solid var(--line)}
+.gx thead tr:nth-child(2) th{top:26px}
+.gx thead tr:only-child th{top:0}
+.gx th.gx-blank{border-bottom:none}
+.gx td{padding:0 6px;height:32px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-right:1px solid color-mix(in srgb,var(--line) 45%,transparent);text-align:center;white-space:nowrap}
+.gx td.l{text-align:left}
+.gx td.gx-calc{color:var(--mut);background:color-mix(in srgb,var(--p2) 40%,transparent)}
+.gx td.gx-label{font-weight:700;text-align:left;background:var(--p2);color:var(--bus)}
+.gx td.gx-muted{opacity:.5}
+.gx td.gx-act,.gx th.gx-act{padding:0 2px;width:30px;min-width:30px;border-right:none}
+.gx td.gx-in{padding:0}
+.gx td.gx-in input,.gx td.gx-in select{width:100%;min-width:60px;height:32px;border:0;background:transparent;color:var(--tx);font:inherit;padding:0 6px;text-align:inherit;outline:none}
+.gx td.gx-in.l input{text-align:left}
+.gx td.gx-in select{cursor:pointer}
+.gx td.gx-in input:focus,.gx td.gx-in select:focus,.gx td[data-cell]:focus{box-shadow:inset 0 0 0 2px var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.gx td[data-cell]{outline:none}
+.gx tbody tr:hover td{background:color-mix(in srgb,var(--p2) 55%,transparent)}
+.gx tfoot td{position:sticky;bottom:0;background:var(--panel);font-weight:700;border-top:1px solid var(--line);height:32px}
+td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent) !important}
+.foot .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:22px}
+.modal label.ft-row.tick{flex-direction:row;align-items:center;gap:6px;font-size:12px;color:var(--tx)}
+.logo-row .chip{margin-right:6px}
+.tree-head .icon-btn{min-width:24px;padding:0 2px;flex:none}
+.tree-groupby .seg button{padding:1px 8px}
+.tree-groupby .seg button:disabled,.tree-groupby .seg button:disabled:hover{opacity:.45;cursor:not-allowed;background:transparent}
+.tree-menu{position:fixed;z-index:80;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);display:flex;flex-direction:column}
+.tree-menu button{text-align:left;min-height:30px;padding:0 var(--space-3);border-radius:var(--radius-sm);font-size:13px}
+.tree-menu button:hover{background:var(--p2)}
+.tree-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
+.tree-menu-field{display:flex;flex-direction:column;gap:3px;padding:4px 10px 6px;font-size:12px;color:var(--mut)}
+.tree-menu-field select{font-size:13px}
+.tree-menu-h{padding:5px 10px 6px;font-size:12px;font-weight:600;border-bottom:1px solid var(--line);margin-bottom:3px}
+.bb-grid .seg{align-self:flex-start}
+.bi-move .icon-btn{font-size:9px;padding:1px 3px}
+.ls-rooms{margin:0 0 8px;font-size:var(--fs-sm);padding:6px 10px;border-radius:6px;background:var(--p2)}
+.ls-rooms.warn{color:var(--warn)}
+.bom-no .icon-btn{margin-left:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 12px;cursor:pointer;color:inherit;font:inherit}
+.seg button:hover:not(.on){background:var(--p2)}
+.seg button.on{background:var(--acc);color:var(--on-acc)}
+.sheet-list .st-add>.chip{width:100%}
+.chip-lite{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.hc-fix .chip{font-size:var(--fs-xs);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.hc-fix .chip.ok{border-color:var(--ok)}
+.results-src select.chip{width:auto;max-width:260px;padding:0 26px 0 10px;border-radius:6px;color:var(--tx);background-color:var(--p2);cursor:pointer}
+.results-src select.chip:disabled{opacity:.6;cursor:default}
+.dw-option .chip.primary{align-self:flex-start}
+.palette-acts .icon-btn{opacity:1}
+.palette-item.is-fav:not(:hover):not(:focus-within) .palette-acts .icon-btn:not(.fav){display:none}
+.palette-acts .icon-btn.on{color:var(--acc)}
+.palette-q .icon-btn{padding:0 3px;font-size:11px;line-height:1}
+.eq-lhead .icon-btn.on{color:var(--acc)}
+.tree-move .tree-menu-h{display:flex;align-items:center}
+.dash-actions .chip{padding:0 var(--space-4)}
+.sheet-refs .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:20px}
+.modal.cm{max-width:1300px;width:96vw}
+.modal.bh{max-width:1280px;width:96vw}
+.modal.bh-guided{max-height:94vh;overflow:hidden;gap:14px}
+.mv-pop{position:absolute;left:0;top:100%;z-index:20;margin:2px 0 0;padding:2px 0;list-style:none;min-width:100%;max-height:220px;overflow:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-sm,4px);box-shadow:var(--shadow-pop);text-align:left}
+.mv-pop li{padding:3px 10px;cursor:pointer;white-space:nowrap}
+.mv-pop li.on,.mv-pop li:hover{background:var(--p2);color:var(--acc)}
+.mv-pop li.off{color:var(--mut);opacity:.55;cursor:not-allowed}
+.ls-panels{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.ls-panels .chip.on{border-color:var(--acc);color:var(--acc)}
+.ls-panels .ls-form{margin-left:auto}
+.ls-nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 10px}
+.ls-nav .form-tabs{margin:0}
+.ls-nav .ls-panels{margin:0;flex:1}
+.ls-panels{position:relative}
+.ls-measure{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:flex;gap:6px;white-space:nowrap}
+.ls-measure .chip{flex:none}
+.ls-fbar{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.ls-fbadge{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:var(--acc);color:var(--on-acc);font-size:10px;font-weight:700;text-align:center}
+.ls-ftag{display:inline-flex;align-items:center;gap:var(--space-1);border:1px solid var(--acc);border-radius:12px;padding:2px 4px 2px 10px;font-size:var(--fs-sm);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);white-space:nowrap}
+.ls-ftag .m{color:var(--mut)}
+.ls-ftag button{display:inline-flex;align-items:center;background:transparent;border:0;color:inherit;padding:2px;border-radius:50%;cursor:pointer}
+.ls-ftag button:hover{background:color-mix(in srgb,var(--acc) 20%,transparent)}
+.ls-more .menu-btn>.chip{border-style:dashed;border-color:var(--acc);color:var(--acc)}
+.ls-fmenu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,max-content);gap:0 10px;font-size:var(--fs-sm)}
+.ls-fcol{display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--line);padding-left:10px}
+.ls-fcol:first-child{border-left:0;padding-left:0}
+.ls-fopt{display:flex;justify-content:space-between;gap:12px;background:transparent;border:0;color:inherit;font:inherit;text-align:left;padding:5px 8px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.ls-fopt:hover{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.ls-fopt.on{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-weight:600}
+.ls-fopt .m{font-weight:400;color:var(--mut)}
+.ls-fmenu-foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);margin-top:8px;padding:8px 8px 0}
+.ls-list{width:min(930px,70vw);font-size:var(--fs-sm)}
+.ls-search{display:flex;align-items:center;gap:8px;border:1px solid var(--acc);border-radius:6px;padding:4px 9px;padding-left:9px}
+.ls-search input{flex:1;border:0;background:transparent;color:inherit;font:inherit;outline:0}
+.ls-list-body{max-height:min(420px,60vh);overflow:auto;margin-top:6px}
+.ls-grp{display:flex;justify-content:space-between;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:8px 2px 4px}
+.ls-grp .m{text-transform:none;letter-spacing:0}
+.ls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:5px}
+.ls-grid .chip.kb{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 40%,transparent)}
+.ls-list-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:1px solid var(--line);font-size:11px}
+.ls-nav-sep,.ls-actions .ls-sep{display:inline-block;width:1px;height:20px;background:var(--line)}
+.ls-nav .ls-rooms{margin:0;padding:3px 10px}
+.ls-add-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tool-panel button:not(.link):not(.icon-btn){border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--p2);font-size:13px}
+.tool-panel button.primary:not(.link):not(.icon-btn){background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)}
+.earth-pop-h .icon-btn{margin-left:auto}
+.modal.circuit-edit{max-width:640px}
+.ce-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--space-2) var(--space-3)}
+.ce-grid.ce-pts{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.ce-items{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.ce-items th{text-align:left;font-weight:500;color:var(--mut);padding:0 4px 2px}
+.ce-items td{padding:2px 4px}
+.ce-items td.num{text-align:right;white-space:nowrap}
+.ce-items input,.ce-items select{width:100%;min-width:0}
+.ce-items td:nth-child(1){width:70px}
+.ce-items td:nth-child(4),.ce-items td:nth-child(5){width:64px}
+.ce-item-add{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.modal.row-edit{max-width:720px}
+.ce-grid .ce-wide{grid-column:1/-1}
+.ce-ro output{min-height:var(--control-h);display:flex;align-items:center;padding:0 var(--space-2);border:1px dashed var(--line);border-radius:var(--radius-md,6px);color:var(--tx)}
+.circuit-edit .ce-pane{display:flex;flex-direction:column;gap:var(--space-2);min-height:260px}
+.circuit-edit .ce-pane[hidden]{display:none}
+.chip-lite.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+.chip-lite.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.modal .export-bar{margin:var(--space-1) 0 0;padding:var(--space-3) 0 0;border-width:1px 0 0;border-radius:0;background:none}
+.modal.whats-new{max-width:620px}
+.modal.whats-new h4{margin:var(--space-2) 0 0;font-size:var(--fs-md)}
+.cad-vpform .seg{display:flex;flex-wrap:wrap}
+.cad-vpform .seg button{flex:1;padding:4px 6px}
+.cad-dlg-g .chip,.cad-dlg-help .chip{flex:none;min-height:0;height:18px;padding:0 8px;border-radius:3px;font-size:11.5px}
+.cad-dlg-help .chip{margin-left:6px}
+body{height:auto;width:1952px;overflow:visible}
+html{height:auto}
+.m{color:var(--mut)}
+.doc{padding:18px 16px 30px;display:flex;flex-direction:column;gap:10px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:18px 0 0;color:var(--tx)}
+.lead,.note{margin:0;color:var(--mut);max-width:1500px;line-height:18px}
+code{font-size:12px;color:var(--tx)}
+.notes{margin:0;padding-left:20px;color:var(--mut);line-height:18px}
+.notes b{color:var(--tx)}
+.cmp{display:grid;grid-template-columns:900px 1fr;gap:16px;align-items:start}
+.cmp img{width:900px;border:1px solid var(--line);border-radius:8px;display:block}
+.cmp figure{margin:0}
+figcaption{color:var(--mut);margin-top:6px;line-height:18px}
+table.gap{border-collapse:collapse;width:100%;font-size:12px;min-width:0}
+table.gap th,table.gap td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:middle;line-height:16px}
+table.gap thead th{background:var(--panel);color:var(--mut);font-weight:600}
+table.gap tbody th{color:var(--tx);white-space:nowrap;background:var(--panel)}
+table.gap td:last-child{color:var(--tx)}
+table.gap td{color:var(--mut)}
+table.gap.edit td{color:var(--tx)}
+.tabshot{border:1px dashed var(--line-strong);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.gx-wrap{max-height:none;overflow:visible}
+.gx th{position:static}
+.gx td.b input{font-weight:700}
+.gx td .sub{font-size:11px;padding:0 6px 4px;text-align:left}
+.gx td.gx-in .sub+*{display:none}
+.gx tr.active td{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.gx td.focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.gx td.st{font-weight:600}
+.gx td.ok{color:var(--ok)}.gx td.warn{color:var(--warn)}.gx td.bad{color:var(--bad)}
+.gx td.gx-calc.warn{color:var(--warn)}.gx td.gx-calc.bad{color:var(--bad)}
+.gx tfoot td.warn{color:var(--warn)}
+.gx tr.sub-tot td{font-weight:600;color:var(--tx)}
+.pop{position:relative;height:0;text-align:left;font-weight:400}
+.pop .mv-pop{top:2px;min-width:250px}
+.mv-pop .ok{color:var(--ok)}
+.tree-menu .hl{background:var(--p2);color:var(--acc)}
+.tree-menu{z-index:5}
+label.chk{display:inline-flex;align-items:center;gap:6px}
+.ls-panels .chip{min-height:28px}
+.seg button.on .m{color:inherit;opacity:.75}
+
+/* ---- Sync panel mockup additions ---- */
+.sw-bar{background:var(--bg);padding:6px 10px;gap:8px 18px;margin-bottom:8px}
+.sw-bar label{font-size:var(--fs-sm);color:var(--mut);gap:6px}
+.sel-wrap{position:relative;display:inline-flex;align-items:center}
+.sel-wrap select{appearance:none;-webkit-appearance:none;padding-right:22px;cursor:pointer}
+.sel-wrap .chev{position:absolute;right:6px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--mut)}
+.sw-bar .sel-wrap select{height:26px;padding:0 22px 0 8px;font-size:var(--fs-sm);background:var(--p2);border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--tx)}
+.gx-sel-wrap{position:relative;display:flex;align-items:center;width:100%;height:32px}
+.gx-sel-wrap select{appearance:none;-webkit-appearance:none;width:100%;height:32px;min-width:0;border:0;background:transparent;color:var(--tx);font:inherit;padding:0 18px 0 5px;text-align:inherit;outline:none;cursor:pointer}
+.gx-sel-wrap .chev{position:absolute;right:4px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--mut)}
+.gx.gx-sync{table-layout:fixed;width:100%;min-width:0;font-size:11.5px}
+.gx.gx-sync th{padding:5px 4px;font-size:10.5px}
+.gx.gx-sync td{padding:0 4px}
+.gx.gx-sync td.gx-in{padding:0}
+.gx.gx-sync td.gx-in input{min-width:0;padding:0 5px;font-size:11.5px}
+.gx.gx-sync td.gx-in select{min-width:0;padding:0 18px 0 5px;font-size:11.5px}
+.gx.gx-sync td.gx-in.c input{text-align:center}
+.gx.gx-sync td.gx-in.c select{text-align:center;padding:0 18px 0 6px}
+.gx.gx-sync tr.gx-tot-row td{font-weight:700;color:var(--tx);background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.gx.gx-sync tr.gx-spare td{color:var(--mut)}
+.gx.gx-sync tr.gx-spare input,.gx.gx-sync tr.gx-spare select{color:var(--mut)}
+.gx.gx-sync tr.gx-spare td.gx-keep select{color:var(--tx)}
+.st-inline{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}
+.st-inline svg{flex:none}
+.sub-split{display:grid;grid-template-columns:1.18fr 1fr;gap:14px;align-items:start;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.sub-head{font-size:var(--fs-md);font-weight:600;color:var(--tx);margin:0 0 6px}
+.gx.gx-sub{min-width:0;width:100%}
+.gx.gx-sub td.gx-in input{min-width:0}
+.gx.gx-sub td.gx-in select{min-width:0}
+.seg button{display:inline-flex;align-items:center;gap:4px}
+
+/* Single line frame */
+.sld-frame{background:var(--canvas-bg);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.sld-frame svg{display:block;width:100%;height:auto}
+
+/* Edit window & row menu showcase */
+.edit-stage{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap;padding:12px 14px}
+.edit-stage .modal.row-edit{position:static;max-height:none;overflow:visible;max-width:780px;width:780px;flex:none}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.modal-sec{font-size:var(--fs-xs);font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding-top:6px;border-top:1px solid var(--line)}
+.modal-sec.first{padding-top:0;border-top:0}
+.modal .sel-wrap{width:100%}
+.modal .sel-wrap select{width:100%;min-height:var(--control-h)}
+.rly-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 14px;margin-top:2px}
+.modal label.rly-chk{position:relative;flex-direction:row;align-items:center;gap:8px;font-size:var(--fs-sm);color:var(--tx);cursor:pointer;user-select:none}
+.rly-chk input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.chk-box{width:15px;height:15px;border-radius:3px;border:1px solid var(--field-line);background:var(--p2);display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--on-acc)}
+.rly-chk input:checked + .chk-box{background:var(--acc);border-color:var(--acc)}
+.rly-chk input:not(:checked) + .chk-box svg{opacity:0}
+.rly-chk b{font-weight:600;color:var(--tx)}
+.edit-stage .tree-menu{position:static;width:250px;flex:none}
+.tree-menu .tm-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+.tree-menu .tm-row.bad{color:var(--bad)}
+
+/* Printed A3-landscape B&W sheet (no colour, no grey fill darker than #eee) */
+.paper{background:#fff;color:#000;border:1px solid #000;border-radius:2px;padding:18px 20px;box-shadow:var(--shadow-paper);font:11.5px/1.35 -apple-system,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.paper-head{display:grid;grid-template-columns:1.25fr 1.5fr 1fr;gap:3px 16px;padding-bottom:8px;margin-bottom:8px;border-bottom:1.5px solid #000;font-size:11px}
+.paper-head .ph-title{text-align:center;font-weight:700;font-size:13.5px;letter-spacing:.02em}
+.paper-head .ph-lbl{font-weight:600}
+.paper table.ptbl{border-collapse:collapse;width:100%;min-width:0;table-layout:fixed;font-size:11px}
+.paper table.ptbl th,.paper table.ptbl td{border:1px solid #000;padding:4px 5px;vertical-align:middle;line-height:1.25;color:#000;background:#fff}
+.paper table.ptbl thead th{background:#eee;font-weight:700;text-align:center;font-size:10.5px}
+.paper table.ptbl td.l{text-align:left}
+.paper table.ptbl td.c{text-align:center}
+.paper table.ptbl td.r{text-align:right}
+.paper table.ptbl tr.psec td{background:#eee;font-weight:700;text-align:left;letter-spacing:.02em}
+.paper table.ptbl tr.ptot td{background:#eee;font-weight:700}
+.paper-meta{margin-top:10px;border:1px solid #000;padding:7px 10px;display:grid;gap:4px;font-size:11px;background:#fff}
+.paper-meta b{font-weight:700}
+.paper-key{margin-top:8px;padding:6px 10px;border:1px solid #000;background:#eee;font-size:10.5px;line-height:1.45}
+.paper-key b{font-weight:700}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>MV sync panel schedule (proposal, 2026-12-30)</h1>
+  <p class="lead">This fifth MV side tab schedules every cubicle of the 11 kV generator synchronising switchboard, together with load sharing, a single-line diagram and a printable sheet. All names and figures on this page are a made-up sample.</p>
+
+  <h2>1 · Screen: Sync panel tab</h2>
+  <div id="sync-tab"></div>
+  <ol class="notes">
+    <li><b>Generator rows come from Grid &amp; generators</b>, so the sets are typed once.</li>
+    <li><b>Suggest panels</b> makes one incomer per set, a bus VT for each section, one feeder per load, a bus section and a spare; your own changes stay.</li>
+    <li><b>Grey cells</b> are worked out.</li>
+    <li><b>Loading</b> is checked in kW as well as kVA, because the engine limits kW.</li>
+    <li><b>Status</b> turns amber or red when a breaker, CT or fault rating is too small, or a cable cannot carry the bus fault until the relay clears it. Here 95 mm² holds 14.8 kA for 0.5 s; 70 mm² does not.</li>
+    <li><b>Bus fault</b> is the grid (13.1 kA) and the three sets (1.7 kA) together, for the short parallel. Counted with the bus section closed, the highest case.</li>
+    <li><b>Bus sections</b>: rows are grouped by section, in the order the cubicles stand. The bus section breaker closes only onto a dead bus or in step. Right-click a row to move it to the other section.</li>
+  </ol>
+
+  <h2>2 · Single line of the panel</h2>
+  <div class="tabshot">
+    <div class="sld-frame" id="sld-box"></div>
+  </div>
+
+  <h2>3 · Edit window and row menu</h2>
+  <p class="note">Double-click a row to open its edit window (shown for P9). Right-click any row for the row menu.</p>
+  <div class="tabshot">
+    <div class="edit-stage" id="edit-stage"></div>
+  </div>
+
+  <h2>4 · Printed schedule</h2>
+  <p class="note">Black and white A3-landscape sheet for the MV design report or as its own sheet, with no colour, no internal ids and no ticks column.</p>
+  <div class="paper" id="printed-sheet"></div>
+
+  <h2>5 · How each cell is edited</h2>
+  <table class="gap edit">
+    <thead>
+      <tr><th>Type in</th><th>List</th><th>Worked out</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Name, Length m, Remarks</td>
+        <td>Type, Bus section, From / to, Breaker A, kA, CT ratio, VT ratio, Cable, Relay functions, Sync check, Interlock</td>
+        <td>No., Rated kVA, Demand kVA, Current A, totals, Status</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>6 · Decisions</h2>
+  <table class="gap edit">
+    <thead>
+      <tr><th style="width:52px">#</th><th style="width:220px">Question</th><th>Options</th><th style="width:140px">Recommended</th></tr>
+    </thead>
+    <tbody>
+      <tr><th>S1</th><td>Where it goes</td><td>A: a fifth sub-tab Sync panel · B: inside Grid &amp; generators</td><td>A</td></tr>
+      <tr><th>S2</th><td>One row per</td><td>A: cubicle · B: generator set</td><td>A</td></tr>
+      <tr><th>S3</th><td>Sets</td><td>A: typed once in Grid &amp; generators · B: typed again here</td><td>A</td></tr>
+      <tr><th>S4</th><td>Load sharing table</td><td>A: under the schedule on the same tab · B: in Studies</td><td>A</td></tr>
+      <tr><th>S5</th><td>Printed schedule</td><td>A: in the MV design report and as its own sheet · B: own sheet only</td><td>A</td></tr>
+      <tr><th>S6</th><td>Protection</td><td>A: function numbers only, settings stay in relay grading · B: settings here too</td><td>A</td></tr>
+      <tr><th>S7</th><td>Bus sections</td><td>A: one or two sections, with a bus section breaker · B: one busbar only</td><td>A</td></tr>
+      <tr><th>S8</th><td>Bus section breaker</td><td>A: normally closed, all sets share the load · B: normally open, each section on its own sets</td><td>A</td></tr>
+    </tbody>
+  </table>
+
+  <h2>7 · Build steps after approval</h2>
+  <ol class="notes">
+    <li>Data and calculations with tests (one PR).</li>
+    <li>Sync panel tab with both grids, Suggest panels and menus (one PR).</li>
+    <li>Single line drawn from the same rows (one PR).</li>
+    <li>Printed schedule and MV design report section (one PR).</li>
+  </ol>
+</div>
+
+<script>
+(function () {
+  const chevDown = '<svg class="chev" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.25L6 7.75L9.5 4.25"/></svg>';
+  const chevRight = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 2.5L7.75 6L4.25 9.5"/></svg>';
+  const tickSvg = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6L6.4 12L13 4.4"/></svg>';
+  const chkTickSvg = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6L6.4 12L13 4.4"/></svg>';
+  const crossSvg = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg>';
+  const warnSvg = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2L14.2 13.4H1.8L8 2.2Z"/><path d="M8 6.4V9.4"/><circle cx="8" cy="11.4" r="0.7" fill="currentColor" stroke="none"/></svg>';
+  const plusSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>';
+  const binBtn = '<td class="gx-act"><button class="icon-btn" title="Remove panel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td>';
+  const noBin = '<td class="gx-act"></td>';
+  const closeSvg = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg>';
+
+  const selCell = (v, o = {}) => `<td class="gx-in${o.l ? ' l' : ' c'}${o.cls ? ' ' + o.cls : ''}"><div class="gx-sel-wrap"><select><option>${v}</option></select>${chevDown}</div></td>`;
+  const inpCell = (v, o = {}) => `<td class="gx-in${o.c ? ' c' : ' l'}${o.cls ? ' ' + o.cls : ''}"${o.span ? ` colspan="${o.span}"` : ''}><input value="${v}"${o.ph ? ` placeholder="${o.ph}"` : ''}></td>`;
+  const calcCell = (v, o = {}) => `<td class="gx-calc${o.l ? ' l' : ''}${o.cls ? ' ' + o.cls : ''}">${v}</td>`;
+  const labRow = (n, t) => `<tr><td colspan="${n}" class="gx-label l">${t}</td>${noBin}</tr>`;
+  const okCell = () => `<td class="gx-calc st ok"><span class="st-inline">${tickSvg}</span></td>`;
+  const emptyStatus = () => `<td class="gx-calc st"></td>`;
+
+  const swSel = (lbl, val) => `<label><span>${lbl}</span><span class="sel-wrap"><select><option>${val}</option></select>${chevDown}</span></label>`;
+
+  // ---------- 1 · Screen: Sync panel tab ----------
+  const tabs = [
+    ['Substations', 5, false],
+    ['Transformers', 14, false],
+    ['RMUs', 5, false],
+    ['Grid &amp; generators', null, false],
+    ['Sync panel', 11, true]
+  ];
+  const navHtml = `<div class="ls-nav">
+    <div class="seg form-tabs" role="tablist">${tabs.map(([t, n, on]) => `<button class="${on ? 'on' : ''}">${t}${n !== null ? ` <span class="m">(${n})</span>` : ''}</button>`).join('')}</div>
+    <span class="ls-nav-sep"></span>
+    <div class="ls-panels"><button class="chip on"><b>MV-SYNC-1</b></button><button class="chip">Section A (4)</button><button class="chip">Section B (5)</button></div>
+  </div>`;
+
+  const headHtml = `<div class="md-head">
+    <div><span>PROJECT:</span> <b>Demonstration Project — Not for Construction</b></div>
+    <div class="md-title">SCHEDULE OF MV SYNCHRONISING PANEL</div>
+    <div><span>AREA:</span> SAMPLE DISTRICT <span class="md-rev">REV A (draft)</span></div>
+    <div><span>PLANNED COMPLETION DATE:</span> <span class="md-blank">—</span></div>
+    <div><span>OWNER:</span> Demo Owner</div>
+    <div><span>PLOT NO:</span> DEMO-001</div>
+    <div><b>MV-SYNC-1 · 11 kV · 3 × 2,000 kVA (N+1) · 2 BUS SECTIONS · FEEDS MVS-1 (A, B)</b></div>
+    <div><span>CONSULTANT:</span> Demo Engineering Consultants</div>
+    <div><span>LOCATION:</span> Generator yard</div>
+  </div>`;
+
+  const swBarHtml = `<div class="ls-head sw-bar">
+    ${swSel('Rated voltage', '12 kV')}
+    ${swSel('Busbar', '630 A')}
+    ${swSel('Bus sections', '2')}
+    ${swSel('Bus section breaker', 'Normally closed')}
+    ${swSel('Withstand', '20 kA 3 s')}
+    ${swSel('Operation', 'Island, short parallel on return')}
+    ${swSel('Control supply', '110 V DC')}
+  </div>`;
+
+  const actsHtml = `<div class="ls-actions">
+    <span class="seg">
+      <button>${plusSvg} Generator panel</button>
+      <button>${plusSvg} Outgoing panel</button>
+      <button>${plusSvg} Bus VT panel</button>
+      <button>${plusSvg} Bus section</button>
+      <button>${plusSvg} Spare</button>
+    </span>
+    <span class="ls-sep"></span>
+    <button class="chip">Suggest panels</button>
+    <span class="ls-sep"></span>
+    <button class="chip">Renumber</button>
+  </div>`;
+
+  const colWidths = [34, 144, 138, 160, 60, 64, 62, 64, 46, 66, 74, 132, 54, 248, 174, 152, 52, 112, 30];
+  const colgroup = `<colgroup>${colWidths.map((w) => `<col style="width:${w}px">`).join('')}</colgroup>`;
+
+  const groups = [
+    ['PANEL', 3],
+    ['CONNECTED TO', 4],
+    ['CIRCUIT BREAKER', 2],
+    ['INSTRUMENTS', 2],
+    ['CABLE', 2],
+    ['PROTECTION', 1],
+    ['CONTROL', 2],
+    ['', 2]
+  ];
+  const cols = [
+    'NO.', 'NAME', 'TYPE',
+    'FROM / TO', 'RATED kVA', 'DEMAND kVA', 'CURRENT A',
+    'BREAKER A', 'kA',
+    'CT RATIO', 'VT RATIO',
+    'CABLE', 'LENGTH m',
+    'RELAY FUNCTIONS',
+    'SYNC CHECK', 'INTERLOCK',
+    'STATUS', 'REMARKS'
+  ];
+  const g1Head = `<thead>
+    <tr>${groups.map(([t, n]) => `<th colspan="${n}" class="${t ? 'gx-group' : 'gx-blank'}">${t}</th>`).join('')}<th class="gx-blank"></th></tr>
+    <tr>${cols.map((c) => `<th>${c}</th>`).join('')}<th class="gx-act"></th></tr>
+  </thead>`;
+
+  const N1 = 18;
+  const genRelays = '25, 27/59, 81, 32R, 40, 46, 50/51, 51N';
+  const genRow = (no, name, ft, len, rem) => `<tr>
+      ${calcCell(no)}${inpCell(name)}${selCell('Generator incomer', { l: true })}
+      ${selCell(ft, { l: true })}${calcCell('2,000')}${calcCell('—')}${calcCell('105.0')}
+      ${selCell('630')}${selCell('20')}
+      ${selCell('150/1')}${selCell('11/0.11')}
+      ${selCell('3C × 95 mm² Cu', { l: true })}${inpCell(len, { c: true })}
+      ${selCell(genRelays, { l: true })}
+      ${selCell('Auto, dead bus or in step', { l: true })}${selCell('—')}
+      ${okCell()}${inpCell(rem)}${binBtn}
+    </tr>`;
+  const vtRow = (no, name, ft) => `<tr>
+    ${calcCell(no)}${inpCell(name)}${selCell('Bus VT', { l: true })}
+    ${selCell(ft, { l: true })}${calcCell('—')}${calcCell('—')}${calcCell('—')}
+    ${selCell('—')}${selCell('—')}
+    ${selCell('—')}${selCell('11/0.11')}
+    ${selCell('—')}${inpCell('—', { c: true })}
+    ${selCell('27/59, 81', { l: true })}
+    ${selCell('Bus reference', { l: true })}${selCell('—')}
+    ${okCell()}${inpCell('')}${binBtn}
+  </tr>`;
+
+  let g1Rows = '';
+  g1Rows += labRow(N1, 'SECTION A — 630 A BUSBAR · G1, G2');
+  g1Rows += genRow('P1', 'Generator 1', 'G1 through GT-1', '40', '');
+  g1Rows += genRow('P2', 'Generator 2', 'G2 through GT-2', '45', '');
+  g1Rows += vtRow('P3', 'Bus VT A', 'Section A busbar');
+  g1Rows += `<tr>
+    ${calcCell('P4')}${inpCell('Feeder 1 to MVS-1')}${selCell('Outgoing', { l: true })}
+    ${selCell('MVS-1, section A', { l: true })}${calcCell('—')}${calcCell('1,700')}${calcCell('89.2')}
+    ${selCell('630')}${selCell('20')}
+    ${selCell('200/1')}${selCell('11/0.11')}
+    ${selCell('3C × 240 mm² Cu', { l: true })}${inpCell('60', { c: true })}
+    ${selCell('25, 50/51, 50N/51N', { l: true })}
+    ${selCell('Auto, in step with the grid', { l: true })}${selCell('With MVS-1 incomer A', { l: true })}
+    ${okCell()}${inpCell('')}${binBtn}
+  </tr>`;
+  g1Rows += `<tr class="sub-tot">
+    <td colspan="4" class="gx-calc l"><b>SECTION A · 2 SETS</b></td>
+    ${calcCell('<b>4,000</b>')}${calcCell('<b>1,700</b>')}${calcCell('')}
+    <td colspan="11" class="gx-calc"></td>${noBin}
+  </tr>`;
+
+  g1Rows += labRow(N1, 'BUS SECTION A–B');
+  g1Rows += `<tr>
+    ${calcCell('P5')}${inpCell('Bus section breaker')}${selCell('Bus section', { l: true })}
+    ${selCell('Section A to section B', { l: true })}${calcCell('—')}${calcCell('—')}${calcCell('—')}
+    ${selCell('630')}${selCell('20')}
+    ${selCell('400/1')}${selCell('—')}
+    ${selCell('—')}${inpCell('—', { c: true })}
+    ${selCell('25, 50/51, 50N/51N', { l: true })}
+    ${selCell('Auto, dead bus or in step', { l: true })}${selCell('—')}
+    ${okCell()}${inpCell('Normally closed')}${binBtn}
+  </tr>`;
+  g1Rows += `<tr>
+    ${calcCell('P6')}${inpCell('Bus riser')}${selCell('Bus riser', { l: true })}
+    ${selCell('Section B busbar', { l: true })}${calcCell('—')}${calcCell('—')}${calcCell('—')}
+    ${selCell('—')}${selCell('—')}
+    ${selCell('—')}${selCell('—')}
+    ${selCell('—')}${inpCell('—', { c: true })}
+    ${selCell('—')}
+    ${selCell('—')}${selCell('—')}
+    ${okCell()}${inpCell('')}${binBtn}
+  </tr>`;
+
+  g1Rows += labRow(N1, 'SECTION B — 630 A BUSBAR · G3');
+  g1Rows += genRow('P7', 'Generator 3', 'G3 through GT-3', '50', 'Standby set');
+  g1Rows += vtRow('P8', 'Bus VT B', 'Section B busbar');
+  g1Rows += `<tr class="active">
+    ${calcCell('P9')}${inpCell('Feeder 2 to MVS-1')}${selCell('Outgoing', { l: true })}
+    ${selCell('MVS-1, section B', { l: true })}${calcCell('—')}${calcCell('1,220')}${calcCell('64.0')}
+    ${selCell('630')}${selCell('20')}
+    ${selCell('200/1')}${selCell('11/0.11')}
+    ${selCell('3C × 240 mm² Cu', { l: true })}${inpCell('60', { c: true })}
+    ${selCell('25, 50/51, 50N/51N', { l: true })}
+    ${selCell('Auto, in step with the grid', { l: true })}${selCell('With MVS-1 incomer B', { l: true })}
+    ${okCell()}${inpCell('')}${binBtn}
+  </tr>`;
+  g1Rows += `<tr>
+    ${calcCell('P10')}${inpCell('Generator auxiliaries')}${selCell('Outgoing', { l: true })}
+    ${selCell('TX-AUX 100 kVA', { l: true })}${calcCell('100')}${calcCell('80')}${calcCell('4.2')}
+    ${selCell('630')}${selCell('20')}
+    ${selCell('50/1')}${selCell('—')}
+    ${selCell('3C × 95 mm² Cu', { l: true })}${inpCell('20', { c: true })}
+    ${selCell('50/51, 50N/51N', { l: true })}
+    ${selCell('—')}${selCell('—')}
+    ${okCell()}${inpCell('')}${binBtn}
+  </tr>`;
+  g1Rows += `<tr class="gx-spare">
+    ${calcCell('P11')}${inpCell('Spare')}${selCell('Spare', { l: true })}
+    ${selCell('—')}${calcCell('—')}${calcCell('—')}${calcCell('—')}
+    ${selCell('630', { cls: 'gx-keep' })}${selCell('20', { cls: 'gx-keep' })}
+    ${selCell('—')}${selCell('—')}
+    ${selCell('—')}${inpCell('—', { c: true })}
+    ${selCell('—')}
+    ${selCell('—')}${selCell('—')}
+    ${emptyStatus()}${inpCell('')}${binBtn}
+  </tr>`;
+  g1Rows += `<tr class="sub-tot">
+    <td colspan="4" class="gx-calc l"><b>SECTION B · 1 SET</b></td>
+    ${calcCell('<b>2,000</b>')}${calcCell('<b>1,300</b>')}${calcCell('')}
+    <td colspan="11" class="gx-calc"></td>${noBin}
+  </tr>`;
+
+  g1Rows += `<tr class="gx-tot-row">
+    <td colspan="4" class="l">WHOLE PANEL · 3 SETS · 4,000 kVA FIRM</td>
+    <td>6,000</td><td>3,000</td><td>157.5</td>
+    <td colspan="11"></td>${noBin}
+  </tr>`;
+
+  g1Rows += `<tr>
+    ${inpCell('', { ph: 'Type a new panel…', span: 3 })}${'<td></td>'.repeat(N1 - 3)}${noBin}
+  </tr>`;
+
+  const footHtml = `<div class="md-foot">
+    <div class="md-demand">
+      <span>INSTALLED: <b>6,000 kVA / 4,800 kW</b></span>
+      <span>FIRM (ONE SET OUT): <b>4,000 kVA / 3,200 kW</b></span>
+      <span>DEMAND: <b>3,000 kVA / 2,700 kW</b></span>
+      <span>LOADING, TWO SETS: <b>84.4 % of kW</b></span>
+      <span>BUS FAULT: <b>14.8 kA of 20 kA</b></span>
+      <button class="chip">Edit form details…</button>
+    </div>
+  </div>`;
+
+  // ---------- Grid 2 (Load sharing and starting), Grid 3 (Bus sections) & Settings ----------
+  const g2Html = `<div>
+    <div class="sub-head">Load sharing and starting</div>
+    <div class="gx-wrap">
+      <table class="gx gx-sub">
+        <thead>
+          <tr>
+            <th>SETS RUNNING</th>
+            <th>CAPACITY kVA</th>
+            <th>CAPACITY kW</th>
+            <th>LOAD kVA</th>
+            <th>LOAD kW</th>
+            <th>LOADING (kW)</th>
+            <th>CHECK</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            ${calcCell('1')}${calcCell('2,000')}${calcCell('1,600')}${calcCell('3,000')}${calcCell('2,700')}${calcCell('168.8 %', { cls: 'bad' })}
+            <td class="l st bad"><span class="st-inline">${crossSvg}<span>overloaded: shed load until a second set is in</span></span></td>
+          </tr>
+          <tr>
+            ${calcCell('2')}${calcCell('4,000')}${calcCell('3,200')}${calcCell('3,000')}${calcCell('2,700')}${calcCell('84.4 %')}
+            <td class="l st ok"><span class="st-inline">${tickSvg}<span>normal running, third set on standby</span></span></td>
+          </tr>
+          <tr>
+            ${calcCell('3')}${calcCell('6,000')}${calcCell('4,800')}${calcCell('3,000')}${calcCell('2,700')}${calcCell('56.3 %')}
+            <td class="l st ok"><span class="st-inline">${tickSvg}<span>above the 30 % minimum load</span></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="sub-head" style="margin-top:12px">Bus sections</div>
+    <div class="gx-wrap">
+      <table class="gx gx-sub">
+        <thead>
+          <tr>
+            <th style="text-align:left">RUNNING</th>
+            <th>SETS</th>
+            <th>CAPACITY kW</th>
+            <th>LOAD kW</th>
+            <th>LOADING</th>
+            <th>ONE SET OUT</th>
+            <th>FAULT FROM THE SETS kA</th>
+            <th style="text-align:left">CHECK</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            ${calcCell('Closed: A + B together', { l: true })}${calcCell('G1, G2, G3')}${calcCell('4,800')}${calcCell('2,700')}${calcCell('56.3 %')}${calcCell('84.4 %')}${calcCell('1.7')}
+            <td class="l st ok"><span class="st-inline">${tickSvg}<span>normal position</span></span></td>
+          </tr>
+          <tr>
+            ${calcCell('Open: section A alone', { l: true })}${calcCell('G1, G2')}${calcCell('3,200')}${calcCell('1,530')}${calcCell('47.8 %')}${calcCell('95.6 %')}${calcCell('1.2')}
+            <td class="l st ok"><span class="st-inline">${tickSvg}<span>holds with one set out</span></span></td>
+          </tr>
+          <tr>
+            ${calcCell('Open: section B alone', { l: true })}${calcCell('G3')}${calcCell('1,600')}${calcCell('1,170')}${calcCell('73.1 %')}${calcCell('—')}${calcCell('0.6')}
+            <td class="l st warn"><span class="st-inline">${warnSvg}<span>no spare set: close the bus section if G3 stops</span></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+
+  const settingsHtml = `<div>
+    <div class="sub-head">Settings</div>
+    <div class="gx-wrap">
+      <table class="gx gx-sub">
+        <colgroup><col style="width:270px"><col></colgroup>
+        <thead>
+          <tr><th style="text-align:left">SETTING</th><th style="text-align:left">VALUE</th></tr>
+        </thead>
+        <tbody>
+          <tr>${calcCell('Start the next set above', { l: true })}${inpCell('90 % for 10 s')}</tr>
+          <tr>${calcCell('Stop a set when the rest stay below', { l: true })}${inpCell('75 %')}</tr>
+          <tr>${calcCell('Sharing', { l: true })}${selCell('Equal % of kW and kvar', { l: true })}</tr>
+          <tr>${calcCell('Start order', { l: true })}${selCell('G1, G2, G3', { l: true })}</tr>
+          <tr>${calcCell('Neutral earthing', { l: true })}${selCell('One set at a time, resistor 300 A 10 s (21.2 Ω)', { l: true })}</tr>
+          <tr>${calcCell('Sync window', { l: true })}${inpCell('Voltage 5 %, frequency 0.1 Hz, angle 10°')}</tr>
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+
+  document.getElementById('sync-tab').innerHTML = `<div class="tabshot">
+    ${navHtml}
+    <div class="md-form">
+      ${headHtml}
+      ${swBarHtml}
+      ${actsHtml}
+      <div class="gx-wrap"><table class="gx gx-sync">${colgroup}${g1Head}<tbody>${g1Rows}</tbody></table></div>
+      ${footHtml}
+      <div class="sub-split">${g2Html}${settingsHtml}</div>
+    </div>
+  </div>`;
+
+  // ---------- 2 · Single line of the panel (inline SVG) ----------
+  const genBranches = [
+    { x: 180, g: 'G1', gt: 'GT-1', p: 'P1', name: 'Generator 1', cable: '3C × 95 mm² Cu · 40 m', note: '' },
+    { x: 415, g: 'G2', gt: 'GT-2', p: 'P2', name: 'Generator 2', cable: '3C × 95 mm² Cu · 45 m', note: '' },
+    { x: 1060, g: 'G3', gt: 'GT-3', p: 'P7', name: 'Generator 3', cable: '3C × 95 mm² Cu · 50 m', note: 'Standby set' }
+  ];
+
+  const genSvg = genBranches.map((b) => `
+    <!-- ${b.p} -->
+    <g>
+      <circle cx="${b.x}" cy="64" r="22" fill="#1D2024" stroke="#E6E8EB" stroke-width="1.8"/>
+      <text x="${b.x}" y="70" text-anchor="middle" fill="#E6E8EB" font-size="16" font-weight="700">G</text>
+      <text x="${b.x + 32}" y="58" fill="#E6E8EB" font-size="13" font-weight="700">${b.g}${b.note ? ' · ' + b.note : ''}</text>
+      <text x="${b.x + 32}" y="75" fill="#A3ABB5" font-size="11.5">2,000 kVA · 0.415 kV</text>
+
+      <line x1="${b.x}" y1="86" x2="${b.x}" y2="122" stroke="#E6E8EB" stroke-width="1.6"/>
+
+      <circle cx="${b.x}" cy="136" r="14" fill="none" stroke="#E6E8EB" stroke-width="1.6"/>
+      <circle cx="${b.x}" cy="154" r="14" fill="none" stroke="#E6E8EB" stroke-width="1.6"/>
+      <text x="${b.x + 24}" y="141" fill="#E6E8EB" font-size="12" font-weight="600">${b.gt}</text>
+      <text x="${b.x + 24}" y="157" fill="#A3ABB5" font-size="11">0.415 / 11 kV</text>
+
+      <line x1="${b.x}" y1="168" x2="${b.x}" y2="226" stroke="#E6E8EB" stroke-width="1.6"/>
+      <text x="${b.x + 14}" y="201" fill="#A3ABB5" font-size="11">${b.cable}</text>
+
+      <rect x="${b.x - 9}" y="226" width="18" height="18" fill="#1D2024" stroke="#E6E8EB" stroke-width="1.8"/>
+      <text x="${b.x - 18}" y="234" text-anchor="end" fill="#F5B301" font-size="12.5" font-weight="700">${b.p}</text>
+      <text x="${b.x - 18}" y="249" text-anchor="end" fill="#A3ABB5" font-size="11">630 A · 20 kA</text>
+      <text x="${b.x + 18}" y="234" fill="#E6E8EB" font-size="11.5">${b.name}</text>
+      <text x="${b.x + 18}" y="249" fill="#7fd1ff" font-size="11">105.0 A · CT 150/1</text>
+
+      <line x1="${b.x}" y1="244" x2="${b.x}" y2="316" stroke="#E6E8EB" stroke-width="1.6"/>
+      <circle cx="${b.x}" cy="316" r="4" fill="#ffb347"/>
+    </g>
+  `).join('');
+
+  const vtSvg = (x, p, name) => `
+    <!-- ${p} -->
+    <g>
+      <line x1="${x}" y1="316" x2="${x}" y2="236" stroke="#E6E8EB" stroke-width="1.6"/>
+      <circle cx="${x}" cy="316" r="4" fill="#ffb347"/>
+      <circle cx="${x}" cy="224" r="11" fill="none" stroke="#E6E8EB" stroke-width="1.6"/>
+      <circle cx="${x}" cy="209" r="11" fill="none" stroke="#E6E8EB" stroke-width="1.6"/>
+      <text x="${x + 20}" y="208" fill="#F5B301" font-size="12.5" font-weight="700">${p} <tspan fill="#E6E8EB" font-weight="600">· ${name}</tspan></text>
+      <text x="${x + 20}" y="224" fill="#E6E8EB" font-size="11.5">VT 11/0.11</text>
+      <text x="${x + 20}" y="240" fill="#A3ABB5" font-size="11">27/59, 81 · Bus reference</text>
+    </g>
+  `;
+
+  const sldSvg = `<svg viewBox="0 0 1860 574" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'Segoe UI', system-ui, sans-serif">
+    <defs>
+      <pattern id="g-minor" width="20" height="20" patternUnits="userSpaceOnUse">
+        <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#22252A" stroke-width="1"/>
+      </pattern>
+      <pattern id="g-major" width="100" height="100" patternUnits="userSpaceOnUse">
+        <rect width="100" height="100" fill="url(#g-minor)"/>
+        <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#2B3038" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="1860" height="574" fill="#15171A"/>
+    <rect width="1860" height="574" fill="url(#g-major)"/>
+
+    <!-- Switchboard title -->
+    <rect x="20" y="14" width="166" height="24" rx="4" fill="#15171A" fill-opacity="0.88"/>
+    <text x="28" y="31" fill="#ffb347" font-size="13.5" font-weight="700">MV-SYNC-1 · 11 kV</text>
+
+    <!-- Generator incomers P1, P2, P7 -->
+    ${genSvg}
+
+    <!-- Bus VTs P3 (section A) and P8 (section B) -->
+    ${vtSvg(590, 'P3', 'Bus VT A')}
+    ${vtSvg(1430, 'P8', 'Bus VT B')}
+
+    <!-- Section A amber busbar -->
+    <line x1="60" y1="316" x2="700" y2="316" stroke="#ffb347" stroke-width="5" stroke-linecap="round"/>
+    <rect x="196" y="279" width="204" height="22" rx="4" fill="#15171A" fill-opacity="0.88"/>
+    <text x="298" y="294" text-anchor="middle" fill="#ffb347" font-size="12" font-weight="700">SECTION A · 630 A · 20 kA 3 s</text>
+
+    <!-- Bus section A–B: breaker P5 and thin riser P6 -->
+    <g>
+      <circle cx="700" cy="316" r="4" fill="#ffb347"/>
+      <line x1="700" y1="316" x2="771" y2="316" stroke="#E6E8EB" stroke-width="1.8"/>
+      <rect x="771" y="307" width="18" height="18" fill="#1D2024" stroke="#E6E8EB" stroke-width="1.8"/>
+      <text x="780" y="294" text-anchor="middle" fill="#F5B301" font-size="12.5" font-weight="700">P5 <tspan fill="#E6E8EB" font-weight="600">· Bus section</tspan></text>
+      <text x="780" y="344" text-anchor="middle" fill="#A3ABB5" font-size="11">630 A · 20 kA · <tspan fill="#7fd1ff">CT 400/1</tspan></text>
+      <text x="780" y="359" text-anchor="middle" fill="#E6E8EB" font-size="11">Normally closed</text>
+
+      <line x1="789" y1="316" x2="868" y2="316" stroke="#E6E8EB" stroke-width="1.6"/>
+      <path d="M 868 316 L 868 308 L 916 308 L 916 316" fill="none" stroke="#E6E8EB" stroke-width="1.3"/>
+      <line x1="916" y1="316" x2="950" y2="316" stroke="#E6E8EB" stroke-width="1.6"/>
+      <circle cx="950" cy="316" r="4" fill="#ffb347"/>
+      <text x="892" y="294" text-anchor="middle" fill="#F5B301" font-size="12.5" font-weight="700">P6 <tspan fill="#E6E8EB" font-weight="600">· Bus riser</tspan></text>
+    </g>
+
+    <!-- Section B amber busbar -->
+    <line x1="950" y1="316" x2="1820" y2="316" stroke="#ffb347" stroke-width="5" stroke-linecap="round"/>
+    <rect x="1143" y="279" width="204" height="22" rx="4" fill="#15171A" fill-opacity="0.88"/>
+    <text x="1245" y="294" text-anchor="middle" fill="#ffb347" font-size="12" font-weight="700">SECTION B · 630 A · 20 kA 3 s</text>
+
+    <!-- Outgoing P4: Feeder 1 to MVS-1 (Section A) -->
+    <g>
+      <circle cx="310" cy="316" r="4" fill="#ffb347"/>
+      <line x1="310" y1="316" x2="310" y2="372" stroke="#E6E8EB" stroke-width="1.6"/>
+      <rect x="301" y="372" width="18" height="18" fill="#1D2024" stroke="#E6E8EB" stroke-width="1.8"/>
+
+      <text x="330" y="380" fill="#F5B301" font-size="12.5" font-weight="700">P4 <tspan fill="#E6E8EB" font-weight="600">· Feeder 1 to MVS-1</tspan></text>
+      <text x="330" y="396" fill="#A3ABB5" font-size="11">630 A · 20 kA · <tspan fill="#7fd1ff">89.2 A · CT 200/1 · VT 11/0.11</tspan></text>
+
+      <!-- Interlock dashed line from P4 to MVS-1 incomer A -->
+      <line x1="301" y1="381" x2="205" y2="381" stroke="#f5c04a" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <polygon points="198,381 207,376.5 207,385.5" fill="#f5c04a"/>
+      <text x="252" y="373" text-anchor="middle" fill="#f5c04a" font-size="10.5">Interlock</text>
+      <rect x="52" y="366" width="146" height="30" rx="5" fill="#1D2024" stroke="#f5c04a" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="125" y="385" text-anchor="middle" fill="#E6E8EB" font-size="11.5">MVS-1 incomer A</text>
+
+      <line x1="310" y1="390" x2="310" y2="486" stroke="#E6E8EB" stroke-width="1.6"/>
+      <polygon points="310,495 305,484 315,484" fill="#E6E8EB"/>
+      <text x="326" y="444" fill="#A3ABB5" font-size="11">3C × 240 mm² Cu · 60 m</text>
+      <text x="310" y="518" text-anchor="middle" fill="#E6E8EB" font-size="12.5" font-weight="600">MVS-1, section A · 1,700 kVA</text>
+    </g>
+
+    <!-- Outgoing P9: Feeder 2 to MVS-1 (Section B) -->
+    <g>
+      <circle cx="1150" cy="316" r="4" fill="#ffb347"/>
+      <line x1="1150" y1="316" x2="1150" y2="372" stroke="#E6E8EB" stroke-width="1.6"/>
+      <rect x="1141" y="372" width="18" height="18" fill="#1D2024" stroke="#E6E8EB" stroke-width="1.8"/>
+
+      <text x="1170" y="380" fill="#F5B301" font-size="12.5" font-weight="700">P9 <tspan fill="#E6E8EB" font-weight="600">· Feeder 2 to MVS-1</tspan></text>
+      <text x="1170" y="396" fill="#A3ABB5" font-size="11">630 A · 20 kA · <tspan fill="#7fd1ff">64.0 A · CT 200/1 · VT 11/0.11</tspan></text>
+
+      <!-- Interlock dashed line from P9 to MVS-1 incomer B -->
+      <line x1="1141" y1="381" x2="1051" y2="381" stroke="#f5c04a" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <polygon points="1044,381 1053,376.5 1053,385.5" fill="#f5c04a"/>
+      <text x="1095" y="373" text-anchor="middle" fill="#f5c04a" font-size="10.5">Interlock</text>
+      <rect x="898" y="366" width="146" height="30" rx="5" fill="#1D2024" stroke="#f5c04a" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="971" y="385" text-anchor="middle" fill="#E6E8EB" font-size="11.5">MVS-1 incomer B</text>
+
+      <line x1="1150" y1="390" x2="1150" y2="486" stroke="#E6E8EB" stroke-width="1.6"/>
+      <polygon points="1150,495 1145,484 1155,484" fill="#E6E8EB"/>
+      <text x="1166" y="444" fill="#A3ABB5" font-size="11">3C × 240 mm² Cu · 60 m</text>
+      <text x="1150" y="518" text-anchor="middle" fill="#E6E8EB" font-size="12.5" font-weight="600">MVS-1, section B · 1,220 kVA</text>
+    </g>
+
+    <!-- Outgoing P10: Generator auxiliaries (Section B) -->
+    <g>
+      <circle cx="1550" cy="316" r="4" fill="#ffb347"/>
+      <line x1="1550" y1="316" x2="1550" y2="372" stroke="#E6E8EB" stroke-width="1.6"/>
+      <rect x="1541" y="372" width="18" height="18" fill="#1D2024" stroke="#E6E8EB" stroke-width="1.8"/>
+      <text x="1532" y="380" text-anchor="end" fill="#F5B301" font-size="12.5" font-weight="700">P10</text>
+      <text x="1532" y="395" text-anchor="end" fill="#A3ABB5" font-size="11">630 A · 20 kA</text>
+      <text x="1568" y="380" fill="#E6E8EB" font-size="11.5">Generator auxiliaries</text>
+      <text x="1568" y="395" fill="#7fd1ff" font-size="11">4.2 A · CT 50/1</text>
+
+      <line x1="1550" y1="390" x2="1550" y2="448" stroke="#E6E8EB" stroke-width="1.6"/>
+      <text x="1564" y="424" fill="#A3ABB5" font-size="11">3C × 95 mm² Cu · 20 m</text>
+
+      <circle cx="1550" cy="462" r="14" fill="none" stroke="#E6E8EB" stroke-width="1.6"/>
+      <circle cx="1550" cy="480" r="14" fill="none" stroke="#E6E8EB" stroke-width="1.6"/>
+      <line x1="1550" y1="494" x2="1550" y2="510" stroke="#E6E8EB" stroke-width="1.6"/>
+      <text x="1574" y="469" fill="#E6E8EB" font-size="12" font-weight="600">TX-AUX 100 kVA</text>
+      <text x="1574" y="485" fill="#A3ABB5" font-size="11">Demand 80 kVA</text>
+    </g>
+
+    <!-- Outgoing P11: Spare (Section B) -->
+    <g>
+      <circle cx="1750" cy="316" r="4" fill="#ffb347"/>
+      <line x1="1750" y1="316" x2="1750" y2="372" stroke="#E6E8EB" stroke-width="1.6"/>
+      <rect x="1741" y="372" width="18" height="18" fill="#1D2024" stroke="#E6E8EB" stroke-width="1.8"/>
+      <text x="1768" y="380" fill="#F5B301" font-size="12.5" font-weight="700">P11</text>
+      <text x="1768" y="395" fill="#A3ABB5" font-size="11">630 A · 20 kA</text>
+      <line x1="1750" y1="390" x2="1750" y2="448" stroke="#A3ABB5" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <text x="1750" y="468" text-anchor="middle" fill="#A3ABB5" font-size="12">Spare</text>
+    </g>
+
+    <!-- Compact symbol key -->
+    <g transform="translate(1340, 538)">
+      <circle cx="10" cy="10" r="8" fill="#1D2024" stroke="#E6E8EB" stroke-width="1.4"/>
+      <text x="10" y="13.5" text-anchor="middle" fill="#E6E8EB" font-size="9" font-weight="700">G</text>
+      <text x="24" y="14" fill="#A3ABB5" font-size="11">Generator</text>
+
+      <circle cx="105" cy="7" r="5.5" fill="none" stroke="#E6E8EB" stroke-width="1.4"/>
+      <circle cx="105" cy="14" r="5.5" fill="none" stroke="#E6E8EB" stroke-width="1.4"/>
+      <text x="117" y="14" fill="#A3ABB5" font-size="11">Transformer</text>
+
+      <rect x="200" y="4" width="12" height="12" fill="#1D2024" stroke="#E6E8EB" stroke-width="1.4"/>
+      <text x="219" y="14" fill="#A3ABB5" font-size="11">Circuit breaker</text>
+
+      <line x1="316" y1="10" x2="346" y2="10" stroke="#f5c04a" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="353" y="14" fill="#A3ABB5" font-size="11">Interlock</text>
+    </g>
+  </svg>`;
+  document.getElementById('sld-box').innerHTML = sldSvg;
+
+  // ---------- 3 · Edit window and row menu ----------
+  const modSel = (lbl, val) => `<label>${lbl}<span class="sel-wrap"><select><option>${val}</option></select>${chevDown}</span></label>`;
+  const modInp = (lbl, val, wide) => `<label${wide ? ' class="ce-wide"' : ''}>${lbl}<input value="${val}"></label>`;
+  const modRo = (lbl, val) => `<label class="ce-ro">${lbl}<output>${val}</output></label>`;
+  const relays = [
+    ['25', 'synchronising check', true],
+    ['27/59', 'under and over voltage', false],
+    ['81', 'frequency', false],
+    ['50/51', 'overcurrent', true],
+    ['50N/51N', 'earth fault', true],
+    ['32R', 'reverse power', false]
+  ];
+  const rlyHtml = relays.map(([code, txt, on]) => `<label class="rly-chk">
+    <input type="checkbox"${on ? ' checked' : ''}>
+    <span class="chk-box">${chkTickSvg}</span>
+    <span><b>${code}</b> ${txt}</span>
+  </label>`).join('');
+
+  const modalHtml = `<div class="modal row-edit" role="dialog" aria-label="Edit panel P9">
+    <div class="modal-head">
+      <h3>Edit panel — P9 · Feeder 2 to MVS-1</h3>
+      <button class="icon-btn" title="Close">${closeSvg}</button>
+    </div>
+
+    <div class="modal-sec first">Panel</div>
+    <div class="ce-grid">
+      ${modRo('No.', 'P9')}
+      ${modInp('Name', 'Feeder 2 to MVS-1')}
+      ${modSel('Type', 'Outgoing')}
+      ${modSel('Bus section', 'B')}
+      ${modSel('From / to', 'MVS-1, section B')}
+      ${modRo('Rated kVA', '—')}
+      ${modRo('Demand kVA', '1,220')}
+      ${modRo('Current A', '64.0')}
+      ${modInp('Remarks', '', true)}
+    </div>
+
+    <div class="modal-sec">Breaker and cable</div>
+    <div class="ce-grid">
+      ${modSel('Breaker A', '630')}
+      ${modSel('kA', '20')}
+      ${modSel('CT ratio', '200/1')}
+      ${modSel('VT ratio', '11/0.11')}
+      ${modSel('Cable', '3C × 240 mm² Cu')}
+      ${modInp('Length m', '60')}
+    </div>
+
+    <div class="modal-sec">Protection and control</div>
+    <div>
+      <div style="font-size:var(--fs-sm);color:var(--mut);margin-bottom:6px">Relay functions</div>
+      <div class="rly-grid">${rlyHtml}</div>
+    </div>
+    <div class="ce-grid" style="grid-template-columns:1fr 1fr">
+      ${modSel('Sync check', 'Auto, in step with the grid')}
+      ${modSel('Interlock', 'With MVS-1 incomer B')}
+    </div>
+
+    <div class="modal-actions">
+      <button class="chip">Cancel</button>
+      <button class="chip primary">Save</button>
+    </div>
+  </div>`;
+
+  const menuHtml = `<div class="tree-menu" role="menu" aria-label="Row menu for P9">
+    <div class="tree-menu-h">P9 · Feeder 2 to MVS-1</div>
+    <button class="tm-row hl"><span>Edit panel…</span><span class="m">F2</span></button>
+    <hr>
+    <button class="tm-row"><span>Insert panel below</span></button>
+    <button class="tm-row"><span>Duplicate</span></button>
+    <button class="tm-row"><span>Set breaker</span><span class="m">${chevRight}</span></button>
+    <button class="tm-row"><span>Set CT ratio</span><span class="m">${chevRight}</span></button>
+    <button class="tm-row"><span>Move left</span></button>
+    <button class="tm-row"><span>Move right</span></button>
+    <button class="tm-row"><span>Move to section A</span></button>
+    <hr>
+    <button class="tm-row"><span>Copy</span></button>
+    <button class="tm-row"><span>Paste</span></button>
+    <button class="tm-row"><span>Fill down</span></button>
+    <hr>
+    <button class="tm-row"><span>Show on diagram</span></button>
+    <hr>
+    <button class="tm-row bad"><span>Remove panel…</span></button>
+  </div>`;
+
+  document.getElementById('edit-stage').innerHTML = modalHtml + menuHtml;
+
+  // ---------- 4 · Printed schedule (white A3-landscape B&W) ----------
+  const pCols = [50, 150, 150, 74, 84, 72, 108, 72, 74, 174, 270, 0];
+  const pColgroup = `<colgroup>${pCols.map((w) => w ? `<col style="width:${w}px">` : '<col>').join('')}</colgroup>`;
+  const pRows = [
+    ['sec', 'SECTION A — 630 A BUSBAR · G1, G2'],
+    ['row', 'P1', 'Generator 1', 'G1 through GT-1', '2,000', '—', '105.0', '630 / 20', '150/1', '11/0.11', '3C × 95 mm² Cu, 40 m', genRelays, ''],
+    ['row', 'P2', 'Generator 2', 'G2 through GT-2', '2,000', '—', '105.0', '630 / 20', '150/1', '11/0.11', '3C × 95 mm² Cu, 45 m', genRelays, ''],
+    ['row', 'P3', 'Bus VT A', 'Section A busbar', '—', '—', '—', '—', '—', '11/0.11', '—', '27/59, 81', 'Bus reference'],
+    ['row', 'P4', 'Feeder 1 to MVS-1', 'MVS-1, section A', '—', '1,700', '89.2', '630 / 20', '200/1', '11/0.11', '3C × 240 mm² Cu, 60 m', '25, 50/51, 50N/51N', 'Interlocked with MVS-1 incomer A'],
+    ['tot', 'SECTION A · 2 SETS', '4,000', '1,700', ''],
+    ['sec', 'BUS SECTION A–B'],
+    ['row', 'P5', 'Bus section breaker', 'Section A to section B', '—', '—', '—', '630 / 20', '400/1', '—', '—', '25, 50/51, 50N/51N', 'Normally closed'],
+    ['row', 'P6', 'Bus riser', 'Section B busbar', '—', '—', '—', '—', '—', '—', '—', '—', ''],
+    ['sec', 'SECTION B — 630 A BUSBAR · G3'],
+    ['row', 'P7', 'Generator 3', 'G3 through GT-3', '2,000', '—', '105.0', '630 / 20', '150/1', '11/0.11', '3C × 95 mm² Cu, 50 m', genRelays, 'Standby set'],
+    ['row', 'P8', 'Bus VT B', 'Section B busbar', '—', '—', '—', '—', '—', '11/0.11', '—', '27/59, 81', 'Bus reference'],
+    ['row', 'P9', 'Feeder 2 to MVS-1', 'MVS-1, section B', '—', '1,220', '64.0', '630 / 20', '200/1', '11/0.11', '3C × 240 mm² Cu, 60 m', '25, 50/51, 50N/51N', 'Interlocked with MVS-1 incomer B'],
+    ['row', 'P10', 'Generator auxiliaries', 'TX-AUX 100 kVA', '100', '80', '4.2', '630 / 20', '50/1', '—', '3C × 95 mm² Cu, 20 m', '50/51, 50N/51N', ''],
+    ['row', 'P11', 'Spare', '—', '—', '—', '—', '630 / 20', '—', '—', '—', '—', ''],
+    ['tot', 'SECTION B · 1 SET', '2,000', '1,300', ''],
+    ['tot', 'WHOLE PANEL · 3 SETS · 4,000 kVA FIRM', '6,000', '3,000', '157.5']
+  ];
+
+  const pBody = pRows.map((r) => {
+    if (r[0] === 'sec') return `<tr class="psec"><td colspan="12">${r[1]}</td></tr>`;
+    if (r[0] === 'tot') return `<tr class="ptot"><td colspan="3" class="l">${r[1]}</td><td class="c">${r[2]}</td><td class="c">${r[3]}</td><td class="c">${r[4]}</td><td colspan="6"></td></tr>`;
+    return `<tr>
+      <td class="c">${r[1]}</td>
+      <td class="l">${r[2]}</td>
+      <td class="l">${r[3]}</td>
+      <td class="c">${r[4]}</td>
+      <td class="c">${r[5]}</td>
+      <td class="c">${r[6]}</td>
+      <td class="c">${r[7]}</td>
+      <td class="c">${r[8]}</td>
+      <td class="c">${r[9]}</td>
+      <td class="l">${r[10]}</td>
+      <td class="l">${r[11]}</td>
+      <td class="l">${r[12]}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('printed-sheet').innerHTML = `
+    <div class="paper-head">
+      <div><span class="ph-lbl">PROJECT:</span> Demonstration Project — Not for Construction</div>
+      <div class="ph-title">SCHEDULE OF MV SYNCHRONISING PANEL</div>
+      <div><span class="ph-lbl">AREA:</span> SAMPLE DISTRICT &nbsp;&nbsp; <span class="ph-lbl">REV:</span> A (draft)</div>
+      <div><span class="ph-lbl">OWNER:</span> Demo Owner</div>
+      <div style="text-align:center"><b>MV-SYNC-1 · 11 kV · 3 × 2,000 kVA (N+1) · 2 BUS SECTIONS · FEEDS MVS-1 (A, B)</b></div>
+      <div><span class="ph-lbl">PLOT NO:</span> DEMO-001</div>
+      <div><span class="ph-lbl">CONSULTANT:</span> Demo Engineering Consultants</div>
+      <div></div>
+      <div><span class="ph-lbl">LOCATION:</span> Generator yard</div>
+    </div>
+    <table class="ptbl">
+      ${pColgroup}
+      <thead>
+        <tr>
+          <th>Panel</th>
+          <th>Description</th>
+          <th>Connected to</th>
+          <th>Rated kVA</th>
+          <th>Demand kVA</th>
+          <th>Current A</th>
+          <th>Breaker A / kA</th>
+          <th>CT ratio</th>
+          <th>VT ratio</th>
+          <th>Cable and length</th>
+          <th>Relay functions</th>
+          <th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>${pBody}</tbody>
+    </table>
+    <div class="paper-meta">
+      <div><b>Ratings:</b> Rated voltage 12 kV · System 11 kV · Busbar 630 A, two sections · Withstand 20 kA 3 s · Bus fault 14.8 kA (Utility grid 13.1 kA + three sets 1.7 kA) · Control supply 110 V DC.</div>
+      <div><b>Operation:</b> Island, short parallel on return · Sync window: voltage 5 %, frequency 0.1 Hz, angle 10° · Bus section breaker normally closed, closes on a dead bus or in step · P4 and P9 interlocked with MVS-1 incomers A and B.</div>
+      <div><b>Load sharing:</b> Two sets running at 84.4 % of kW (3,000 kVA / 2,700 kW demand against 4,000 kVA / 3,200 kW firm), third set on standby · Equal % of kW and kvar · Start order G1, G2, G3 · Start next set above 90 % for 10 s; stop a set when the rest stay below 75 %; minimum load 30 %. Bus section open: section A 47.8 %, section B 73.1 % of kW.</div>
+      <div><b>Neutral earthing:</b> One set at a time, resistor 300 A 10 s (21.2 Ω).</div>
+    </div>
+    <div class="paper-key">
+      <b>Relay function key:</b>
+      <b>25</b> synchronising check ·
+      <b>27/59</b> under and over voltage ·
+      <b>81</b> frequency ·
+      <b>32R</b> reverse power ·
+      <b>40</b> loss of excitation ·
+      <b>46</b> unbalanced current ·
+      <b>50/51</b> overcurrent ·
+      <b>51N</b> and <b>50N/51N</b> earth fault.
+    </div>
+  `;
+
+  document.head.appendChild(document.createElement('style')).textContent = '@page{size:1952px ' + (Math.ceil(document.documentElement.scrollHeight) + 4) + 'px;margin:0}';
+})();
+</script>
+</body></html>

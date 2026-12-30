@@ -48,9 +48,10 @@ const items = () => [...document.querySelectorAll<HTMLButtonElement>('.ribbon-sp
 const item = (label: string) => items().find((b) => b.textContent === label)!;
 
 describe('the MV side tab', () => {
-  it('has three groups: MV side, Rows, Copy and undo', () => {
+  it('has four groups: MV side, Rows, Copy and undo, Output', () => {
     show();
-    expect(onRow()).toEqual(['MV side', 'Rows', 'Copy and undo']);
+    expect(onRow()).toEqual(['MV side', 'Rows', 'Copy and undo', 'Output']);
+    expect(names('Output')).toEqual(['Design report', 'Report details']);
     expect(names('MV side')).toEqual(['MV side', 'Tx & Gen sizing', 'Substation area']);
     expect(names('Rows')).toEqual(['Add substation', 'Fill down', 'Edit', 'Delete']);
     expect(names('Copy and undo')).toEqual(['Copy', 'Paste', 'Undo', 'Redo']);

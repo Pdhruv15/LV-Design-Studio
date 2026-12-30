@@ -47,6 +47,7 @@ export const OUTPUTS = {
   enclosureReport: { role: 'studyReports', docType: 'CAL', seqKey: 'ENC' },
   upsReport: { role: 'calcStandby', docType: 'CAL', seqKey: 'UPS' },
   pvReport: { role: 'calcPv', docType: 'CAL', seqKey: 'PV' },
+  mvDesignReport: { role: 'calcCable', docType: 'CAL', seqKey: 'MV' },
   lightningReport: { role: 'calcEarthing', docType: 'CAL', seqKey: 'LP' },
   studyReport: { role: 'studyReports', docType: 'CAL', seqKey: 'STUDY' },
   issuePackage: { role: 'studyReports' },
@@ -89,7 +90,7 @@ export const outputRole = (key: OutputKey): OutputRole => OUTPUTS[key];
 /** The numbering series of each document type, in order: {Seq} is the place in this list (1, 2, 3…), so
  * two kinds of report get different numbers. A number the save call gives wins. */
 export const SEQUENCE: Partial<Record<DocType, readonly string[]>> = {
-  CAL: ['CON', 'BLD', 'CALC', 'VD', 'BB', 'CONT', 'PFC', 'ENC', 'TXG', 'UPS', 'PV', 'LP', 'STUDY'],
+  CAL: ['CON', 'BLD', 'CALC', 'VD', 'BB', 'CONT', 'PFC', 'ENC', 'TXG', 'UPS', 'PV', 'LP', 'STUDY', 'MV'],
   SCH: ['LS', 'CS', 'TRAY', 'EQ', 'ELV'],
   BOQ: ['BOQ'],
   SPC: ['SPEC']
