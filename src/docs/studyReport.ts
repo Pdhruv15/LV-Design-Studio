@@ -57,7 +57,7 @@ import { fmtUpTo } from '../util/format';
 import { mvMinNetworkText, mvNetworkText, rmuSource } from '../calc/hvSupply';
 import { onMvSide } from '../diagram/mvArrangement';
 import { mvBusCases, mvSourceChecks, mvSwitchgearCases, mvSwitchgearCheck } from '../calc/mvChecks';
-import { mvGradingChains, type MvGradingChain } from '../calc/mvGrading';
+import { gradingSettings, mvGradingChains, type MvGradingChain } from '../calc/mvGrading';
 import { gradingChartSvg, mvGradingChart } from '../calc/mvGradingChart';
 import { mvFirmKva, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from '../calc/mvSources';
 import { groupBy } from '../util/sets';
@@ -733,7 +733,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     // MV grading (RMU tee-off, MV incomer, upstream relay against the LV main breaker): only when MV devices are entered.
     const chains = mvChainsInScope(p, scope);
     const mvStatuses: Status[] = chains.flatMap((c) => c.checks.map((k) => (k.status === 'info' ? 'ok' : k.status)));
-    const set = settingsOf(p);
+    const set = gradingSettings(p);
     const statuses = [...lvStatuses, ...mvStatuses];
     const mvSettings = chains.length ? mvProtectionTable(chains) : undefined;
     const pairHeaders = ['Upstream', 'Downstream', 'Board', 'In ratio', 'Fault at downstream (kA)', 'Selectivity limit (kA)', 'Short circuit', 'Result'];
