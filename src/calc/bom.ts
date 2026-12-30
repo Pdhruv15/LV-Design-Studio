@@ -9,7 +9,7 @@ import { lightningBoqLines } from './lightningProtection';
 import { spareBreaker, spareWaysOf } from '../model/spareWays';
 import { runsOf } from './electrical';
 import { gridKv, rmuRecord, rmuWays, txKv, txRatio } from './hvSupply';
-import { riserIncomerBreakerType, runsBothWays, sizeRiser } from './busbar';
+import { riserFixingLevels, riserIncomerBreakerType, runsBothWays, sizeRiser } from './busbar';
 import { busRiserOfBoard } from './busway';
 import { starterInfo } from './motor';
 import { sldDevices } from '../diagram/sldDevices';
@@ -220,6 +220,16 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     }
     const bodies = L.items.filter((i) => i.sharesPitsOf && i.pits === 0).length;
     if (bodies) add('I', `earth-body:${L.conductorMm2}`, `Earth conductor 1C × ${L.conductorMm2} mm² Cu/PVC G/Y, transformer tank / body earth bar to the RMU earth bar (length to site)`, 'no', bodies, 'Earthing schematic');
+    // The equipment's own earth bars and a conductor from each bar to each of its pits (main boards: the "met" line has both).
+    const metBoards = new Set(p.boards.filter((b) => !b.existing && (b.earthing?.show ?? earthPitsByDefault(b))).map((b) => b.id));
+    for (const it of L.items) {
+      if (it.kind === 'lp' || it.kind === 'lv') continue;
+      if (it.kind !== 'sub') {
+        if (it.pits > 0) add('I', 'earth-bar', 'Equipment earth bar with a test link to each pit (RMU, transformer, generator)', 'no', 1, it.equipment, { quantitySource: 'Earthing schematic' });
+        else if (it.sharesPitsOf) add('I', 'earth-bar-body', 'Transformer tank / body earth bar', 'no', 1, it.equipment, { quantitySource: 'Earthing schematic' });
+      } else if (metBoards.has(it.equipment)) continue;
+      add('I', `earth-to-pit:${L.conductorMm2}`, `Earth conductor 1C × ${L.conductorMm2} mm² Cu/PVC G/Y, equipment earth bar to its earth pit (length to site)`, 'no', it.pits, it.equipment, { quantitySource: 'Earthing schematic' });
+    }
     if (L.links.length) add('I', `earth-link:${L.conductorMm2}`, `Earth pit interconnection 1C × ${L.conductorMm2} mm² Cu (length to site)`, 'no', L.links.length, 'Earthing schematic');
   }
 
@@ -243,7 +253,7 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
         add('I', `earth-lv-cable:${encodeURIComponent(RL.lvRoomCable)}`, `Earth cable, LV room earth bar to riser — ${RL.lvRoomCable} (length to site)`, 'no', q.lvRoomRuns, where, { quantitySource: 'Earth riser' });
       }
       for (const pc of q.panelConductors) {
-        add('I', `earth-panel-cpc:${pc.mm2}`, `Panel earth conductor 1C × ${pc.mm2} mm² Cu/PVC G/Y, panel earth bar to floor earth bar (length to site)`, 'no', pc.count, where, { quantitySource: 'Earth riser' });
+        add('I', `earth-panel-cpc${pc.fireRated ? '-fr' : ''}:${pc.mm2}`, `Panel earth conductor 1C × ${pc.mm2} mm² Cu${pc.fireRated ? ', fire-rated,' : '/PVC'} G/Y, panel earth bar to floor earth bar (length to site)`, 'no', pc.count, where, { quantitySource: 'Earth riser' });
       }
     }
   }
@@ -465,7 +475,7 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     add('G', `busway-end:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, end cap`, 'no', bothWays ? 2 : 1, r.name); // one at each end
     if (bothWays) add('G', `busway-tee:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, tee unit`, 'no', 1, r.name);
     add('G', `busway-tap:${r.material}`, `Tap-off unit with MCCB (rating to schedule), ${mat} busway`, 'no', s.tapOffs, r.name);
-    add('G', 'busway-fix', 'Busbar trunking fixing / spring hangers per floor', 'no', r.floors.length + r.offsetFloors, r.name);
+    add('G', 'busway-fix', 'Busbar trunking fixing / spring hangers per floor', 'no', riserFixingLevels(p, r), r.name);
   }
 
   // Cable trays

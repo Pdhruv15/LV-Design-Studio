@@ -1,7 +1,6 @@
-import { applyAllRecommendations, applyRecommendation, recommend } from '../calc/sizing';
+import { applyAllRecommendations, applyRecommendation, recommend, transformerBreakerA } from '../calc/sizing';
 import { reconcilePlanLoads } from '../calc/loadAssessmentLumps';
 import { areaLoad } from '../calc/spacePlan';
-import { STANDARD_BREAKER_A } from '../calc/sizing';
 import type { Board, Feeder, LoadType, Project, SpacePlan } from '../types';
 import { typicalImpedancePct } from '../calc/sizeLists';
 
@@ -17,11 +16,10 @@ const USE_LOAD_TYPE: Record<string, LoadType> = {
 
 const slug = (s: string) => s.replace(/[^a-z0-9]+/gi, '-').replace(/(^-|-$)/g, '').toUpperCase().slice(0, 16) || 'LOAD';
 
-/** Rated current of a transformer's LV switchboard: its full-load current,
- * up to the next standard rating. */
-const lvRating = (kva: number, voltageV: number) => {
-  const i = (kva * 1000) / (Math.sqrt(3) * voltageV);
-  return STANDARD_BREAKER_A.find((a) => a >= i) ?? STANDARD_BREAKER_A[STANDARD_BREAKER_A.length - 1];
+/** Rated current of a transformer's LV switchboard: that of its main breaker, left unset when no listed rating carries it. */
+const lvRating = (kva: number, voltageV: number): { ratedCurrentA?: number } => {
+  const a = transformerBreakerA(kva, voltageV);
+  return a ? { ratedCurrentA: a } : {};
 };
 
 export interface PlanToSld {
@@ -48,7 +46,7 @@ export function planToSld(project: Project, plan: SpacePlan): PlanToSld {
     txBoard.set(t.id, id);
     boards.push({
       id, name: `${t.id} LV switchboard`, kind: 'MDB', rmu: t.rmu,
-      sourceKva: t.kva, sourceImpedancePct: typicalImpedancePct(t.kva), ratedCurrentA: lvRating(t.kva, project.voltageV)
+      sourceKva: t.kva, sourceImpedancePct: typicalImpedancePct(t.kva), ...lvRating(t.kva, project.voltageV)
     });
   }
 
@@ -145,7 +143,7 @@ export function updateSupply(project: Project, plan: SpacePlan): SupplyUpdate {
   for (const t of [...plan.transformers].sort((a, b) => (a.rmu ?? '').localeCompare(b.rmu ?? '') || a.id.localeCompare(b.id))) {
     const tag = `${SP_TX}${t.id}`;
     const have = boards.find((b) => b.generated === tag) ?? boards.find((b) => b.id === t.id && !b.generated && !b.upstreamId);
-    const fields = { rmu: t.rmu, sourceKva: t.kva, sourceImpedancePct: typicalImpedancePct(t.kva), ratedCurrentA: lvRating(t.kva, project.voltageV), generated: tag };
+    const fields = { rmu: t.rmu, sourceKva: t.kva, sourceImpedancePct: typicalImpedancePct(t.kva), ...lvRating(t.kva, project.voltageV), generated: tag };
     if (have) { patch(have.id, fields); txBoard.set(t.id, have.id); updated.push(have.id); }
     else { const id = unique(t.id); boards.push({ id, name: `${t.id} LV switchboard`, kind: 'MDB', ...fields }); txBoard.set(t.id, id); created.push(id); }
   }

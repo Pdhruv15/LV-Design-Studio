@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { getCable } from './cableTable';
 import { MOTOR_START_DIP_LIMIT_PCT } from './motor';
 import { DEFAULT_START_PF, firstPassingStarter, motorStartFigures, MOTOR_START_BUSBAR_LIMIT_PCT, ratedCurrentA, startLimits, startMultipleOf, startPfOf, suggestStarters } from './motorStarting';
-import type { Board, Feeder, Project } from '../types';
+import type { Board, Feeder, GridSource, Project } from '../types';
+import { mvSamples } from '../model/mvSamples';
 
 // A hand calculation, written without the app's impedance helpers: complex numbers, the transformer from |Z| = U² uk / S with
 // X/R 5, the cable from the table's own R20 and X, the motor from U / (√3 Ist) at the start power factor.
@@ -191,5 +192,49 @@ describe('motor starting changes no other figure', () => {
     expect(voltageDropFigures(typed).boardPct).toEqual(voltageDropFigures(sampleProject).boardPct);
     // The 15 % rule of the generator sizing is still the constant.
     expect(MOTOR_START_DIP_LIMIT_PCT).toBe(15);
+  });
+});
+
+describe('motor starting: the supply at its weakest', () => {
+  const grid = (over: Partial<GridSource> = {}): GridSource => ({ id: 'G', name: 'Grid', kv: 11, faultKa: 20, xr: 10, ...over });
+  // The MV network at the board: c U² / S″k at X/R 10; c is 1.1 at the maximum level and 1.0 at the minimum.
+  const mvZ = (ka: number, c: number): C => { const z = (c * U * U) / (SQRT3 * 11000 * ka * 1000), r = z / Math.sqrt(101); return { r, x: 10 * r }; };
+  const first = (p: Project) => motorStartFigures(p).rows.find((r) => r.on === 'grid')!;
+  const hand = (zq: C) => dips(add(zq, txZ(1000, 6)), cable(70, 10), motor(75, 0.8, 6).z);
+
+  it('uses the minimum fault level of the grid, in kA or MVA', () => {
+    for (const g of [grid({ faultKaMin: 5 }), grid({ faultMvaMin: SQRT3 * 11 * 5 })]) {
+      const r = first(project({ gridSources: [g] })), h = hand(mvZ(5, 1));
+      expect(r.busbarDipPct).toBeCloseTo(h.busbar, 6);
+      expect(r.terminalDipPct).toBeCloseTo(h.terminal, 6);
+    }
+  });
+  it('with no minimum, or one that is not weaker, the level stays the maximum', () => {
+    const h = hand(mvZ(20, 1.1));
+    for (const g of [grid(), grid({ faultKaMin: 20 })]) expect(first(project({ gridSources: [g] })).busbarDipPct).toBeCloseTo(h.busbar, 6);
+    // Load losses give the transformer a hot resistance in the minimum case: not a weaker supply.
+    const pk = (over: Partial<GridSource>) => first(project({ boards: [mdb({ sourcePkKw: 10 })], gridSources: [grid(over)] })).busbarDipPct;
+    expect(pk({ faultKaMin: 5 })).toBeGreaterThan(pk({}));
+  });
+  it('a board below the main board sees the same weaker supply', () => {
+    const below = (g: GridSource) => project({
+      boards: [mdb(), { id: 'DB', name: 'D', upstreamId: 'MDB' }], gridSources: [g],
+      feeders: [feeder({ id: 'I', feedsBoardId: 'DB', lengthM: 30, cableCsaMm2: 120 }), pump({ boardId: 'DB' })]
+    });
+    const r = first(below(grid({ faultKaMin: 5 }))), h = dips(add(add(mvZ(5, 1), txZ(1000, 6)), cable(120, 30)), cable(70, 10), motor(75, 0.8, 6).z);
+    expect(r.busbarDipPct).toBeCloseTo(h.busbar, 6);
+  });
+  it('a typed minimum of an LV supply', () => {
+    const lv = (faultKaMin?: number) => first(project({ boards: [{ id: 'MDB', name: 'M', supply: { faultKa: 30, ...(faultKaMin ? { faultKaMin } : {}) } } as Board] })).busbarDipPct;
+    expect(lv(10)).toBeGreaterThan(lv());
+    expect(lv(30)).toBeCloseTo(lv(), 9);
+  });
+  it('behind a mesh RMU the lowest level of one outage: 6.87 %, where all links in give 6.51 %', () => {
+    const mesh = mvSamples().find((s) => s.file === '06-mesh.lvds')!.project;
+    const p: Project = { ...mesh, feeders: [...mesh.feeders, pump({ boardId: 'MDB-01', loadKw: 160, powerFactor: 0.85, cableCsaMm2: 240 })] };
+    const dip = first(p).busbarDipPct;
+    expect(dip).toBeCloseTo(6.87, 2);
+    const minimumBlank = { ...p, mvLinks: undefined, gridSources: p.gridSources!.map((g) => ({ ...g, faultKaMin: undefined })) };
+    expect(dip).toBeGreaterThan(first(minimumBlank).busbarDipPct);
   });
 });

@@ -357,6 +357,21 @@ export function levelHeights(project: Project, r: BusRiser): number[] | undefine
   return all.length && all.every((h) => h) ? (all as number[][]).flat() : undefined;
 }
 
+/** Floors the riser is fixed at: every level it passes between its foot and its last tap-off, with or without a tap-off (the
+ * foot's own level only when it has one). With one height for all: the tap-offs and the floors before the first one. */
+export function riserFixingLevels(project: Project, r: BusRiser): number {
+  const hs = r.floorHeights === 'one' ? undefined : levelHeights(project, r);
+  if (!hs) return r.floors.reduce((n, f) => n + Math.max(1, Math.round(f.count ?? 1)), 0) + r.offsetFloors;
+  const info = project.building!, all = floorList(info);
+  const levelOf = (id?: string) => { const b = id ? project.boards.find((x) => x.id === id) : undefined; return b?.level; };
+  const base = findFloor(info, levelOf(r.sourceBoardId))?.elevationM ?? 0;
+  const served = new Set(r.floors.map((f) => levelOf(f.boardId)?.building ?? all.find((x) => x.ref.level === f.id)?.buildingId));
+  const cm = (h: number) => Math.round(h * 100);
+  const lo = Math.min(0, ...hs.map(cm)), hi = Math.max(0, ...hs.map(cm));
+  const between = all.filter((x) => served.has(x.buildingId)).map((x) => cm(x.elevationM - base)).filter((h) => h >= lo && h <= hi && h !== 0);
+  return new Set([...between, ...hs.map(cm)]).size;
+}
+
 /** levelHeights floor by floor: undefined for a floor with no level. */
 function tapHeights(project: Project, r: BusRiser): (number[] | undefined)[] {
   const info = project.building;

@@ -212,7 +212,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
         <button className="chip bad-btn" onClick={async () => (await ask('Clear this project’s load assessment?')) && onChange({ ...project, loadAssessment: undefined })}>Clear</button>
       </>}
     >
-      {!grouped && <LinkStrip project={project} a={a} spaces={spaces} onChange={set} onStatus={onStatus} onOpenBuilding={onOpen && (() => onOpen('building'))} />}
+      {(!grouped || link?.equipment) && <LinkStrip project={project} a={a} spaces={spaces} onChange={set} onStatus={onStatus} onOpenBuilding={onOpen && (() => onOpen('building'))} />}
       {!grouped && (
         <section className="card la-sec">
           <h4>Group sheets <span className="m">villas, back of house, flats, common services — each with its own power factor, demand factor and diversity</span></h4>
@@ -264,7 +264,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
       {tab === 'groups' && (grouped ? (
             <section className="card la-sec">
               <h4><span className="la-n">2</span>Load groups <span className="m">step 1 — the load; supply comes later</span></h4>
-              <LoadGroupsSheet a={a} r={r} onChange={set} onExportGroup={(g, letter) => void exportGroup(g, letter)} />
+              <LoadGroupsSheet a={a} r={r} onChange={set} onOpenRooms={onOpen && (() => onOpen('building'))} onExportGroup={(g, letter) => void exportGroup(g, letter)} />
             </section>
           ) : (<>
           <section className="card la-sec">

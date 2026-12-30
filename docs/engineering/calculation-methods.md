@@ -83,6 +83,8 @@ once: 3 / 5 / 10 × In for MCB types B / C / D; for an adjustable MCCB or ACB th
 10 × In, less 20 % tolerance. Reaching it marks the circuit "check". The first peak of the inrush, the star-delta changeover
 and the thermal trip during a long start are not checked: use the motor's and the breaker's own data.
 
+**Voltage dip while a motor starts** (Motor starting study): from the impedances of the fault study, with the grid supply at its weakest. Where a minimum fault level is known (typed for the grid source or the LV supply, or the lowest level of one outage behind a mesh RMU) and it is the weaker, it is used: `Zq = U² / S″k min`. With no minimum the maximum level is used, `1.1 U² / S″k`, so enter the minimum for a real worst case. The generator case is unchanged.
+
 ## Short circuit — simplified IEC 60909-0, preliminary
 
 - **Transformer**: |Z| = U² · uk / S. It is split into R and X by the X/R ratio (default 5).
