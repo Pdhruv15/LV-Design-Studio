@@ -1,0 +1,1 @@
+{ "title": "Equipment group in the load assessment", "text": "On group sheets, Update from Building now adds an Equipment group: one type per building with its quantity, one item per room. The kW and demand factors follow the Rooms tab; your power factor, diversity, essential share and remarks are kept at every update." }

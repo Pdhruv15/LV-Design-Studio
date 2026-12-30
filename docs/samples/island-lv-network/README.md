@@ -95,9 +95,8 @@ Each cause is marked as method, missing element, or units/input.
    - The board study and the sketch add the second set's contribution through TU2 and TU1, giving 48.80 and 48.95 kA.
    - The expected value is kept as given. It is worth a second look in the hand calculation.
 7. **Phase-neutral faults: done in v2.403.**
-   - The phase-neutral currents (Ik1) match the hand calculation. They are in the short circuit report, and the nearest earth loop figures are not comparable:
+   - The phase-neutral currents (Ik1) match the hand calculation. They are in the short circuit report, and the fault at the end of C5 now counts the upstream neutral too and matches (0.53 kA; it was 0.57). The nearest earth loop figure is not comparable:
      - The earth-fault loop, phase to protective conductor, at minimum. It uses a factor of 1.2, Ze from the maximum source level, and CPC sizes from the app's default rule, because the sample gives none.
-     - The line-to-neutral current at the end of C5, without the upstream neutral: 0.57 kA against 0.53.
 8. **Protection: done in v2.403, one method difference left.**
    - Q1 (ACB) is checked on the incomer fields: Icu, Icm, pick-up (Isd 3 × Ir, Ii off) and the 1.2 margin. All match: Ik min 7.21 kA, ratio 1.50.
    - Icm ≥ ip is checked for Q2 to Q4D and matches.

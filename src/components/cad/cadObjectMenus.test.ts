@@ -123,6 +123,10 @@ describe('right-click menus (phase 2): LV and ELV objects', () => {
     expect([+l.connectedKw.toFixed(2), +l.demandKw.toFixed(2)]).toEqual([1.6, 1.28]);
     expect(l.line).toBe('Office: 1.60 kW connected, 1.28 kW demand (100 W/m² × 16.0 m², ×0.8) · 2 Light · 1 Socket 13 A');
     expect(roomLoads({ ...room, count: 3 }, office, []).connectedKw).toBeCloseTo(4.8, 6);
+    const eq = roomLoads({ ...room, count: 3, equipmentKw: 2, equipmentDemand: 0.5 }, office, []);
+    expect(eq.connectedKw).toBeCloseTo(10.8, 6);
+    expect(eq.demandKw).toBeCloseTo(4.8 * office.demandFactor + 3, 6);
+    expect(eq.line).toContain('equipment 2.00 kW × 3, ×0.5');
     expect(roomLoads(room, undefined, []).line).toBe('0.00 kW connected, 0.00 kW demand (no room type) · no devices placed');
   });
 

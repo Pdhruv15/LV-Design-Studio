@@ -1,4 +1,5 @@
 import { boardVoltageV, breakerSideRatio, feederVoltageV } from './boardVoltage';
+import { meshCutsAll, meshGridOf, meshGroupMinZ, meshIntakeOf } from './mvMeshLevels';
 import { boardDiversity, boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
 import { ambientCorrectionFactor, cables, getCable, methodOf, resolveCable } from './cableTable';
@@ -11,12 +12,14 @@ import { cableView, dutyOf, fireLoad, normalKw } from './circuitDuty';
 import { feederRatingBasis, type RatingBasis } from './installation';
 import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type MvSource, type Project } from '../types';
 import { changeoverSources } from './mvAlternate';
-import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
+import { calcMvSources, importedSupply } from './importedSupply';
+import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, stepUpOf } from './mvSources';
 import { boardPhasePQ, type PhasePQ } from './loadSchedule';
 import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
 import { checkLimits, type LimitCheck } from './authorityLimits';
 import { buswayTapOf } from './busway';
+import { K_THETA_MIN } from './scSketch';
 import { txTag } from '../model/transformers';
 
 const SQRT3 = Math.sqrt(3);
@@ -516,6 +519,10 @@ export function gridFaultMvaMin(src: GridSource): number | undefined {
 
 /** Grid source feeding a main board's transformer: the one its RMU names, else the project's first. */
 export function gridSourceOf(project: Project, board: Board): GridSource | undefined {
+  const imported = importedSupply(project, board.id);
+  if (imported) return imported.normal;
+  const onMesh = meshIntakeOf(project, board.rmu);
+  if (onMesh) return onMesh;
   const list = project.gridSources ?? [];
   if (!list.length) return undefined;
   const name = board.rmu?.trim();
@@ -526,6 +533,7 @@ export function gridSourceOf(project: Project, board: Board): GridSource | undef
 /** MV network impedance referred to the LV side, ZQt = cQ · U²LV ÷ S″kQ (IEC 60909-0 eq. 3 with
  * tr = UnQ ÷ ULV), split by the network X/R. Undefined without a fault level (infinite network). */
 export function gridImpedance(g: GridSource | undefined, voltageV: number): Impedance | undefined {
+  if ((g as LevelSource | undefined)?.dead) return OPEN_SUPPLY_Z;
   const s = g && gridFaultMva(g);
   return s ? gridZ(g, C_MV, s, voltageV) : undefined;
 }
@@ -533,13 +541,19 @@ export function gridImpedance(g: GridSource | undefined, voltageV: number): Impe
 /** MV network impedance referred to the LV side for the minimum fault currents: c min (1.0) · U²LV ÷ S″kQ min, so the
  * minimum level is met exactly at the MV point. Without a minimum level: as gridImpedance (the maximum level). */
 export function gridImpedanceMin(g: GridSource | undefined, voltageV: number): Impedance | undefined {
+  const level = g as LevelSource | undefined;
+  if (level?.dead || level?.noMin) return OPEN_SUPPLY_Z; // no supply, or no level to work a minimum on: never infinite
   const s = g && gridFaultMvaMin(g);
-  return s ? gridZ(g, C_MV_MIN, s, voltageV) : gridImpedance(g, voltageV);
+  return s ? gridZ(g, C_MV_MIN, s, voltageV, (g as LevelSource).xrMin) : gridImpedance(g, voltageV);
 }
 
-function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedance {
+/** A supply that stands for the level at a point of the network (an RMU of the MV mesh): its minimum level may have an
+ * X/R of its own. Never saved. */
+export type LevelSource = GridSource & { xrMin?: number; /** No running supply. */ dead?: boolean; /** Why it has no highest or lowest level. */ noMax?: string; noMin?: string };
+
+function gridZ(g: GridSource, c: number, mva: number, voltageV: number, xrOwn?: number): Impedance {
   const z = (c * voltageV * voltageV) / (mva * 1e6);
-  const xr = gridXr(g);
+  const xr = xrOwn ?? gridXr(g);
   const r = z / Math.sqrt(1 + xr * xr);
   return { r, x: r * xr };
 }
@@ -547,9 +561,9 @@ function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedan
 /** Active MV sources on a grid source's MV bus (section A, plus section B unless `couplerOpen`).
  * When the grid is off and no source on the bus can hold an island (generator, battery, or grid-forming PV/wind),
  * grid-following sources cannot run so none are active. */
-export function mvBusSources(project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource | undefined): MvSource[] {
+export function mvBusSources(project: Pick<Project, 'mvSources' | 'gridSources' | 'mvSupply'>, g: GridSource | undefined): MvSource[] {
   if (!g || !positiveNum(g.kv)) return [];
-  const on = mvSourcesOf(project).filter((s) =>
+  const on = calcMvSources(project).filter((s) =>
     !s.off && mvRatedKva(s) > 0 && mvSourceGridId(project, s) === g.id && (!g.couplerOpen || (s.section ?? 'A') === 'A')
   );
   if (g.off && !on.some(mvSourceFormsIsland)) return [];
@@ -575,7 +589,7 @@ export function mvMachineImpedance(s: MvSource, gridKv: number, voltageV: number
 /** MV network impedance on a grid source's MV bus (grid in parallel with rotating MV sources on section A, plus section B
  * unless `couplerOpen`), referred to `voltageV` (V). Undefined for an infinite grid (on, no fault level); OPEN_SUPPLY_Z when
  * the grid is off and no rotating MV source is on. Min case leaves machines off while the grid is on (as the solver's `minOff`). */
-export function mvNetworkImpedance(project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource | undefined, voltageV: number, mode: 'max' | 'min' = 'max'): Impedance | undefined {
+export function mvNetworkImpedance(project: Pick<Project, 'mvSources' | 'gridSources' | 'mvSupply'>, g: GridSource | undefined, voltageV: number, mode: 'max' | 'min' = 'max'): Impedance | undefined {
   if (!g) return undefined;
   const gridOn = !g.off;
   const zq = gridOn ? (mode === 'min' ? gridImpedanceMin(g, voltageV) : gridImpedance(g, voltageV)) : undefined;
@@ -596,13 +610,13 @@ export const mvInverterKa = (s: Pick<MvSource, 'kind' | 'kva' | 'units' | 'fault
 };
 
 /** The inverters that feed a fault from a supply's MV bus: in the minimum case only while its grid is off (an island). */
-const supplyInverters = (project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource, mode: 'max' | 'min'): MvSource[] =>
+const supplyInverters = (project: Pick<Project, 'mvSources' | 'gridSources' | 'mvSupply'>, g: GridSource, mode: 'max' | 'min'): MvSource[] =>
   mode === 'min' && !g.off ? [] : mvBusSources(project, g).filter((s) => !mvSourceIsMachine(s));
 
 /** Of a feeder's two supplies, the one giving the highest (`max`) or the lowest (`min`) fault current on the whole MV
  * network (grid and rotating MV sources, plus PV and battery inverters unless `inverters` is false, for what follows
  * the impedance only); the normal one when they are equal. Every place that chooses between the two uses this. */
-export function pickSupply(project: Pick<Project, 'mvSources' | 'gridSources'>, both: { normal: GridSource; other: GridSource }, mode: 'max' | 'min', inverters = true): GridSource {
+export function pickSupply(project: Pick<Project, 'mvSources' | 'gridSources' | 'mvSupply'>, both: { normal: GridSource; other: GridSource }, mode: 'max' | 'min', inverters = true): GridSource {
   const ka = (g: GridSource) => {
     const q = mvNetworkImpedance(project, g, 1000, mode);
     const own = q ? (mode === 'max' ? C_MV : C_MV_MIN) / (SQRT3 * zMagnitude(q)) : Infinity;
@@ -615,6 +629,8 @@ export function pickSupply(project: Pick<Project, 'mvSources' | 'gridSources'>, 
 /** The grid source a main board's transformer is worked from on its own: the normal one, or with a primary selective
  * changeover to another supply (calc/mvAlternate) the stronger (`max`) or the weaker (`min`). */
 export function supplyFor(project: Project, board: Board, mode: 'max' | 'min'): GridSource | undefined {
+  const mesh = meshGridOf(project, board.rmu);
+  if (mesh) return mesh;
   const both = changeoverSources(project, board);
   return both ? pickSupply(project, both, mode) : gridSourceOf(project, board);
 }
@@ -622,6 +638,19 @@ export function supplyFor(project: Project, board: Board, mode: 'max' | 'min'): 
 /** The impedance of transformers joined in parallel, each on the grid source `pick` gives it; those on one source share
  * its impedance. */
 function joinedImpedance(project: Project, boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): Impedance {
+  // Coupled transformers on several mesh RMUs share the mesh behind them: the lowest level is worked on them together.
+  if (mode === 'min' && !grid) {
+    const ordinary = boards.filter((b) => !(pick(b) as LevelSource | undefined)?.id.startsWith('mesh:'));
+    const onMesh = boards.filter((b) => !ordinary.includes(b));
+    // Only with an ordinary supply that runs: else the mesh transformers are what is left.
+    if (ordinary.some((b) => mvNetworkImpedance(project, pick(b), v, mode) !== OPEN_SUPPLY_Z) && meshCutsAll(project, onMesh.map((b) => b.rmu!))) return joinedImpedance(project, ordinary, v, mode, pick);
+    const mesh = boards.filter((b) => { const g = pick(b) as LevelSource | undefined; return g?.id.startsWith('mesh:') && !g.dead && !g.noMin; });
+    if (new Set(mesh.map((b) => b.rmu!.trim())).size > 1) {
+      const together = meshGroupMinZ(project, mesh.map((b) => ({ rmu: b.rmu, z: transformerZ(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr, b.sourcePkKw, mode) })), v);
+      const rest = boards.filter((b) => !mesh.includes(b));
+      if (together) return rest.length ? parallelZ([together, joinedImpedance(project, rest, v, mode, pick)]) : together;
+    }
+  }
   const bySource = new Map<string, { zq?: Impedance; zt: Impedance[] }>();
   for (const b of boards) {
     const g = pick(b);
@@ -658,7 +687,7 @@ function changeoverClasses(project: Project, boards: Board[]): { g: GridSource; 
 
 const arrangements = (classes: { ids: string[] }[]): number => classes.reduce((n, c) => n * (c.ids.length + 1), 1);
 
-const normalSupply = (project: Project) => (b: Board) => changeoverSources(project, b)?.normal ?? gridSourceOf(project, b);
+const normalSupply = (project: Project) => (b: Board) => meshGridOf(project, b.rmu) ?? changeoverSources(project, b)?.normal ?? gridSourceOf(project, b);
 
 /** Each supply with the coupled transformers `pick` puts on it. */
 function transformersBySupply(boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined): { g: GridSource; zt: Impedance[] }[] {
@@ -690,7 +719,7 @@ function inverterFeeds(project: Project, supplies: { g: GridSource; zt: Impedanc
 /** The current (kA) an arrangement gives at the coupled busbar: the voltage sources' and the inverters'. */
 function arrangementKa(project: Project, boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): number {
   const own = ((mode === 'max' ? C_MAX : C_MIN) * v) / (SQRT3 * zMagnitude(joinedImpedance(project, boards, v, mode, pick, grid))) / 1000;
-  if (!project.mvSources?.length) return own;
+  if (!calcMvSources(project).length) return own;
   return inverterFeeds(project, transformersBySupply(boards, v, mode, pick), v, mode).reduce((sum, f) => sum + f.share * mvInverterKa(f.s, v), own);
 }
 
@@ -1033,7 +1062,7 @@ const windMachine = (f: Feeder): boolean => feedsFault(f) && genKindOf(f) === 'w
  * referred to `board`'s voltage and weighted by the superposition transfer ratio |Z_transfer| ÷ |Z_ii| (matching `scSketch.ts`).
  * Max case: all active MV inverters. Min case: only when the grid source is off (as `minOn`). */
 export function mvInverterShares(project: Project, board: Board, zFault: Impedance, mode: 'max' | 'min' = 'max'): { label: string; ka: number }[] {
-  if (!project.mvSources?.length) return [];
+  if (!calcMvSources(project).length) return [];
   const root = rootBoardOf(project, board);
   if (root.supplyOff || !root.sourceKva || !root.sourceImpedancePct) return [];
   const group = parallelGroup(project, root.id);
@@ -1077,7 +1106,7 @@ export function inverterShares(project: Project, board: Board, zFault: Impedance
     else if (parallelGroup(project, board.id).some((g) => g.id === rootBoardOf(project, jb).id)) factor = 1; // joined by a closed coupler: the unit feeds the same busbar
     if (factor > 0) out.push({ label: genLabel(c.kind, f.id), ka: factor * c.ka });
   }
-  if (project.mvSources?.length) out.push(...mvInverterShares(project, board, zFault));
+  if (calcMvSources(project).length) out.push(...mvInverterShares(project, board, zFault));
   return out;
 }
 
@@ -1097,9 +1126,42 @@ export const referredZ = (project: Pick<Project, 'voltageV' | 'boards'>, z: Impe
   return k === 1 ? z : { r: z.r * k * k, x: z.x * k * k };
 };
 
+/** A circuit's own cable or busduct, without any busway above its tap-off. */
+const ownCable = (project: Project, f: Feeder): Impedance => busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
+
 const boardCable = (project: Project, f: Feeder): Impedance => {
-  const c = busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
+  const c = ownCable(project, f), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
   return tap ? addZ(c, tap.zMax) : c; // a board on a busbar riser: the busway up to its tap-off too
+};
+
+/** The neutral return of a line-to-neutral fault, from a board's busbar back to the star point that feeds it (ohms at the board's
+ * voltage): the neutral of every incomer above the board, with any busway up to its tap-off, and of a first board's incoming cable.
+ * It ends at an in-line transformer, whose secondary has its own star point. The project holds no neutral size, so the neutral is
+ * taken as the phase conductor; a reduced neutral gives a lower fault still. `min`: conductors at 80 °C (R20 × 1.24). */
+export function upstreamNeutralZ(project: Project, boardId: string, mode: 'max' | 'min'): Impedance {
+  return memoized(project, `zNeutral:${mode}:${boardId}`, () => {
+    const hot = mode === 'min' ? K_THETA_MIN : 1, seen = new Set<string>();
+    let z: Impedance = { r: 0, x: 0 };
+    for (let b = boardOf(project, boardId); b && !seen.has(b.id); b = b.upstreamId ? boardOf(project, b.upstreamId) : undefined) {
+      seen.add(b.id);
+      const f = b.upstreamId ? findIncomer(project, b) : supplyIncomerFeeder(b);
+      if (!f) break;
+      const c = busductZ(f, mode), tap = b.upstreamId ? buswayTapOf(project, b.id) : undefined;
+      const cable = c ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), b.upstreamId ? feederFamily(project, f) : undefined);
+      z = addZ(z, c ? cable : { r: cable.r * hot, x: cable.x });
+      if (tap) z = addZ(z, mode === 'min' ? tap.zMin : tap.zMax);
+      if (f.inlineTx) break;
+    }
+    return z;
+  });
+}
+
+/** The neutral return above a circuit's own cable for a fault on it: nothing for a three-phase circuit, or behind the circuit's own
+ * in-line transformer (its secondary star point is the return). A circuit from a busbar riser: the busway up to its tap-off too. */
+export const circuitNeutralZ = (project: Project, f: Feeder, mode: 'max' | 'min'): Impedance => {
+  if (f.cores >= 3 || f.inlineTx) return { r: 0, x: 0 };
+  const z = upstreamNeutralZ(project, f.boardId, mode), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
+  return tap ? addZ(z, mode === 'min' ? tap.zMin : tap.zMax) : z;
 };
 
 /** The in-line transformer on a feeder between two boards (kVA and Z % typed), as an impedance at the secondary voltage (the fed
@@ -1365,14 +1427,15 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const zBoard = feederStartZ(project, feeder);
   const vBoard = boardVoltageV(project, feeder.boardId);
   const breakerUnits = faultWithUnits(project, feeder.boardId, zBoard, vBoard), breakerFaultKA = breakerUnits.ikKa;
-  // Single-phase circuits: the fault at the far end is line-to-neutral, so
-  // it flows through the phase and neutral conductors (2 × cable Z).
-  const zCable = boardCable(project, feeder);
+  // Single-phase circuits: the fault at the far end is line-to-neutral, so it flows through the phase and
+  // neutral conductors of this cable (2 × cable Z) and of every incomer above it (upstreamNeutralZ).
+  const zCable = ownCable(project, feeder); // zBoard already has the busway up to the tap-off
   const loop = feeder.cores >= 3 ? 1 : 2;
+  const zNeutral = circuitNeutralZ(project, feeder, 'max');
   // Behind an in-line transformer the cable end is on the secondary side: that fault, referred to the breaker's side (× Vs / Vp).
-  const endFaultKA = breakerRatio !== 1 && feeder.feedsBoardId
-    ? faultCurrentKA(addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)) * breakerRatio
-    : faultWithUnits(project, feeder.boardId, addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), vBoard).ikKa;
+  const endFaultKA = feeder.inlineTx && feeder.feedsBoardId
+    ? faultWithUnits(project, feeder.feedsBoardId, addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)).ikKa * breakerRatio
+    : faultWithUnits(project, feeder.boardId, addZ(addZ(zBoard, zNeutral), { r: zCable.r * loop, x: zCable.x * loop }), vBoard).ikKa;
 
   // No drop (this cable's or an incomer's length is missing): it cannot be shown to meet the limit.
   const vdStatus: Status = !Number.isFinite(vdTotalPct) || vdTotalPct > project.vdLimitPct ? 'bad' : vdTotalPct > project.vdLimitPct * 0.85 ? 'warn' : 'ok';

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { boardLocation } from '../../model/levels';
 import type { Project } from '../../types';
 import { boardsInSupplyOrder, boardSummary } from '../../calc/summary';
-import { iecDiversity, MATERIAL_LABEL, riserFromBuilding, newRiser, sizeRiser, TYPICAL_BUSBAR_DATA, type BusbarData, type BusbarType, type BusMaterial, type BusRiser, type RiserFloor, type RiserResult } from '../../calc/busbar';
+import { iecDiversity, MATERIAL_LABEL, riserFromBuilding, newRiser, runsBothWays, sizeRiser, TYPICAL_BUSBAR_DATA, type BusbarData, type BusbarType, type BusMaterial, type BusRiser, type RiserFloor, type RiserResult } from '../../calc/busbar';
 import { boardTapOffInfo, DEFAULT_TAP_OFF_CABLE_WARN_M, tapOffCableWarnM } from '../../calc/busway';
 import { downstreamSummary } from '../../diagram/riserLayout';
 import { buildSection, buildStudyReportHtml, scopeOf, setupOf } from '../../docs/studyReport';
@@ -248,7 +248,7 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
                   {res.type && <><dt>Conductor area</dt><dd>{txt.plain(res.type.csaMm2)} mm² per phase · {txt.fixed(res.currentDensity!, 2)} A/mm² at Ib</dd></>}
                   {res.type && <><dt>Short-circuit withstand</dt><dd className={res.icwAssumed ? 'warn' : res.icwOk === false ? 'bad' : res.icwOk ? 'ok' : ''}>Icw {res.type.icwKa} kA 1 s{res.faultKa !== undefined ? ` vs ${txt.fault(res.faultKa)} kA at ${riser.sourceBoardId}` : ''}{res.icwAssumed ? ' — not verified: source fault level assumed' : ''}</dd></>}
                   {!project.busbarData && <><dt /><dd className="warn">Typical busway data — confirm with the manufacturer</dd></>}
-                  <dt>Vd at the top tap-off</dt><dd className={res.vdTopPct > project.vdLimitPct / 2 ? 'warn' : 'ok'}>{txt.pct(res.vdTopPct)} % <span className="m">(riser only)</span></dd>
+                  <dt>Vd at the last tap-off{res.vdEndFloor ? ` (${res.vdEndFloor})` : ''}</dt><dd className={res.vdTopPct > project.vdLimitPct / 2 ? 'warn' : 'ok'}>{txt.pct(res.vdTopPct)} % <span className="m">(riser only)</span></dd>
                 </dl>
               </section>
               <section className="card">
@@ -258,7 +258,7 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
                   <dt>Length</dt><dd>{txt.fixed(res.lengthM, 1)} m <span className="m">({txt.fixed(riser.feedM, 1)} feed + {txt.fixed(res.lengthM - riser.feedM, 1)} vertical)</span></dd>
                   <dt>Straight lengths</dt><dd>{res.elements} × {riser.elementM} m</dd>
                   {res.weightKg !== undefined && <><dt>Weight</dt><dd>{f0(res.weightKg)} kg · {res.type!.kgPerM} kg/m <span className="m">(check the slab and the riser supports)</span></dd></>}
-                  <dt>Parts</dt><dd>1 end-feed unit, 1 end cap, {riser.elbows} elbows, {res.tapOffs} tap-off units, fire barriers at each slab</dd>
+                  <dt>Parts</dt><dd>1 end-feed unit, {runsBothWays(res) ? '2 end caps, 1 tee unit' : '1 end cap'}, {riser.elbows} elbows, {res.tapOffs} tap-off units, fire barriers at each slab</dd>
                 </dl>
               </section>
               {alt && (
@@ -271,7 +271,7 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
                       <tr><td>Area / phase</td><td>{res.type ? `${txt.plain(res.type.csaMm2)} mm²` : '—'}</td><td>{alt.type ? `${txt.plain(alt.type.csaMm2)} mm²` : '—'}</td></tr>
                       <tr><td>W × H</td><td>{res.type ? `${res.type.widthMm} × ${res.type.heightMm}` : '—'}</td><td>{alt.type ? `${alt.type.widthMm} × ${alt.type.heightMm}` : '—'}</td></tr>
                       <tr><td>Weight</td><td>{res.weightKg !== undefined ? `${f0(res.weightKg)} kg` : '—'}</td><td>{alt.weightKg !== undefined ? `${f0(alt.weightKg)} kg` : '—'}</td></tr>
-                      <tr><td>Vd top</td><td>{txt.pct(res.vdTopPct)} %</td><td>{txt.pct(alt.vdTopPct)} %</td></tr>
+                      <tr><td>Vd end</td><td>{txt.pct(res.vdTopPct)} %</td><td>{txt.pct(alt.vdTopPct)} %</td></tr>
                     </tbody>
                   </table>
                   <button className="chip" onClick={() => setRiser({ material: alt.riser.material })}>Use {MATERIAL_LABEL[alt.riser.material].toLowerCase()}</button>

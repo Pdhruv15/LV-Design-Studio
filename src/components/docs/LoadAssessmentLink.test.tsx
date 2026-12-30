@@ -56,6 +56,36 @@ const strip = async (over: Partial<{ p: Project; a: LoadAssessment; onOpenBuildi
 };
 
 describe('LinkStrip', () => {
+  it('shows the equipment of the rooms and takes it over with the area schedule', async () => {
+    const p: Project = { ...project, building: { ...building, rooms: building.rooms.map((r) => (r.id === 'r5' ? { ...r, equipmentKw: 40, equipmentDemand: 0.8 } : r)) } };
+    const { onChange } = await strip({ p });
+    expect(document.body.textContent).toContain('40.00 kW connected, from the rooms');
+    await press('Update from Building…');
+    expect(document.body.textContent).toContain('equipment 0.00 to 40.00 kW');
+    await press('Update');
+    const next: LoadAssessment = onChange.mock.calls[0][0];
+    expect(next.custom).toEqual([{ id: 'bi-eq-P', label: 'Equipment, Podium shops', qty: 1, kw: 40, diversity: 0.8, onGenerator: false }]);
+  });
+
+  it('takes the equipment to a group of its own on group sheets', async () => {
+    const p: Project = { ...project, building: { ...building, rooms: building.rooms.map((r) => (r.id === 'r5' ? { ...r, equipmentKw: 40 } : r)) } };
+    const { onChange } = await strip({ p, a: withGroups(a) });
+    expect(text()).toContain('40.00 kW 1 room, 1 building');
+    expect(text()).toContain('none');
+    expect(text()).not.toContain('Space mix');
+    await press('Update from Building…');
+    expect(text()).toContain('Equipment group: 1 room, 0.00 to 40.00 kW connected');
+    expect(text()).toContain('or it counts twice');
+    await press('Update');
+    const next = onChange.mock.calls[0][0] as LoadAssessment;
+    expect(next.groups!.map((g) => g.name)).toEqual(['Project loads', 'Equipment']);
+  });
+
+  it('has no equipment row without equipment', async () => {
+    await strip();
+    expect([...document.querySelectorAll('.la-link td')].some((x) => x.textContent === 'Equipment')).toBe(false);
+  });
+
   it('shows Building beside the assessment and what differs', async () => {
     await strip();
     await until('the notice', () => text().includes('Building changed after these figures were taken'));

@@ -1,5 +1,5 @@
 /** What each release added, in plain words, for the What's new window shown once after an update (and from Help).
- * Add the new version at the top of RELEASES with each release batch, one line per feature. */
+ * `npm run release:prepare` adds the new version at the top of RELEASES from the notes in release-notes/, one line per feature. */
 import { SEEN_KEY } from './whatsNewSeen';
 
 export { markSeen } from './whatsNewSeen';
@@ -18,9 +18,73 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.719', date: '2026-12-28',
+    version: '2.722', date: '2026-12-30',
     items: [
       { title: 'Load assessment: LV panels', text: 'A new LV panels tab beside Substations suggests the main LV panel of each substation, its LV panels and an essential board, and places every load line on them. Change any panel, incomer or place; close the substations and boards you are not working on. Create boards on the SLD makes them with their substation, RMU, loads and standby transformer, and pressing it again updates only those boards.' }
+    ]
+  },
+  {
+    version: '2.720', date: '2026-12-29',
+    items: [
+      { title: 'Building information in tabs', text: 'Levels show with the roof at the top beside a section sketch. Rooms, flats, room types and checks each have their own tab, and Checks shows how many items need a look.' },
+      { title: 'Building types', text: 'Choose villa, tower, school, warehouse and others to start with the usual levels and room types, or add your own with + New type. Your types are kept in BuildingTypes.xlsx for every project.' },
+      { title: 'Busbar riser to basements calculated correctly', text: 'A busbar feeding floors below its panel now takes their real depth, with the run going down apart from the run going up. Voltage drop, fault level, earth loop and busbar length change for these risers: check any figures already issued.' },
+      { title: 'Fault at the end of a busbar tap-off cable corrected', text: 'For a panel fed from a busbar riser, the busway up to the tap-off was counted twice, so the fault at the end of its cable was too low. It now equals the fault level of the panel: check any figures already issued.' },
+      { title: 'Sheets: Check sheet', text: 'On the Electrical tab of Sheets, for a sheet linked to a DB: lists the circuits that fail or need a check, the phase imbalance and missing data. Click a line to go to its cell, or step with Next problem and Next board.', action: 'sheets', actionLabel: 'Open Sheets' },
+      { title: 'SLD sheets issued before take the new layout', text: 'Sheets you had already issued now use the same layouts as new sheets: separate boards, a DB with one way as a symbol, the busbar riser going up, and a long busbar in rows. Each sheet that draws differently is listed in the drawing checks and asks for a new revision, like a design change. If you drew markups on such a sheet, check that they are still in place. To keep the boards of a sheet joined, set Boards to “Joined by their feeders” on that sheet.' },
+      { title: 'Cleaner demand factors in the space plan', text: 'A demand factor taken from the load assessment now shows as 0.7, not 0.6999999999999998.' },
+      { title: 'Substation area form: notes reworded, space for the undertaking', text: 'The notes on the form say the same requirements in our own words. The undertaking is now an empty box for the wording of the authority’s current form.' },
+      { title: 'Short circuit on single-phase circuits counts the upstream neutral', text: 'A fault at the end of a 2-core circuit now counts the neutral of every cable back to the transformer, not only its own. These fault currents become lower, typically by 6 to 9 %, and the short circuit report shows one value for each fault: check any figures already issued.' }
+    ]
+  },
+  {
+    version: '2.719', date: '2026-12-28',
+    items: [
+      { title: 'Fence, polygon, previous and last selection', text: 'At any Select objects prompt, type F for a fence, WP or CP for a window or crossing polygon, P for the previous selection or L for the last drawn object.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.718', date: '2026-12-28',
+    items: [
+      { title: 'OVERKILL cleans up arcs too', text: 'OVERKILL now removes duplicate arcs and arcs lying on a circle, merges overlapping or touching arcs, and handles curved polyline segments.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.717', date: '2026-12-28',
+    items: [
+      { title: 'Sheets: Compare with project', text: 'The new Review tab lists every value you typed beside the project value, with what it does to the circuit. Tick the lines to apply or discard. A typed length or load is now checked before you apply it too.', action: 'sheets', actionLabel: 'Open Sheets' }
+    ]
+  },
+  {
+    version: '2.716', date: '2026-12-28',
+    items: [
+      { title: 'Overview in three columns, like the start screen', text: 'The design stage and its checklist are at the left, the next step, figures and To do in the middle, and the status and load charts at the right. Scope and deliverables, Project folder and More figures open from buttons under To do.' }
+    ]
+  },
+  {
+    version: '2.715', date: '2026-12-28',
+    items: [
+      { title: 'MV mesh: cable links between any two RMUs', text: 'Enter a mesh fed from two or more intakes as a list of links (Grid & generators, MV LINKS; it appears once an RMU has a breaker way V, such as VVT). The app gives the current in every link, the worst with one link or one intake out, the voltage and the maximum and minimum fault level at every RMU, and checks RMU and intake switchboard ratings.' },
+      { title: 'LV studies behind a mesh RMU', text: 'Fault levels, earth faults and breaker checks use the mesh level at that RMU, maximum and minimum. The system diagram draws the mesh, and a sample is in docs/samples/mv-networks (06-mesh).' }
+    ]
+  },
+  {
+    version: '2.714', date: '2026-12-28',
+    items: [
+      { title: 'Busbar riser drawing: busbar and cable feeders on typical floors', text: 'In a building of more than 14 floors, the floors fed by busbar and the floors fed by cable from the same panel are now counted apart, and a floor with another cable size or board rating has its own symbol. Before, the cable feeders of typical floors could be left out and their floors counted on the busbar, and board names were drawn over each other. Check Busbar riser sheets of tall buildings already issued.' },
+      { title: 'Riser drawings: a busbar to the basements', text: 'On the Busbar riser and Individual feeders drawings, a busbar that goes down, or both up and down, now joins its panel and every tap-off. The load box of a riser no longer covers a cable-fed board above it.' }
+    ]
+  },
+  {
+    version: '2.713', date: '2026-12-28',
+    items: [
+      { title: 'Specification settings in one panel', text: 'On the Specification tab, choose a topic at the left: document, cover and contents, page, header and footer, styles or design parameters. The pages at the right show each change as you make it. Header and footer boxes now show the names of their fields, with Insert field to add more.' }
+    ]
+  },
+  {
+    version: '2.712', date: '2026-12-28',
+    items: [
+      { title: 'Dimensions saved as real dimensions', text: 'DWG and DXF files now carry dimensions drawn in Design CAD as dimension objects, not loose lines and text. Arc length and jogged radius stay as lines.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

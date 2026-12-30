@@ -1,11 +1,12 @@
 import type { Board, GridSource, MvLoop, Project } from '../types';
 import { mvIslandFormed } from './mvSources';
+import { importedSupply } from './importedSupply';
 
 /** Primary selective: which alternate feeders count, and the supplies a feeder or a main board can be fed from. Kept apart
  * from the calculation modules that use it (of theirs it takes only the island test). */
 
 /** One incoming (ring) way, as `rmuWays` counts them. */
-const oneWay = (config?: string) => !!config && [...config.toUpperCase()].filter((x) => x === 'R').length < 2;
+const oneWay = (config?: string) => !!config && [...config.toUpperCase()].filter((x) => x === 'R' || x === 'V').length < 2;
 
 export type AlternateProblem = 'same' | 'rt' | 'not-radial' | 'kv' | 'supply-off';
 export interface Alternate {
@@ -90,12 +91,20 @@ export function changeoverOfRmu(project: Project, name: string): { normal: GridS
 
 /** `changeoverOfRmu` for a main board's RMU. */
 export function changeoverSources(project: Project, board: Board): { normal: GridSource; other: GridSource } | undefined {
+  const imported = importedSupply(project, board.id);
+  if (imported) return imported.other ? { normal: imported.normal, other: imported.other } : undefined;
   const name = board.rmu?.trim();
   return name ? changeoverOfRmu(project, name) : undefined;
 }
 
 /** The project as normally fed (no changeover): what the MV bus studies and motor starting work from. */
 export function asNormallyFed(project: Project): Project {
-  if (!project.rmus?.some((r) => r.altLoopId)) return project;
-  return { ...project, rmus: project.rmus.map(({ altLoopId: _a, ...r }) => r) };
+  const pkg = project.mvSupply;
+  const own = project.rmus?.some((r) => r.altLoopId), imported = pkg?.transformers.some((t) => t.alternateSupplyId);
+  if (!own && !imported) return project;
+  return {
+    ...project,
+    ...(own ? { rmus: project.rmus!.map(({ altLoopId: _a, ...r }) => r) } : {}),
+    ...(imported ? { mvSupply: { ...pkg!, transformers: pkg!.transformers.map(({ alternateSupplyId: _s, ...t }) => t) } } : {})
+  };
 }

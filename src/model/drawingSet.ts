@@ -4,7 +4,7 @@ import { earthingLayout } from './earthingPlan';
 import { earthingDrawing, type EarthingSheet } from '../diagram/earthingDrawing';
 import { mvSheetKey } from '../diagram/mvArrangement';
 import { supplyMode } from '../diagram/supplyPoint';
-import { riserSheetKey } from '../diagram/riserSheet';
+import { cableFedFloors, riserSheetKey } from '../diagram/riserSheet';
 import { arrangeSheet, riserBoardOf, busRowsBoardOf, symbolsElsewhere, wayTo, type DrawnProject } from '../diagram/separateBoards';
 import { oneWayDbs } from '../diagram/panelBox';
 import { partMains, partProject, supplyTree, type SldPart } from '../diagram/mvShow';
@@ -64,11 +64,11 @@ export interface DrawingSheet {
   // This sheet only (blank = the set's / project's):
   cableLabels?: 'auto' | 'ref' | 'full';
   arrangement?: 'joined' | 'separate'; // system sheets: boards joined by their feeders, or each drawn on its own with a feed reference (blank = automatic, src/diagram/separateBoards.ts)
-  issuedArrangement?: 'joined' | 'separate'; // system sheets on automatic: as drawn when first issued, kept from then on (blank = joined: issued before separate boards)
-  issuedOneWay?: boolean; // system sheets: issued with one-way DBs drawn as their symbol (blank on an issued sheet = drawn in full, as it was issued)
-  issuedBusRows?: boolean; // system sheets: issued when a busbar too wide for the paper was drawn in rows (blank on an issued sheet = one busbar)
+  issuedArrangement?: 'joined' | 'separate'; // system sheets on automatic: as drawn when last issued. 'separate' is kept from then on (blank = joined: issued before separate boards)
+  issuedOneWay?: boolean; // system sheets: issued with one-way DBs drawn as their symbol (blank on an issued sheet = issued in full: `layoutChanged`)
+  issuedBusRows?: boolean; // system sheets: issued when a busbar too wide for the paper was drawn in rows (blank on an issued sheet = issued as one busbar: `layoutChanged`)
   issuedIncomersOff?: boolean; // system and legend sheets: issued with the incomer details switched off (blank on an issued sheet = on)
-  issuedRiserUp?: boolean; // system sheets: issued with busbar risers drawn going up from the panel (blank on an issued sheet = the riser along the foot, as it was issued)
+  issuedRiserUp?: boolean; // system sheets: issued with busbar risers drawn going up from the panel (blank on an issued sheet = issued with the riser along the foot: `layoutChanged`)
   tags?: import('../diagram/annotations').ResultLayers; // values printed (a "view": e.g. fault levels sheet)
   notes?: string[]; // notes on this sheet only
   clouds?: SheetCloud[]; // revision clouds around panels
@@ -237,12 +237,13 @@ export function earthingSheetCount(project: Project, set?: DrawingSet): number {
  * its last issue. */
 export function publishState(project: Project, set: DrawingSet, s: DrawingSheet, projectRev?: string): { label: string; title: string; changed: boolean } {
   const cur = sheetRev(s, projectRev), issued = !!(s.history?.length || s.rev);
-  const changed = !!s.issuedHash && s.issuedHash !== sheetHash(project, set, s);
+  const design = !!s.issuedHash && s.issuedHash !== sheetHash(project, set, s), changed = design || layoutChanged(project, set, s);
   const next = issued ? nextRev(cur) : cur || 'A';
   return {
     changed,
     label: !s.history?.length || changed ? `Rev ${next}…` : '',
     title: !s.history?.length ? `Not issued yet — issuing gives this sheet Rev ${next}`
+      : changed && !design ? `Drawn in the new layout since Rev ${cur} was issued — the next issue is Rev ${next}`
       : changed ? `Changed since Rev ${cur} was issued — the next issue is Rev ${next}` : `No changes since Rev ${cur} was issued — exports and the issue register`
   };
 }
@@ -470,10 +471,10 @@ export function drawnProject(whole: Project, set: DrawingSet, s: DrawingSheet): 
   if (isMvView(s)) return partProject(p, { kind: 'mv' });
   const base = sheetProject(p, set, s);
   if (s.kind !== 'system') return base;
-  const d: DrawnProject = { ...base, feeders: fireRatedWays(p, base.feeders), fedFrom: fromSheetLabels(p, set, s), ...(drawsOneWaySymbols(s) ? { oneWayDbs: oneWayDbs(base) } : {}) };
-  const riserUp = drawsRisersUp(s) ? riserBoardOf(p, set, s, d) : undefined;
+  const d: DrawnProject = { ...base, feeders: fireRatedWays(p, base.feeders), fedFrom: fromSheetLabels(p, set, s), oneWayDbs: oneWayDbs(base) };
+  const riserUp = riserBoardOf(p, set, s, d);
   if (riserUp) return { ...d, riserUp, elsewhere: symbolsElsewhere(p, d) };
-  const busRows = drawsBusRows(s) ? busRowsBoardOf(p, set, s, d) : undefined;
+  const busRows = busRowsBoardOf(p, set, s, d);
   if (busRows) return { ...d, busRows, elsewhere: symbolsElsewhere(p, d) };
   const drawing = arrangeSheet(p, set, s, d);
   return { ...drawing, feeders: fireRatedWays(p, drawing.feeders), elsewhere: symbolsElsewhere(p, drawing) };
@@ -486,12 +487,15 @@ function fireRatedWays(p: Project, drawn: Feeder[]): Feeder[] {
     return t?.fireRated ? { ...f, cableType: t.value } : f;
   });
 }
-/** A sheet issued before DBs with one way were drawn as their symbol keeps its drawing. */
-const drawsOneWaySymbols = (s: DrawingSheet) => s.issuedOneWay || !(s.issuedHash || s.history?.length);
-/** So does one issued before busbar risers were drawn going up. */
-const drawsRisersUp = (s: DrawingSheet) => s.issuedRiserUp || !(s.issuedHash || s.history?.length);
-/** And one issued before a wide busbar was drawn in rows. */
-const drawsBusRows = (s: DrawingSheet) => s.issuedBusRows || !(s.issuedHash || s.history?.length);
+/** Whether a sheet issued before today's layouts (separate boards, one-way DBs as symbols, risers going up, a busbar in
+ * rows) now draws one it was not issued with: it needs a new revision, like a design change. False where they change nothing. */
+export function layoutChanged(p: Project, set: DrawingSet, s: DrawingSheet): boolean {
+  if (s.kind !== 'system' || isMvView(s) || !(s.issuedHash || s.history?.length)) return false;
+  if (s.issuedOneWay && s.issuedRiserUp && s.issuedBusRows) return false; // issued with all of them: nothing to lay out
+  const d = drawnProject(p, set, s);
+  return (!!d.oneWayDbs?.length && !s.issuedOneWay) || (!!d.riserUp && !s.issuedRiserUp) || (!!d.busRows && !s.issuedBusRows)
+    || (!!d.boardRows && !s.arrangement && s.issuedArrangement !== 'separate');
+}
 /** Whether a system sheet draws its boards apart (as set, or chosen automatically). */
 export const drawnArrangement = (p: Project, set: DrawingSet, s: DrawingSheet): 'joined' | 'separate' => (drawnProject(p, set, s).boardRows ? 'separate' : 'joined');
 
@@ -623,7 +627,7 @@ export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, proje
     const cur = sheetRev(s, projectRev);
     const rev = o.bump && (s.history?.length || s.rev) ? nextRev(cur) : (cur || 'A');
     const items = itemsOf?.(s);
-    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), ...(s.kind === 'system' && drawsOneWaySymbols(s) ? { issuedOneWay: true } : {}), ...(s.kind === 'system' && drawsRisersUp(s) ? { issuedRiserUp: true } : {}), ...(s.kind === 'system' && drawsBusRows(s) ? { issuedBusRows: true } : {}), ...(s.kind === 'system' || s.kind === 'legend' ? { issuedIncomersOff: incomersOff || undefined } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
+    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), ...(s.kind === 'system' ? { issuedOneWay: true, issuedRiserUp: true, issuedBusRows: true } : {}), ...(s.kind === 'system' || s.kind === 'legend' ? { issuedIncomersOff: incomersOff || undefined } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
   });
   const issue: DrawingIssue = {
     id, date: o.date, purpose: o.purpose, description: o.description, to: o.to || undefined,
@@ -679,9 +683,9 @@ export function statusColor(status?: string): string {
  * earthing layout with pit tests; a DB's fault level, current and earthing path); 3 adds what a plan
  * sheet draws; 4 adds what a system sheet prints of the MV ring (its RMUs' tee-offs and stubs, the
  * ring's neighbours, substation titles, transformer numbers); 5 adds what a system sheet prints from the whole project (each
- * panel's fault level, loads and the busbar risers, which change with panels on other sheets). A sheet keeps the version it was
+ * panel's fault level, loads and the busbar risers, which change with panels on other sheets); 6 adds the floors a busbar riser sheet names under its cable-fed boards. A sheet keeps the version it was
  * issued with, so older issues are not flagged as changed by the new fields. */
-export const SHEET_HASH_V = 5;
+export const SHEET_HASH_V = 6;
 
 /** What a plan sheet draws (fingerprint version 3), as src/docs/planLayout.ts chooses it: its scale, the level's name and
  * rooms, then the layout's own content. A wiring tag's length counts the wired circuit's points on every level. */
@@ -764,9 +768,9 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   // A sheet that draws a transformer also draws its grid source and RMU (only where they are set: older sheets keep their hash).
   const hv = mv || ((p.gridSources?.length || p.rmus?.length) && (d.boards as unknown[]).some((b) => !!b && typeof b === 'object' && !Array.isArray(b) && !(b as Board).upstreamId && !!(b as Board).sourceKva));
   // The floors and loads of a busbar riser drawn going up (only such sheets: the others keep their hash).
-  const up = v >= 5 && s.kind === 'system' && !mv && drawsRisersUp(s) ? riserBoardOf(p, set, s, d as Project) : undefined;
+  const up = v >= 5 && s.kind === 'system' && !mv ? riserBoardOf(p, set, s, d as Project) : undefined;
   const standbys = mv ? p.standbyTxs : s.kind === 'system' ? (d as Project).standbyTxs : undefined;
-  const txt = JSON.stringify([d.boards, d.feeders, ...(up ? [riserSheetKey(p, up)] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  const txt = JSON.stringify([d.boards, d.feeders, ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);
@@ -794,7 +798,11 @@ export function sheetChecks(p: Project, set: DrawingSet, failing: { feederId: st
     !(pp.checkedBy || d.checkedBy || set.sheets.every((s) => s.checkedBy)) && 'checked by'
   ].filter(Boolean);
   if (missing.length) out.push({ level: 'warn', text: `Title block: ${missing.join(', ')} not filled in` });
-  for (const s of set.sheets) if (s.issuedHash && s.issuedHash !== sheetHash(p, set, s)) out.push({ level: 'warn', text: `${s.number} changed since it was issued (Rev ${s.rev ?? '—'}) — issue a new revision`, sheetId: s.id });
+  for (const s of set.sheets) {
+    const layout = layoutChanged(p, set, s);
+    if (layout) out.push({ level: 'warn', text: `${s.number} is drawn in the new layout, not as it was issued (Rev ${sheetRev(s) || '—'}) — ${s.markups?.length ? 'check that its markups are still in place, then ' : ''}issue a new revision`, sheetId: s.id });
+    else if (s.issuedHash && s.issuedHash !== sheetHash(p, set, s)) out.push({ level: 'warn', text: `${s.number} changed since it was issued (Rev ${s.rev ?? '—'}) — issue a new revision`, sheetId: s.id });
+  }
   // Cross-sheet references that point nowhere. (A panel on an overview and its own sheet is normal;
   // references go to the first sheet that draws it.)
   for (const sh of set.sheets) {

@@ -1,0 +1,4 @@
+{
+  "title": "Power factor plan matches the SLD",
+  "text": "The power factor and kVA a correction plan shows are now what the SLD gives once its banks are added. The plan counts diversity factors and banks already on the boards, leaves out standby and fire-only motors, and adds motor capacitors as fixed ones. A bank of another step size is added beside the existing one instead of changing it."
+}

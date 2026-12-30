@@ -1,0 +1,6 @@
+{
+  "title": "U steps back inside a command",
+  "text": "While drawing lines, polylines, areas and other point-by-point commands, type U to take back the last point without leaving the command.",
+  "action": "cad",
+  "actionLabel": "Open Design CAD"
+}

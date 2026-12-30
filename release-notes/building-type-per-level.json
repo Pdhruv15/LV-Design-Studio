@@ -1,0 +1,1 @@
+{ "title": "Mixed-use buildings: a type per level", "text": "In Building and levels, turn on Type per level to give a level its own type, such as shops on the ground and offices below flats. The usual room types of that level come first in the Rooms list, a Uses table adds up each use, and the building summary names every use with its levels." }

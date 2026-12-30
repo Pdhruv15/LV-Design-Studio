@@ -1,0 +1,4 @@
+{
+  "title": "Fault levels behind in-line transformers and on busbar risers",
+  "text": "The fault at the end of a cable now counts an in-line transformer with the same voltage on both sides. Short circuit studies with an in-line transformer, MV sources or several voltages now count the busway of a busbar riser. Both read too high before."
+}

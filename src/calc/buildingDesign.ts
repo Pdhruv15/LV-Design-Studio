@@ -1,9 +1,9 @@
-import type { Board, Feeder, LoadType, MeterType, PointType, Project, ProjectBuilding, RoomRules, RoomType } from '../types';
-import { buildingInfoOf, carParkAreaOf, floorsOf, roomTypesOf, summarizeBuilding, type FloorInstance } from './building';
+import type { Board, BuildingInfo, Feeder, LoadType, MeterType, PointType, Project, ProjectBuilding, RoomRules, RoomType } from '../types';
+import { buildingCount, buildingInfoOf, carParkAreaOf, copyTag, floorsOf, roomEquipment, roomTypesOf, summarizeBuilding, type FloorInstance } from './building';
 import { addCircuit, balancePhases, updateCircuit } from '../model/schedule';
 import { applyRecommendation, recommend } from './sizing';
 import { boardTotals } from './summary';
-import { circuitWatts, pointWattsFor, scheduleCircuits } from './loadSchedule';
+import { circuitWatts, nextFreeSlot, pointWattsFor, scheduleCircuits } from './loadSchedule';
 import { rule } from '../database/catalog';
 import { assess } from './loadAssessment';
 
@@ -51,34 +51,102 @@ export function incomerLengthM(b: ProjectBuilding, elevationM: number): number {
   return Math.max(5, Math.round((b.riser?.horizontalM ?? 15) + Math.abs(elevationM) + (b.riser?.perDbM ?? 10)));
 }
 
-interface RoomSpec { key: string; name: string; type?: RoomType; areaM2: number }
-interface DbSpec { id: string; name: string; location: string; floor: FloorInstance; rooms: RoomSpec[]; meter?: MeterType; unit?: string }
+interface RoomSpec { key: string; name: string; type?: RoomType; areaM2: number; equipmentKw?: number; equipmentDemand?: number }
+export interface DbSpec { id: string; name: string; location: string; floor: FloorInstance; copy: number; rooms: RoomSpec[]; meter?: MeterType; unit?: string }
 
-/** The DBs the building would get: a common DB per floor for its rooms (not
- * already served by a DB you chose), and a DB per flat. */
-export function plannedDbs(project: Project, buildingId: string): DbSpec[] {
-  const info = buildingInfoOf(project);
-  const b = info.buildings.find((x) => x.id === buildingId);
-  if (!b) return [];
-  const types = roomTypesOf(info);
-  const prefix = info.buildings.length > 1 ? `${b.id}-` : '';
-  const out: DbSpec[] = [];
+interface CopyDbTemplate {
+  suffix: string;
+  baseName: string;
+  baseLocation: string;
+  floor: FloorInstance;
+  rooms: RoomSpec[];
+  meter?: MeterType;
+  unit?: string;
+}
+
+function copyTemplates(info: BuildingInfo, b: ProjectBuilding, types: RoomType[], copy: number): CopyDbTemplate[] {
+  const out: CopyDbTemplate[] = [];
   for (const fl of floorsOf(info, b)) {
-    const rooms = info.rooms.filter((r) => r.buildingId === b.id && r.levelId === fl.level.id && !r.boardId);
-    const specs: RoomSpec[] = rooms.flatMap((r) => Array.from({ length: Math.max(1, Math.round(r.count ?? 1)) }, (_, i) => ({
-      key: `room:${r.id}:${i + 1}`, name: (r.count ?? 1) > 1 ? `${r.name} ${i + 1}` : r.name, type: types.find((t) => t.id === r.type), areaM2: r.areaM2
-    })));
-    if (specs.length) out.push({ id: `DB-${prefix}${fl.tag}`, name: `${fl.name} common DB`, location: `${b.name} — ${fl.name}`, floor: fl, rooms: specs });
+    // Rooms served by a user-chosen DB are left out of copy 1 only (that DB serves one building).
+    const rooms = info.rooms.filter((r) => r.buildingId === b.id && r.levelId === fl.level.id && (copy > 1 || !r.boardId));
+    const specs: RoomSpec[] = rooms.flatMap((r) => {
+      const eq = roomEquipment(r);
+      return Array.from({ length: Math.max(1, Math.round(r.count ?? 1)) }, (_, i) => ({
+        key: `room:${r.id}:${i + 1}`, name: (r.count ?? 1) > 1 ? `${r.name} ${i + 1}` : r.name, type: types.find((t) => t.id === r.type), areaM2: r.areaM2,
+        ...(eq.kw > 0 ? { equipmentKw: eq.kw, equipmentDemand: eq.demandFactor } : {})
+      }));
+    });
+    if (specs.length) out.push({ suffix: fl.tag, baseName: `${fl.name} common DB`, baseLocation: fl.name, floor: fl, rooms: specs });
     let n = 0;
     for (const u of fl.level.units ?? []) {
       const ut = info.unitTypes?.find((x) => x.id === u.unitTypeId);
       if (!ut) continue;
       for (let k = 0; k < Math.max(0, Math.round(u.count)); k++) {
         const no = String(++n).padStart(2, '0');
+        const unit = `${fl.tag}-${no}`;
         out.push({
-          id: `DB-${prefix}${fl.tag}-${no}`, name: `${ut.name} ${fl.tag}-${no}`, location: `${b.name} — ${fl.name}, unit ${fl.tag}-${no}`, floor: fl, unit: `${fl.tag}-${no}`, meter: ut.meter,
-          rooms: ut.rooms.map((r, i) => ({ key: `unit:${fl.tag}-${no}:${i}`, name: r.name, type: types.find((t) => t.id === r.type), areaM2: r.areaM2 }))
+          suffix: unit, baseName: `${ut.name} ${unit}`, baseLocation: `${fl.name}, unit ${unit}`, floor: fl, unit, meter: ut.meter,
+          rooms: ut.rooms.map((r, i) => ({ key: `unit:${unit}:${i}`, name: r.name, type: types.find((t) => t.id === r.type), areaM2: r.areaM2 }))
         });
+      }
+    }
+  }
+  return out;
+}
+
+/** The DBs the building would get: a common DB per floor for its rooms (not
+ * already served by a DB you chose in copy 1), and a DB per flat, for every copy. */
+export function plannedDbs(project: Project, buildingId: string): DbSpec[] {
+  const info = buildingInfoOf(project);
+  const b = info.buildings.find((x) => x.id === buildingId);
+  if (!b) return [];
+  const types = roomTypesOf(info);
+  const multi = info.buildings.length > 1;
+  const used = new Set<string>();
+  const out: DbSpec[] = [];
+
+  // Copy 1 of every building keeps today's exact IDs, names and locations.
+  for (const x of info.buildings) {
+    const prefix = multi ? `${x.id}-` : '';
+    for (const t of copyTemplates(info, x, types, 1)) {
+      const id = `DB-${prefix}${t.suffix}`;
+      used.add(id);
+      if (x === b) {
+        out.push({
+          id, name: t.baseName, location: `${x.name} — ${t.baseLocation}`, floor: t.floor, copy: 1,
+          ...(t.unit ? { unit: t.unit, meter: t.meter } : {}), rooms: t.rooms
+        });
+      }
+    }
+  }
+
+  // Copies 2 and up: prefix `${b.id}-${tag}-` whatever the number of buildings; disambiguate only on collision.
+  for (const x of info.buildings) {
+    const qty = buildingCount(x);
+    if (qty <= 1) continue;
+    const templates = copyTemplates(info, x, types, 2);
+    for (let copy = 2; copy <= qty; copy++) {
+      const tag = copyTag(copy);
+      let prefix = `${x.id}-${tag}-`;
+      const clashes = (pfx: string) => templates.some((t) => used.has(`DB-${pfx}${t.suffix}`));
+      if (clashes(prefix)) {
+        prefix = `${x.id}-C${tag}-`;
+        for (let n = 2; clashes(prefix); n++) prefix = `${x.id}-C${tag}-${n}-`;
+      }
+      for (const t of templates) {
+        let id = `DB-${prefix}${t.suffix}`;
+        if (used.has(id)) {
+          let n = 2;
+          while (used.has(`${id}-${n}`)) n++;
+          id = `${id}-${n}`;
+        }
+        used.add(id);
+        if (x === b) {
+          out.push({
+            id, name: `${x.name} ${tag} ${t.baseName}`, location: `${x.name} ${tag} — ${t.baseLocation}`, floor: t.floor, copy,
+            ...(t.unit ? { unit: t.unit, meter: t.meter } : {}), rooms: t.rooms.map((r) => ({ ...r }))
+          });
+        }
       }
     }
   }
@@ -123,7 +191,8 @@ export function generateBuildingDbs(project: Project, buildingId: string, source
     const exists = p.boards.find((x) => x.id === spec.id);
     const acKw = Math.max(0, ...spec.rooms.map((r) => rulesOf(r.type).acKwPerUnit ?? 0)) || 2.5;
     const watts = { ...genPointWatts(), sac: acKw * 1000, ...exists?.pointWatts };
-    const board: Board = { ...(exists ?? { id: spec.id, name: spec.name, kind: 'DB', upstreamId: sourceBoardId }), location: exists?.location ?? spec.location, level: { building: b.id, level: spec.floor.level.id, ...(spec.floor.index ? { index: spec.floor.index } : {}) }, pointWatts: watts, generated: `${b.id}:${spec.unit ?? spec.floor.tag}` };
+    const generated = spec.copy > 1 ? `${b.id}:${copyTag(spec.copy)}:${spec.unit ?? spec.floor.tag}` : `${b.id}:${spec.unit ?? spec.floor.tag}`;
+    const board: Board = { ...(exists ?? { id: spec.id, name: spec.name, kind: 'DB', upstreamId: sourceBoardId }), location: exists?.location ?? spec.location, level: { building: b.id, level: spec.floor.level.id, ...(spec.floor.index ? { index: spec.floor.index } : {}) }, pointWatts: watts, generated };
     if (!exists) {
       p = { ...p, boards: [...p.boards, board] };
     } else {
@@ -137,6 +206,21 @@ export function generateBuildingDbs(project: Project, buildingId: string, source
         const a = addCircuit(p, spec.id);
         p = updateCircuit(a.project, a.id, { room: r.name, points: pts });
         p = { ...p, feeders: p.feeders.map((f) => (f.id === a.id ? { ...f, fromRoom: r.key } : f)) };
+        circuits++;
+      }
+      if (r.equipmentKw) {
+        const single = r.equipmentKw <= 3;
+        const slot = nextFreeSlot(p, spec.id, single ? undefined : 'RYB');
+        const id = `${spec.id}-${slot.phase}${slot.way}`;
+        const label = `${r.name} equipment`;
+        const eq: Feeder = {
+          id, boardId: spec.id, name: label, room: label, phase: slot.phase, way: slot.way,
+          loadKw: r.equipmentKw, demandFactor: r.equipmentDemand ?? 1, powerFactor: 0.9, lengthM: 20,
+          cableCsaMm2: single ? 2.5 : 4, cores: single ? 2 : 4, breakerRatingA: single ? 16 : 20, breakerIcuKa: 10,
+          fromRoom: `${r.key}:eq`, ...(board.rcboEveryCircuit ? { rcbo: true } : {})
+        };
+        const tmp = { ...p, feeders: [...p.feeders, eq] };
+        p = { ...tmp, feeders: tmp.feeders.map((x) => (x.id === eq.id ? applyRecommendation(eq, recommend(tmp, eq, 'optimise')) : x)) };
         circuits++;
       }
     }
@@ -269,8 +353,8 @@ export interface RoomDensity {
 
 /** Each generated room's W/m² from its circuits: lighting against the LPD
  * limit, total against its room type (½× to 1.5×). */
-export function roomDensities(project: Project, buildingId: string): RoomDensity[] {
-  const specs = plannedDbs(project, buildingId);
+export function roomDensities(project: Project, buildingId: string, copy = 1): RoomDensity[] {
+  const specs = plannedDbs(project, buildingId).filter((d) => d.copy === copy);
   const out: RoomDensity[] = [];
   for (const d of specs) {
     const board = project.boards.find((b) => b.id === d.id);
@@ -304,14 +388,16 @@ export function roomDensities(project: Project, buildingId: string): RoomDensity
 
 /** Load per floor (connected and demand, W/m² of the floor's gross area). */
 export interface FloorLoad { floor: FloorInstance; grossM2: number; connectedKw: number; demandKw: number; dbs: string[] }
-export function floorLoads(project: Project, buildingId: string): FloorLoad[] {
+export function floorLoads(project: Project, buildingId: string, copy = 1): FloorLoad[] {
   const info = buildingInfoOf(project);
   const b = info.buildings.find((x) => x.id === buildingId);
   if (!b) return [];
-  const specs = plannedDbs(project, buildingId);
+  const specs = plannedDbs(project, buildingId).filter((d) => d.copy === copy);
   return floorsOf(info, b).map((fl) => {
     const gen = specs.filter((d) => d.floor.tag === fl.tag).map((d) => d.id).filter((id) => project.boards.some((x) => x.id === id));
-    const manual = [...new Set(info.rooms.filter((r) => r.buildingId === b.id && r.levelId === fl.level.id && r.boardId).map((r) => r.boardId!))].filter((id) => project.boards.some((x) => x.id === id));
+    const manual = copy === 1
+      ? [...new Set(info.rooms.filter((r) => r.buildingId === b.id && r.levelId === fl.level.id && r.boardId).map((r) => r.boardId!))].filter((id) => project.boards.some((x) => x.id === id))
+      : [];
     // A DB you chose for a typical level's rooms is shared out over its floors.
     const share = 1 / Math.max(1, fl.level.count ?? 1);
     let c = 0, d = 0;
@@ -323,11 +409,14 @@ export function floorLoads(project: Project, buildingId: string): FloorLoad[] {
 
 /** Flats: DB, meter, connected and demand load of each unit. */
 export interface UnitLoad { db: string; unit: string; type: string; floor: string; meter?: MeterType; connectedKw: number; demandKw: number }
-export function unitLoads(project: Project, buildingId: string): UnitLoad[] {
-  return plannedDbs(project, buildingId).filter((d) => d.unit && project.boards.some((b) => b.id === d.id)).map((d) => {
+export function unitLoads(project: Project, buildingId: string, copy = 1): UnitLoad[] {
+  const b = buildingInfoOf(project).buildings.find((x) => x.id === buildingId);
+  const prefix = copy > 1 && b ? `${b.name} ${copyTag(copy)} ` : '';
+  return plannedDbs(project, buildingId).filter((d) => d.copy === copy && d.unit && project.boards.some((x) => x.id === d.id)).map((d) => {
     const t = boardTotals(project, d.id);
     const inc = project.feeders.find((f) => f.feedsBoardId === d.id);
-    return { db: d.id, unit: d.unit!, type: d.name.replace(/ [^ ]+$/, ''), floor: d.floor.name, meter: inc?.kwhMeter, connectedKw: t.connectedKw, demandKw: t.demandKw };
+    const name = prefix && d.name.startsWith(prefix) ? d.name.slice(prefix.length) : d.name;
+    return { db: d.id, unit: d.unit!, type: name.replace(/ [^ ]+$/, ''), floor: d.floor.name, meter: inc?.kwhMeter, connectedKw: t.connectedKw, demandKw: t.demandKw };
   });
 }
 

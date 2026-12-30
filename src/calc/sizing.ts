@@ -2,6 +2,7 @@ import { GENERATOR_KVA } from './sizeLists';
 import { boardVoltageV, breakerSideRatio } from './boardVoltage';
 import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultWithUnits, feederStartZ, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
 import { boardTotals, loadTypeOf } from './summary';
+import { switchedKvar } from './capSwitching';
 import { dutyOf, fireView, normalKw } from './circuitDuty';
 import { breakerTypeOf, evaluateEarthing } from './earthing';
 import { cables, cpcOf } from './cableTable';
@@ -14,6 +15,13 @@ import { combinationAllowed, isLimitRemark, limitsApply, minBreakerA, projectLim
 const SQRT3 = Math.sqrt(3);
 
 export const STANDARD_BREAKER_A = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000];
+/** A transformer's own main breakers: the standard ratings and the next frame above them. */
+const TRANSFORMER_BREAKER_A = [...STANDARD_BREAKER_A, 5000];
+/** Main breaker (and main busbar) of a transformer: the first rating that carries its full-load current; undefined when none does. */
+export const transformerBreakerA = (kva: number, voltageV: number): number | undefined => {
+  const flcA = (kva * 1000) / (SQRT3 * voltageV);
+  return TRANSFORMER_BREAKER_A.find((a) => a >= flcA - 1e-9);
+};
 export const STANDARD_ICU_KA = [6, 10, 15, 25, 36, 50, 65, 70, 85, 100];
 
 let breakerList = STANDARD_BREAKER_A;
@@ -111,11 +119,6 @@ export function generatorForBoard(project: Project, boardId: string): number | u
   return c.requiredKva > 0 ? c.kva : STANDARD_GENERATOR_KVA[0];
 }
 
-/** Standard UPS for a board's load at 80 % loading. */
-export function upsForBoard(project: Project, boardId: string): number {
-  return nextStandard(STANDARD_UPS_KVA, boardDemandKva(fireView(project), boardId) / 0.8) ?? STANDARD_UPS_KVA[STANDARD_UPS_KVA.length - 1];
-}
-
 /** UPS loading, % of its kVA. */
 export function upsLoadingPct(project: Project, board: Board): number | undefined {
   return board.upsKva ? (boardDemandKva(fireView(project), board.id) / board.upsKva) * 100 : undefined;
@@ -198,7 +201,7 @@ export function sizePfc(project: Project, boardId: string): PfcSizing {
   const pfBefore = kvaBefore > 0 ? p / kvaBefore : 1;
   const requiredKvar = pfBefore >= target ? 0 : Math.max(0, q - p * Math.tan(Math.acos(target)));
   const bankKvar = Math.max(0, Math.ceil(requiredKvar / 25 - 1e-9)) * 25;
-  const qAfter = Math.max(0, q - bankKvar);
+  const qAfter = q - switchedKvar(p, q, bankKvar, bankKvar / 25, target); // the steps an automatic bank switches in
   const kvaAfter = Math.hypot(p, qAfter);
   const i = (kva: number) => (kva * 1000) / (SQRT3 * boardVoltageV(project, boardId));
   return {

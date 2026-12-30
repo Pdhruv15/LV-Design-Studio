@@ -1,3 +1,4 @@
+import { roomEquipment } from '../../calc/building';
 import { inside } from '../../model/cadMeasure';
 import { SWITCH_TYPES, type PlacedItem } from '../../model/cadDevices';
 import type { DeviceEdit } from '../../model/deviceEdit';
@@ -130,16 +131,17 @@ export function devicesInRoom(items: readonly PlacedItem[], room: BuildingRoom):
   return items.filter((d) => inside([d.x, d.y] as Pt, o));
 }
 
-/** Room loads: the connected load from the room type's W/m² over its area, the demand after its demand factor, and the
+/** Room loads: the connected load from the room type's W/m² over its area and its equipment, the demand after their demand factors, and the
  * devices placed in it by kind ("6 Lighting · 4 Socket"). */
 export function roomLoads(room: BuildingRoom, type: RoomType | undefined, placed: readonly PlacedItem[]): { connectedKw: number; demandKw: number; line: string } {
   const n = room.count ?? 1;
-  const connectedKw = type ? (type.wPerM2 * room.areaM2 * n) / 1000 : 0;
-  const demandKw = type ? connectedKw * type.demandFactor : 0;
+  const areaKw = type ? (type.wPerM2 * room.areaM2 * n) / 1000 : 0, eq = roomEquipment(room);
+  const connectedKw = areaKw + eq.kw * n;
+  const demandKw = areaKw * (type?.demandFactor ?? 1) + eq.kw * n * eq.demandFactor;
   const by = new Map<string, number>();
   for (const d of devicesInRoom(placed, room)) by.set(d.label, (by.get(d.label) ?? 0) + 1);
   const devices = [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, c]) => `${c} ${k}`).join(' · ');
-  return { connectedKw, demandKw, line: `${type ? `${type.label}: ` : ''}${connectedKw.toFixed(2)} kW connected, ${demandKw.toFixed(2)} kW demand${type ? ` (${type.wPerM2} W/m² × ${room.areaM2.toFixed(1)} m²${n > 1 ? ` × ${n}` : ''}, ×${type.demandFactor})` : ' (no room type)'}${devices ? ` · ${devices}` : ' · no devices placed'}` };
+  return { connectedKw, demandKw, line: `${type ? `${type.label}: ` : ''}${connectedKw.toFixed(2)} kW connected, ${demandKw.toFixed(2)} kW demand${type ? ` (${type.wPerM2} W/m² × ${room.areaM2.toFixed(1)} m²${n > 1 ? ` × ${n}` : ''}, ×${type.demandFactor})` : ' (no room type)'}${eq.kw ? ` · equipment ${eq.kw.toFixed(2)} kW${n > 1 ? ` × ${n}` : ''}, ×${eq.demandFactor}` : ''}${devices ? ` · ${devices}` : ' · no devices placed'}` };
 }
 
 /** Lux check: the lights placed in the room against the number the lumen method asks for. */

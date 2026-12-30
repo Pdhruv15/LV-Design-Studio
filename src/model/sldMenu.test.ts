@@ -411,7 +411,7 @@ describe('Entering the arrangement (proposal 2026-11-18 part 4)', () => {
   it('an RMU: Configuration ▸, a smaller one greyed while its transformers need the tee-offs; Normally open ▸ R1, R2 or none', () => {
     const m = menu({ kind: 'rmu', name: 'RMU-1' }, state(p));
     expect(find(m.items, 'Configuration')).toMatchObject({ icon: 'sliders', key: 'RRTT' });
-    expect(rowsOf(sub(m.items, 'Configuration'))).toEqual([['RRT', 'too few tee-offs', false, true], ['RRTT', '', true, true], ['RRRT', 'too few tee-offs', false, true], ['RT', 'too few tee-offs', false, true], ['RRTTT', '', false, false]]);
+    expect(rowsOf(sub(m.items, 'Configuration'))).toEqual([['RRT', 'too few tee-offs', false, true], ['RRTT', '', true, true], ['RRRT', 'too few tee-offs', false, true], ['RT', 'too few tee-offs', false, true], ['RRTTT', '', false, false], ['VVT', 'too few tee-offs', false, true], ['VVVT', 'too few tee-offs', false, true], ['VVVVT', 'too few tee-offs', false, true]]);
     expect(find(m.items, 'Normally open')).toMatchObject({ icon: 'toggle', key: 'none' });
     expect((sub(m.items, 'Normally open') as CtxItem[]).map((x) => [x.label, x.arg, !!x.now])).toEqual([['None', 'rmunop|', true], ['R1 (ring in)', 'rmunop|R1', false], ['R2 (ring out)', 'rmunop|R2', false]]);
     const open: Project = { ...p, rmus: [{ name: 'RMU-1', config: 'RRTT', normallyOpen: 'R2' }] };

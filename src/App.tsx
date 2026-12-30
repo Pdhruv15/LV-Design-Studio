@@ -1,4 +1,6 @@
 import { setProjectCables } from './calc/cableTable';
+import type { MvSupplyPackage } from './exchange/mvBridge';
+import { meshLevelNote } from './calc/mvMeshLevels';
 import { pickProject } from './model/projectStore';
 import { autoCheckpoint } from './model/checkpoints';
 import { chooseProjectFile, downloadProjectFile, readProjectFile } from './util/webApp';
@@ -148,6 +150,7 @@ import { isScheduleCircuit } from './calc/loadSchedule';
 import { CABLE_TYPE_DEFS, cableTypeDef } from './model/cableTypes';
 import { safeFileName, savePdf, saveText } from './util/files';
 const AnonymizedSampleDialog = onDemand(() => import('./components/AnonymizedSampleDialog'));
+const MvSupplyDialog = onDemand(() => import('./components/MvSupplyDialog'));
 const SldExportDialog = lazy(() => import('./components/SldExportDialog'));
 const CadLoadsDialog = lazy(() => import('./components/CadLoadsDialog'));
 const CadPage = lazy(() => import('./components/cad/CadPage'));
@@ -258,6 +261,7 @@ export default function App() {
   const [opening] = useState(() => normalised(villaSample));
   const history = useHistory<Project>(opening);
   const project = history.value;
+  const [mvSupplyDlg, setMvSupplyDlg] = useState<{ pkg: MvSupplyPackage; show?: boolean }>();
   setProjectCables(project.cableRows); // the project's own cable rows, before the database's (same list = no change)
   const setHistory = history.set;
   const setProject: typeof history.set = useCallback((value, opts) => setHistory((prev) => {
@@ -1183,6 +1187,31 @@ export default function App() {
     } catch (e) { setStatus(e instanceof Error ? e.message : String(e)); }
   }
 
+  async function exportLvDemand() {
+    try {
+      const pkg = (await import('./exchange/mvBridge')).buildLvDemand(project);
+      if (!pkg.transformers.length) { setStatus('No main board with a transformer: there is no demand to export.'); return; }
+      const m = await saveText(`${safeFileName(project.name || 'project')} - LV demand.json`, JSON.stringify(pkg, null, 2), 'JSON', 'json', { output: 'mvExchangePackage' });
+      if (m) setStatus(`${m}: demand on ${pkg.transformers.length} transformer${pkg.transformers.length === 1 ? '' : 's'}. Open it in MV Design Studio with Import LV demand.`);
+    } catch (e) { setStatus(e instanceof Error ? e.message : String(e)); }
+  }
+
+  function importMvSupply() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        if (file.size > 10_000_000) throw new Error('The file is too large for an MV supply file.');
+        const { readMvSupply } = await import('./exchange/mvBridge');
+        setMvSupplyDlg({ pkg: readMvSupply(await file.text()) });
+      } catch (e) { setStatus(e instanceof Error ? e.message : String(e)); }
+    };
+    input.click();
+  }
+
   function openProject(file: string) {
     if (file === currentFile && !dirty) { setView('dashboard'); return; } // the project's Overview, like any opened project
     guard('opening another project', async () => {
@@ -1953,6 +1982,11 @@ export default function App() {
           })(),
           schedule: view === 'load-schedule' ? scheduleRibbon : undefined,
           mvSide: view === 'mv-side' ? mvRibbon : undefined,
+          mvExchange: {
+            inUse: !!project.mvSupply, onExport: () => { void exportLvDemand(); }, onImport: importMvSupply,
+            onShow: () => setMvSupplyDlg({ pkg: project.mvSupply!, show: true }),
+            onStop: () => { setProject({ ...project, mvSupply: undefined }, { step: true }); setStatus('MV supply from MV Design Studio no longer used'); }
+          },
           onUndo: history.undo,
           onRedo: history.redo,
           canUndo: history.canUndo,
@@ -2418,7 +2452,7 @@ export default function App() {
                         sourceLabel={engineFresh ? `${EXTERNAL_ENGINES.find((e) => e.id === resultSource)?.name} load flow: voltages include the transformer's own drop; fault levels from the engine's fault study.` : undefined}
                       />
                     ) : (
-                      <ResultsTable results={boardResults} vdLimitPct={project.vdLimitPct} selected={selected} onSelect={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
+                      <ResultsTable note={meshLevelNote(project)} results={boardResults} vdLimitPct={project.vdLimitPct} selected={selected} onSelect={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
                     )}
                   </div>
                 )}
@@ -2638,6 +2672,7 @@ export default function App() {
         <span>Base: {project.voltageV} V, 3-phase, {project.frequencyHz} Hz</span>
         <span>Ambient: {project.ambientC} °C</span>
         <span>Vd limit: {project.vdLimitPct}%</span>
+        {project.mvSupply && <span style={{ color: 'var(--warn)' }} title="Calculations use this file in place of the MV side">MV supply from “{project.mvSupply.projectName}”, {new Date(project.mvSupply.exportedAt).toLocaleDateString('en-GB', { dateStyle: 'medium' })}</span>}
         <span className="sp" />
         <span className={`calc-state ${staleKeys.length ? 'warn' : 'ok'}`} title={staleKeys.length ? `Out of date: ${stale.join(', ')}` : undefined}>
           {staleKeys.length ? <TriangleAlert size={13} aria-hidden /> : <CircleCheck size={13} aria-hidden />}
@@ -2847,6 +2882,8 @@ export default function App() {
         />
       )}
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
+      {mvSupplyDlg && <Suspense fallback={null}><MvSupplyDialog project={project} pkg={mvSupplyDlg.pkg} onClose={() => setMvSupplyDlg(undefined)}
+        onUse={mvSupplyDlg.show ? undefined : () => { setProject({ ...project, mvSupply: mvSupplyDlg.pkg }, { step: true }); setMvSupplyDlg(undefined); setStatus(`MV supply from “${mvSupplyDlg.pkg.projectName}” is used in the calculations`); }} /></Suspense>}
       {showAnonymized && <AnonymizedSampleDialog project={project} onClose={() => setShowAnonymized(false)} onStatus={setStatus} />}
       {showSettings && (
         <ProjectSettings

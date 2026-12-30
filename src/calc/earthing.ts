@@ -8,6 +8,7 @@ import { C_MIN, cableLengthM, evaluateFeeder, generatorMinSource, lengthMissing,
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
+import { meshGap } from './mvMeshLevels';
 import { minImpedanceToBoard } from './minFault';
 
 const SQRT3 = Math.sqrt(3);
@@ -165,7 +166,9 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
     // MV network: in the positive and negative sequence only (the Dyn transformer blocks its zero
     // sequence), so it adds 2/3 of its impedance to the loop (2 Z1 + Z0) ÷ 3. A minimum case: on the MV minimum
     // fault level when given.
-    const zq = gridImpedanceMin(supplyFor(project, board, 'min'), boardVoltageV(project, board.id));
+    const g = supplyFor(project, board, 'min'), gap = meshGap(g, 'min');
+    if (gap) return { z: zt, missing: gap };
+    const zq = gridImpedanceMin(g, boardVoltageV(project, board.id));
     return { z: zq ? { r: zt.r + (2 / 3) * zq.r, x: zt.x + (2 / 3) * zq.x } : zt };
   }
   const up = earthLoopPath(project, board.upstreamId, seen);

@@ -1,3 +1,4 @@
+import type { MvSupplyPackage } from './exchange/mvBridge';
 import { CURRENT_SCHEMA, newProjectId } from './model/projectMigrate';
 import { withUids } from './model/stableIds';
 import type { AppliedReference } from './model/designReference';
@@ -595,8 +596,27 @@ export interface MvLoopSection {
   xOhmPerKm?: number;
 }
 
-/** RMU switching ways: R ring load-break switch, T transformer tee-off. */
-export const RMU_CONFIGS = ['RRT', 'RRTT', 'RRRT', 'RT', 'RRTTT'];
+/** One cable link of an MV mesh (src/calc/mvMesh.ts). `from` and `to` are an RMU name, or `grid:<id>` for an intake
+ * (`grid:<id>:B` for its bus section B). A link is closed with breakers and line differential protection at both ends
+ * unless it says otherwise. */
+export interface MvLink {
+  name: string;
+  from: string;
+  to: string;
+  lengthM?: number;
+  csaMm2?: number;
+  metal?: 'cu' | 'al';
+  ratedA?: number;
+  /** Typed over the size's values, ohm/km (R at 20 °C). */
+  rOhmPerKm?: number;
+  xOhmPerKm?: number;
+  ends?: 'directional' | 'switches';
+  /** The end kept normally open; absent = closed. */
+  openEnd?: 'from' | 'to';
+}
+
+/** RMU switching ways: R ring load-break switch, V breaker cable way, T transformer tee-off. */
+export const RMU_CONFIGS = ['RRT', 'RRTT', 'RRRT', 'RT', 'RRTTT', 'VVT', 'VVVT', 'VVVVT'];
 /** Ring main unit details, by the name main boards carry in `Board.rmu`. */
 export interface Rmu {
   name: string;
@@ -1058,6 +1078,12 @@ export interface Project {
   mvLoops?: MvLoop[];
   /** RMU details by name (main boards name their RMU in `Board.rmu`). */
   rmus?: Rmu[];
+  /** MV mesh: cable links between RMUs and intakes, apart from the loops. */
+  mvLinks?: MvLink[];
+  /** The network operator has confirmed that the intakes of the mesh may run in parallel. */
+  mvLinksParallel?: boolean;
+  /** MV supply imported from MV Design Studio: used by calculations in place of the MV side for the transformers it covers. */
+  mvSupply?: MvSupplyPackage;
   earthingPlan?: EarthingPlan; // earthing schematic: pits per equipment, links, measured values
   earthPitIds?: Record<string, string[]>; // persistent pit IDs; retired slots stay reserved
   spacePlan?: SpacePlan; // areas → panels → transformers → RMUs (power density planning)
@@ -1206,12 +1232,20 @@ export interface BuildingLevel {
   count?: number; // identical floors (typical), default 1
   /** Flats / tenants on each of these floors: unit type and how many per floor. */
   units?: { unitTypeId: string; count: number }[];
+  typeId?: string; // building type of this level in a mixed-use building; absent: the building's
+  use?: string; // the label of that type, e.g. "Office"
 }
+
+export type BuildingPart = 'units' | 'riser' | 'equipment';
 
 export interface ProjectBuilding {
   id: string;
   name: string; // e.g. "Tower A"
+  count?: number; // identical buildings (e.g. 12 same villas), default 1
+  typeId?: string; // building type id; absent = older project, no type chosen
+  parts?: Partial<Record<BuildingPart, boolean>>; // parts the user turned on or off, over the type's own
   use?: string; // e.g. "Residential tower"
+  levelTypes?: boolean; // the Type column of the levels is shown; always when a level has its own type
   plotAreaM2?: number;
   buaM2?: number; // built-up area (DEWA forms); the GFA when absent
   gfaM2?: number; // typed in; else the sum of the levels
@@ -1271,6 +1305,8 @@ export interface BuildingRoom {
   type: string; // RoomType id
   areaM2: number;
   count?: number; // identical rooms on the level (e.g. 8 × 2BR apartments)
+  equipmentKw?: number; // connected kW of its equipment (machines, chargers), on top of area × W/m²; each of the identical rooms
+  equipmentDemand?: number; // demand factor of that equipment, 0 to 1; absent: 1
   boardId?: string; // the DB that serves it
   source?: RoomSource; // absent: entered by hand or from a table
   outline?: [number, number][]; // metres on the level's floor plan, from the CAD outline (arcs as short chords)

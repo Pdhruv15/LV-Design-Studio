@@ -158,7 +158,55 @@ describe('Sheets page', () => {
     // Apply to project works now: greyed only while nothing is typed in a linked sheet.
     expect(tool('Apply to project').disabled).toBe(true);
     expect(tool('Apply to project').title).toBe('Apply to project');
-    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Formulas', 'Data', 'Review']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Data']);
+  });
+
+  it('Insert function: a cell clicked in the sheet fills the box, the result shows first, and Insert writes the formula', () => {
+    render(book({ A1: '63', B1: '45', A2: '10', A3: '20' }));
+    const aside = () => document.querySelector<HTMLElement>('aside[aria-label="Insert function"]')!;
+    const inPanel = (text: string) => act(() => [...aside().querySelectorAll('button')].find((b) => b.textContent!.startsWith(text))!.click());
+    const box = (label: string) => aside().querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+    const fill = (label: string, value: string) => act(() => {
+      box(label).focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box(label), value);
+      box(label).dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    click('D4');
+    press('Formulas'); press('Electrical functions');
+    expect(aside().textContent).not.toContain('NVRTB');
+    inPanel('VD');
+    expect(document.activeElement).toBe(box('Current'));
+    expect(aside().textContent).toContain('Give Current');
+    click('A1');
+    expect(box('Current').value).toBe('A1');
+    act(() => box('Length').focus());
+    click('B1');
+    fill('Cable size', '16'); fill('Power factor', '0.9');
+    expect(box('Voltage').placeholder).toBe('400');
+    expect(aside().textContent).toContain('=VD(A1,B1,16,0.9)');
+    expect(aside().textContent).toMatch(/Result: 1\.57\d* %/);
+    expect(changes).toBe(0);
+    inPanel('Insert');
+    expect(cells().D4).toBe('=VD(A1,B1,16,0.9)');
+    expect(td('D4').className).toContain('shx-act');
+
+    // With the list open a click moves the active cell again; Shift makes a range in the box.
+    click('A4');
+    expect(td('A4').className).toContain('shx-act');
+    press('Maths and logic'); inPanel('SUM');
+    click('A2'); click('A3', true);
+    expect(box('Cells').value).toBe('A2:A3');
+    inPanel('Insert');
+    expect(td('A4').textContent).toBe('30');
+  });
+
+  it('Show formulas switches the grid to formulas and back, and changes nothing in the project', () => {
+    render(book({ A1: '2', A2: '=A1*3' }));
+    press('Formulas'); press('Show formulas');
+    expect([td('A1').textContent, td('A2').textContent]).toEqual(['2', '=A1*3']);
+    press('Show formulas');
+    expect(td('A2').textContent).toBe('6');
+    expect(changes).toBe(0);
   });
 
   it('Merge cells is greyed for one plain cell; it merges a selection and takes it apart again', () => {
@@ -342,7 +390,7 @@ describe('Sheets page — Link columns', () => {
     expect(tool('Apply to project').disabled).toBe(true);
     expect(tool('Refresh from project').disabled).toBe(true);
     expect(tool('Add circuit').disabled).toBe(true);
-    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Formulas', 'Data', 'Review']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.shx-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Data']);
   });
 
   it('Link columns opens and closes the panel', () => {
@@ -456,6 +504,72 @@ describe('Sheets page — Link columns', () => {
       expect(changes).toBe(before);
       expect(status[status.length - 1]).toBe('Nothing applied: F6: "3" is not a valid cable size');
       expect(waits()).toBe('1 typed value waits for Apply to project.');
+    });
+
+    it('Review, Compare with project: lines with both values, ticked apply and discard, and a click goes to the cell', () => {
+      render(office());
+      linkIt();
+      click('C6'); type('Hall lights');
+      click('E7'); type('16');
+      click('F6'); type('3');
+      press('Review');
+      expect(tool('Apply ticked').disabled).toBe(true);
+      expect(tool('Comments').disabled).toBe(true);
+      press('Compare with project');
+      const box = (cell: string) => [...document.querySelectorAll<HTMLInputElement>('.shl-cmp input')].find((b) => b.getAttribute('aria-label')!.startsWith(`Take ${cell} `));
+      expect(panel()!.textContent).toContain('3 typed values differ from the project.');
+      expect(panel()!.textContent).toContain('Refused: "3" is not a valid cable size');
+      expect([box('C6')!.checked, box('E7')!.checked, box('F6')!.checked]).toEqual([true, true, false]);
+      act(() => button('E7').click());
+      expect(td('E7').className).toContain('shx-act');
+      act(() => box('E7')!.click());
+      const mcb = feederOf('DB-GF1-Y1').breakerRatingA, before = changes;
+      act(() => button('Apply ticked (1)').click());
+      expect(changes).toBe(before + 1);
+      expect(feederOf('DB-GF1-R1').room).toBe('Hall lights');
+      expect(feederOf('DB-GF1-Y1').breakerRatingA).toBe(mcb);
+      expect(box('C6')).toBeUndefined();
+      act(() => box('F6')!.click());
+      act(() => button('Discard ticked (2)').click());
+      expect(panel()!.textContent).toContain('Nothing typed is waiting');
+      expect(status[status.length - 1]).toBe('2 typed values discarded.');
+      expect(last.sheets!.sheets[0].link!.pending).toBeUndefined();
+    });
+
+    it('Check sheet lists the problems, marks their cells while open, and Next problem goes to them', () => {
+      render(office());
+      linkIt();
+      expect(tool('Next problem').disabled).toBe(true);
+      const f = feederOf('DB-GF1-R1');
+      render({ ...last, feeders: last.feeders.map((x) => (x === f ? { ...x, lengthM: 200 } : x)) });
+      press('Check sheet');
+      expect(panel()!.getAttribute('aria-label')).toBe('Check sheet');
+      expect(panel()!.textContent).toContain('Check sheet: DB-GF1');
+      expect(panel()!.textContent).toMatch(/Voltage drop [\d.]+ % \(limit 4 %\)/);
+      expect(td('H6').className).toContain('shx-over');
+      click('A1');
+      const before = changes;
+      press('Next problem');
+      expect(td('H6').className).toContain('shx-act');
+      press('Next board');
+      expect(status[status.length - 1]).toBe('No other board with a sheet here has a problem circuit');
+      expect(changes).toBe(before);
+      press('Check sheet');
+      expect(panel()).toBeNull();
+      expect(td('H6').className).not.toContain('shx-over');
+    });
+
+    it('Check sheet on a sheet that is not linked says what it works on', () => {
+      render(office());
+      press('Electrical'); press('Check sheet');
+      expect(panel()!.textContent).toContain('works on a sheet linked to a DB');
+      expect(tool('Next board').disabled).toBe(true);
+    });
+
+    it('Compare with project on a sheet that is not linked says what to do', () => {
+      render(office());
+      press('Review'); press('Compare with project');
+      expect(panel()!.textContent).toContain('Link this sheet to a board');
     });
 
     it('Refresh from project drops what was not applied', () => {

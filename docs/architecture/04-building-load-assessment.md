@@ -23,8 +23,11 @@ This module holds the architectural data of the project and the first, concept-s
 | `src/model/buildingPreset.ts` | model | `bundleFrom`, `mergeBundle`, `roomTypeDiff`, `presetFromBuilding`, `loadBuildingPresets`/`saveBuildingPresets`, `importBuildingPresets`, `unitTypeLibrary`, `withLibraryUnits`, `missingRoomTypes` | Building presets and copying buildings from a past project; flat-layout library |
 | `src/model/levels.ts` | model | `floorList`, `findFloor`, `floorLabel`, `matchFloor`, `boardLocation`, `boardsWithoutLevel` | The single list of floors that boards, rooms and drawings link to (by id, not name) |
 | `src/model/brief.ts` | model | `ProjectBrief`, `newBrief`, `deliverableCatalog`, `withScope`, `withRole`, `resetToRole`, `applyBrief`, `inScope`, `viewInScope` | Project brief: role, authority, scope, parties, deliverables; fills the project header (owner, consultant…) |
-| `src/components/docs/BuildingView.tsx` | screen | `BuildingView` | Building information page: levels, rooms, room types, paste rooms, presets, generate DBs, services, density panel, DB check, summary PDF/Excel |
-| `src/components/docs/BuildingDesignPanels.tsx` | screen | `RoomRulesTable`, `UnitTypesCard`, `LevelUnitsDialog`, `GenerateDialog`, `ServicesDialog`, `DensityPanel` | Dialogs and panels used by `BuildingView` |
+| `src/components/docs/BuildingView.tsx` | screen | `BuildingView` | Building information page: header menus (building, + Building by type, Import, Export), key figures and the numbered tabs; paste rooms, presets, generate DBs, services, summary PDF/Excel |
+| `src/components/docs/BuildingLevelsTab.tsx`, `BuildingRoomsTab.tsx`, `BuildingUnitsTab.tsx`, `BuildingRoomTypesTab.tsx`, `BuildingChecksTab.tsx`, `BuildingSiteTab.tsx` | screen | `siteTotals` (site), `unsetTypes` (checks) | The tabs: the site (every building with its quantity, once there is more than one), building details and levels (shown roof first, kept bottom to top), rooms by level, flats / tenants, room types with their rules and limits, and every check. Flats and riser show only when the building needs them (`partShown`) |
+| `src/components/docs/BuildingTypeDialog.tsx`, `BuildingCells.tsx` | screen | `BuildingTypeDialog`, `saveBuildingTypes`, `NumCell`, `TextCell` | + New type…, and the typed cells of the grids |
+| `src/calc/buildingTypes.ts` | calc | `BUILDING_TYPES`, `buildingTypesOf`, `ownBuildingTypes`, `partShown`, `newBuildingOfType`, `withRoomTypesFor`, `validateBuildingType`, `buildingTypesToRows`, `buildingTypesFromRows` | Building types: starting levels, room types, parts shown and load assessment type; your own types in BuildingTypes.xlsx |
+| `src/components/docs/BuildingDesignPanels.tsx` | screen | `LevelUnitsDialog`, `GenerateDialog`, `ServicesDialog` | Dialogs used by `BuildingView` |
 | `src/components/docs/BuildingReuse.tsx` | screen | `SavePresetDialog`, `ReuseDialog`, `UnitLibraryDialog` | Save/reuse building presets, copy from a past project |
 | `src/calc/loadAssessmentLink.ts` | calc | `laLink`, `updateFromBuilding`, `keepFigures`, `countBuildings` | Building information against the assessment: figures and space mix side by side, what differs, the update and the buildings counted (`LoadAssessment.from`) |
 | `src/components/docs/LoadAssessmentLink.tsx` | screen | `LinkStrip`, `UpdateFromBuildingDialog`, `AssessmentLine` | The link strip on Load assessment, its update dialog, and the assessment line on Building information |
@@ -50,7 +53,7 @@ This module holds the architectural data of the project and the first, concept-s
 | `src/docs/buildingSummary.ts` | report | `buildingSheet`, `buildingSummaryHtml`, `buildingSummaryWorkbook` | Building load summary per building (PDF and Excel) |
 | `src/docs/conceptReport.ts` | report | `conceptReport`, `conceptReportHtml`, `buildConceptReportHtml` | One-page concept design report |
 | `src/docs/designBasis.ts` (callee) | report | `loadAssessmentBasis`, `laBandText`, `laTxText`, `laGenText` | Turns the assessment into the Design Basis section (used by the concept report) |
-| Stores | store | `Project.building` (`BuildingInfo`), `Project.loadAssessment` (`LoadAssessment`), `Project.brief` (`ProjectBrief`) — `src/types.ts:651-653`; local libraries in `localStorage`: `lvds.loadAssessmentLibrary`, `lvds.roomTypes`, `lvds.buildingPresets`, `lvds.unitTypes` | Project data saved in the project file; libraries saved on this computer |
+| Stores | store | `Project.building` (`BuildingInfo`), `Project.loadAssessment` (`LoadAssessment`), `Project.brief` (`ProjectBrief`) — `src/types.ts:651-653`; local libraries in `localStorage`: `lvds.loadAssessmentLibrary`, `lvds.roomTypes`, `lvds.buildingPresets`, `lvds.unitTypes`, `lvds.buildingTypes` | Project data saved in the project file; libraries saved on this computer |
 
 ### Group sheets (since v2.553)
 
@@ -58,11 +61,25 @@ This module holds the architectural data of the project and the first, concept-s
 
 **Demand factor, whole assessment** (v2.664): `setFlatDemand` puts one factor (0.8) on every group as `LaGroup.flatUf`; an item may still take its own (`LaGroupRow.flatUf`), load on the generator only is left out, and the individual factors (`uf`) stay in the file and apply again when it is taken off. `groupsFromAssessment` writes each category's diversity as the item's individual demand factor (before v2.664: as its diversity factor; the result is the same).
 
+### Identical buildings (`ProjectBuilding.count`)
+
+One entry stands for `buildingCount(b)` buildings. `summarizeBuilding`, the checks, the DB riser and the building summary describe one of them; built-up area, `buildingFigures`, `rowsFromRooms`, `spaceAreasFromRooms`, `conceptToDesign`, the dashboard and the ELV estimate and quantities count all of them. `plannedDbs` gives every copy its own DBs: the first keeps the plain IDs, the others carry `02`, `03`… (`copyTag`) in the ID and in `Board.generated` (`copyOfBoard`). `surplusDbs` lists the DBs left over when the quantity is lowered. ELV supplies of the copies end in `-C02`… and are placed on that copy's boards. Not counted: rooms exported to another program and the room table on a drawing, which list each room once (as they do for typical floors).
+
+### A type per level (`BuildingLevel.typeId`, `use`)
+
+Mixed use: a level may have its own building type; without one it follows the building. `levelTypesShown` shows the Type column (`ProjectBuilding.levelTypes`, or any typed level). The type never changes a load: it adds its usual room types (`withRoomTypesFor`), puts them first in the Rooms list (`usualRoomTypes`), turns on Flats and Equipment through `partShown` (not the riser) and `+ flats` through `levelTakesUnits`. `buildingUses` adds up the levels per use for the Uses grid, with the floor numbers of `floorsOf`; `buildingUseText` is the Use line of the building summary. The load assessment stays one per building.
+
+### Equipment of a room (`BuildingRoom.equipmentKw`, `equipmentDemand`)
+
+Connected kW of machines, chargers and similar, for each of the identical rooms, on top of area × W/m². `roomEquipment` cleans the values (factor 1 when absent) and `roomLoad` adds them, so the level, building and site totals and the DB checks include it. `spaceAreasFromRooms` gives it a row of its own (`room-<id>-eq`), `equipmentFromRooms` one custom load per building (`bi-eq-<building>`) that "Update from Building" replaces, and `generateBuildingDbs` one sized circuit per room (`fromRoom` ends in `:eq`). It is not in a room's lighting or W/m² check. The columns show when the building's Equipment part is on or a room has equipment (`partShown`).
+
+On group sheets "Update from Building" (`updateFromBuilding` with `equipment`) keeps an **Equipment group** (`LaGroup.from = 'building'`): `equipmentTypes` gives a unit type per counted building × its quantity and one item per room. Names, quantities, kW and demand factors are replaced at each update and are read only on the group tab; the power factor, diversity factor, essential share and remarks are matched by id and kept. The group goes when no room has equipment. `laLink` compares room by room, so equipment moved between rooms also shows as "differs". `groupsFromAssessment` puts `bi-eq-` custom loads in this group, so switching to group sheets never counts them twice, and templates neither replace it nor go into it. The link strip shows on a grouped assessment only when there is equipment on either side.
+
 ## 3. Inputs — where its data comes from
 
 | Data | From module (ID) | File + function |
 |---|---|---|
-| Room types library (RoomTypes.xlsx), flat layouts (UnitTypes.xlsx), Transformers and Generators catalogues (sizes) | 32-component-database | `src/database/catalog.ts:catalog()` used in `building.ts:roomTypesOf`, `buildingPreset.ts:unitTypeLibrary`, `src/calc/sizeLists.ts` (`txSizeList`, `generatorSizes`: the size lists shared by Load assessment, Space plan and Tx & Gen sizing) |
+| Room types library (RoomTypes.xlsx), flat layouts (UnitTypes.xlsx), building types (BuildingTypes.xlsx), Transformers and Generators catalogues (sizes) | 32-component-database | `src/database/catalog.ts:catalog()` used in `building.ts:roomTypesOf`, `buildingPreset.ts:unitTypeLibrary`, `buildingTypes.ts:ownBuildingTypes`, `src/calc/sizeLists.ts` (`txSizeList`, `generatorSizes`: the size lists shared by Load assessment, Space plan and Tx & Gen sizing) |
 | Watts per point, max points per circuit, meter limits | 03-parameters-rules (Rules.xlsx via catalog) | `buildingDesign.ts:genPointWatts`, `maxPerCircuit`, `meterFor` → `rule()` |
 | Rooms drawn on CAD plans (outline, area) | 22-cad-electrical | `src/model/cadRooms.ts` writes `project.building.rooms` (uses `roomTypesOf`) |
 | Rooms from the inbox / exchange package | 30-exchange-inbox | `src/exchange/inbox.ts` (uses `roomTypesOf`) |

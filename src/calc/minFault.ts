@@ -1,4 +1,4 @@
-import { C_MAX, C_MIN, OPEN_SUPPLY_Z, cableImpedance, generatorMinSource, inlineTxImpedance, mainSourceImpedance, mvInverterShares, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
+import { C_MAX, C_MIN, OPEN_SUPPLY_Z, cableImpedance, generatorMinSource, inlineTxImpedance, mainSourceImpedance, mvInverterShares, parallelGroup, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
 import { busductZ } from './busduct';
 import { boardVoltageV } from './boardVoltage';
 import { buswayTapOf } from './busway';
@@ -12,6 +12,7 @@ import { supplyIncomerFeeder, supplyXr, type Board, type Feeder, type Project } 
 // X′d (generatorMinSource), an LV supply on its typed minimum fault level, and no running motors, sets or inverters in
 // parallel with the supply (they may be off; with the supply out, the inverters alone run, at k · I_rated: faultPoints.ts). An MV grid source on its minimum fault level when given (c min 1.0),
 // else on its maximum; the transformers as in the maximum case.
+import { meshGap, meshGridOf } from './mvMeshLevels';
 
 /** A cable's phase impedance in the minimum case: R20 × 1.24, X unchanged. */
 export function minCableImpedance(project: Project, f: Feeder, family = feederFamily(project, f)): Impedance {
@@ -46,6 +47,10 @@ function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedan
   if (!board.upstreamId) {
     if (board.supplyOff) return { z: { r: 0, x: 0 }, missing: `the supply of ${board.id} is not running` }; // an island: the inverters give k · I_rated (faultPoints.ts)
     if (board.sourceKva && board.sourceImpedancePct) {
+      // Behind a mesh with no minimum on any of its coupled transformers: say why.
+      const group = parallelGroup(project, board.id);
+      const gaps = (group.length ? group : [board]).map((b) => meshGap(meshGridOf(project, b.rmu), 'min'));
+      if (gaps.every(Boolean)) return { z: { r: 0, x: 0 }, missing: gaps[0] };
       const z = mainSourceImpedance(project, board, undefined, 'min');
       return z.r >= OPEN_SUPPLY_Z.r / 2 ? { z: { r: 0, x: 0 }, missing: `the MV supply of ${board.id} is not running` } : { z };
     }

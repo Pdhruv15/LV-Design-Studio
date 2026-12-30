@@ -83,12 +83,16 @@ once: 3 / 5 / 10 × In for MCB types B / C / D; for an adjustable MCCB or ACB th
 10 × In, less 20 % tolerance. Reaching it marks the circuit "check". The first peak of the inrush, the star-delta changeover
 and the thermal trip during a long start are not checked: use the motor's and the breaker's own data.
 
+**Voltage dip while a motor starts** (Motor starting study): from the impedances of the fault study, with the grid supply at its weakest. Where a minimum fault level is known (typed for the grid source or the LV supply, or the lowest level of one outage behind a mesh RMU) and it is the weaker, it is used: `Zq = U² / S″k min`. With no minimum the maximum level is used, `1.1 U² / S″k`, so enter the minimum for a real worst case. The generator case is unchanged.
+
 ## Short circuit — simplified IEC 60909-0, preliminary
 
 - **Transformer**: |Z| = U² · uk / S. It is split into R and X by the X/R ratio (default 5).
 - **Upstream MV network**: treated as infinite (zero impedance). This gives a higher maximum, so it is conservative for breaking capacity.
 - **Maximum three-phase fault** (breaking capacity, selectivity, busbar ratings): Ik″ = c_max · U / (√3 · |Z|), where Z is the phasor sum of the transformer and every cable above the point. **c_max = 1.05**, which IEC 60909-0 Table 1 gives for LV systems with a +6 % tolerance (1.10 for +10 %). Cable R is taken at **20 °C**: a cold cable gives the highest current.
-- **Line-to-neutral fault at the end of a 2-core circuit**: Ik1 = c_max · U0 / |Z_T + 2 · Z_cable|, with the cable at 20 °C.
+- **Line-to-neutral fault at the end of a 2-core circuit**: Ik1 = c_max · U0 / |Z_T + 2 · ΣZ_cable|, where ΣZ_cable is every cable from the transformer to the point (the incomers above the board and the circuit itself), at 20 °C. The factor 2 is the phase and the neutral. The neutral is taken as the same size as the phase, because the project holds no neutral size; a reduced neutral gives a lower fault. Behind an in-line transformer only the cables after it count twice. The minimum uses c_min = 0.95 and the cables at 80 °C.
+- **Fault at the end of a cable that feeds a board**: the end is that board's busbar, so an in-line transformer on the cable counts whatever its voltages, and the result equals the fault level of the board (referred to the breaker's side when the voltages differ).
+- **Busbar riser**: the busway from the source board to the tap-off is in series before the tap-off cable, in both the board-by-board calculation and the network solver.
 - **Minimum fault for earth-fault disconnection** (earthing study): c_min = 0.95, with the phase and protective conductors at operating temperature (1.2 × R20).
 - **Main board without transformer kVA / %Z**: a placeholder impedance of 0.01 Ω is used (≈ 25 kA at 415 V with c_max), and the to-do list shows a warning. A typed incoming cable is added to it, so the assumed level at the busbar is lower by the cable.
 - **First board on an LV source, fault level typed**: |Z| = c_max · U / (√3 · Ik″), split by the typed X/R. A typed level always wins over the two models below.
@@ -121,6 +125,16 @@ MV bus studies use the normal arrangement, and count the generators of a supply 
 - **Cable data**: copper R from the cable table, aluminium R from `cableFamily.ts`; X is a typical value for three-core 11 kV XLPE worked out as `L = 0.05 + 0.2 ln(D / r)` mH/km from conductor size and core spacing (95: 0.098, 120: 0.095, 150: 0.092, 185: 0.090, 240: 0.087, 300: 0.084 Ω/km).
 - **Lengths**: typed, else an equal share of what is left of the loop's length. Typed sections win over the loop's length.
 - **Left out**: charging current, losses, voltage drop, cable heating, more than one outage, minimum and earth faults, and the MV cables in LV fault levels.
+
+### MV mesh (`mvMeshLevels.ts`, `mvMesh.ts`)
+
+Cable links between RMUs with breaker ways (V), fed from one or more intakes (grid sources): MV side → Grid & generators → MV LINKS.
+
+- **Network**: each RMU is a node, each closed link a series impedance (R and X per km × length, both typed or taken from the cable size), each intake an equal voltage `U / √3` behind the impedance of its maximum fault level (an intake with no fault level holds its busbar). Solved by a complex nodal matrix (`mvMeshNodal.ts`).
+- **Loads**: each RMU's boards at their maximum demand (else the transformer rating at power factor 0.9) as constant kVA, repeated until the voltages settle; cables at 90 °C. If they do not settle, or a voltage falls below half, the message "Load flow does not converge" is shown and no currents or voltages are given.
+- **Outages**: one at a time: each link, each intake's supply (its busbar stays joined to its links), each intake's busbar (its links dead). The worse case is named.
+- **Fault levels**: maximum with c = 1.1, cable R at 20 °C and the intakes' maximum levels, all links in; minimum with c = 1.0, R × 1.24, the intakes' minimum levels, the lowest of the outages. With the MV bus coupler open the coupler-closed level is also worked and the higher maximum is taken. LV studies behind a mesh RMU, its rating check and the intake switchboard check use these.
+- **Left out**: earth faults, protection grading and discrimination, charging current, a difference of voltage or angle between intakes, MV generators, PV, wind and batteries (their fault levels are then not given, and LV studies behind that mesh take an infinite MV network), more than one outage, restoring by switching, busbar protection at the RMUs. Transformers on different RMUs joined by a closed LV coupler are taken as separate paths.
 
 ### Change in v1.37
 

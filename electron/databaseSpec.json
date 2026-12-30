@@ -968,6 +968,119 @@
       ]
     },
     {
+      "id": "buildingTypes",
+      "file": "BuildingTypes.xlsx",
+      "sheet": "Building types",
+      "about": [
+        "Your own building types for Building information: one row per starting level (bottom to top) and one row per room type. Rows with the same Building type make one type.",
+        "Flats, Riser, Equipment and Assessment type are read from the first row of a type. Leave Load and Demand factor blank when you do not know them yet."
+      ],
+      "columns": [
+        {
+          "key": "type",
+          "header": "Building type",
+          "width": 22,
+          "required": true
+        },
+        {
+          "key": "row",
+          "header": "Row",
+          "width": 12,
+          "required": true,
+          "list": [
+            "Level",
+            "Room type"
+          ]
+        },
+        {
+          "key": "name",
+          "header": "Name",
+          "width": 24,
+          "required": true
+        },
+        {
+          "key": "kind",
+          "header": "Level kind",
+          "width": 12,
+          "list": [
+            "Basement",
+            "Ground",
+            "Podium",
+            "Typical",
+            "Roof",
+            "Other"
+          ]
+        },
+        {
+          "key": "count",
+          "header": "Floors",
+          "width": 8,
+          "number": true
+        },
+        {
+          "key": "heightM",
+          "header": "Floor height (m)",
+          "width": 15,
+          "number": true
+        },
+        {
+          "key": "roomId",
+          "header": "Room type (Id)",
+          "width": 16
+        },
+        {
+          "key": "wPerM2",
+          "header": "Load (W/m²)",
+          "width": 12,
+          "number": true
+        },
+        {
+          "key": "demandFactor",
+          "header": "Demand factor",
+          "width": 13,
+          "number": true
+        },
+        {
+          "key": "lux",
+          "header": "Lux",
+          "width": 8,
+          "number": true
+        },
+        {
+          "key": "units",
+          "header": "Flats / tenants",
+          "width": 14,
+          "list": [
+            "Yes",
+            "No"
+          ]
+        },
+        {
+          "key": "riser",
+          "header": "Riser",
+          "width": 8,
+          "list": [
+            "Yes",
+            "No"
+          ]
+        },
+        {
+          "key": "equipment",
+          "header": "Equipment",
+          "width": 11,
+          "list": [
+            "Yes",
+            "No"
+          ]
+        },
+        {
+          "key": "laType",
+          "header": "Assessment type (Id)",
+          "width": 19
+        }
+      ]
+    },
+    {
       "id": "prices",
       "file": "Prices.xlsx",
       "sheet": "Prices",

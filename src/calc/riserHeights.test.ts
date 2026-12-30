@@ -37,7 +37,7 @@ describe('riser proposal A3: each floor takes its own height', () => {
     expect(sizeRiser(p, riser).heightsFrom).toBe('one');
     expect(sizeRiser(p, riser).notes.some((n) => n.startsWith('Floor heights'))).toBe(false); // default: no note
     const chosen = { ...riser, floorHeights: 'levels' as const };
-    expect(sizeRiser(withRiser(p, chosen), chosen).notes).toContain('Floor heights: a floor has no level in Building information, or is below the source board — one height for all is used');
+    expect(sizeRiser(withRiser(p, chosen), chosen).notes).toContain('Floor heights: a floor has no level in Building information, so one height for all is used');
   });
 
   it('measures from the source board\'s level', () => {
@@ -45,10 +45,10 @@ describe('riser proposal A3: each floor takes its own height', () => {
     const src = project.boards.find((b) => b.id === panelIds[0])!.level!;
     const p = { ...project, boards: project.boards.map((b) => (b.id === 'MDB-1' ? { ...b, level: src } : b)) };
     expect(levelHeights(p, riser)![1]).toBeCloseTo(4.5, 9);
-    // A source above a tap-off: the levels can't be used.
+    // A source above the tap-offs: their heights are negative, down to the ground floor.
     const top = project.boards.find((b) => b.id === panelIds[10])!.level!;
     const q = { ...project, boards: project.boards.map((b) => (b.id === 'MDB-1' ? { ...b, level: top } : b)) };
-    expect(levelHeights(q, riser)).toBeUndefined();
+    expect(levelHeights(q, riser)!.map((x) => Math.round(x * 10) / 10)).toEqual([-36.9, -32.4, -28.8, -25.2, -21.6, -18, -14.4, -10.8, -7.2, -3.6, 0]);
   });
 
   it('typed floors taken from a building use their levels, repeated floors expanded', () => {

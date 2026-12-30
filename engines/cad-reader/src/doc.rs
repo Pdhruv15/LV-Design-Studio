@@ -95,6 +95,14 @@ struct ObjInfo {
 
 struct SnapPoint { x: f64, y: f64, kind: u32, layer: u16, o: u32 }
 
+/// Where a hatch boundary's arc edge starts and how far it turns (signed, anticlockwise positive). A clockwise edge is
+/// stored mirrored: its points are at the negative of the stored angles, turning clockwise.
+fn edge_sweep(start: f64, end: f64, ccw: bool) -> (f64, f64) {
+    let mut sweep = end - start;
+    while sweep <= 0.0 { sweep += 2.0 * PI; }
+    if ccw { (start, sweep) } else { (-start, -sweep) }
+}
+
 /// A filled area: a solid hatch or 2D solid (`solid`), or a pattern hatch with its pattern lines (drawing units,
 /// absolute). Its loops are ranges of drawn segments (`seg_start..seg_end`), each one closed boundary.
 #[derive(Serialize)]
@@ -447,10 +455,17 @@ impl<'a> Builder<'a> {
                                 self.polyline(t, &pts, p.is_closed, l, rgb);
                             }
                             BoundaryEdge::CircularArc(a) => {
-                                let (mut a0, mut a1) = (a.start_angle, a.end_angle);
-                                if !a.counter_clockwise { std::mem::swap(&mut a0, &mut a1); }
-                                while a1 <= a0 { a1 += 2.0 * PI; }
-                                self.arc_pts(t, (a.center.x, a.center.y), a.radius, a0, a1, l, rgb);
+                                let (a0, sweep) = edge_sweep(a.start_angle, a.end_angle, a.counter_clockwise);
+                                self.arc_pts(t, (a.center.x, a.center.y), a.radius, a0, a0 + sweep, l, rgb);
+                            }
+                            BoundaryEdge::EllipticArc(a) => {
+                                let (mx, my) = (a.major_axis_endpoint.x, a.major_axis_endpoint.y);
+                                let (nx, ny) = (-my * a.minor_axis_ratio, mx * a.minor_axis_ratio);
+                                let (p0, sweep) = edge_sweep(a.start_angle, a.end_angle, a.counter_clockwise);
+                                let n = ((sweep.abs() / (PI / 36.0)).ceil() as usize).clamp(2, 256);
+                                let at = |p: f64| (a.center.x + mx * p.cos() + nx * p.sin(), a.center.y + my * p.cos() + ny * p.sin());
+                                let mut prev = at(p0);
+                                for i in 1..=n { let q = at(p0 + sweep * i as f64 / n as f64); self.seg(t, prev, q, l, rgb, false); prev = q; }
                             }
                             _ => {}
                         }
@@ -1788,8 +1803,42 @@ struct ShapeOut {
     #[serde(default)] freeze: Option<bool>,
     #[serde(default)] lock: Option<bool>,
     #[serde(default)] plot: Option<bool>,
+    /// Native DIMENSION entity metadata (`kind == "dim"`, with `*D` block geometry in `items`).
+    #[serde(default)] dim: Option<DimShapeOut>,
 }
 fn by_layer_lw() -> i16 { -1 }
+fn neg_one() -> f64 { -1.0 }
+fn two_i16() -> i16 { 2 }
+
+/// Metadata for a `kind == "dim"` pseudo-shape turned into a native DIMENSION entity, its DimStyle and `*D` block.
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct DimShapeOut {
+    #[serde(default)] form: String,
+    #[serde(default)] dir: f64,
+    #[serde(default)] text_at: (f64, f64),
+    #[serde(default)] text_user: bool,
+    #[serde(default)] text_rot: f64,
+    #[serde(default)] measure: f64,
+    #[serde(default)] leader: f64,
+    #[serde(default)] arrow_size: f64,
+    #[serde(default)] tick: bool,
+    #[serde(default)] off: f64,
+    #[serde(default)] ext: f64,
+    #[serde(default = "neg_one")] gap: f64,
+    #[serde(default)] dle: f64,
+    #[serde(default)] hide_ext1: bool,
+    #[serde(default)] hide_ext2: bool,
+    #[serde(default)] text_pos: String,
+    #[serde(default)] text_along: String,
+    #[serde(default)] text_flat: bool,
+    #[serde(default)] lfac: f64,
+    #[serde(default = "two_i16")] decimals: i16,
+    #[serde(default)] round: f64,
+    #[serde(default)] trim_zeros: bool,
+    #[serde(default)] comma: bool,
+    #[serde(default)] post: String,
+}
 
 /// Parses a colour string (`"#rrggbb"` or `"idx:N"`) into an `acadrust::types::Color`.
 fn parse_color(s: &str) -> Option<Color> {
@@ -1975,6 +2024,202 @@ fn entity_of(sh: &ShapeOut) -> Option<EntityType> {
     })
 }
 
+/// True when two DimStyles carry the same drawing-unit sizing and formatting fields.
+fn same_dim_style(a: &acadrust::tables::DimStyle, b: &acadrust::tables::DimStyle) -> bool {
+    let near = |x: f64, y: f64| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0);
+    fn norm_post(s: &str) -> &str { if s.is_empty() || s == "<>" { "" } else { s } }
+    near(a.dimscale, b.dimscale)
+        && near(a.dimtxt, b.dimtxt)
+        && near(a.dimasz, b.dimasz)
+        && near(a.dimtsz, b.dimtsz)
+        && near(a.dimexo, b.dimexo)
+        && near(a.dimexe, b.dimexe)
+        && near(a.dimgap, b.dimgap)
+        && near(a.dimdle, b.dimdle)
+        && a.dimse1 == b.dimse1
+        && a.dimse2 == b.dimse2
+        && a.dimtad == b.dimtad
+        && a.dimjust == b.dimjust
+        && a.dimtih == b.dimtih
+        && a.dimtoh == b.dimtoh
+        && near(a.dimlfac, b.dimlfac)
+        && a.dimdec == b.dimdec
+        && near(a.dimrnd, b.dimrnd)
+        && a.dimzin == b.dimzin
+        && a.dimdsep == b.dimdsep
+        && norm_post(&a.dimpost) == norm_post(&b.dimpost)
+}
+
+/// Ensures `doc.dim_styles` has a DimStyle matching `sh`/`d` without modifying any pre-existing style from the
+/// opened drawing. Reuses an already-matching style when present; otherwise adds one under `sh.name` (or
+/// `<name>_LVDS_<n>` when `sh.name` already exists with different parameters).
+fn ensure_dim_style(doc: &mut CadDocument, sh: &ShapeOut, d: &DimShapeOut) -> Result<String, String> {
+    use acadrust::tables::DimStyle;
+    let base_name = if sh.name.trim().is_empty() { "Standard" } else { sh.name.trim() };
+    let mut want = DimStyle::new(base_name.to_string());
+    want.dimscale = 1.0;
+    want.dimtxt = if sh.h > 0.0 { sh.h } else { 2.5 };
+    want.dimasz = if d.arrow_size > 0.0 { d.arrow_size } else { want.dimtxt };
+    want.dimtsz = if d.tick { want.dimasz / (2.0 * std::f64::consts::SQRT_2) } else { 0.0 };
+    want.dimsah = false;
+    want.dimexo = d.off.max(0.0);
+    want.dimexe = d.ext.max(0.0);
+    want.dimgap = if d.gap >= 0.0 { d.gap } else { want.dimasz * 0.25 };
+    want.dimdle = d.dle.max(0.0);
+    want.dimse1 = d.hide_ext1;
+    want.dimse2 = d.hide_ext2;
+    want.dimtad = match d.text_pos.as_str() { "centered" => 0, "below" => 4, _ => 1 };
+    want.dimjust = match d.text_along.as_str() { "first" => 1, "second" => 2, _ => 0 };
+    want.dimtih = d.text_flat;
+    want.dimtoh = d.text_flat;
+    want.dimlfac = if d.lfac > 0.0 { d.lfac } else { 1.0 };
+    want.dimdec = d.decimals.clamp(0, 4);
+    want.dimadec = d.decimals.clamp(0, 4);
+    want.dimrnd = d.round.max(0.0);
+    want.dimzin = if d.trim_zeros { 8 } else { 0 };
+    want.dimazin = if d.trim_zeros { 2 } else { 0 };
+    want.dimdsep = if d.comma { 44 } else { 46 };
+    want.dimpost = if d.post.is_empty() { "<>".to_string() } else { d.post.clone() };
+
+    if let Some(existing) = doc.dim_styles.iter().find(|s| s.name.eq_ignore_ascii_case(base_name)) {
+        if same_dim_style(existing, &want) {
+            return Ok(existing.name.clone());
+        }
+        let prefix = format!("{base_name}_LVDS_");
+        if let Some(reused) = doc.dim_styles.iter().find(|s| {
+            s.name.len() > prefix.len()
+                && s.name.is_char_boundary(prefix.len())
+                && s.name[..prefix.len()].eq_ignore_ascii_case(&prefix)
+                && same_dim_style(s, &want)
+        }) {
+            return Ok(reused.name.clone());
+        }
+        for n in 1u32.. {
+            let cand = format!("{prefix}{n}");
+            if !doc.dim_styles.iter().any(|s| s.name.eq_ignore_ascii_case(&cand)) {
+                want.name = cand;
+                break;
+            }
+        }
+    }
+    let name = want.name.clone();
+    want.handle = doc.allocate_handle();
+    want.dimtxsty_handle = doc
+        .text_styles
+        .get("Standard")
+        .map(|s| s.handle)
+        .unwrap_or(doc.header.current_text_style_handle);
+    doc.dim_styles.add(want).map_err(|e| e.to_string())?;
+    Ok(name)
+}
+
+/// Creates an anonymous `*D<n>` geometry block holding a dimension's rendered lines, arcs and text.
+/// Children live on layer `"0"` with `ByBlock` colour/linetype/lineweight so they inherit the owning DIMENSION's style.
+fn define_dim_block(doc: &mut CadDocument, items: &[ShapeOut]) -> Result<String, String> {
+    use acadrust::tables::BlockRecord;
+    use acadrust::types::LineWeight;
+    use std::sync::Arc;
+    let mut block_name = String::new();
+    for n in 1u32.. {
+        let cand = format!("*D{n}");
+        if !doc.block_records.iter().any(|r| r.name.eq_ignore_ascii_case(&cand)) {
+            block_name = cand;
+            break;
+        }
+    }
+    let mut rec = BlockRecord::new(block_name.clone());
+    rec.handle = doc.allocate_handle();
+    rec.block_entity_handle = doc.allocate_handle();
+    rec.block_end_handle = doc.allocate_handle();
+    rec.flags.anonymous = true;
+    rec.explodable = true;
+    for sub in items {
+        let Some(mut e) = entity_of(sub) else { continue };
+        let c = e.common_mut();
+        c.layer = "0".to_string();
+        c.color = Color::ByBlock;
+        c.linetype = "ByBlock".to_string();
+        c.line_weight = LineWeight::ByBlock;
+        let h = doc.allocate_handle();
+        e.as_entity_mut().set_handle(h);
+        e.common_mut().owner_handle = rec.handle;
+        rec.entity_handles.push(h);
+        doc.restore_entity_arc(Arc::new(e));
+    }
+    doc.block_records.add(rec).map_err(|e| e.to_string())?;
+    Ok(block_name)
+}
+
+/// Builds a native DIMENSION entity, its DimStyle entry and its anonymous `*D<n>` geometry block for a `kind == "dim"` shape.
+fn build_dimension(doc: &mut CadDocument, sh: &ShapeOut) -> Result<Option<EntityType>, String> {
+    use acadrust::entities::{
+        AttachmentPointType, Dimension, DimensionAligned, DimensionAngular3Pt, DimensionDiameter,
+        DimensionLinear, DimensionOrdinate, DimensionRadius,
+    };
+    use acadrust::types::Vector3;
+    let Some(d) = sh.dim.as_ref() else { return Ok(None) };
+    let v3 = |p: (f64, f64)| Vector3::new(p.0, p.1, 0.0);
+    let mut dim = match d.form.as_str() {
+        "aligned" if sh.pts.len() >= 3 => {
+            let mut x = DimensionAligned::new(v3(sh.pts[0]), v3(sh.pts[1]));
+            x.definition_point = v3(sh.pts[2]);
+            x.base.definition_point = v3(sh.pts[2]);
+            x.base.actual_measurement = d.measure;
+            Dimension::Aligned(x)
+        }
+        "linear" if sh.pts.len() >= 3 => {
+            let mut x = DimensionLinear::rotated(v3(sh.pts[0]), v3(sh.pts[1]), d.dir);
+            x.definition_point = v3(sh.pts[2]);
+            x.base.definition_point = v3(sh.pts[2]);
+            x.base.actual_measurement = d.measure;
+            Dimension::Linear(x)
+        }
+        "radius" if sh.pts.len() >= 2 => {
+            let mut x = DimensionRadius::new(v3(sh.pts[0]), v3(sh.pts[1]));
+            x.leader_length = d.leader.max(0.0);
+            x.base.actual_measurement = d.measure;
+            Dimension::Radius(x)
+        }
+        "diameter" if sh.pts.len() >= 2 => {
+            let mut x = DimensionDiameter::new(v3(sh.pts[0]), v3(sh.pts[1]));
+            x.leader_length = d.leader.max(0.0);
+            x.base.actual_measurement = d.measure;
+            Dimension::Diameter(x)
+        }
+        "angular" if sh.pts.len() >= 4 => {
+            let mut x = DimensionAngular3Pt::new(v3(sh.pts[0]), v3(sh.pts[1]), v3(sh.pts[2]));
+            x.definition_point = v3(sh.pts[3]);
+            x.base.definition_point = v3(sh.pts[3]);
+            x.base.actual_measurement = d.measure;
+            Dimension::Angular3Pt(x)
+        }
+        "ordinate" if sh.pts.len() >= 3 => {
+            let is_x = d.dir.sin().abs() > 0.5;
+            let mut x = DimensionOrdinate::new(v3(sh.pts[0]), v3(sh.pts[1]), is_x);
+            x.definition_point = v3(sh.pts[2]);
+            x.base.definition_point = v3(sh.pts[2]);
+            x.refresh_measurement();
+            Dimension::Ordinate(x)
+        }
+        _ => return Ok(None),
+    };
+    let style_name = ensure_dim_style(doc, sh, d)?;
+    let block_name = define_dim_block(doc, &sh.items)?;
+    let base = dim.base_mut();
+    base.common.layer = sh.layer.clone();
+    base.style_name = style_name;
+    base.block_name = block_name;
+    base.text_middle_point = v3(d.text_at);
+    base.text_user_positioned = d.text_user;
+    base.dwg_flags_byte = if d.text_user { base.dwg_flags_byte & !0x01 } else { base.dwg_flags_byte | 0x01 };
+    base.text_rotation = d.text_rot;
+    base.attachment_point = AttachmentPointType::MiddleCenter;
+    if !sh.text.is_empty() {
+        base.set_text_override(Some(sh.text.clone()));
+    }
+    Ok(Some(EntityType::Dimension(Box::new(dim))))
+}
+
 /// One of the drawing's own blocks as a BLOCK record: its objects get handles and the record as their owner, as the
 /// library does for model space. A record of that name already in the drawing is kept as it is.
 fn define_block(doc: &mut CadDocument, sh: &ShapeOut, existing_lt: &std::collections::HashSet<String>) -> Result<(), String> {
@@ -1989,7 +2234,7 @@ fn define_block(doc: &mut CadDocument, sh: &ShapeOut, existing_lt: &std::collect
     rec.description = sh.text.clone();
     rec.explodable = true;
     for sub in &sh.items {
-        let Some(mut e) = entity_of(sub) else { continue };
+        let Some(mut e) = (if sub.kind == "dim" { build_dimension(doc, sub)? } else { entity_of(sub) }) else { continue };
         style_of(doc, e.common_mut(), sub, existing_lt);
         let h = doc.allocate_handle();
         e.as_entity_mut().set_handle(h);
@@ -2111,6 +2356,10 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
                 }
                 EntityType::Insert(i)
             }
+            "dim" => match build_dimension(&mut doc, sh)? {
+                Some(mut e) => { style_of(&mut doc, e.common_mut(), sh, &existing_lt); e }
+                None => continue,
+            },
             _ => match entity_of(sh) { Some(mut e) => { style_of(&mut doc, e.common_mut(), sh, &existing_lt); e } None => continue },
         };
         let handle = doc.add_entity(e).map_err(err)?;
@@ -2579,6 +2828,26 @@ mod tests {
 
     /// A plan whose drawing names a reference (STR-GF, saved as ..\\Structure\\STR-GF.dxf): written as DXF and read again,
     /// the reference is still listed. LVDS_WRITE_XREF_FIXTURE writes tests/fixtures/cad/xref-host.dxf (page tests).
+    /// A clockwise arc edge of a hatch is the short arc below the axis, not the rest of the circle.
+    #[test]
+    fn clockwise_hatch_arc() {
+        let mut doc = acadrust::CadDocument::new();
+        let (a0, a1) = (10f64.to_radians(), 30f64.to_radians());
+        let at = |a: f64| Vector2::new(10.0 * a.cos(), -10.0 * a.sin());
+        let mut path = BoundaryPath::external();
+        path.add_edge(BoundaryEdge::CircularArc(acadrust::entities::CircularArcEdge { center: Vector2::new(0.0, 0.0), radius: 10.0, start_angle: a0, end_angle: a1, counter_clockwise: false }));
+        path.add_edge(BoundaryEdge::Line(acadrust::entities::LineEdge { start: at(a1), end: at(a0) }));
+        let mut h = Hatch::solid();
+        h.add_path(path);
+        doc.add_entity(EntityType::Hatch(Box::new(h))).unwrap();
+        let d = CadDoc::new(acadrust::DxfWriter::new(&doc).write_to_vec().unwrap()).unwrap();
+        let [from, to] = d.fills[0].loops[0];
+        for s in d.segs[from as usize * 4..to as usize * 4].chunks(2) {
+            let (x, y) = (s[0], s[1]);
+            assert!((8.6..9.9).contains(&x) && (-5.01..-1.7).contains(&y), "({x}, {y})");
+        }
+    }
+
     /// Bind: a reference's fills go into the saved copy as hatches, solid or with their pattern lines, and are read again.
     #[test]
     fn hatch_shapes_saved() {
@@ -3369,6 +3638,289 @@ mod tests {
             for expected in ["DB-1", "250A", "A1", "SCHEDULE", "CKT", "LOAD", "L1", "2.4 kW"] {
                 assert!(after_view.texts.iter().any(|t| t.s == expected), "{label}: missing text {expected}");
             }
+        }
+    }
+
+    #[test]
+    fn dimensions_round_trip_dxf_and_dwg() {
+        use acadrust::entities::Dimension;
+        let shapes = serde_json::json!([
+            {
+                "id": "d-lin", "layer": "LV-DIM", "kind": "dim", "name": "LV 1:100",
+                "pts": [[0.0, 0.0], [4000.0, 1000.0], [4000.0, 2000.0]],
+                "text": "<> mm", "h": 200.0, "color": "#ff0000",
+                "dim": {
+                    "form": "linear", "dir": 0.0, "textAt": [2000.0, 2225.0], "measure": 4000.0,
+                    "arrowSize": 250.0, "off": 60.0, "ext": 125.0, "gap": 60.0, "lfac": 1.0, "decimals": 0
+                },
+                "items": [
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[0.0, 60.0], [0.0, 2125.0]] },
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[4000.0, 1060.0], [4000.0, 2125.0]] },
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[0.0, 2000.0], [4000.0, 2000.0]] },
+                    { "layer": "LV-DIM", "kind": "text", "pts": [[2000.0, 2125.0]], "text": "4000 mm", "h": 200.0, "rot": 0.0, "just": "C" }
+                ]
+            },
+            {
+                "id": "d-ali", "layer": "LV-DIM", "kind": "dim", "name": "LV 1:100",
+                "pts": [[0.0, 0.0], [3000.0, 0.0], [3000.0, -800.0]],
+                "h": 200.0,
+                "dim": {
+                    "form": "aligned", "textAt": [1500.0, -900.0], "textUser": true, "measure": 3000.0,
+                    "arrowSize": 250.0, "off": 60.0, "ext": 125.0, "gap": 60.0, "lfac": 0.001, "decimals": 2
+                },
+                "items": [
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[0.0, -60.0], [0.0, -925.0]] },
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[3000.0, -60.0], [3000.0, -925.0]] },
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[0.0, -800.0], [3000.0, -800.0]] },
+                    { "layer": "LV-DIM", "kind": "text", "pts": [[1500.0, -1000.0]], "text": "3.00", "h": 200.0, "rot": 0.0, "just": "C" }
+                ]
+            },
+            {
+                "id": "d-rad", "layer": "LV-DIM", "kind": "dim", "name": "Standard",
+                "pts": [[1000.0, 1000.0], [1500.0, 1000.0]],
+                "h": 90.0,
+                "dim": {
+                    "form": "radius", "textAt": [1200.0, 1067.5], "textUser": true, "measure": 500.0,
+                    "arrowSize": 90.0, "off": 20.0, "ext": 50.0, "gap": 22.5, "lfac": 0.001, "decimals": 2
+                },
+                "items": [
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[1000.0, 1000.0], [1500.0, 1000.0]] },
+                    { "layer": "LV-DIM", "kind": "text", "pts": [[1200.0, 1022.5]], "text": "R0.50", "h": 90.0, "rot": 0.0, "just": "C" }
+                ]
+            },
+            {
+                "id": "d-dia", "layer": "LV-DIM", "kind": "dim", "name": "Standard",
+                "pts": [[500.0, 1000.0], [1500.0, 1000.0]],
+                "text": "TYP.", "h": 90.0,
+                "dim": {
+                    "form": "diameter", "textAt": [1800.0, 1067.5], "textUser": true, "measure": 1000.0, "leader": 300.0,
+                    "arrowSize": 90.0, "off": 20.0, "ext": 50.0, "gap": 22.5, "lfac": 0.001, "decimals": 2
+                },
+                "items": [
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[500.0, 1000.0], [1800.0, 1000.0]] },
+                    { "layer": "LV-DIM", "kind": "text", "pts": [[1800.0, 1022.5]], "text": "TYP.", "h": 90.0, "rot": 0.0, "just": "C" }
+                ]
+            },
+            {
+                "id": "d-ang", "layer": "LV-DIM", "kind": "dim", "name": "Standard",
+                "pts": [[3000.0, 3000.0], [4000.0, 3000.0], [3000.0, 4000.0], [3300.0, 3300.0]],
+                "h": 90.0,
+                "dim": {
+                    "form": "angular", "textAt": [3360.0, 3360.0], "measure": std::f64::consts::FRAC_PI_2,
+                    "arrowSize": 90.0, "off": 20.0, "ext": 50.0, "gap": 22.5, "lfac": 0.001, "decimals": 2
+                },
+                "items": [
+                    { "layer": "LV-DIM", "kind": "arc", "pts": [[3000.0, 3000.0]], "r": 424.26406871192853, "a0": 0.0, "a1": std::f64::consts::FRAC_PI_2 },
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[3424.264, 3000.0], [3424.264, 3090.0]] },
+                    { "layer": "LV-DIM", "kind": "text", "pts": [[3315.9, 3315.9]], "text": "90.00°", "h": 90.0, "rot": -std::f64::consts::FRAC_PI_4, "just": "C" }
+                ]
+            },
+            {
+                "id": "d-ord", "layer": "LV-DIM", "kind": "dim", "name": "Standard",
+                "pts": [[5000.0, 2000.0], [5000.0, 3000.0], [1000.0, 500.0]],
+                "h": 90.0,
+                "dim": {
+                    "form": "ordinate", "dir": std::f64::consts::FRAC_PI_2, "textAt": [5000.0, 3200.0], "measure": 4000.0,
+                    "arrowSize": 90.0, "off": 20.0, "ext": 50.0, "gap": 22.5, "lfac": 0.001, "decimals": 2
+                },
+                "items": [
+                    { "layer": "LV-DIM", "kind": "line", "pts": [[5000.0, 2020.0], [5000.0, 3000.0]] },
+                    { "layer": "LV-DIM", "kind": "text", "pts": [[5045.0, 3200.0]], "text": "4.00", "h": 90.0, "rot": std::f64::consts::FRAC_PI_2, "just": "C" }
+                ]
+            }
+        ]).to_string();
+
+        let base = drawing();
+        let dxf = {
+            let doc = with_additions(base.clone(), "[]", &shapes, "[]").unwrap();
+            acadrust::DxfWriter::new(&doc).write_to_vec().unwrap()
+        };
+        let dwg = dwg_bytes(base, "[]", &shapes, "[]", "").unwrap();
+
+        for (label, bytes) in [("DXF", dxf), ("DWG", dwg)] {
+            let (doc, _) = read(bytes.clone()).unwrap();
+            let mut kinds = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
+            let mut dim_handles = vec![];
+            for e in doc.model_space_entities() {
+                if !e.common().layer.eq_ignore_ascii_case("LV-DIM") { continue; }
+                let EntityType::Dimension(d) = e else {
+                    panic!("{label}: expected only DIMENSION entities on LV-DIM, got {:?}", describe(e).kind);
+                };
+                assert!(!d.base().block_name.is_empty(), "{label}: dimension must reference its *D block");
+                let ds = doc.dim_styles.get(&d.base().style_name).expect("dimension style present");
+                dim_handles.push(format!("{:X}", d.base().common.handle.value()));
+                match d.as_ref() {
+                    Dimension::Linear(x) => {
+                        kinds.0 += 1;
+                        assert_eq!(x.base.text_override(), Some("<> mm"), "{label}: linear text override");
+                        assert!((ds.dimtxt - 200.0).abs() < 1e-6 && (ds.dimasz - 250.0).abs() < 1e-6 && ds.dimdec == 0, "{label}: linear style");
+                    }
+                    Dimension::Aligned(x) => {
+                        kinds.1 += 1;
+                        assert!(x.base.text_user_positioned, "{label}: aligned user text flag");
+                        assert!((ds.dimtxt - 200.0).abs() < 1e-6 && (ds.dimasz - 250.0).abs() < 1e-6 && ds.dimdec == 2, "{label}: aligned style");
+                    }
+                    Dimension::Radius(_) => {
+                        kinds.2 += 1;
+                        assert!((ds.dimtxt - 90.0).abs() < 1e-6 && (ds.dimasz - 90.0).abs() < 1e-6, "{label}: radius style");
+                    }
+                    Dimension::Diameter(x) => {
+                        kinds.3 += 1;
+                        assert_eq!(x.base.text_override(), Some("TYP."), "{label}: diameter text override");
+                        assert!((x.measurement() - 1000.0).abs() < 1e-6, "{label}: diameter measure");
+                        if label == "DWG" {
+                            assert!((x.leader_length - 300.0).abs() < 1e-6, "{label}: diameter leader length");
+                        }
+                    }
+                    Dimension::Angular3Pt(x) => {
+                        kinds.4 += 1;
+                        assert!((x.base.actual_measurement - std::f64::consts::FRAC_PI_2).abs() < 1e-6, "{label}: angular radians");
+                    }
+                    Dimension::Ordinate(x) => {
+                        kinds.5 += 1;
+                        assert!(x.is_ordinate_type_x, "{label}: X ordinate flag");
+                        assert!((x.measurement() - 4000.0).abs() < 1e-6, "{label}: ordinate measure");
+                    }
+                    other => panic!("{label}: unexpected dimension variant {other:?}"),
+                }
+            }
+            assert_eq!(kinds, (1, 1, 1, 1, 1, 1), "{label}: all 6 dimension variants preserved");
+
+            // Reopen in CadDoc: each dimension is 1 object, texts and segments appear exactly once on LV-DIM.
+            let view = CadDoc::new(bytes).unwrap();
+            let dim_layer = view.layers.iter().position(|l| l.name.eq_ignore_ascii_case("LV-DIM")).expect("LV-DIM layer") as u16;
+            let dim_objs: Vec<&ObjInfo> = view.objects.iter().filter(|o| o.layer == dim_layer).collect();
+            assert_eq!(dim_objs.len(), 6, "{label}: 6 Dimension objects on LV-DIM, no loose pieces");
+            assert!(dim_objs.iter().all(|o| o.kind == "Dimension"), "{label}: every object on LV-DIM is a Dimension");
+
+            let dim_texts: Vec<&TextItem> = view.texts.iter().filter(|t| t.layer == dim_layer).collect();
+            assert_eq!(dim_texts.len(), 6, "{label}: each dimension text drawn exactly once (neither lost nor doubled)");
+            for (want_s, want_h, want_x, want_y) in [
+                ("4000 mm", 200.0, 2000.0, 2125.0),
+                ("3.00", 200.0, 1500.0, -1000.0),
+                ("R0.50", 90.0, 1200.0, 1022.5),
+                ("TYP.", 90.0, 1800.0, 1022.5),
+                ("90.00°", 90.0, 3315.9, 3315.9),
+                ("4.00", 90.0, 5045.0, 3200.0),
+            ] {
+                let matches: Vec<&&TextItem> = dim_texts.iter().filter(|t| t.s == want_s).collect();
+                assert_eq!(matches.len(), 1, "{label}: text {want_s} must appear once");
+                let t = matches[0];
+                assert_eq!(t.align, 1, "{label}: {want_s} centred");
+                assert!((t.h - want_h).abs() < 1e-6, "{label}: {want_s} height");
+                assert!((t.x - want_x).abs() < 1e-4 && (t.y - want_y).abs() < 1e-4, "{label}: {want_s} pos");
+            }
+            // Colour override on linear dimension propagates to its block's text and lines.
+            let lin_text = dim_texts.iter().find(|t| t.s == "4000 mm").unwrap();
+            assert_eq!(lin_text.rgb, 0xff0000, "{label}: own colour preserved on dimension text");
+
+            // Segment count on LV-DIM: 3 + 3 + 1 + 1 + 1 + 1 = 10 straight lines + 18 segments for the 90° arc (5° steps) = 28.
+            let seg_count = view.seg_layer.iter().filter(|&&l| l == dim_layer).count();
+            assert_eq!(seg_count, 28, "{label}: segments drawn exactly once, never duplicated");
+
+            // Exact explode (Take Over) recovers DimInfo for the 5 take-over kinds with arrow size & text height.
+            let (exploded, _) = explode::explode(&doc, &dim_handles, true);
+            let mut recovered = 0usize;
+            for h in &dim_handles {
+                let pieces = &exploded[h];
+                if let [explode::Piece::Group { dim: Some(di), .. }] = pieces.as_slice() {
+                    recovered += 1;
+                    assert!(di.height.unwrap_or(0.0) > 0.0, "{label}: recovered text height");
+                    assert!(di.arrow.unwrap_or(0.0) > 0.0, "{label}: recovered arrow size");
+                }
+            }
+            assert_eq!(recovered, 5, "{label}: linear, aligned, radius, diameter, angular recovered on take-over");
+        }
+    }
+
+    #[test]
+    fn dimensions_wblock_r12_round_trip() {
+        // WBLOCK starts from a minimal R12 DXF (toDxf([]): AC1009, no DIMSTYLE table, no BLOCKS section).
+        let empty_r12 = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n1\n0\nLAYER\n2\n0\n70\n0\n62\n7\n6\nCONTINUOUS\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n".as_bytes().to_vec();
+        let shapes = serde_json::json!([
+            {
+                "id": "w1", "layer": "LV-ANNO", "kind": "dim", "name": "Standard",
+                "pts": [[0.0, 0.0], [2000.0, 0.0], [2000.0, 600.0]], "h": 150.0,
+                "dim": {
+                    "form": "aligned", "textAt": [1000.0, 750.0], "measure": 2000.0,
+                    "arrowSize": 200.0, "tick": true, "off": 50.0, "ext": 100.0, "gap": 50.0, "lfac": 0.001, "decimals": 2
+                },
+                "items": [
+                    { "layer": "LV-ANNO", "kind": "line", "pts": [[0.0, 50.0], [0.0, 700.0]] },
+                    { "layer": "LV-ANNO", "kind": "line", "pts": [[2000.0, 50.0], [2000.0, 700.0]] },
+                    { "layer": "LV-ANNO", "kind": "line", "pts": [[0.0, 600.0], [2000.0, 600.0]] },
+                    { "layer": "LV-ANNO", "kind": "text", "pts": [[1000.0, 675.0]], "text": "2.00", "h": 150.0, "rot": 0.0, "just": "C" }
+                ]
+            },
+            {
+                "id": "w2", "layer": "LV-ANNO", "kind": "dim", "name": "Standard",
+                "pts": [[0.0, 0.0], [500.0, 0.0]], "h": 120.0,
+                "dim": {
+                    "form": "radius", "textAt": [250.0, 90.0], "textUser": true, "measure": 500.0,
+                    "arrowSize": 120.0, "off": 0.0, "ext": 0.0, "gap": 30.0, "lfac": 0.001, "decimals": 2
+                },
+                "items": [
+                    { "layer": "LV-ANNO", "kind": "line", "pts": [[0.0, 0.0], [500.0, 0.0]] },
+                    { "layer": "LV-ANNO", "kind": "text", "pts": [[250.0, 30.0]], "text": "R0.50", "h": 120.0, "rot": 0.0, "just": "C" }
+                ]
+            },
+            { "layer": "0", "kind": "layer", "pts": [], "name": "LV-ANNO", "color": "idx:1" }
+        ]).to_string();
+
+        let saved = {
+            let doc = with_additions(empty_r12, "[]", &shapes, "[]").unwrap();
+            acadrust::DxfWriter::new(&doc).write_to_vec().unwrap()
+        };
+        let (doc, _) = read(saved.clone()).unwrap();
+        let dims: Vec<_> = doc.model_space_entities().collect();
+        assert_eq!(dims.len(), 2, "WBLOCK writes only the 2 DIMENSION entities, no loose lines");
+        assert!(dims.iter().all(|e| matches!(e, EntityType::Dimension(_))));
+
+        let view = CadDoc::new(saved).unwrap();
+        let anno = view.layers.iter().position(|l| l.name.eq_ignore_ascii_case("LV-ANNO")).expect("LV-ANNO") as u16;
+        assert_eq!(view.layers[anno as usize].rgb, 0xff0000, "WBLOCK layer colour preserved");
+        let texts: Vec<&str> = view.texts.iter().filter(|t| t.layer == anno).map(|t| t.s.as_str()).collect();
+        assert_eq!(texts.len(), 2, "each WBLOCK dimension text drawn once");
+        assert!(texts.contains(&"2.00") && texts.contains(&"R0.50"));
+        assert_eq!(view.seg_layer.iter().filter(|&&l| l == anno).count(), 4, "3 + 1 segments drawn once");
+    }
+
+    #[test]
+    fn dimension_inside_blockdef_saved_as_dimension() {
+        let shapes = serde_json::json!([
+            {
+                "layer": "", "kind": "blockdef", "pts": [], "name": "DIM-BLK", "units": 4, "text": "",
+                "items": [{
+                    "layer": "0", "kind": "dim", "name": "Standard",
+                    "pts": [[0.0, 0.0], [1000.0, 0.0], [1000.0, 400.0]], "h": 100.0,
+                    "dim": {
+                        "form": "aligned", "textAt": [500.0, 500.0], "measure": 1000.0,
+                        "arrowSize": 100.0, "off": 20.0, "ext": 50.0, "gap": 25.0, "lfac": 0.001, "decimals": 2
+                    },
+                    "items": [
+                        { "layer": "0", "kind": "line", "pts": [[0.0, 400.0], [1000.0, 400.0]] },
+                        { "layer": "0", "kind": "text", "pts": [[500.0, 450.0]], "text": "1.00", "h": 100.0, "rot": 0.0, "just": "C" }
+                    ]
+                }]
+            },
+            { "layer": "LV-ANNO", "kind": "insert", "pts": [[2000.0, 1000.0]], "name": "DIM-BLK", "sc": 1.0, "rot": 0.0, "atts": [] }
+        ]).to_string();
+
+        let base = drawing();
+        let dxf = {
+            let doc = with_additions(base.clone(), "[]", &shapes, "[]").unwrap();
+            acadrust::DxfWriter::new(&doc).write_to_vec().unwrap()
+        };
+        let dwg = dwg_bytes(base, "[]", &shapes, "[]", "").unwrap();
+        for (label, bytes) in [("DXF", dxf), ("DWG", dwg)] {
+            let (doc, _) = read(bytes.clone()).unwrap();
+            let in_blk: Vec<_> = doc.entities_in_block("DIM-BLK").collect();
+            assert_eq!(in_blk.len(), 1, "{label}: block contains 1 DIMENSION");
+            assert!(matches!(in_blk[0], EntityType::Dimension(_)), "{label}: entity inside block is Dimension");
+            let view = CadDoc::new(bytes).unwrap();
+            let ts: Vec<_> = view.texts.iter().filter(|t| t.s == "1.00").collect();
+            assert_eq!(ts.len(), 1, "{label}: dimension text inside insert drawn once");
+            assert!((ts[0].x - 2500.0).abs() < 1e-4 && (ts[0].y - 1450.0).abs() < 1e-4, "{label}: translated by insert");
         }
     }
 
