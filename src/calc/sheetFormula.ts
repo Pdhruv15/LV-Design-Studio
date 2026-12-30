@@ -50,6 +50,8 @@ type Tok = { k: 'num'; v: number } | { k: 'str'; v: string } | { k: 'id'; v: str
 class FormulaError extends Error {
   constructor(public code: SheetError) { super(code); }
 }
+/** A function, or a use of one, the app does not have: IFERROR does not hide it, so a file's own value is kept. */
+class BeyondError extends FormulaError {}
 
 function tokens(src: string): Tok[] {
   const out: Tok[] = [];
@@ -249,6 +251,90 @@ const table = (a: Arg): CellValue[][] => { if (!isRange(a)) throw new FormulaErr
 /** A row or a column as a list. */
 const line = (a: Arg): CellValue[] => { const t = table(a); if (t.length > 1 && (t[0]?.length ?? 0) > 1) throw new FormulaError('#N/A'); return t.length > 1 ? t.map((r) => r[0]) : t[0] ?? []; };
 const whole = (v: Arg, least = 0): number => { const n = Math.trunc(num(v)); if (n < least) throw new FormulaError('#VALUE!'); return n; };
+function ifsPairs(args: Arg[], rows: number, cols: number): { cells: CellValue[]; ok: (v: CellValue) => boolean }[] {
+  if (!args.length || args.length % 2) throw new FormulaError('#VALUE!');
+  const pairs: { cells: CellValue[]; ok: (v: CellValue) => boolean }[] = [];
+  for (let i = 0; i < args.length; i += 2) {
+    const r = table(args[i]);
+    if (r.length !== rows || (r[0]?.length ?? 0) !== cols) throw new FormulaError('#VALUE!');
+    pairs.push({ cells: r.flat(), ok: criterion(args[i + 1]) });
+  }
+  return pairs;
+}
+function xlookup(want: Arg, lArg: Arg, rArg: Arg, mArg?: Arg, sArg?: Arg): { v: CellValue } | undefined {
+  if (isRange(want)) throw new FormulaError('#VALUE!');
+  const lt = table(lArg), rt = table(rArg);
+  const lR = lt.length, lC = lt[0]?.length ?? 0, rR = rt.length, rC = rt[0]?.length ?? 0;
+  if (lR > 1 && lC > 1) throw new FormulaError('#VALUE!');
+  if (lR === 1 && lC === 1) { if (rR > 1 && rC > 1) throw new FormulaError('#VALUE!'); if (rR > 1 || rC > 1) throw new BeyondError('#ERROR!'); }
+  else if (lR > 1) { if (rR !== lR) throw new FormulaError('#VALUE!'); if (rC > 1) throw new BeyondError('#ERROR!'); }
+  else { if (rC !== lC) throw new FormulaError('#VALUE!'); if (rR > 1) throw new BeyondError('#ERROR!'); }
+  const mode = mArg === undefined ? 0 : num(mArg);
+  if (![-1, 0, 1, 2].includes(mode)) throw new FormulaError('#VALUE!');
+  const search = sArg === undefined ? 1 : num(sArg);
+  if (search === 2 || search === -2) throw new BeyondError('#ERROR!');
+  if (search !== 1 && search !== -1) throw new FormulaError('#VALUE!');
+  const keys = line(lt), vals = line(rt);
+  const like = mode === 2 && typeof want === 'string' ? new RegExp(`^${want.toLowerCase().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`) : undefined;
+  let hit = -1;
+  for (let i = search === 1 ? 0 : keys.length - 1; i >= 0 && i < keys.length; i += search) {
+    const k = keys[i];
+    if (k === null || typeof k !== typeof want) continue;
+    if (like) { if (like.test((k as string).toLowerCase())) { hit = i; break; } continue; }
+    const c = compareValues(k, want);
+    if (c === 0) { hit = i; break; }
+    if (mode === -1 && c < 0 && (hit < 0 || compareValues(k, keys[hit]) > 0)) hit = i;
+    else if (mode === 1 && c > 0 && (hit < 0 || compareValues(k, keys[hit]) < 0)) hit = i;
+  }
+  return hit >= 0 ? { v: vals[hit] } : undefined;
+}
+function formatNumber(v: Arg, fmtArg: Arg): string {
+  if (isRange(v)) throw new FormulaError('#VALUE!');
+  const fmt = text(fmtArg);
+  let i = 0, pcts = 0;
+  const readLit = () => {
+    let s = '';
+    while (i < fmt.length) {
+      const c = fmt[i];
+      if (c === '"') {
+        const end = fmt.indexOf('"', i + 1);
+        if (end < 0) throw new BeyondError('#ERROR!');
+        s += fmt.slice(i + 1, end);
+        i = end + 1;
+      } else if (' +-()/'.includes(c)) { s += c; i++; }
+      else if (c === '%') { s += '%'; pcts++; i++; }
+      else break;
+    }
+    return s;
+  };
+  const prefix = readLit();
+  const coreStart = i;
+  while (i < fmt.length && '0#.,'.includes(fmt[i])) i++;
+  const core = fmt.slice(coreStart, i);
+  const suffix = readLit();
+  if (i < fmt.length || !core) throw new BeyondError('#ERROR!');
+  const parts = core.split('.');
+  if (parts.length > 2) throw new BeyondError('#ERROR!');
+  const [intPart, fracPart = ''] = parts;
+  if (fracPart.includes(',') || /^,|,$|,,/.test(intPart)) throw new BeyondError('#ERROR!');
+  const grouped = intPart.includes(','), intDigits = intPart.replace(/,/g, '');
+  if (!intDigits && !fracPart) throw new BeyondError('#ERROR!');
+  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+  let n: number;
+  if (v === null) n = 0;
+  else if (typeof v === 'number') n = v;
+  else { const t = v.trim(); if (t !== '' && Number.isFinite(Number(t))) n = Number(t); else return v; }
+  const minInt = intDigits.includes('0') ? intDigits.length - intDigits.indexOf('0') : 0;
+  const maxFrac = fracPart.length, minFrac = fracPart.lastIndexOf('0') + 1;
+  const r = rounded(pcts ? tidy(n * 100 ** pcts) : n, maxFrac, 0);
+  const neg = r < 0;
+  let [intStr, fracStr = ''] = Math.abs(r).toFixed(maxFrac).split('.');
+  if (intStr === '0' && minInt === 0) intStr = '';
+  intStr = intStr.padStart(minInt, '0');
+  if (grouped) intStr = intStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  while (fracStr.length > minFrac && fracStr.endsWith('0')) fracStr = fracStr.slice(0, -1);
+  return `${neg ? '-' : ''}${prefix}${intStr}${fracStr ? `.${fracStr}` : ''}${suffix}`;
+}
 function lookup(want: Arg, keys: CellValue[], approx: boolean): number {
   if (isRange(want)) throw new FormulaError('#VALUE!');
   let hit = -1;
@@ -274,7 +360,34 @@ Object.assign(FUNCTIONS, {
     const keys = table(r).flat(), vals = s === undefined ? keys : table(s).flat(), ok = criterion(c);
     return keys.reduce<number>((sum, k, i) => sum + (ok(k) && typeof vals[i] === 'number' ? (vals[i] as number) : 0), 0);
   },
+  SUMIFS: (a) => {
+    if (a.length < 3) throw new FormulaError('#VALUE!');
+    const s = table(a[0]), pairs = ifsPairs(a.slice(1), s.length, s[0]?.length ?? 0);
+    return s.flat().reduce<number>((sum, v, i) => sum + (typeof v === 'number' && pairs.every((p) => p.ok(p.cells[i])) ? v : 0), 0);
+  },
   COUNTIF: (a) => { const [r, c] = scalar(a, 2); const ok = criterion(c); return table(r).flat().filter((k) => ok(k)).length; },
+  COUNTIFS: (a) => {
+    if (a.length < 2) throw new FormulaError('#VALUE!');
+    const first = table(a[0]), pairs = ifsPairs(a, first.length, first[0]?.length ?? 0);
+    return pairs[0].cells.reduce<number>((n, _, i) => n + (pairs.every((p) => p.ok(p.cells[i])) ? 1 : 0), 0);
+  },
+  AVERAGEIF: (a) => {
+    const [r, c, avg] = scalar(a, 2, 3);
+    const t = table(r), s = avg === undefined ? t : table(avg);
+    if (s.length !== t.length || (s[0]?.length ?? 0) !== (t[0]?.length ?? 0)) throw new FormulaError('#VALUE!');
+    const keys = t.flat(), vals = s.flat(), ok = criterion(c);
+    let sum = 0, n = 0;
+    for (let i = 0; i < keys.length; i++) if (ok(keys[i]) && typeof vals[i] === 'number') { sum += vals[i] as number; n++; }
+    if (!n) throw new FormulaError('#DIV/0!');
+    return sum / n;
+  },
+  MEDIAN: (a) => {
+    const n = numbers(a).sort((x, y) => x - y);
+    if (!n.length) throw new FormulaError('#VALUE!');
+    const m = Math.floor(n.length / 2);
+    return n.length % 2 ? n[m] : (n[m - 1] + n[m]) / 2;
+  },
+  TEXT: (a) => { const [v, f] = scalar(a, 2); return formatNumber(v, f); },
   SUMPRODUCT: (a) => {
     if (!a.length) throw new FormulaError('#VALUE!');
     const ts = a.map((x) => table(x).flat());
@@ -336,8 +449,8 @@ for (const [name, f] of Object.entries(OWN_FUNCTIONS)) {
 }
 /** The app's own functions, which Excel does not have (a saved .xlsx gets their values: sheetXlsx.ts). */
 export const APP_FUNCTIONS: string[] = Object.keys(OWN_FUNCTIONS).sort();
-/** The functions a sheet formula can use (IF and IFERROR are worked out apart: only the branch taken is evaluated). */
-export const SHEET_FUNCTIONS: string[] = [...Object.keys(FUNCTIONS), 'IF', 'IFERROR'].sort();
+/** The functions a sheet formula can use (IF, IFS, IFERROR and XLOOKUP are worked out apart: only the branch taken is evaluated). */
+export const SHEET_FUNCTIONS: string[] = [...Object.keys(FUNCTIONS), 'IF', 'IFERROR', 'IFS', 'XLOOKUP'].sort();
 
 /** Whether a text can stand in a formula as it is: a number, a cell, a range or an expression. */
 export function canRead(expression: string): boolean {
@@ -401,7 +514,7 @@ export function evaluateSheet(cells: SheetCells, cached: Record<string, CellValu
         if (n.name === 'IFERROR') {
           if (n.args.length !== 2) throw new FormulaError('#VALUE!');
           let out: Arg;
-          try { out = ev(n.args[0]); } catch (e) { if (!(e instanceof FormulaError) || e.code === '#CYCLE!') throw e; out = ev(n.args[1]); }
+          try { out = ev(n.args[0]); } catch (e) { if (!(e instanceof FormulaError) || e instanceof BeyondError || e.code === '#CYCLE!') throw e; out = ev(n.args[1]); }
           if (isRange(out)) throw new FormulaError('#VALUE!');
           return out;
         }
@@ -411,8 +524,28 @@ export function evaluateSheet(cells: SheetCells, cached: Record<string, CellValu
           if (isRange(out)) throw new FormulaError('#VALUE!');
           return out;
         }
+        if (n.name === 'IFS') {
+          if (!n.args.length || n.args.length % 2) throw new FormulaError('#VALUE!');
+          for (let i = 0; i < n.args.length; i += 2) {
+            if (truth(ev(n.args[i]))) {
+              const out = ev(n.args[i + 1]);
+              if (isRange(out)) throw new FormulaError('#VALUE!');
+              return out;
+            }
+          }
+          throw new FormulaError('#N/A');
+        }
+        if (n.name === 'XLOOKUP') {
+          if (n.args.length < 3 || n.args.length > 6) throw new FormulaError('#VALUE!');
+          const hit = xlookup(ev(n.args[0]), ev(n.args[1]), ev(n.args[2]), n.args[4] ? ev(n.args[4]) : undefined, n.args[5] ? ev(n.args[5]) : undefined);
+          if (hit !== undefined) return hit.v;
+          if (!n.args[3]) throw new FormulaError('#N/A');
+          const out = ev(n.args[3]);
+          if (isRange(out)) throw new FormulaError('#VALUE!');
+          return out;
+        }
         const f = FUNCTIONS[n.name];
-        if (!f) throw new FormulaError('#NAME?');
+        if (!f) throw new BeyondError('#NAME?');
         return f(n.args.map(ev));
       }
       case 'op': {
