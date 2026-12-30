@@ -6,9 +6,11 @@ import { breakerTypeOf, cpcOf } from '../calc/earthing';
 import { calculatedLevelCell, runsOf } from '../calc/electrical';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { applyRecommendation, breakerRatings, recommend } from '../calc/sizing';
-import { CABLE_TYPES, DEFAULT_CABLE_TYPE, type Board, type Feeder, type MeterType, type Project, type SpareWay, type SwitchDevice } from '../types';
+import { CABLE_TYPES, incomerDeviceOf, type Board, type Feeder, type MeterType, type Project, type SpareWay, type SwitchDevice } from '../types';
 import { isDbBoard, spareLabel, spareWaysOf, updateSpareWay, type SparePatch } from '../model/spareWays';
 import { roleOf } from '../model/emergency';
+import { cableTypeOf } from '../model/cableTypes';
+import { txTags } from '../model/transformers';
 import { supplyAuthorityOf } from '../model/designReference';
 import { cellName, parseCount, parsePositive, STYLE, type SheetEdit, type SheetModel } from './sheet';
 import { add, connectedPhaseKw, feederConnected, panelDf, panelSummary, runningPhaseKw, sum, ZERO } from '../calc/panelDemand';
@@ -112,9 +114,14 @@ export function mdFormOf(project: Project, board: Board): { title: string; meter
   return { title: metering ? MD_TITLE_METERING : MD_TITLE, metering };
 }
 
+/** The transformer a main board's form names as its supply: where the project has no authority to name ("AUTHORITY"). */
+export const ownTransformer = (project: Project, board: Board): string | undefined =>
+  board.sourceKva && supplyAuthorityOf(project) === 'AUTHORITY' ? txTags(project).get(board.id) : undefined;
+
 export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOptions): MdSheet {
   const board = project.boards.find((b) => b.id === boardId)!;
   const authority = supplyAuthorityOf(project);
+  const tx = ownTransformer(project, board);
   const upstream = board.upstreamId ? project.boards.find((b) => b.id === board.upstreamId) : undefined;
   const incomer = project.feeders.find((f) => f.feedsBoardId === boardId && f.boardId === board.upstreamId);
   const outgoing = project.feeders.filter((f) => f.boardId === boardId && !isScheduleCircuit(f));
@@ -156,7 +163,7 @@ export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOp
     line[at(deviceOf(f))] = f.breakerRatingA;
     line[at('fault')] = f.breakerIcuKa;
     line[at('cores')] = `${f.cores}C`;
-    line[at('type')] = f.cableType ?? DEFAULT_CABLE_TYPE;
+    line[at('type')] = f.cableType ?? cableTypeOf(project, f).value;
     line[at('size')] = runsOf(f) > 1 ? `${runsOf(f)}x${f.cableCsaMm2}` : f.cableCsaMm2;
     line[at('ecc')] = cpcOf(f);
     line[at('length')] = f.lengthM;
@@ -199,10 +206,13 @@ export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOp
       const s = board.supply ?? {};
       const rating = s.ratingA ?? board.ratedCurrentA;
       line[at('sptp')] = 'TP';
-      if (rating) line[at(s.device ?? 'MCCB')] = rating;
-      if (s.faultKa) line[at('fault')] = s.faultKa;
+      // Its own incomer as the SLD draws it, unless the supply names one.
+      const own = incomerDeviceOf(board), device: SwitchDevice = s.device ?? (own === 'ACB' || own === 'ISOL' ? own : 'MCCB');
+      if (rating) line[at(device)] = rating;
+      if (!s.faultKa && device !== 'ISOL' && board.incomerBreaker?.icuKa) line[at('fault')] = board.incomerBreaker.icuKa;
+      else if (s.faultKa) line[at('fault')] = s.faultKa;
       else if (!board.sourceKva && calculatedLevelCell(project, board)) { const c = calculatedLevelCell(project, board)!; line[at('fault')] = c.cell; line[at('remarks')] = c.remark; }
-      line[at('cores')] = s.cable ?? `BY ${s.fedFrom ?? authority}`;
+      line[at('cores')] = s.cable ?? `BY ${s.fedFrom ?? tx ?? authority}`;
       merges[cellName(at('cores'), y)] = [3, 1];
       line[at('ecc')] = s.ecc ?? '';
       const m = s.meter ?? (rating ? suggestedMeter(rating, true) : undefined);
@@ -303,7 +313,7 @@ export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOp
   }));
 
   const kids = outgoing.filter((f) => f.feedsBoardId).map((f) => f.feedsBoardId!);
-  const supplyName = upstream ? upstream.id : board.supply?.fedFrom ? `${board.supply.fedFrom} METER CABINET` : `${authority} METER CABINET`;
+  const supplyName = upstream ? upstream.id : board.supply?.fedFrom ? `${board.supply.fedFrom} METER CABINET` : tx ?? `${authority} METER CABINET`;
   const info = project.info ?? {};
   const groups = [
     { title: '', colspan: 2 },
@@ -346,7 +356,7 @@ export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOp
       owner: info.owner ?? '',
       consultant: info.consultant ?? '',
       plotNo: info.plotNo ?? '',
-      boardLine: `${board.id} (FED FROM ${upstream ? upstream.id : board.supply?.fedFrom ?? authority})`,
+      boardLine: `${board.id} (FED FROM ${upstream ? upstream.id : board.supply?.fedFrom ?? tx ?? authority})`,
       location: boardLocation(project, board),
       connectedTo: [`${board.kind ?? (upstream ? 'SMDB' : 'MDB')} CONNECTED TO: ${supplyName}`, ...(kids.length ? [`DB's CONNECTED TO: ${board.id}`] : [])],
       demandFactor: Math.abs(totalMdl - sum(total) * df) < 1e-6 ? df : Math.round((totalMdl / sum(total)) * 100) / 100,
