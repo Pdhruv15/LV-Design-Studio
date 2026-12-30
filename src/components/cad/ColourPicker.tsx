@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { colourIndex, colourLabel, INDEX_COLOURS, indexColour, NAMED_COLOURS, parseColour, colourCss } from '../../model/cadColours';
-import { useOwnerWindow } from '../detached/ownerWindow';
+import { isButton, useOwnerWindow } from '../detached/ownerWindow';
 
 type PickerTab = 'index' | 'true';
 type RgbFields = { r: string; g: string; b: string };
@@ -32,6 +32,7 @@ export function ColourPicker({ label, value, blank = 'ByLayer', varies, onChange
   const [position, setPosition] = useState({ left: 8, top: 8, ready: false });
   const trigger = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const ow = useOwnerWindow();
 
   const openPicker = () => {
@@ -126,7 +127,26 @@ export function ColourPicker({ label, value, blank = 'ByLayer', varies, onChange
   const dialog = open && (
     <div ref={pop} className="cad-colour-pop" role="dialog" aria-labelledby="cad-colour-title" tabIndex={-1}
       style={{ left: position.left, top: position.top, visibility: position.ready ? 'visible' : 'hidden' }}>
-      <div className="cad-colour-head"><strong id="cad-colour-title">Select colour</strong><button type="button" aria-label="Close colour picker" onClick={() => setOpen(false)}><X size={15} aria-hidden /></button></div>
+      <div className="cad-colour-head" style={{ cursor: 'move' }}
+        onPointerDown={(e) => {
+          if (isButton(e.target)) return;
+          drag.current = { x: e.clientX, y: e.clientY, left: position.left, top: position.top };
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          const p = pop.current?.getBoundingClientRect();
+          const w = p?.width ?? 280, h = p?.height ?? 200;
+          setPosition({
+            left: within(d.left + e.clientX - d.x, 4, Math.max(4, ow.innerWidth - w - 4)),
+            top: within(d.top + e.clientY - d.y, 4, Math.max(4, ow.innerHeight - h - 4)),
+            ready: true
+          });
+        }}
+        onPointerUp={() => { drag.current = null; }}>
+        <strong id="cad-colour-title">Select colour</strong><button type="button" aria-label="Close colour picker" onClick={() => setOpen(false)}><X size={15} aria-hidden /></button>
+      </div>
       <div className="cad-colour-tabs" role="tablist" aria-label="Colour kind">
         <button type="button" role="tab" aria-selected={tab === 'index'} onClick={() => setTab('index')}>Index colour</button>
         <button type="button" role="tab" aria-selected={tab === 'true'} onClick={() => setTab('true')}>True colour</button>

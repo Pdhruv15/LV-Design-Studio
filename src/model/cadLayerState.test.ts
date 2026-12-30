@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { applyLayerPatch, archOnOf, currentLayerOf, deleteRefusal, layersToChange, ltScaleOf, newPropsOf, withLtScale, withNewProps, extentsOf, isolate, layerFileOf, matchesFilter, newLayerName, renameLayer, renameRefusal, restoreState, unisolate, withCurrentLayer, withNewLayer, withoutLayer, withoutState, withSavedState, type LayerRef, type LayerSnap } from './cadLayerState';
+import { applyLayerPatch, archOnOf, currentLayerOf, deleteRefusal, exportLayerStateJson, layersToChange, ltScaleOf, matchesLayerFilter, newPropsOf, newVpFrozenLayers, parseLayerStateJson, renameState, updateState, withLayerFilter, withLtScale, withNewProps, withoutLayerFilter, extentsOf, isolate, layerFileOf, matchesFilter, newLayerName, renameLayer, renameRefusal, restoreState, unisolate, withCurrentLayer, withNewLayer, withoutLayer, withoutState, withSavedState, type LayerFilterDef, type LayerRef, type LayerSnap } from './cadLayerState';
 import { drawnLayers, effective, layerStylesOf, withLayerStyle } from './cadLayerStyle';
 import { refsOf } from './cadRefs';
 import { sketchOf } from './cadSketch';
@@ -219,5 +219,58 @@ describe('layer palette: freeze, on, isolate and states', () => {
     expect(withLtScale(scaled, F, -2)).toBe(scaled);
     expect(withLtScale(scaled, F, Number.NaN)).toBe(scaled);
     expect(withLtScale(scaled, F, 1).cadLayerFile).toBeUndefined();
+  });
+
+  it('supports custom property and group filters, and renames follow group filter members', () => {
+    const propFlt: LayerFilterDef = { id: 'f1', kind: 'property', name: 'Electrical on', namePattern: 'E-*', on: true, hasTransparency: false };
+    const grpFlt: LayerFilterDef = { id: 'f2', kind: 'group', name: 'Lighting', layers: ['E-LIGHT', 'LV-ANNO'] };
+    let p = withLayerFilter(withLayerFilter(base, F, propFlt), F, grpFlt);
+    expect(layerFileOf(p, F).filters).toHaveLength(2);
+    const r = rows(p);
+    expect(r.filter((x) => matchesLayerFilter(x, propFlt)).map((x) => x.name)).toEqual(['E-LIGHT']);
+    expect(r.filter((x) => matchesLayerFilter(x, grpFlt)).map((x) => x.name)).toEqual(['E-LIGHT', 'LV-ANNO']);
+    const ren = renameLayer(p, F, 'E-LIGHT', 'E-LTG', ['A-WALL']);
+    if ('error' in ren) throw new Error(ren.error);
+    expect((layerFileOf(ren.project, F).filters?.[1] as Extract<LayerFilterDef, { kind: 'group' }>).layers).toEqual(['E-LTG', 'LV-ANNO']);
+    p = withoutLayerFilter(ren.project, F, 'f1');
+    expect(layerFileOf(p, F).filters?.map((f) => f.id)).toEqual(['f2']);
+  });
+
+  it('collects newVpFrozenLayers from drawn, architect and reference layers', () => {
+    let p = applyLayerPatch(base, F, [{ name: 'E-LIGHT', group: 'drawn' }, { name: 'A-WALL', group: 'arch', drawingOn: true }], { newVpFreeze: true });
+    p = { ...p, cadRefs: { 'gf.dwg': [{ name: 'STR', file: 'STR.dxf', type: 'overlay', at: [0, 0], scale: 1, rot: 0, fade: 50, print: true, layers: { 'S-COL': { newVpFreeze: true } } }] } } as unknown as Project;
+    expect(newVpFrozenLayers(p, F).sort()).toEqual(['A-WALL', 'E-LIGHT', 'STR|S-COL']);
+  });
+
+  it('layer states support description, update, rename, selective restore mask, and JSON import/export', () => {
+    let p = applyLayerPatch(base, F, [{ name: 'E-LIGHT', group: 'drawn' }], { color: 'idx:2', lock: true, transparency: 40 });
+    p = withSavedState(p, F, 'Lighting', rows(p).map((x) => ({ ...x, transparency: x.name === 'E-LIGHT' ? 40 : undefined })), { description: 'Review view' });
+    expect(layerFileOf(p, F).states?.[0].description).toBe('Review view');
+    p = renameState(p, F, 'Lighting', 'Lighting v2', 'Updated desc');
+    expect(layerFileOf(p, F).states?.[0]).toMatchObject({ name: 'Lighting v2', description: 'Updated desc' });
+    // Selective restore mask: restore only colour, leave lock untouched.
+    const changed = applyLayerPatch(p, F, [{ name: 'E-LIGHT', group: 'drawn' }], { color: 'idx:1', lock: false });
+    const restored = restoreState(changed, F, 'Lighting v2', rows(changed), { on: false, freeze: false, lock: false, print: false, color: true, lt: false, lw: false, transparency: false, vpOverrides: false })!;
+    expect(layerStylesOf(restored.project, F)['E-LIGHT']).toMatchObject({ color: 'idx:2' });
+    expect(layerStylesOf(restored.project, F)['E-LIGHT'].lock).toBeUndefined();
+    // Update overwrites snapshot while preserving description.
+    const upd = updateState(changed, F, 'Lighting v2', rows(changed));
+    expect(layerFileOf(upd, F).states?.[0].layers['E-LIGHT'].color).toBe('idx:1');
+    expect(layerFileOf(upd, F).states?.[0].description).toBe('Updated desc');
+    // JSON export & import round-trip.
+    const json = exportLayerStateJson(layerFileOf(upd, F).states![0]);
+    const parsed = parseLayerStateJson(json);
+    expect('state' in parsed && parsed.state.name).toBe('Lighting v2');
+    expect('error' in parseLayerStateJson('{bad')).toBe(true);
+  });
+
+  it('isolate in lockFade mode locks other layers and unisolate unlocks them', () => {
+    const iso = isolate(base, F, rows(base), ['E-LIGHT'], 'lockFade');
+    expect(layerFileOf(iso.project, F).isoMode).toBe('lockFade');
+    expect(layerStylesOf(iso.project, F)['A-WALL']?.lock).toBe(true);
+    expect(layerStylesOf(iso.project, F)['E-LIGHT']?.lock).toBeUndefined();
+    const back = unisolate(iso.project, F, rows(iso.project))!;
+    expect(layerStylesOf(back, F)['A-WALL']).toBeUndefined();
+    expect(layerFileOf(back, F).isoMode).toBeUndefined();
   });
 });

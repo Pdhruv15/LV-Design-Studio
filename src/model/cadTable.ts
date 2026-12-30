@@ -194,15 +194,15 @@ export function refreshDataTables(p: Project, file: string, level?: LevelRef): {
   const before = sketchOf(p, file);
   const groups = new Map<string, { meta: NonNullable<SketchItem['dtable']>; layer: string }>();
   for (const it of before) {
-    if (it.dtable && !groups.has(it.dtable.id)) groups.set(it.dtable.id, { meta: it.dtable, layer: it.layer });
+    if (it.dtable && it.dtable.kind !== 'blank' && !groups.has(it.dtable.id)) groups.set(it.dtable.id, { meta: it.dtable, layer: it.layer });
   }
   if (!groups.size) return { project: p, tables: 0 };
 
   let nextNum = (p.cadSketch ?? []).flatMap((s) => s.items).reduce((m, it) => Math.max(m, Number(/^S(\d+)$/.exec(it.id)?.[1] ?? 0)), 0);
-  const kept = before.filter((it) => !it.dtable);
+  const kept = before.filter((it) => !it.dtable || it.dtable.kind === 'blank');
   const added: SketchItem[] = [];
   for (const [, { meta, layer }] of groups) {
-    const built = dataTableItems(p, meta.kind, meta.at, meta.h, layer, { id: meta.id, scope: meta.scope, level, heading: meta.heading });
+    const built = dataTableItems(p, meta.kind as DataTableKind, meta.at, meta.h, layer, { id: meta.id, scope: meta.scope, level, heading: meta.heading });
     for (const it of built.items) added.push({ ...it, id: `S${++nextNum}` } as SketchItem);
   }
   return { project: withSketchItems(p, file, [...kept, ...added]), tables: groups.size };

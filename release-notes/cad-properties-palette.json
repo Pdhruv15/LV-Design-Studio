@@ -1,0 +1,6 @@
+{
+  "title": "Complete 2D Properties palette in Design CAD",
+  "text": "The Properties palette now includes Quick Select and Select Objects controls, per-object linetype scale and transparency, full 2D geometry, text, hatch, dimension, leader, table, tray, cable route and architect-object rows, and multi-select block attributes.",
+  "action": "cad",
+  "actionLabel": "Open Design CAD"
+}

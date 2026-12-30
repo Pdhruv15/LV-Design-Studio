@@ -1,5 +1,8 @@
 import type { CadText, CadView, FileLayout } from '../engines/cad/cadEngine';
 import { paperOf, viewportMap } from '../model/fileLayouts';
+import { linetypeDash } from '../model/cadLayerStyle';
+import type { CustomLinetype } from '../model/cadLinetypes';
+import { isFrozen, vpLayerOverrideOf } from '../model/planViewports';
 import { EM_PER_CAP } from '../model/cadText';
 import type { Project } from '../types';
 import { fileDesignOf, fileDesignSvg } from './planLayout';
@@ -54,6 +57,8 @@ export interface LayoutPlotOptions {
   layersOn?: ArrayLike<number | boolean>;
   /** The design through each viewport, by its place in layout.viewports (layoutDesign; default: none). */
   design?: string[];
+  /** Loaded .lin linetypes of the project, for per-viewport linetype overrides on plot. */
+  linetypes?: readonly CustomLinetype[];
 }
 
 /** The design made in the app on the drawing `file`, through each viewport of one of its layouts: SVG pieces in mm on the
@@ -73,12 +78,13 @@ export function layoutDesign(p: Project, file: string, insunits: number | undefi
     const X = (x: number) => paper.mm(map.ps(x, v.cy)[0], 0)[0], Y = (y: number) => paper.h - paper.mm(0, map.ps(v.cx, y)[1])[1];
     // A clipped viewport's outline in the model: its design is cut there, symbols and tags outside it left out.
     const poly = v.clip?.map(([fx, fy]): Pt => [v.cx + ((fx - 0.5) * v.w) / map.scale, v.cy + ((0.5 - fy) * v.h) / map.scale]);
-    return fileDesignSvg(p, d, [v.cx - hw, v.cy - hh, v.cx + hw, v.cy + hh], X, Y, map.scale * k, `ld${i}`, v === first || map.scale * 2 > s0, poly, screenTransparency);
+    const frozen = v.frozen?.length || v.layerOverrides ? (l: string) => isFrozen(v, l) : undefined;
+    return fileDesignSvg(p, d, [v.cx - hw, v.cy - hh, v.cx + hw, v.cy + hh], X, Y, map.scale * k, `ld${i}`, v === first || map.scale * 2 > s0, poly, screenTransparency, frozen, v.layerOverrides, screenTransparency);
   });
 }
 
 /** The layout as an SVG of its paper (width and height in mm). */
-export function layoutPlotSvg(layout: FileLayout, model: Pick<CadView, 'segs' | 'segLayers' | 'info'>, { frames = [], layersOn, design = [] }: LayoutPlotOptions = {}): { svg: string; w: number; h: number } {
+export function layoutPlotSvg(layout: FileLayout, model: Pick<CadView, 'segs' | 'segLayers' | 'info'>, { frames = [], layersOn, design = [], linetypes }: LayoutPlotOptions = {}): { svg: string; w: number; h: number } {
   const paper = paperOf(layout), W = paper.w, H = paper.h, k = layout.mm_per_unit > 0 ? layout.mm_per_unit : 1;
   // Paper space → mm on the page from its top left corner.
   const at = (x: number, y: number): Pt => { const [mx, my] = paper.mm(x, y); return [mx, H - my]; };
@@ -94,21 +100,37 @@ export function layoutPlotSvg(layout: FileLayout, model: Pick<CadView, 'segs' | 
     // The part of the model in the frame (drawing units, relative to the model's origin), to skip the rest.
     const hw = v.w / 2 / map.scale, hh = v.h / 2 / map.scale;
     const x0 = v.cx - hw - mox, x1 = v.cx + hw - mox, y0 = v.cy - hh - moy, y1 = v.cy + hh - moy;
-    const lines = pathsOf();
+    const vpOn = model.info.layers.map((l, li) => on[li] !== false && !isFrozen(v, l.name));
+    // Plot stays black-and-white with no transparency; VP linetype and VP lineweight overrides apply.
+    const groups = new Map<string, { lw: number; dash: number[]; paths: ReturnType<typeof pathsOf> }>();
+    const groupKey = (li: number) => {
+      const ov = v.layerOverrides ? vpLayerOverrideOf(v, model.info.layers[li]?.name ?? '') : {};
+      const lw = ov.lw && ov.lw > 0 ? ov.lw : MODEL_LINE_MM;
+      const dash = ov.lt ? linetypeDash(ov.lt, linetypes) : [];
+      const key = `${lw}|${dash.join(',')}`;
+      let g = groups.get(key);
+      if (!g) { g = { lw, dash, paths: pathsOf() }; groups.set(key, g); }
+      return g;
+    };
     for (let j = 0, n = model.segLayers.length; j < n; j++) {
-      if (on[model.segLayers[j]] === false) continue;
+      const li = model.segLayers[j];
+      if (!vpOn[li]) continue;
       const a = s[j * 4], b = s[j * 4 + 1], c = s[j * 4 + 2], d = s[j * 4 + 3];
       if (Math.max(a, c) < x0 || Math.min(a, c) > x1 || Math.max(b, d) < y0 || Math.min(b, d) > y1) continue;
       const p = map.ps(a + mox, b + moy), q = map.ps(c + mox, d + moy);
-      lines.add(at(p[0], p[1]), at(q[0], q[1]));
+      groupKey(li).paths.add(at(p[0], p[1]), at(q[0], q[1]));
     }
+    const lineGroups = [...groups.values()].map((g) => {
+      const svg = g.paths.svg();
+      return svg ? `<g fill="none" stroke="#000" stroke-width="${g.lw}"${g.dash.length ? ` stroke-dasharray="${g.dash.join(' ')}"` : ''} stroke-linecap="round" stroke-linejoin="round">${svg}</g>` : '';
+    }).join('');
     let texts = '';
     for (const t of model.info.texts) {
-      if (t.inv || on[t.layer] === false || t.x < x0 + mox || t.x > x1 + mox || t.y < y0 + moy || t.y > y1 + moy) continue;
+      if (t.inv || !vpOn[t.layer] || t.x < x0 + mox || t.x > x1 + mox || t.y < y0 + moy || t.y > y1 + moy) continue;
       const p = map.ps(t.x, t.y);
       texts += textSvg(t, at(p[0], p[1]), t.h * map.scale * k, (t.w ?? 0) * map.scale * k);
     }
-    out.push(`<clipPath id="vp${i}">${shape}${v.clip ? ' clip-rule="evenodd"' : ''}/></clipPath><g clip-path="url(#vp${i})"><g fill="none" stroke="#000" stroke-width="${MODEL_LINE_MM}" stroke-linecap="round" stroke-linejoin="round">${lines.svg()}</g>${texts}${design[i] ?? ''}</g>`);
+    out.push(`<clipPath id="vp${i}">${shape}${v.clip ? ' clip-rule="evenodd"' : ''}/></clipPath><g clip-path="url(#vp${i})">${lineGroups}${texts}${design[i] ?? ''}</g>`);
     if (frames[i]) out.push(`${shape} fill="none" stroke="#000" stroke-width="${PAPER_LINE_MM}"/>`);
   });
   // What is drawn on the paper itself.

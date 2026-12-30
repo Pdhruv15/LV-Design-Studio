@@ -1,0 +1,6 @@
+{
+  "title": "Design CAD Layer Manager: transparency, descriptions, filters and viewport overrides",
+  "text": "The Layer Manager now includes transparency, description, New VP freeze, custom property and group filters with invert, movable edit dialogs (colour, linetype with .lin load, lineweight, transparency, layer states manager and layer settings), and per-viewport overrides in layouts, while removing the duplicate mini layer list from the sidebar.",
+  "action": "cad",
+  "actionLabel": "Open Design CAD"
+}

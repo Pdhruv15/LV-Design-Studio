@@ -117,7 +117,7 @@ import { keepLibraries } from './cadSettingsFile';
 import type { OptAt } from '../../model/cadOptions';
 import CadSaveAs, { CloseUnsaved } from './CadSaveAs';
 import { cadFileMenu } from './cadFileMenu';
-import { cursorModeOf, DRAFT_DEFAULTS, OSNAP_BITS, pickRadiusPx, type DraftSettings, type OsnapMode } from '../../model/cadDraft';
+import { cursorModeOf, DRAFT_DEFAULTS, layerSettingsOf, OSNAP_BITS, pickRadiusPx, type DraftSettings, type OsnapMode } from '../../model/cadDraft';
 import { CABLE_HEAD, cableRows, DEVICE_HEAD, deviceRows } from '../../model/cadExports';
 import { toDxf } from '../../docs/dxf';
 import { changeViewports, DrawingViewportPanel, layoutOverlay, layoutsOf, LayoutTabs, moveLayout, newLayout, patchViewport, TablePanel, ViewportPanel, vpId, type DrawingTab } from './CadLayouts';
@@ -131,7 +131,7 @@ import { applySetupManaged, copyManaged, deleteManaged, managerRows, moveManaged
 import { setupsOf, tablesOf as penTablesOf } from '../../model/plotSetup';
 import { plotPrinter, setPlotPrinter } from '../../util/printers';
 import type { PalettePref, ThemePref } from '../../theme/theme';
-import { alignView, arrangementOf, arrangeViewports, clipViewport, copyViewport, fitView, isFrozen, isLocked, scalesOf, toggleFrozen, unclipViewport, vpName, vpToModel, vpWindow, withScales, type PlanViewport } from '../../model/planViewports';
+import { alignView, arrangementOf, arrangeViewports, clipViewport, copyViewport, fitView, isFrozen, isLocked, resetVpOverrides, scalesOf, toggleFrozen, unclipViewport, vpLayerOverrideOf, vpName, vpOverrideCount, vpToModel, vpWindow, withScales, withVpLayerOverride, type PlanViewport } from '../../model/planViewports';
 import { renumber, setOf, type PlanType } from '../../model/drawingSet';
 import { PublishDialog, SheetWorkspace } from '../sld/SheetWorkspace';
 import type { MarkupTool } from '../sld/markupTools';
@@ -152,20 +152,20 @@ import { AnnoPanel, type HatchOpts } from './AnnotatePanel';
 import { HatchStrip, type HatchOriginAt, type HatchPick } from './HatchStrip';
 import { annoOf, centreOf, hatchArea, hatchBox, hatchBoundaryItems, hatchItem, hatchOutline, hatchOutlinePts, islandsIn, HATCH_START, leaderItems, northArrowItems, roomTagItems, symbolUnits, textUnits, unitsPerPaperMm, type HatchSpec } from '../../model/cadAnnotate';
 import { alignedTo, alignEdge, cased, centredAt, ISO_TEXT_MM, justLabel, keynoteItems, legendNext, nextKeynote, numberText, oriented, padOf, parseFrame, parseJust, rejustified, spaced, textBox, textCorners, textHeightInfo, textWidth, untaggedRooms, withTextHeight, type AlignMode, type CaseMode, type OrientMode } from '../../model/cadText';
-import { LayerPalette, layerRows, type LayerRow } from './CadLayerManager';
+import { LayerPalette, layerRows, type LayerRow, type ViewportLayers } from './CadLayerManager';
 import { PropertiesPalette } from './CadProperties';
 import { isTbFile, LOGO_BOX, logoItems, saveTitleBlockFromCad, TB_FIELDS, TB_LAYERS, tbIdOf } from '../../model/titleBlockCad';
 import { LOGO_FIELD } from '../../model/titleBlock';
-import { AttachDialog, RefLayersList, RefManager, useCadRefs } from './CadRefs';
+import { AttachDialog, RefManager, useCadRefs } from './CadRefs';
 import { placeRef, placeRefExtras, refGeometry, refNear, type CadRef, type RefGeometry } from '../../model/cadRefs';
 import { readRefFile } from './refFiles';
 import { blockStandIn, defsWithDrawingBlocks, missingBlockHandles, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
-import { drawnLayers, effective, layersOut, layerStylesOf, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
+import { drawnLayers, effective, layersOut, layerStylesOf, matchedProps, styleOf, withProps, type LayerStyle, type ObjectProps } from '../../model/cadLayerStyle';
 import { linetypesOf, MAX_LIN_BYTES, mergeLinetypes, parseLin, withLinetypes } from '../../model/cadLinetypes';
 import { colourCss, colourLabel } from '../../model/cadColours';
 import { parseScript, SCRIPT_CANCEL, scriptEcho, scriptEnd, scriptEscStop, scriptFailure, scriptPickAsk, scriptRefusal, SCRIPT_UNCHANGED, type ScriptLine } from '../../model/cadScript';
 import { recordAlready, recordCancel, recordedText, recordPicked, recordPoint, RECORD_START, recordTyped, RECORD_VIEW_TOOLS, STOP_DROPPED, stopKept, STOP_NOT_RECORDING, STOP_NOTHING } from '../../model/cadRecord';
-import { applyLayerPatch, archOnOf, attDispOf, currentLayerOf, drawingBaseOf, drawingBaseOverrideOf, extentsOf, isolate, layerFileOf, layersToChange, ltScaleOf, newLayerName, newLayerRefusal, newPropsOf, renameLayer, restoreState, unisolate, withAttDisp, withCurrentLayer, withDrawingBase, withLtScale, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
+import { applyLayerPatch, archOnOf, attDispOf, currentLayerOf, drawingBaseOf, drawingBaseOverrideOf, extentsOf, isolate, layerFileOf, layersToChange, ltScaleOf, newLayerName, newLayerRefusal, newPropsOf, newVpFrozenLayers, renameLayer, renameState, restoreState, unisolate, updateState, withAttDisp, withCurrentLayer, withDrawingBase, withLayerFile, withLayerFilter, withLtScale, withNewLayer, withNewProps, withoutLayer, withoutLayerFilter, withoutState, withSavedState, BAD_CHARS, type LayerPatch, type LayerRestoreMask, type LayerStateSet } from '../../model/cadLayerState';
 import { annoFindings, fixHeights, isoAtLeast, layoutScaleOf, paperScaleOf, rescaleItems, rescaleTotal, type AnnoCtx, type AnnoFinding } from '../../model/cadRescale';
 import { emptyPurgeSet, filterPurgeNames, findUnused, parsePurgeKind, PURGE_KINDS, purgeSelected, purgeSummary, type PurgeKind, type PurgeSet } from '../../model/cadPurge';
 import { canLengthen, decurvePolyline, fitPolyline, joinPolylines, lengthenItem, lengthenLength, nearEndOf, reverseItem, setClosed, setPolylineWidth, toPolyline, type LengthenMode } from '../../model/cadPedit';
@@ -175,7 +175,7 @@ import { arcSweepDeg, captureErased, createLastErasedStore, formatArcAngleMeasur
 import { colorPrompt, formatLtScale, lineweightLabel, lineweightPrompt, linetypeLabel, linetypeListText, linetypePrompt, ltScalePrompt, parseColorInput, parseLineweightInput, parseLinetypeInput, parseLtScaleInput, type PropAsk } from './cadPropCmds';
 import { DONUT_CENTRE_PROMPT, DONUT_DEFAULT_INSIDE, donutDefaultOutside, donutInsidePrompt, donutItem, donutOutsidePrompt, formatDonutNumber, nextOutsideDefault, parseDonutDiameter, type DonutStep } from './cadDonut';
 import { attDispLabel, attDispPrompt, basePrompt, formatBaseCoord, parseAttDispInput } from './cadBaseAttdisp';
-import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
+import { ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { rotateClick, rotatePreviewAngle, rotatePrompt, rotateTyped, scaleClick, scalePreviewFactor, scalePrompt, scaleTyped, transformRubberLine, type RotateOpt, type ScaleOpt } from '../../model/cadTransformOpts';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
@@ -1240,8 +1240,6 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   /** The drawing's own blocks, and the architect's block names (which a new block cannot take). */
   const defs = useMemo(() => (view ? blockDefsOf(project, view.file) : []), [project, view]);
   const archBlockNames = useMemo(() => (view ? [...new Set(view.blocks().map((b) => b.block))] : []), [view]);
-  /** The drawing's layers that hold texts (listed even without lines), found once rather than per layer each render. */
-  const textLayers = useMemo(() => new Set(view?.info.texts.map((t) => t.layer)), [view]);
   const hitAt = (items: SketchItem[], at: Pt, tol: number) => itemAt(items, at, tol, defs);
   // Snaps come from what shows: objects on layers that are off or frozen are not snapped to (locked ones are).
   const shown = useMemo(() => shownBy(objHide, view?.file), [objHide, view]);
@@ -1587,12 +1585,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const layerNames = (list: { name: string }[]) => { const n = new Set(list.map((r) => r.name.toLowerCase())).size; return n === 1 ? `Layer ${list[0].name}` : `${n} layers`; };
   const isolateLayers = (keep: string[]) => {
     if (!view) return;
-    const r = isolate(project, view.file, lRows, keep);
-    layerChange(r.project, `LAYISO  ${keep.join(', ')} kept on, ${r.off} other layer${r.off === 1 ? '' : 's'} off (LAYUNISO puts them back)`);
+    const mode = layerSettingsOf(draft).isoMode;
+    const r = isolate(project, view.file, lRows, keep, mode);
+    layerChange(r.project, `LAYISO  ${keep.join(', ')} kept ${mode === 'lockFade' ? 'unlocked' : 'on'}, ${r.off} other layer${r.off === 1 ? '' : 's'} ${mode === 'lockFade' ? 'locked' : 'off'} (LAYUNISO puts them back)`);
   };
   const unisolateLayers = () => {
     const r = view && unisolate(project, view.file, lRows);
-    if (!r) cad.say('LAYUNISO  Nothing is isolated.'); else layerChange(r, 'LAYUNISO  The layers Isolate turned off are back on');
+    if (!r) cad.say('LAYUNISO  Nothing is isolated.'); else layerChange(r, 'LAYUNISO  The layers Isolate changed are back as before');
   };
   // A frozen layer cannot be current (what is drawn on it would not show): every way of setting it comes here.
   const setCurrentLayer = (name: string) => {
@@ -1603,6 +1602,16 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const addLayer = () => {
     const name = newLayerName(lRows.map((r) => r.name));
     if (view) change(withNewLayer(project, view.file, name), `LAYER  ${name} added · ⌘Z to undo`);
+    return name;
+  };
+  const addLayerVpFrozen = () => {
+    const name = newLayerName(lRows.map((r) => r.name));
+    if (view) {
+      let q = applyLayerPatch(withNewLayer(project, view.file, name), view.file, [{ name, group: 'drawn' }], { newVpFreeze: true });
+      if (sheetL) q = changeViewports(q, sheetL, (list) => list.map((v) => ({ ...v, frozen: [...(v.frozen ?? []), name] })));
+      else if (dwgL) q = withDrawingLayouts(q, view.file, dwgLayouts.map((l) => (l === dwgL ? { ...l, viewports: l.viewports.map((v) => ({ ...v, frozen: [...(v.frozen ?? []), name] })) } : l)));
+      change(q, `LAYER  ${name} added (VP frozen) · ⌘Z to undo`);
+    }
     return name;
   };
   // The layers of the objects picked: the drawn objects', and the architect's object clicked.
@@ -1814,7 +1823,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   };
   const addDrawingLayout = (fromManager = false) => {
     if (!view) return;
-    const l = newDrawingLayout(nextLayoutName(layoutNames), view.info.extents, units.factor * 1000, layoutPaperMm(draft.layoutPaper, draft.layoutPortrait));
+    const l = newDrawingLayout(nextLayoutName(layoutNames), view.info.extents, units.factor * 1000, layoutPaperMm(draft.layoutPaper, draft.layoutPortrait), newVpFrozenLayers(project, view.file));
     setDwgLayouts([...dwgLayouts, l], `${l.name} — ${paperName(l.paper).replace(' landscape', '')} paper, the whole drawing in one viewport at ${fileLayoutTitle(asFileLayout(l, 0), units.factor * 1000).split(' at ')[1] ?? '1:100'} · Page setup changes the paper`);
     cad.setLayout(drawingLayoutId(l.name));
     // Options → Plot & publish: its Page setup opens as it is made (not from the Layout manager, which stays open).
@@ -1949,7 +1958,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     onBox: (i, box, how) => setDwgL(withViewportBox(dwgL, i, box, how), `Viewport ${i + 1} ${how === 'move' ? 'moved' : 'resized'}`),
     onNew: (box) => {
       setMv(false);
-      const ext = view!.info.extents, next = addDrawingViewport(dwgL, box, ext, units.factor * 1000);
+      const ext = view!.info.extents, next = addDrawingViewport(dwgL, box, ext, units.factor * 1000, newVpFrozenLayers(project, view!.file));
       setDwgL(next, `Viewport ${next.viewports.length} added at 1:${dvScale(next.viewports[next.viewports.length - 1])}`);
       cad.setVpSel(dvId(next.viewports.length - 1));
     },
@@ -4702,7 +4711,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         cad.setTool('none'); return;
       }
       const items = typedTable(tbl, at, textH, ANNO_LAYER);
-      change(items.reduce((q, x) => addSketch(q, view.file, x).project, project), `TABLE  ${tbl.rows} row${tbl.rows === 1 ? '' : 's'} × ${tbl.cols} column${tbl.cols === 1 ? '' : 's'}: edit a cell with ED or a double-click · ⌘Z to undo`);
+      const tag = { id: nextDataTableId(sketch), kind: 'blank' as const, at, h: textH };
+      change(items.reduce((q, x) => addSketch(q, view.file, { ...x, dtable: tag }).project, project), `TABLE  ${tbl.rows} row${tbl.rows === 1 ? '' : 's'} × ${tbl.cols} column${tbl.cols === 1 ? '' : 's'}: edit a cell with ED or a double-click · ⌘Z to undo`);
       cad.setTool('none'); return;
     }
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwClick(at, pixel); return; }
@@ -6302,7 +6312,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       pasteOrig: () => pasteClip(true),
       zoomPrev: () => zoomPrev(),
       qselect: () => { if (!view) { cad.say('QSELECT  Open a drawing first.'); return; } setDlg('qselect'); },
-      layers: () => cad.setShowLayers(!cad.showLayers),
+      layers: () => setShowLM((v) => !v),
       osnap: () => cad.toggle('osnap'),
       grid: () => cad.cycleGrid(),
       ortho: () => cad.toggle('ortho'),
@@ -7729,7 +7739,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const objectArea = result?.kind === 'area' && result.how === 'object';
 
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
-  const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
+  const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView' | 'layersOn' | 'layerStyle'>) => (
             <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} attDisp={attDisp} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} sketchSnap={sketchSnap} preview={[...preview, ...selectionPreview(selMode, cur), ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!, defsAll, attDisp)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} linetypes={project.cadLinetypes} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
               numbersTyped={valuesTyped} dtagMarks={dtagInfo} swGone={swGone} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={!selMode && (tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || tool === 'group' || tool === 'ungroup' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick'))} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
@@ -7822,30 +7832,103 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
             {sheetL && selV && <ViewportPanel project={project} sheet={sheetL} vp={selV} refs={xr.refs.map((r) => r.name)} onChange={(patch, what) => patchVp(selV, patch, what)}
             onDelete={() => { setVps((l) => l.filter((x) => x.id !== selV.id), `${vpName(vps, selV.id)} deleted${vps.length === 1 ? ' (the layout shows the level as worked out again)' : ''}`); cad.setVpSel(null); cad.setMsVp(null); }}
             onLayers={() => setShowLM(true)} onClip={() => clipStart(selV.id)} onUnclip={() => clipOff(selV.id)} />}
-          {view && (srcSk.length > 0 || pickedItems.length > 0 || !pickedName) && <PropertiesPalette blocks={defsAll} key={[...srcSk.map((it) => it.id), ...pickedItems.map((d) => d.key)].join()} items={srcSk} devices={pickedItems.length}
-                  devicePanel={pickedItems.length ? {
-                    project, items: pickedItems, circuits, level: floor?.ref, levelName: floor ? floorLabel(project.building, floor) : undefined,
-                    onChange: (next, what) => change(next, `${what} · ⌘Z to undo`),
-                    onEdit: editDevices,
-                    onEditCircuit: onShow ? (board, feeder) => { onShow({ to: 'load-schedule', board, ...(feeder ? { feeder } : {}) }); cad.say(`Load schedule of ${board}`); } : undefined,
-                    onElvSchedule: onShow ? () => { onShow({ to: 'elv' }); cad.say('ELV schedule'); } : undefined
-                  } : undefined}
-                  layers={drawnLayers(sketch, [...(layerFile.layers ?? []), curLayer])} styles={styles} current={curLayer} textMm={anno.textMm} k={units.factor}
-                  onItems={(next, what) => {
-                    // Objects of the opened drawing changed are taken over with their changes, in the one change.
-                    const mine = next.filter((it) => !standInHandle(it.id)), theirs = next.filter((it) => standInHandle(it.id));
-                    if (theirs.length && !changeStandIns(theirs, `${what} · ⌘Z to undo`, mine)) return;
-                    if (!theirs.length) change(mine.reduce((q, it) => updateSketch(q, fileOf(), it), project), `${what} · ⌘Z to undo`);
-                  }}
-                  onCurrent={setCurrentLayer} newProps={newProps} linetypes={project.cadLinetypes} onNewProps={setProps} onTextMm={(mm) => change({ ...project, cadAnno: { ...anno, textMm: mm } }, `Annotation: ${mm} mm text at 1:${anno.scale} · ⌘Z to undo`)}
-                  titleBlock={tb ? { name: project.titleTemplates?.find((x) => x.id === tbIdOf(view.file))?.name ?? '', fields: TB_FIELDS, onField: (f) => { cad.setTextPreset({ text: f, h: 2.5, layer: TB_LAYERS.field }); cad.setTool('text'); cad.say(`TEXT  Click where ${f} goes:`); }, onSave: () => { const r = saveTitleBlockFromCad(project, view.file); if (r.project !== project) change(r.project, r.message); else cad.say(r.message); } } : undefined}
-                  bare />}
-          {((many && pickedSk.length > 0) || (result && result.kind !== 'device')) && <>
-          <h4>{pickedName ? 'Selected' : 'Result'}{pickedName && <span className="m">{pickedName}</span>}</h4>
-          <div className="cad-res">
-            {many && pickedSk.length ? <DrawnSelectionPanel items={pickedSk} devices={pickedItems.length} onEdit={editSketch} /> : result && result.kind !== 'device' ? <ResultView r={result.kind === 'sketch' && selSketch ? { kind: 'sketch', it: selSketch } : result} view={view!} toM={toM} toM2={toM2} project={project} onChange={onChange} onMove={() => cad.setTool('move')} onRemove={removeSelected} onCopy={() => cad.setTool('copy')} onRotate={() => cad.setTool('rotate')} onAdded={() => setResult(null)} fittings={fittings} /> : null}
-          </div>
-          </>}
+          {(() => {
+            const archInfo = view && srcSk.length === 0 && result?.kind === 'object'
+              ? { obj: result.o, layerName: view.info.layers[result.o.layer]?.name ?? '—', layerColor: hex(view.info.layers[result.o.layer]?.rgb ?? 0) }
+              : undefined;
+            const drawnMany = many && pickedSk.length > 0;
+            const showLegacyBox = !drawnMany && !!result && (result.kind === 'dist' || result.kind === 'area');
+            const ds = dimStylesOf(project);
+            const unitMeta = CAD_UNITS.find((u) => u.id === units.unit);
+            return (
+              <>
+                {view && (srcSk.length > 0 || pickedItems.length > 0 || !!archInfo || !pickedName) && (
+                  <PropertiesPalette
+                    blocks={defsAll}
+                    key={[...srcSk.map((it) => it.id), ...pickedItems.map((d) => d.key)].join() || (archInfo ? `arch:${archInfo.obj.handle}` : 'none')}
+                    items={srcSk}
+                    devices={pickedItems.length}
+                    devicePanel={pickedItems.length ? {
+                      project, items: pickedItems, circuits, level: floor?.ref, levelName: floor ? floorLabel(project.building, floor) : undefined,
+                      onChange: (next, what) => change(next, `${what} · ⌘Z to undo`),
+                      onEdit: editDevices,
+                      onEditCircuit: onShow ? (board, feeder) => { onShow({ to: 'load-schedule', board, ...(feeder ? { feeder } : {}) }); cad.say(`Load schedule of ${board}`); } : undefined,
+                      onElvSchedule: onShow ? () => { onShow({ to: 'elv' }); cad.say('ELV schedule'); } : undefined
+                    } : undefined}
+                    layers={drawnLayers(sketch, [...(layerFile.layers ?? []), curLayer])}
+                    styles={styles}
+                    current={curLayer}
+                    textMm={anno.textMm}
+                    k={units.factor}
+                    onItems={(next, what) => {
+                      // Objects of the opened drawing changed are taken over with their changes, in the one change.
+                      const mine = next.filter((it) => !standInHandle(it.id)), theirs = next.filter((it) => standInHandle(it.id));
+                      if (theirs.length && !changeStandIns(theirs, `${what} · ⌘Z to undo`, mine)) return;
+                      if (!theirs.length) change(mine.reduce((q, it) => updateSketch(q, fileOf(), it), project), `${what} · ⌘Z to undo`);
+                    }}
+                    onCurrent={setCurrentLayer}
+                    newProps={newProps}
+                    linetypes={project.cadLinetypes}
+                    onNewProps={setProps}
+                    onTextMm={(mm) => change({ ...project, cadAnno: { ...anno, textMm: mm } }, `Annotation: ${mm} mm text at 1:${anno.scale} · ⌘Z to undo`)}
+                    onEdit={drawnMany ? editSketch : undefined}
+                    onQuickSelect={() => setDlg('qselect')}
+                    onSelectObjects={() => { cad.setTool('none'); cad.say('SELECT  Click or drag a window to select objects.'); }}
+                    annoScale={anno.scale}
+                    onAnnoScale={(scale) => change({ ...project, cadAnno: { ...anno, scale } }, `Annotation scale 1:${scale} · ⌘Z to undo`)}
+                    drawingUnits={unitMeta ? `${unitMeta.label} (${units.label})` : units.label}
+                    drawingFormat={view.info.format}
+                    linkedLevel={floor ? floorLabel(project.building, floor) : undefined}
+                    fileName={view.file}
+                    textStyles={textStylesOf(project).styles.map((s) => s.name)}
+                    dimStyles={ds.styles}
+                    dimStyleCurrent={ds.current}
+                    onDimStyleCurrent={(name) => {
+                      const keep = dimStylesToStore(project, { ...ds, current: name });
+                      const { cadDimStyles: _d, ...rest } = project;
+                      change(keep ? { ...rest, cadDimStyles: keep } : rest, `Dimension style: ${name} · ⌘Z to undo`);
+                    }}
+                    mleaderStyles={mleaderStylesOf(project).styles}
+                    patterns={project.cadPatterns}
+                    trayRoutes={trayPlanOf(project).routes.map((r) => ({ id: r.id, name: r.name, from: r.from, to: r.to }))}
+                    fittings={fittings}
+                    cables={cablesOf(project).map((f) => ({
+                      id: f.id,
+                      label: cableLabel(project, f),
+                      lengthM: f.lengthM,
+                      verticalM: f.cadVerticalM ?? project.cadLength?.verticalM ?? 6,
+                      trayRoute: f.trayRoute,
+                      size: f.busduct ? 'Busduct' : `${f.parallel && f.parallel > 1 ? `${f.parallel}×` : ''}${f.cores}C × ${f.cableCsaMm2} mm²`
+                    }))}
+                    onFeederVertical={(feederId, verticalM) => change({
+                      ...project,
+                      feeders: project.feeders.map((f) => (f.id === feederId ? { ...f, cadVerticalM: verticalM } : f))
+                    }, `Cable vertical allowance ${verticalM.toFixed(1)} m · ⌘Z to undo`)}
+                    feeders={project.feeders}
+                    onRefreshTable={() => {
+                      const r = refreshDataTables(project, view.file, floor?.ref);
+                      if (r.tables) change(r.project, `TABLEUPDATE  ${r.tables} table${r.tables === 1 ? '' : 's'} updated · ⌘Z to undo`);
+                    }}
+                    archObject={archInfo}
+                    onAction={(act) => {
+                      if (act === 'move') cad.setTool('move');
+                      else if (act === 'copy') cad.setTool('copy');
+                      else if (act === 'rotate') cad.setTool('rotate');
+                      else removeSelected();
+                    }}
+                    titleBlock={tb ? { name: project.titleTemplates?.find((x) => x.id === tbIdOf(view.file))?.name ?? '', fields: TB_FIELDS, onField: (f) => { cad.setTextPreset({ text: f, h: 2.5, layer: TB_LAYERS.field }); cad.setTool('text'); cad.say(`TEXT  Click where ${f} goes:`); }, onSave: () => { const r = saveTitleBlockFromCad(project, view.file); if (r.project !== project) change(r.project, r.message); else cad.say(r.message); } } : undefined}
+                    bare
+                  />
+                )}
+                {showLegacyBox && <>
+                  <h4>{pickedName ? 'Selected' : 'Result'}{pickedName && <span className="m">{pickedName}</span>}</h4>
+                  <div className="cad-res">
+                    {result && <ResultView r={result} view={view!} toM={toM} toM2={toM2} project={project} onChange={onChange} onMove={() => cad.setTool('move')} onRemove={removeSelected} onCopy={() => cad.setTool('copy')} onRotate={() => cad.setTool('rotate')} onAdded={() => setResult(null)} fittings={fittings} />}
+                  </div>
+                </>}
+              </>
+            );
+          })()}
       </div>
   );
   const dock = !showProps ? (
@@ -8050,6 +8133,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
               {levelMenu && <CadMenu left={levelMenu.at.x + 4} top={levelMenu.at.y + 4} head={{ icon: 'layers', title: levelMenu.n.label, detail: levelMenu.n.file ?? 'no plan' }} items={levelMenuItems(levelMenu.n)} label="Level menu" onPick={pickLevelMenu} onClose={() => setLevelMenu(null)} />}
             </>
           )}
+          {view && placed.length > 0 && (
+            <div className="cad-layers">
+              <button className={`cad-lyr${cad.showDevices ? '' : ' off'}`} aria-pressed={cad.showDevices} onClick={() => cad.setShowDevices(!cad.showDevices)}>
+                <i style={{ background: 'var(--cad-dev)' }} />Devices placed in the app<span className="m">{cad.showDevices ? 'on' : 'off'}</span>
+              </button>
+            </div>
+          )}
           {view && cad.showRoles && (
             <>
               <h4>Layer roles</h4>
@@ -8060,22 +8150,6 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
               </div>
             </>
           )}
-          {cad.showLayers && <>
-          <h4>Layers {view && <span className="cad-lyr-all"><button onClick={() => layerChange(applyLayerPatch(project, view.file, lRows.filter((r) => r.group === 'arch'), { on: true }), 'LAYER  All layers on')}>All on</button></span>}</h4>
-          <div className="cad-layers">
-            {view && placed.length > 0 && (
-              <button className={`cad-lyr${cad.showDevices ? '' : ' off'}`} aria-pressed={cad.showDevices} onClick={() => cad.setShowDevices(!cad.showDevices)}>
-                <i style={{ background: 'var(--cad-dev)' }} />Devices placed in the app<span className="m">{cad.showDevices ? 'on' : 'off'}</span>
-              </button>
-            )}
-            {view?.info.layers.map((l, i) => l.count > 0 || textLayers.has(i) ? (
-              <button key={l.name} className={`cad-lyr${archOn[i] ? '' : ' off'}`} aria-pressed={!!archOn[i]} title={`${fmtUpTo(l.count, 0)} lines`} onClick={() => layerChange(applyLayerPatch(project, view.file, [{ name: l.name, group: 'arch', drawingOn: l.on }], { on: !archOn[i] }), `Layer ${l.name} ${archOn[i] ? 'off' : 'on'}`)}>
-                <i style={{ background: hex(l.rgb) }} />{l.name}<span className="m">{archOn[i] ? 'on' : 'off'}</span>
-              </button>
-            ) : null)}
-            {view && <RefLayersList x={xr} />}
-          </div>
-          </>}
       </div>
     </aside>
   );
@@ -8095,6 +8169,100 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         onDone={() => { cad.setTool('none'); cad.say(edit ? 'HATCHEDIT  Ended.' : 'HATCH  Ended.'); }} />
     );
   })() : null;
+  const layerViewport: ViewportLayers | undefined = sheetL && vpTarget ? {
+    name: vpName(vps, vpTarget.id),
+    scaleLabel: `1:${vpTarget.scale}`,
+    frozen: (l) => isFrozen(vpTarget, l),
+    toggle: (l) => patchVp(vpTarget, toggleFrozen(vpTarget, l), `${l} ${isFrozen(vpTarget, l) ? 'thawed' : 'frozen'} here`),
+    toggleMany: (layers) => {
+      let cur: Pick<PlanViewport, 'frozen' | 'layerOverrides'> = vpTarget;
+      for (const l of layers) cur = { ...cur, ...toggleFrozen(cur, l) };
+      patchVp(vpTarget, { frozen: cur.frozen, layerOverrides: cur.layerOverrides }, `${layers.length} layer${layers.length === 1 ? '' : 's'} VP freeze toggled`);
+    },
+    overrideOf: (l) => vpLayerOverrideOf(vpTarget, l),
+    setOverride: (layers, patch) => {
+      let cur: Pick<PlanViewport, 'layerOverrides'> = vpTarget;
+      for (const l of layers) cur = withVpLayerOverride(cur, l, patch);
+      patchVp(vpTarget, cur, `VP override updated on ${layers.length} layer${layers.length === 1 ? '' : 's'}`);
+    },
+    resetOverrides: (layers) => patchVp(vpTarget, resetVpOverrides(vpTarget, layers), layers?.length ? `VP overrides reset on ${layers.length} layer${layers.length === 1 ? '' : 's'}` : 'VP overrides reset'),
+    overrideCount: vpOverrideCount(vpTarget)
+  } : dwgL && dvT && dvTarget >= 0 ? {
+    name: `Viewport ${dvTarget + 1}`,
+    scaleLabel: `1:${dvScale(dvT)}`,
+    frozen: (l) => isFrozen(dvT, l),
+    toggle: (l) => setDwgL(patchDrawingViewport(dwgL, dvTarget, toggleFrozen(dvT, l)), `Viewport ${dvTarget + 1}: ${l} ${isFrozen(dvT, l) ? 'thawed' : 'frozen'}`),
+    toggleMany: (layers) => {
+      let cur: Pick<PlanViewport, 'frozen' | 'layerOverrides'> = dvT;
+      for (const l of layers) cur = { ...cur, ...toggleFrozen(cur, l) };
+      setDwgL(patchDrawingViewport(dwgL, dvTarget, { frozen: cur.frozen, layerOverrides: cur.layerOverrides }), `Viewport ${dvTarget + 1}: ${layers.length} layer${layers.length === 1 ? '' : 's'} VP freeze toggled`);
+    },
+    overrideOf: (l) => vpLayerOverrideOf(dvT, l),
+    setOverride: (layers, patch) => {
+      let cur: Pick<PlanViewport, 'layerOverrides'> = dvT;
+      for (const l of layers) cur = withVpLayerOverride(cur, l, patch);
+      setDwgL(patchDrawingViewport(dwgL, dvTarget, cur), `Viewport ${dvTarget + 1}: VP override updated`);
+    },
+    resetOverrides: (layers) => setDwgL(patchDrawingViewport(dwgL, dvTarget, resetVpOverrides(dvT, layers)), `Viewport ${dvTarget + 1}: VP overrides reset`),
+    overrideCount: vpOverrideCount(dvT)
+  } : undefined;
+  const activeVpData = sheetL && vpTarget ? { vpFrozen: vpTarget.frozen, vpOverrides: vpTarget.layerOverrides } : dwgL && dvT ? { vpFrozen: dvT.frozen, vpOverrides: dvT.layerOverrides } : undefined;
+  const unusedLin = view && showLM && project.cadLinetypes?.length ? findUnused(project, view.file).linetypes : [];
+  const layerPaletteProps = view ? {
+    file: view.file,
+    rows: lRows,
+    current: curLayer,
+    states: layerFile.states ?? [],
+    isolated: !!layerFile.iso,
+    viewport: layerViewport,
+    linetypes: project.cadLinetypes,
+    filters: layerFile.filters ?? [],
+    ltScale,
+    showLineweights: cad.toggles.lwt !== false,
+    layerSettings: layerSettingsOf(draft),
+    onApply: (rows: LayerRow[], patch: LayerPatch) => layerChange(applyLayerPatch(project, view.file, rows, patch), `${layerNames(rows)} changed`),
+    onNew: addLayer,
+    onNewVpFrozen: addLayerVpFrozen,
+    onRename: (from: string, to: string) => {
+      const r = renameLayer(project, view.file, from, to, lRows.map((x) => x.name));
+      if ('error' in r) return r.error;
+      change(r.project, `Layer ${from} renamed ${to} · ⌘Z to undo`);
+      return undefined;
+    },
+    onDelete: (rows: LayerRow[]) => change(rows.reduce((q, r) => withoutLayer(q, view.file, r.name), project), `${layerNames(rows)} deleted · ⌘Z to undo`),
+    onCurrent: setCurrentLayer,
+    onIsolate: (rows: LayerRow[]) => isolateLayers(rows.map((r) => r.name)),
+    onUnisolate: unisolateLayers,
+    onSaveState: (name: string, description?: string) => change(withSavedState(project, view.file, name, lRows, { description, ...activeVpData }), `Layer state ${name} saved · ⌘Z to undo`),
+    onUpdateState: (name: string) => change(updateState(project, view.file, name, lRows, activeVpData), `Layer state ${name} updated · ⌘Z to undo`),
+    onRenameState: (from: string, to: string, description?: string) => change(renameState(project, view.file, from, to, description), `Layer state ${from} renamed ${to} · ⌘Z to undo`),
+    onRestoreState: (name: string, mask?: LayerRestoreMask) => {
+      const r = restoreState(project, view.file, name, lRows, mask);
+      if (!r) return;
+      let next = r.project;
+      if (mask?.vpOverrides) {
+        const vpPatch = { frozen: r.vpFrozen?.length ? r.vpFrozen : undefined, layerOverrides: r.vpOverrides && Object.keys(r.vpOverrides).length ? r.vpOverrides : undefined };
+        if (sheetL && vpTarget) next = changeViewports(next, sheetL, (l) => patchViewport(l, vpTarget.id, vpPatch));
+        else if (dwgL && dvTarget >= 0) next = withDrawingLayouts(next, view.file, dwgLayouts.map((l) => (l === dwgL ? patchDrawingViewport(dwgL, dvTarget, vpPatch) : l)));
+      }
+      layerChange(next, `Layer state ${name} restored${r.kept ? ` (${r.kept} stays thawed: it is the current layer)` : ''}`);
+    },
+    onDeleteState: (name: string) => change(withoutState(project, view.file, name), `Layer state ${name} deleted · ⌘Z to undo`),
+    onImportState: (state: LayerStateSet) => {
+      const list = (layerFileOf(project, view.file).states ?? []).filter((s) => s.name.toLowerCase() !== state.name.toLowerCase());
+      change(withLayerFile(project, view.file, { states: [...list, state] }), `Layer state ${state.name} imported · ⌘Z to undo`);
+    },
+    onSaveFilter: (flt: NonNullable<typeof layerFile.filters>[number]) => change(withLayerFilter(project, view.file, flt), `Layer filter ${flt.name} saved · ⌘Z to undo`),
+    onDeleteFilter: (id: string) => change(withoutLayerFilter(project, view.file, id), 'Layer filter deleted · ⌘Z to undo'),
+    onLoadLin: loadLinFile,
+    unusedLinCount: unusedLin.length,
+    onDeleteUnusedLin: () => change(withLinetypes(project, (project.cadLinetypes ?? []).filter((l) => !unusedLin.includes(l.name))), `LINETYPE  ${unusedLin.length} unused linetype${unusedLin.length === 1 ? '' : 's'} removed · ⌘Z to undo`),
+    onLtScale: (s: number) => change(withLtScale(project, view.file, s), `LTSCALE  Linetype scale ${formatLtScale(s)} · ⌘Z to undo`),
+    onToggleLwt: (on: boolean) => cad.setToggles((t) => ({ ...t, lwt: on })),
+    onLayerSettings: onPrefs ? (ls: ReturnType<typeof layerSettingsOf>) => onPrefs({ draft: { ...draft, layerSettings: ls }, autosaveMin }) : undefined,
+    askStates,
+    onStatesAsked: () => setAskStates(false)
+  } : undefined;
   return (
     <section className="cad" ref={page}>
       {hatchStrip && (stripHost ? createPortal(hatchStrip, stripHost) : <div className="hatch-strip-inline">{hatchStrip}</div>)}
@@ -8108,28 +8276,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
             onInsertAt={() => { const x = Number(insSet.x.replace(',', '.')), y = Number(insSet.y.replace(',', '.')); if (!insBlock) cad.say('INSERT  Choose a block first.'); else if (!Number.isFinite(x) || !Number.isFinite(y) || !insSet.x.trim() || !insSet.y.trim()) cad.say('INSERT  Type X and Y in metres.'); else placeInsert(insBlock, [x / units.factor, y / units.factor]); }}
             onClose={() => cad.setShowBlocks(false)} />
         )}
-        {layersDocked && (
-          <LayerPalette file={view!.file} rows={lRows} current={curLayer} states={layerFile.states ?? []} isolated={!!layerFile.iso} linetypes={project.cadLinetypes}
-            viewport={sheetL && vpTarget ? { name: vpName(vps, vpTarget.id), frozen: (l) => isFrozen(vpTarget, l), toggle: (l) => patchVp(vpTarget, toggleFrozen(vpTarget, l), `${l} ${isFrozen(vpTarget, l) ? 'thawed' : 'frozen'} here`) } : undefined}
-            onApply={(rows, patch) => layerChange(applyLayerPatch(project, view!.file, rows, patch), `${layerNames(rows)} changed`)}
-            onNew={addLayer}
-            onRename={(from, to) => {
-              const r = renameLayer(project, view!.file, from, to, lRows.map((x) => x.name));
-              if ('error' in r) return r.error;
-              change(r.project, `Layer ${from} renamed ${to} · ⌘Z to undo`);
-              return undefined;
-            }}
-            onDelete={(rows) => change(rows.reduce((q, r) => withoutLayer(q, view!.file, r.name), project), `${layerNames(rows)} deleted · ⌘Z to undo`)}
-            onCurrent={setCurrentLayer}
-            onIsolate={(rows: LayerRow[]) => isolateLayers(rows.map((r) => r.name))}
-            onUnisolate={unisolateLayers}
-            onSaveState={(name) => change(withSavedState(project, view!.file, name, lRows), `Layer state ${name} saved · ⌘Z to undo`)}
-            onRestoreState={(name) => { const r = restoreState(project, view!.file, name, lRows); if (r) layerChange(r.project, `Layer state ${name} restored${r.kept ? ` (${r.kept} stays thawed: it is the current layer)` : ''}`); }}
-            onDeleteState={(name) => change(withoutState(project, view!.file, name), `Layer state ${name} deleted · ⌘Z to undo`)}
-            onDetach={detachLayers}
-            onResizeStart={startLayerDrag}
-            onClose={() => setShowLM(false)}
-            askStates={askStates} onStatesAsked={() => setAskStates(false)} />
+        {layersDocked && layerPaletteProps && (
+          <LayerPalette {...layerPaletteProps} onDetach={detachLayers} onResizeStart={startLayerDrag} onClose={() => setShowLM(false)} />
         )}
         {/* Save As, Close with changes and Options float over the drawing, as the other CAD dialogs do. */}
         {saveAs && view && <CadSaveAs key={view.file} initial={saveAs} own={view.info.format} hasRefs={xr.refs.length > 0} onClose={() => { setSaveAs(null); closeAfterSave.current = null; }}
@@ -8212,7 +8360,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
           }} />}
         {view && paperL ? (
           <div className="cad-stage cad-paper" ref={paperStage} onMouseDown={() => setPaperCtx(null)}>
-            <CadFilePaper wheel={{ step: 1 + draft.wheelPct / 100, reverse: draft.wheelReverse }} layout={paperL} model={view} layersOn={layersOn} layerStyle={styles} design={paperDesign} edit={paperEdit} onContext={filePaperContext} onDblClick={() => cad.say(fileL ? `LAYOUT  ${fileL.name} is shown as the drawing file has it: work in the model on the Model tab.` : `LAYOUT  ${paperL.name} shows the model: work in it on the Model tab.`)} />
+            <CadFilePaper wheel={{ step: 1 + draft.wheelPct / 100, reverse: draft.wheelReverse }} layout={paperL} model={view} layersOn={layersOn} layerStyle={styles} linetypes={project.cadLinetypes} design={paperDesign} edit={paperEdit} onContext={filePaperContext} onDblClick={() => cad.say(fileL ? `LAYOUT  ${fileL.name} is shown as the drawing file has it: work in the model on the Model tab.` : `LAYOUT  ${paperL.name} shows the model: work in it on the Model tab.`)} />
             {paperCtx && <CadMenu left={paperCtx.at[0] + 4} top={paperCtx.at[1] + 4} head={paperCtx.head} items={paperCtx.items} label={paperCtx.label ?? 'Command menu'} onPick={(x) => { setPaperCtx(null); ctxPick(x); }} onClose={() => setPaperCtx(null)} />}
           </div>
         ) : view && sheetL ? (
@@ -8234,13 +8382,29 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
                 setMv(false);
                 const base = vpTarget ?? vps[0], id = vpId(vps);
                 const at = base ? vpToModel(base, [box[0] + box[2] / 2, box[1] + box[3] / 2]) : [0, 0] as [number, number];
-                setVps((l) => [...l, { id, box, at, scale: base?.scale ?? 100 }], `${vpName([...vps, { id } as PlanViewport], id)} added at 1:${base?.scale ?? 100}`);
+                const nvf = view ? newVpFrozenLayers(project, view.file) : [];
+                setVps((l) => [...l, { id, box, at, scale: base?.scale ?? 100, ...(nvf.length ? { frozen: nvf } : {}) }], `${vpName([...vps, { id } as PlanViewport], id)} added at 1:${base?.scale ?? 100}`);
                 cad.setVpSel(id);
               },
               canvas: (v, pxPerMm) => {
                 const w = vpWindow(v), k = units.factor;
+                const vpLayersOn = view ? layersOn.map((on, i) => (on && !isFrozen(v, view.info.layers[i].name) ? 1 : 0)) : layersOn;
+                const vpStyle: Record<string, LayerStyle> = { ...styles };
+                for (const l of v.frozen ?? []) vpStyle[l] = { ...styleOf(vpStyle, l), freeze: true };
+                for (const [l, ov] of Object.entries(v.layerOverrides ?? {})) {
+                  const base = styleOf(vpStyle, l);
+                  vpStyle[l] = {
+                    ...base,
+                    ...(ov.freeze ? { freeze: true } : {}),
+                    ...(ov.color ? { color: ov.color } : {}),
+                    ...(ov.lt ? { lt: ov.lt } : {}),
+                    ...(ov.lw !== undefined ? { lw: ov.lw } : {}),
+                    ...(ov.transparency !== undefined ? { transparency: ov.transparency } : {})
+                  };
+                }
                 return drawCanvas({
                   fitBox: [w.x0 / k, w.y0 / k, w.x1 / k, w.y1 / k], fixed: isLocked(v),
+                  layersOn: vpLayersOn, layerStyle: vpStyle,
                   onView: (c, pxPerUnit) => {
                     const scale = Math.max(1, Math.round((1000 * pxPerMm * k) / pxPerUnit));
                     patchVp(v, { at: [+(c[0] * k).toFixed(3), +(c[1] * k).toFixed(3)], scale }, `view moved (1:${scale})`);
@@ -8268,33 +8432,14 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         )}
         {dockSide === 'right' ? (propsDocked ? dock : null) : info}
       </div>
-      {layersWin && view && (
+      {layersWin && view && layerPaletteProps && (
         <DetachedWindow kind="cadlayers" win={layersWin} title={`Layers — ${view.file} — LV Design Studio`} onClosed={dockLayers}>
-          <LayerPalette file={view.file} rows={lRows} current={curLayer} states={layerFile.states ?? []} isolated={!!layerFile.iso} linetypes={project.cadLinetypes}
-            viewport={sheetL && vpTarget ? { name: vpName(vps, vpTarget.id), frozen: (l) => isFrozen(vpTarget, l), toggle: (l) => patchVp(vpTarget, toggleFrozen(vpTarget, l), `${l} ${isFrozen(vpTarget, l) ? 'thawed' : 'frozen'} here`) } : undefined}
-            onApply={(rows, patch) => layerChange(applyLayerPatch(project, view.file, rows, patch), `${layerNames(rows)} changed`)}
-            onNew={addLayer}
-            onRename={(from, to) => {
-              const r = renameLayer(project, view.file, from, to, lRows.map((x) => x.name));
-              if ('error' in r) return r.error;
-              change(r.project, `Layer ${from} renamed ${to} · ⌘Z to undo`);
-              return undefined;
-            }}
-            onDelete={(rows) => change(rows.reduce((q, r) => withoutLayer(q, view.file, r.name), project), `${layerNames(rows)} deleted · ⌘Z to undo`)}
-            onCurrent={setCurrentLayer}
-            onIsolate={(rows: LayerRow[]) => isolateLayers(rows.map((r) => r.name))}
-            onUnisolate={unisolateLayers}
-            onSaveState={(name) => change(withSavedState(project, view.file, name, lRows), `Layer state ${name} saved · ⌘Z to undo`)}
-            onRestoreState={(name) => { const r = restoreState(project, view.file, name, lRows); if (r) layerChange(r.project, `Layer state ${name} restored${r.kept ? ` (${r.kept} stays thawed: it is the current layer)` : ''}`); }}
-            onDeleteState={(name) => change(withoutState(project, view.file, name), `Layer state ${name} deleted · ⌘Z to undo`)}
-            onDock={dockLayers}
-            onClose={() => {
-              const w = layersWinRef.current;
-              setLayersWin(null);
-              setShowLM(false);
-              try { if (w && !w.closed) w.close(); } catch { /* already gone */ }
-            }}
-            askStates={askStates} onStatesAsked={() => setAskStates(false)} />
+          <LayerPalette {...layerPaletteProps} onDock={dockLayers} onClose={() => {
+            const w = layersWinRef.current;
+            setLayersWin(null);
+            setShowLM(false);
+            try { if (w && !w.closed) w.close(); } catch { /* already gone */ }
+          }} />
         </DetachedWindow>
       )}
       {propsWin && (
@@ -8360,7 +8505,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
           cad.setLayout(r.id);
         }} />}
       {layoutDlg === 'plot' && view && paperL && <LayoutPlotDialog name={paperL.name} about={fileLayoutTitle(paperL, units.factor * 1000)} paper={[paperOf(paperL).w, paperOf(paperL).h]}
-        html={() => layoutPlotHtml(`${view.file} · ${paperL.name}`, paperL, view, { frames: dwgL?.viewports.map((v) => !!v.frame), layersOn, design: layoutDesign(project, view.file, view.info.units, paperL, designB && designL ? { building: designB, level: designL } : undefined) }).html}
+        html={() => layoutPlotHtml(`${view.file} · ${paperL.name}`, paperL, view, { frames: dwgL?.viewports.map((v) => !!v.frame), layersOn, linetypes: project.cadLinetypes, design: layoutDesign(project, view.file, view.info.units, paperL, designB && designL ? { building: designB, level: designL } : undefined) }).html}
         fileName={`${safeFileName(`${view.file.replace(/\.(dwg|dxf)$/i, '')} ${paperL.name}`)}.pdf`} onStatus={(m) => { cad.say(`PLOT  ${m}`); onStatus(m); }} onClose={() => setLayoutDlg(null)} />}
       {importList && <ImportLayoutsDialog file={importList.file} list={importList.list} onImport={importPicked} onClose={() => setImportList(null)} />}
       {layoutDlg === 'paper' && dwgL && <LayoutPaperDialog layout={dwgL} onClose={() => setLayoutDlg(null)} onSave={(paper) => setDwgLayouts(dwgLayouts.map((l) => (l === dwgL ? withPaper(dwgL, paper) : l)), `${dwgL.name}: ${paperName(paper)}`)} />}
