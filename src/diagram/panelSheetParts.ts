@@ -17,7 +17,7 @@ import { besideScaleOf, elcbUnitOf, feederSwitchOf, loadSymbolOf, starterSymbolO
 import { boardSymbolOf } from './panelBox';
 import { breakerText, demandLines, fireRatedWarning, icuText, sparePoles, spareText, textWidth } from './panelLabels';
 import { sldDevices } from './sldDevices';
-import { symSvg, symTurned, SYM_SCALE } from './symbolLibrary';
+import { BOARD_HALF_H, symSvg, symTurned, SYM_SCALE } from './symbolLibrary';
 
 /** What the SLD sheets drawn as one panel share: the riser sheet (riserSheet.ts) and the panel in rows (boardRowsSheet.ts). */
 
@@ -166,7 +166,7 @@ export function boardWays(project: Project, b: Board, ways: BoardWays, low: stri
       draw: (x, foot, B0) => {
         low.push(line(x, B0, x, B0 + 10), `<g data-lv-id="feeder:${esc(f.id)}">${symSvg(feederSwitchOf(f), x, B0 + 22, SYM_SCALE.switch)}</g>`, text(x - 11, B0 + 15, String(i + 1), 9, true, 'end'));
         low.push(text(x + 9, B0 + 18, labels[0], 9, true), text(x + 9, B0 + 29, labels[1], 9));
-        low.push(cable(project, f, x, B0 + 34, x, foot + gap + 12));
+        low.push(cable(project, f, x, B0 + 34, x, foot + gap + (to ? 24 - BOARD_HALF_H * 0.65 : 12)));
         let y = B0 + 48;
         if (unit) { low.push(symSvg('cbct', x, y, SYM_SCALE.switch), `<rect x="${n(x + 10)}" y="${n(y - 7)}" width="30" height="14" fill="#fff" stroke="#000" stroke-width="1"/>`, text(x + 25, y + 3, unit.word, 9, true, 'middle'), unit.ma ? text(x + 44, y + 3, `${unit.ma} mA`, 9) : ''); y += 22; }
         if (f.kwhMeter) {
