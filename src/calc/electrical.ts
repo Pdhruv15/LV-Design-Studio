@@ -12,7 +12,8 @@ import { cableView, dutyOf, fireLoad, normalKw } from './circuitDuty';
 import { feederRatingBasis, type RatingBasis } from './installation';
 import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type MvSource, type Project } from '../types';
 import { changeoverSources } from './mvAlternate';
-import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
+import { calcMvSources, importedSupply } from './importedSupply';
+import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, stepUpOf } from './mvSources';
 import { boardPhasePQ, type PhasePQ } from './loadSchedule';
 import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
@@ -518,6 +519,8 @@ export function gridFaultMvaMin(src: GridSource): number | undefined {
 
 /** Grid source feeding a main board's transformer: the one its RMU names, else the project's first. */
 export function gridSourceOf(project: Project, board: Board): GridSource | undefined {
+  const imported = importedSupply(project, board.id);
+  if (imported) return imported.normal;
   const onMesh = meshIntakeOf(project, board.rmu);
   if (onMesh) return onMesh;
   const list = project.gridSources ?? [];
@@ -558,9 +561,9 @@ function gridZ(g: GridSource, c: number, mva: number, voltageV: number, xrOwn?: 
 /** Active MV sources on a grid source's MV bus (section A, plus section B unless `couplerOpen`).
  * When the grid is off and no source on the bus can hold an island (generator, battery, or grid-forming PV/wind),
  * grid-following sources cannot run so none are active. */
-export function mvBusSources(project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource | undefined): MvSource[] {
+export function mvBusSources(project: Pick<Project, 'mvSources' | 'gridSources' | 'mvSupply'>, g: GridSource | undefined): MvSource[] {
   if (!g || !positiveNum(g.kv)) return [];
-  const on = mvSourcesOf(project).filter((s) =>
+  const on = calcMvSources(project).filter((s) =>
     !s.off && mvRatedKva(s) > 0 && mvSourceGridId(project, s) === g.id && (!g.couplerOpen || (s.section ?? 'A') === 'A')
   );
   if (g.off && !on.some(mvSourceFormsIsland)) return [];
@@ -586,7 +589,7 @@ export function mvMachineImpedance(s: MvSource, gridKv: number, voltageV: number
 /** MV network impedance on a grid source's MV bus (grid in parallel with rotating MV sources on section A, plus section B
  * unless `couplerOpen`), referred to `voltageV` (V). Undefined for an infinite grid (on, no fault level); OPEN_SUPPLY_Z when
  * the grid is off and no rotating MV source is on. Min case leaves machines off while the grid is on (as the solver's `minOff`). */
-export function mvNetworkImpedance(project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource | undefined, voltageV: number, mode: 'max' | 'min' = 'max'): Impedance | undefined {
+export function mvNetworkImpedance(project: Pick<Project, 'mvSources' | 'gridSources' | 'mvSupply'>, g: GridSource | undefined, voltageV: number, mode: 'max' | 'min' = 'max'): Impedance | undefined {
   if (!g) return undefined;
   const gridOn = !g.off;
   const zq = gridOn ? (mode === 'min' ? gridImpedanceMin(g, voltageV) : gridImpedance(g, voltageV)) : undefined;
@@ -607,13 +610,13 @@ export const mvInverterKa = (s: Pick<MvSource, 'kind' | 'kva' | 'units' | 'fault
 };
 
 /** The inverters that feed a fault from a supply's MV bus: in the minimum case only while its grid is off (an island). */
-const supplyInverters = (project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource, mode: 'max' | 'min'): MvSource[] =>
+const supplyInverters = (project: Pick<Project, 'mvSources' | 'gridSources' | 'mvSupply'>, g: GridSource, mode: 'max' | 'min'): MvSource[] =>
   mode === 'min' && !g.off ? [] : mvBusSources(project, g).filter((s) => !mvSourceIsMachine(s));
 
 /** Of a feeder's two supplies, the one giving the highest (`max`) or the lowest (`min`) fault current on the whole MV
  * network (grid and rotating MV sources, plus PV and battery inverters unless `inverters` is false, for what follows
  * the impedance only); the normal one when they are equal. Every place that chooses between the two uses this. */
-export function pickSupply(project: Pick<Project, 'mvSources' | 'gridSources'>, both: { normal: GridSource; other: GridSource }, mode: 'max' | 'min', inverters = true): GridSource {
+export function pickSupply(project: Pick<Project, 'mvSources' | 'gridSources' | 'mvSupply'>, both: { normal: GridSource; other: GridSource }, mode: 'max' | 'min', inverters = true): GridSource {
   const ka = (g: GridSource) => {
     const q = mvNetworkImpedance(project, g, 1000, mode);
     const own = q ? (mode === 'max' ? C_MV : C_MV_MIN) / (SQRT3 * zMagnitude(q)) : Infinity;
@@ -716,7 +719,7 @@ function inverterFeeds(project: Project, supplies: { g: GridSource; zt: Impedanc
 /** The current (kA) an arrangement gives at the coupled busbar: the voltage sources' and the inverters'. */
 function arrangementKa(project: Project, boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): number {
   const own = ((mode === 'max' ? C_MAX : C_MIN) * v) / (SQRT3 * zMagnitude(joinedImpedance(project, boards, v, mode, pick, grid))) / 1000;
-  if (!project.mvSources?.length) return own;
+  if (!calcMvSources(project).length) return own;
   return inverterFeeds(project, transformersBySupply(boards, v, mode, pick), v, mode).reduce((sum, f) => sum + f.share * mvInverterKa(f.s, v), own);
 }
 
@@ -1059,7 +1062,7 @@ const windMachine = (f: Feeder): boolean => feedsFault(f) && genKindOf(f) === 'w
  * referred to `board`'s voltage and weighted by the superposition transfer ratio |Z_transfer| ÷ |Z_ii| (matching `scSketch.ts`).
  * Max case: all active MV inverters. Min case: only when the grid source is off (as `minOn`). */
 export function mvInverterShares(project: Project, board: Board, zFault: Impedance, mode: 'max' | 'min' = 'max'): { label: string; ka: number }[] {
-  if (!project.mvSources?.length) return [];
+  if (!calcMvSources(project).length) return [];
   const root = rootBoardOf(project, board);
   if (root.supplyOff || !root.sourceKva || !root.sourceImpedancePct) return [];
   const group = parallelGroup(project, root.id);
@@ -1103,7 +1106,7 @@ export function inverterShares(project: Project, board: Board, zFault: Impedance
     else if (parallelGroup(project, board.id).some((g) => g.id === rootBoardOf(project, jb).id)) factor = 1; // joined by a closed coupler: the unit feeds the same busbar
     if (factor > 0) out.push({ label: genLabel(c.kind, f.id), ka: factor * c.ka });
   }
-  if (project.mvSources?.length) out.push(...mvInverterShares(project, board, zFault));
+  if (calcMvSources(project).length) out.push(...mvInverterShares(project, board, zFault));
   return out;
 }
 
