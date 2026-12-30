@@ -1,0 +1,4 @@
+{
+  "title": "MV relay grading: Suggest settings explains every failed check",
+  "text": "Suggest settings now lists each check that no setting can meet, including those of the network operator's upstream relay, and no longer says the margins are met while one fails. It leaves out proposals that change nothing. An MV incomer relay with only a high-set (I>>) is now graded too, so a new failed check can appear."
+}
