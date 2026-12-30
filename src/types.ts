@@ -1072,6 +1072,8 @@ export interface Project {
   vdFinalCircuits?: boolean; // voltage drop page: include each DB's worst final circuit // allowable voltage drop, e.g. 4.0 per DEWA/IEC
   vdSelection?: string[]; // feeder ids chosen for the voltage drop calculation
   pointTemplate?: string; // load schedule point columns (POINT_TEMPLATES id)
+  /** Details printed on the MV design report. */
+  mvReport?: MvReportDetails;
   info?: ProjectInfo; // header data of the authority submission forms
   revisions?: Revision[]; // issued revisions, oldest first (A, B, C…)
   drawing?: DrawingInfo; // SLD drawing title block
@@ -1634,6 +1636,14 @@ export interface Revision {
   description: string;
   by?: string;
   snapshot: Omit<Project, 'revisions'>;
+}
+
+export interface MvReportDetails {
+  docNo?: string;
+  revision?: string;
+  issueStatus?: ReportIssueStatus;
+  dropLimitPct?: number;
+  notes?: string;
 }
 
 /** Header / footer fields of the DEWA submission forms. All optional. */
