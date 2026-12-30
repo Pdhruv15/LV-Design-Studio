@@ -218,6 +218,9 @@ export interface RibbonActions {
   /** The MV side tab's row tools: the tab on screen and what Add, Fill down, Edit, Delete, Copy and Paste act on. Published by
    * the MV side page while it is on screen; without it they are greyed. */
   mvSide?: MvSideRibbon;
+  /** MV design report: save it as a PDF, and the details it prints. */
+  onMvReport?: () => void;
+  onMvReportDetails?: () => void;
   // Home: projects
   onNew: () => void;
   onSave: () => void;
@@ -457,7 +460,7 @@ export const CAPTIONS: Record<RibbonTab, string[]> = {
   detailed: ['Run', 'Calculate', 'Stage'],
   cad: ['Draw', 'Modify', 'Text', 'Blocks', 'Layers', 'Properties', 'Measure and view', 'Markup', 'On panels', 'Sheet',
     'Rooms', 'Cables and boards', 'Devices', 'Level', 'Edit devices', 'Wiring', 'Reference', 'Sheet set', 'Layout', 'Layout viewports', 'Plot', 'Publish', 'Export', 'Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Tables', 'Markup'],
-  mv: ['MV side', 'Rows', 'Copy and undo'],
+  mv: ['MV side', 'Rows', 'Copy and undo', 'Output'],
   sheets: [],
   spec: [],
   reports: ['Schedules', 'Drawings and reports'],
@@ -979,7 +982,10 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
       view('mv-side', 'MV side', Zap, 'MV side: substation schedule, grid supply, generators and sync panel, transformers and RMUs'),
       view('sizing', 'Tx & Gen sizing', TxGenSizingIcon, 'Transformer and generator sizing: size list, duty / standby, generator boards and motor start'),
       view('substation-area', 'Substation area', Building2, 'Minimum substation, RMU and LV room areas (Dubai Municipality DM-D-013)')
-    ], ...mvGroups],
+    ], ...mvGroups, [
+      { label: 'Design report', icon: FileText, title: 'MV network design report (PDF, A4)', onClick: () => a.onMvReport?.() },
+      { label: 'Report details', icon: Pencil, title: 'Project, document and sign-off details printed on the MV design report', onClick: () => a.onMvReportDetails?.() }
+    ]],
     sheets: [],
     spec: [],
     home: [
