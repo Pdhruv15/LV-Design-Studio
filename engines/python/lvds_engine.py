@@ -240,7 +240,17 @@ def check_dss_line(line):
             raise ValueError(f"OpenDSS option not allowed: Set {key}")
 
 
-def run_opendss(project, script, cables=None):
+def run_opendss(project, script, cables=None, names=None):
+    names = names or {}
+    board_names, feeder_names = names.get("boards") or {}, names.get("feeders") or {}
+
+    # The script's own names: two ids that clean to the same text get different ones there.
+    def bname(i):
+        return board_names.get(i) or dss_name(i)
+
+    def fname(i):
+        return feeder_names.get(i) or dss_name(i)
+
     check_project(project, supply_source=True)
     table = {float(c[0]): (c[1], c[2], c[3]) for c in cables} if cables else CABLES
     dss = need("opendssdirect", "opendssdirect.py")
@@ -288,8 +298,8 @@ def run_opendss(project, script, cables=None):
     # Load flow: current and source-to-end voltage drop per feeder.
     for f in feeders:
         single = f["cores"] == 2
-        end_bus = f"bb_{dss_name(f['feedsBoardId'])}" if f.get("feedsBoardId") else f"ld_{dss_name(f['id'])}"
-        root = dss_name(supply_board_of(project, f["boardId"]))
+        end_bus = f"bb_{bname(f['feedsBoardId'])}" if f.get("feedsBoardId") else f"ld_{fname(f['id'])}"
+        root = bname(supply_board_of(project, f["boardId"]))
         # A main board on an LV supply with an incoming cable has the source on its own bus: measure from there,
         # so the cable's drop counts, and add the drop given as already used upstream of it.
         main_v = bus_vpu(f"src_{root}", single)
@@ -299,7 +309,7 @@ def run_opendss(project, script, cables=None):
         if main_v is None or end_v is None:
             dead.append(f["id"])
             continue
-        dss.Circuit.SetActiveElement(f"Line.{dss_name(f['id'])}")
+        dss.Circuit.SetActiveElement(f"Line.{fname(f['id'])}")
         nph = dss.CktElement.NumPhases()
         mags = dss.CktElement.CurrentsMagAng()[0::2][:nph]
         results[f["id"]] = {"ib": max(mags), "vdTotalPct": (main_v - end_v) * 100 + supply_used_pct(project, f["boardId"]), "_end": end_bus}
@@ -309,7 +319,7 @@ def run_opendss(project, script, cables=None):
     # Below Vminpu (0.95) OpenDSS turns constant-power loads into constant impedance, so it always
     # "converges" — say so rather than show the lower currents as if they were the design figures.
     low = [f["id"] for f in feeders if not f.get("feedsBoardId") and not f.get("generation") and not f.get("kvar")
-           and (bus_vpu(f"ld_{dss_name(f['id'])}", f["cores"] == 2) or 1.0) < 0.95]
+           and (bus_vpu(f"ld_{fname(f['id'])}", f["cores"] == 2) or 1.0) < 0.95]
     if low:
         hints = overload_hints(project, table)
         messages.append(f"Load voltage is below 95 % at {', '.join(low[:8])}{' …' if len(low) > 8 else ''}: OpenDSS models "
@@ -320,7 +330,7 @@ def run_opendss(project, script, cables=None):
     # transformer's own voltage drop, unlike the built-in estimate).
     boards = {}
     for b in project["boards"]:
-        v = bus_vpu(f"bb_{dss_name(b['id'])}", False)
+        v = bus_vpu(f"bb_{bname(b['id'])}", False)
         if v is None:
             messages.append(f"No load-flow voltage for board {b['id']} (not energised).")
         else:
@@ -347,10 +357,10 @@ def run_opendss(project, script, cables=None):
     for f in feeders:
         res = results.get(f["id"])
         if res is not None:
-            put(res, "breakerFaultKA", ik3_ka(f"bb_{dss_name(f['boardId'])}"))
+            put(res, "breakerFaultKA", ik3_ka(f"bb_{bname(f['boardId'])}"))
             put(res, "endFaultKA", ik3_ka(res.pop("_end")))
     for bid, entry in boards.items():
-        put(entry, "faultKA", ik3_ka(f"bb_{dss_name(bid)}"))
+        put(entry, "faultKA", ik3_ka(f"bb_{bname(bid)}"))
 
     messages.append(f"OpenDSS {dss.Basic.Version().split(' revision')[0]} - load flow + fault study (c = 1, loads excluded from faults).")
     return {"engineId": "opendss", "feeders": results, "boards": boards, "messages": messages}
@@ -360,7 +370,7 @@ def run_opendss(project, script, cables=None):
 # pandapower - load flow + IEC 60909 short circuit
 # --------------------------------------------------------------------------
 
-def run_pandapower(project, cables=None, r_factor=None):
+def run_pandapower(project, cables=None, r_factor=None, lines=None):
     check_project(project)
     table = {float(c[0]): (c[1], c[2], c[3]) for c in cables} if cables else CABLES
     rf = r_factor if r_factor else R_OPERATING_FACTOR
@@ -422,16 +432,19 @@ def run_pandapower(project, cables=None, r_factor=None):
             messages.append(f"Feeder {f['id']} is on unknown board {f['boardId']} and was skipped.")
             continue
         spec = table.get(float(f["cableCsaMm2"]))
+        if lines and f["id"] in lines:
+            spec = lines[f["id"]]
         if spec is None:
             messages.append(f"Feeder {f['id']}: no cable data for {f['cableCsaMm2']} mm2 and was skipped.")
             continue
-        r20, x, amps = spec
+        # The app sends each feeder's own R and X (cable type, busduct); without them, the copper cable table.
+        r, x, runs = (lines or {}).get(f["id"]) or (spec[0] * rf, spec[1], max(1, int(f.get("parallel") or 1)))
         end = bus[f["feedsBoardId"]] if f.get("feedsBoardId") else pp.create_bus(net, vn_kv=kv, name=f"ld_{f['id']}")
         end_bus_of[f["id"]] = end
         line_of[f["id"]] = pp.create_line_from_parameters(
             net, from_bus=bus[f["boardId"]], to_bus=end, length_km=f["lengthM"] / 1000.0,
-            r_ohm_per_km=r20 * rf, x_ohm_per_km=x, c_nf_per_km=0.0,
-            max_i_ka=amps / 1000.0, parallel=max(1, int(f.get("parallel") or 1)), name=f["id"])
+            r_ohm_per_km=r, x_ohm_per_km=x, c_nf_per_km=0.0,
+            max_i_ka=1.0, parallel=runs, name=f["id"])  # max_i_ka: the loading is not read
         if f["cores"] == 2:
             single_phase.append(f["id"])
         if f.get("feedsBoardId"):
@@ -517,9 +530,9 @@ def main():
         if engine == "probe":
             res = probe()
         elif engine == "opendss":
-            res = run_opendss(req["project"], req["dss"], req.get("cables"))
+            res = run_opendss(req["project"], req["dss"], req.get("cables"), req.get("names"))
         elif engine == "pandapower":
-            res = run_pandapower(req["project"], req.get("cables"), req.get("rFactor"))
+            res = run_pandapower(req["project"], req.get("cables"), req.get("rFactor"), req.get("lines"))
         else:
             res = {"error": f"Unknown engine: {engine}"}
         text = json.dumps(res, allow_nan=False)  # NaN / infinity is not JSON: the app could not read it

@@ -30,9 +30,9 @@ This module runs a project's network through more than one calculation method, s
 |---|---|---|---|
 | `src/engines/types.ts` | model | `CalcEngine`, `StudyResults`, `EngineFeederResult`, `EngineBoardResult`, `EngineProbe` | The shared "engine" interface. The per-feeder fields are optional: `ib`, `vdTotalPct`, `breakerFaultKA`, `endFaultKA`. The per-board fields are `voltagePct` and `faultKA`. |
 | `src/engines/builtin.ts` | calc | `builtinEngine` | Wraps `evaluateProject` (module 06) as an engine. Always available. |
-| `src/engines/external.ts` | calc | `openDssEngine`, `pandapowerEngine`, `pythonEngine`, `probeEngines`, `engineRequest`, `engineCableData` | Sends the project, the cable table (`cables()`) and the R factor (`resistanceFactor`) to the Python helper over IPC (inter-process messages between the screen and the desktop main process). The probe result is cached in `probeCache`. |
+| `src/engines/external.ts` | calc | `openDssEngine`, `pandapowerEngine`, `pythonEngine`, `probeEngines`, `engineRequest`, `engineCableData` | Sends the project, the cable table (`cables()`), the R factor (`resistanceFactor`), each feeder's own R and X (`lines`: cable type or busduct) and the script's names (`names`) to the Python helper over IPC (inter-process messages between the screen and the desktop main process). The probe result is cached in `probeCache`. |
 | `src/engines/index.ts` | model | `EXTERNAL_ENGINES`, `builtinEngine` | Lists the engines shown in the drop-downs. |
-| `src/engines/opendss/exportDss.ts` | calc / export | `exportDss`, `dssName`, `uniqueDssNames`, `dssComment` | Builds the OpenDSS script and warnings, then runs a load flow and a fault study in it. |
+| `src/engines/opendss/exportDss.ts` | calc / export | `exportDss`, `dssName`, `uniqueDssNames`, `dssNames`, `feederPerKm`, `diversityWarning`, `dssComment` | Builds the OpenDSS script and warnings (diversity not applied; feeders left out for missing data), then runs a load flow and a fault study in it. |
 | `engines/python/lvds_engine.py` | calc (Python) | `main`, `probe`, `run_opendss`, `run_pandapower`, `check_project`, `check_dss_line`, `overload_hints`, `supply_board_of`, `CABLES` | Reads one JSON request on stdin and writes one JSON answer on stdout. Allows only these OpenDSS commands: `ALLOWED_DSS`, `ALLOWED_DSS_SET`. |
 | `engines/python/requirements.txt` | config | — | Pins pandapower 3.2.2, opendssdirect.py 0.9.4 and dss-python. `tested_versions` reads it to warn when a different version is installed. |
 | `electron/engineRunner.cjs` | desktop process | `runJsonProcess` | Starts Python with no shell. Limits output size, applies a timeout (120 s for a run, 30 s for the probe), stops the child process, and always answers with JSON or `{error}`. |
@@ -42,10 +42,10 @@ This module runs a project's network through more than one calculation method, s
 | `src/components/EngineCompare.tsx` | screen | `EngineCompare`, `delta`, `formatDelta`, `COLUMNS` | The comparison table. Tolerances: Ib 5 %, VD 0.25 points, Ik 5 %. Also shows install hints and "Choose Python…". |
 | `src/components/DiagramResultsBar.tsx` (:79–86) | screen | "Results: … load flow" select, "Run simulation" | Chooses the SLD result source. |
 | `src/diagram/annotations.ts` | calc / screen | `buildAnnotations` | Puts engine values in place of the built-in Ib, VD, end fault, busbar voltage and busbar fault on the SLD labels. |
-| `src/calc/unbalancedFlow.ts` | calc | `unbalancedFlow`, `flow`, `cableZ`, `VOLTAGE_UNBALANCE_LIMIT_PCT` | Per-phase backward/forward sweep (an iterative method for radial networks) with the neutral. |
+| `src/calc/unbalancedFlow.ts` | calc | `unbalancedFlow`, `flow`, `cableZ`, `VOLTAGE_UNBALANCE_LIMIT_PCT` | Per-phase backward/forward sweep (an iterative method for radial networks) with the neutral. Each board at its own voltage; in-line transformers (Dyn or star) and LV supplies included; missing data is never 'ok'. |
 | `src/docs/studyReport.ts` (:293–330) | report | `buildSection` key `'phase'` | The only consumer of `unbalancedFlow`. |
 | `tests/engines/engines.test.ts`, `tests/engines/referenceNetworks.ts`, `tests/engines/golden/*.json` | test | — | Golden results, hand calculation, OpenDSS vs pandapower agreement and error messages. CI installs the engines (`.github/workflows/ci.yml:59–73`). |
-| `src/engines/opendss/exportDss.test.ts`, `src/calc/unbalancedFlow.test.ts`, `src/model/engineRunner.test.ts` | test | — | Unit tests. |
+| `src/engines/opendss/exportDss.test.ts`, `src/calc/unbalancedFlow.test.ts`, `src/calc/loadFlow.rules.test.ts` (rules on random networks), `src/model/engineRunner.test.ts` | test | — | Unit tests. |
 
 ## 3. Inputs — where its data comes from
 

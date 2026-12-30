@@ -1,4 +1,3 @@
-import type { MvSupplyPackage } from './exchange/mvBridge';
 import { CURRENT_SCHEMA, newProjectId } from './model/projectMigrate';
 import { withUids } from './model/stableIds';
 import type { AppliedReference } from './model/designReference';
@@ -1082,8 +1081,6 @@ export interface Project {
   mvLinks?: MvLink[];
   /** The network operator has confirmed that the intakes of the mesh may run in parallel. */
   mvLinksParallel?: boolean;
-  /** MV supply imported from MV Design Studio: used by calculations in place of the MV side for the transformers it covers. */
-  mvSupply?: MvSupplyPackage;
   earthingPlan?: EarthingPlan; // earthing schematic: pits per equipment, links, measured values
   earthPitIds?: Record<string, string[]>; // persistent pit IDs; retired slots stay reserved
   spacePlan?: SpacePlan; // areas → panels → transformers → RMUs (power density planning)
