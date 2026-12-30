@@ -9,30 +9,34 @@ import type { LucideIcon } from 'lucide-react';
 
 export const LATER = 'Comes in a later stage';
 export const RIBBON_CSS = `
-.prb { border: 1px solid var(--line); border-radius: 9px; background: var(--panel); overflow: hidden; position: sticky; top: 0; z-index: 15; flex: none; }
+.prb { border-bottom: 1px solid var(--line); background: var(--panel); overflow: hidden; position: sticky; top: 0; z-index: 15; flex: none; }
 @media (max-height: 600px) { .prb { position: static; } }
 .prb-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); padding: 0 12px; }
-.prb-tab { height: 40px; padding: 0 20px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mut); font: inherit; cursor: pointer; }
+.prb-tablist { display: flex; flex-wrap: wrap; gap: 4px; }
+.prb-tab { height: 30px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mut); font: inherit; cursor: pointer; }
 .prb-tab[aria-selected="true"] { color: var(--tx); font-weight: 600; border-bottom-color: var(--acc); }
 .prb-tab:disabled { opacity: 0.5; cursor: default; }
-.prb-body { display: flex; flex-wrap: wrap; row-gap: 8px; padding: 8px 0 6px; }
-.prb-group { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 0 10px; border-right: 1px solid var(--line); flex: none; }
+.prb-aside { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-end; }
+.prb-body { display: flex; flex-wrap: wrap; row-gap: 4px; padding: 4px 0; }
+.prb-group { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 0 10px; border-right: 1px solid var(--line); flex: none; }
 .prb-group:last-child { border-right: 0; }
-.prb-tools { display: flex; gap: 4px; align-items: center; min-height: 88px; }
-.prb-name { font-size: 11px; color: var(--mut); text-align: center; }
-.prb-big { box-sizing: border-box; width: 72px; height: 88px; padding: 8px 4px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--tx); font: inherit; font-size: 12px; line-height: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
-.prb-col { display: grid; grid-template-rows: repeat(3, 28px); grid-auto-flow: column; gap: 2px; }
-.prb-sm { box-sizing: border-box; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--tx); font: inherit; font-size: 12.5px; white-space: nowrap; display: flex; align-items: center; gap: 6px; text-align: left; cursor: pointer; }
-.prb-icons { display: grid; grid-template-columns: repeat(3, 40px); gap: 8px; }
-.prb-ic { box-sizing: border-box; width: 40px; height: 40px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.prb-tools { display: flex; gap: 4px; align-items: center; min-height: 68px; }
+.prb-name { font-size: 10.5px; color: var(--mut); text-align: center; }
+.prb-big { box-sizing: border-box; width: 72px; height: 68px; padding: 2px 4px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--tx); font: inherit; font-size: 11.5px; line-height: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; }
+.prb-col { display: grid; grid-template-rows: repeat(3, 22px); grid-auto-flow: column; gap: 1px; }
+.prb-sm { box-sizing: border-box; height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--tx); font: inherit; font-size: 12px; white-space: nowrap; display: flex; align-items: center; gap: 6px; text-align: left; cursor: pointer; }
+.prb-icons { display: grid; grid-template-columns: repeat(3, 32px); gap: 4px; }
+.prb-ic { box-sizing: border-box; width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .prb-big:hover:not(:disabled), .prb-sm:hover:not(:disabled), .prb-ic:hover:not(:disabled) { background: var(--p2); border-color: var(--line-strong); }
 .prb-ic[aria-pressed="true"], .prb-sm[aria-pressed="true"] { outline: 1px solid var(--acc); }
 .prb-big:disabled, .prb-sm:disabled, .prb-ic:disabled { opacity: 0.45; cursor: default; }
 .prb-big svg, .prb-sm svg, .prb-ic svg { color: var(--acc); flex: none; }
+.prb-big svg { width: 22px; height: 22px; }
+.prb-sm svg { width: 15px; height: 15px; }
 `;
 
 /** The ribbon: its tabs (a tab with no content yet is shown greyed) and the tools of the one that is open. */
-export function PageRibbon<T extends string>({ label, tabs, tab, onTab, children }: { label: string; tabs: { id: T | null; name: string }[]; tab: T; onTab: (t: T) => void; children: ReactNode }) {
+export function PageRibbon<T extends string>({ label, tabs, tab, onTab, aside, children }: { label: string; tabs: { id: T | null; name: string }[]; tab: T; onTab: (t: T) => void; aside?: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   // The page below needs the ribbon's height, which changes when its groups wrap, to keep its own parts clear of it.
   useEffect(() => {
@@ -45,10 +49,13 @@ export function PageRibbon<T extends string>({ label, tabs, tab, onTab, children
   }, []);
   return (
     <div className="prb" ref={ref}>
-      <div className="prb-tabs" role="tablist" aria-label={label}>
+      <div className="prb-tabs">
+        <div className="prb-tablist" role="tablist" aria-label={label}>
         {tabs.map((t) => (t.id === null
           ? <button key={t.name} type="button" role="tab" className="prb-tab" aria-selected={false} disabled title={LATER}>{t.name}</button>
           : <button key={t.name} type="button" role="tab" className="prb-tab" aria-selected={tab === t.id} onClick={() => onTab(t.id!)}>{t.name}</button>))}
+        </div>
+        {aside && <div className="prb-aside">{aside}</div>}
       </div>
       <div className="prb-body">{children}</div>
     </div>
