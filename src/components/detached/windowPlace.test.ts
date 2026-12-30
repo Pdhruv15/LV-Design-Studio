@@ -41,6 +41,12 @@ describe('windowPlace', () => {
     savePlace('cadplan', { x: 10, y: 20, w: 800, h: 600 }, s);
     expect(featuresFor('cadplan', opener, s)).toBe('width=800,height=600,left=10,top=20');
     expect(featuresFor('cad', opener, s)).toBe('width=1000,height=700,left=-1900,top=20');
+    expect(featuresFor('cadlayers', opener, s)).toBe('width=640,height=560,left=140,top=90');
+    expect(featuresFor('cadprops', opener, s)).toBe('width=320,height=620,left=140,top=90');
+    savePlace('cadlayers', { x: 40, y: 60, w: 500, h: 480 }, s);
+    savePlace('cadprops', { x: 900, y: 80, w: 340, h: 640 }, s);
+    expect(featuresFor('cadlayers', opener, s)).toBe('width=500,height=480,left=40,top=60');
+    expect(featuresFor('cadprops', opener, s)).toBe('width=340,height=640,left=900,top=80');
   });
   it('placeOf reads a window, and nothing from a closed or sizeless one', () => {
     expect(placeOf({ closed: false, screenX: 3, screenY: 4, outerWidth: 800, outerHeight: 600 } as Window, true)).toEqual({ x: 3, y: 4, w: 800, h: 600 });

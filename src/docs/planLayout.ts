@@ -9,7 +9,7 @@ import type { LevelRef } from '../model/levels';
 import { isFrozen, vpOutline, vpToModel, vpWindow, type PlanViewport } from '../model/planViewports';
 import { insidePolygon, segmentInPolygon } from '../model/viewportClip';
 import { dimOf, scaleLook, segmentsOf, sketchOf, trayLabel, trayLength, trayLine } from '../model/cadSketch';
-import { effective, layerStylesOf, styleOf } from '../model/cadLayerStyle';
+import { effective, layerStylesOf, styleOf, transparencyAlpha } from '../model/cadLayerStyle';
 import { ltScaleOf } from '../model/cadLayerState';
 import { annoOf, SYMBOL_R_MM } from '../model/cadAnnotate';
 import { PLAN_SYMBOL_IDS, PLAN_SYMBOLS, planSymbolSvg, symbolBox } from '../model/planSymbols';
@@ -270,7 +270,7 @@ function clearOf(pts: Pt[], labels: { at: Pt; rot: number; w: number }[], h: num
 
 /** A drawn object for the sheet, in metres, with its linetype (dashes in paper mm) and lineweight (mm; 0 = the pen's). */
 /** A drawn point carries its style: the marker's shape, and its radius in metres when sized in drawing units. */
-interface Drawn { it: SketchItem; dash: number[]; lw: number; pt?: { mode: number; r?: number } }
+interface Drawn { it: SketchItem; dash: number[]; lw: number; alpha: number; pt?: { mode: number; r?: number } }
 
 /** The drawn work on the level's plan file: what was drawn in Design CAD other than trays and cable routes, on layers
  * that are on and print, in metres. */
@@ -294,8 +294,8 @@ function drawnOn(p: Project, file: string, k: number): Drawn[] {
       ...it, pts: it.pts.map(([x, y]): Pt => [x * k, y * k]), ...(it.holes ? { holes: it.holes.map((h) => h.map(([x, y]): Pt => [x * k, y * k])) } : {}), ...(it.r !== undefined ? { r: it.r * k } : {}), ...(it.h !== undefined ? { h: it.h * k } : {}),
       ...(it.look ? { look: scaleLook(it.look, k) } : {})
     };
-    const dash = lt === 1 ? ef.dash : ef.dash.map((v) => +(v * lt).toFixed(4));
-    out.push({ it: m, dash, lw: ef.lw, ...(it.kind === 'point' ? { pt: { mode: ps.mode, ...(ps.relative ? {} : { r: (ps.size * k) / 2 }) } } : {}) });
+    const dash = lt * ef.ltScale === 1 ? ef.dash : ef.dash.map((v) => +(v * lt * ef.ltScale).toFixed(4));
+    out.push({ it: m, dash, lw: ef.lw, alpha: transparencyAlpha(ef.transparency), ...(it.kind === 'point' ? { pt: { mode: ps.mode, ...(ps.relative ? {} : { r: (ps.size * k) / 2 }) } } : {}) });
   }
   return out;
 }
@@ -312,7 +312,7 @@ export function drawnTextMm(p: Project, s: Pick<DrawingSheet, 'buildingId' | 'le
  * grey), lines at their linetype and lineweight (else the drawn-lines pen; all thin when the sheet prints thin), leader
  * arrows (3 mm), and text at its drawn height (its capitals, as CAD measures text). `id` keeps the sheet's clip paths
  * apart from other sheets'. */
-function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => number, f: number, win: Box, pen: Record<PenKey, Pen>, thin: boolean, id: string): string {
+function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => number, f: number, win: Box, pen: Record<PenKey, Pen>, thin: boolean, id: string, screenTransparency = false): string {
   if (!items.length) return '';
   const P = ([x, y]: Pt) => `${X(x)} ${Y(y)}`, ink = inkOf(pen.sketch), defs: string[] = [], body: string[] = [];
   const text = (at: Pt, s: string, h: number, rot: number, anchor: 'start' | 'middle' | 'end', look: { b?: boolean; u?: boolean } = {}) => {
@@ -320,7 +320,14 @@ function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => nu
     const x = X(at[0]), y = Y(at[1]);
     body.push(`<text x="${x}" y="${y}"${rot ? ` transform="rotate(${n((-rot * 180) / Math.PI)} ${x} ${y})"` : ''} font-size="${n(h * f * EM_PER_CAP)}"${anchor !== 'start' ? ` text-anchor="${anchor}"` : ''}${look.b ? ' font-weight="bold"' : ''}${look.u ? ' text-decoration="underline"' : ''} fill="${ink}">${esc(s)}</text>`);
   };
-  items.forEach(({ it, dash, lw, pt }, i) => {
+  items.forEach(({ it, dash, lw, alpha, pt }, i) => {
+    const start = body.length;
+    const finish = () => {
+      if (screenTransparency && alpha < 1 && body.length > start) {
+        const inner = body.splice(start).join('');
+        body.push(`<g opacity="${n(alpha)}">${inner}</g>`);
+      }
+    };
     if (it.kind === 'point') {
       // A point: its style's marker, 2 mm across when sized to the screen, else at its size in the drawing's units.
       if (!within(it.pts[0], win)) return;
@@ -329,6 +336,7 @@ function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => nu
       if (d) body.push(`<path d="${d}" fill="none" stroke="${ink}" stroke-width="${n(pen.sketch.w)}"/>`);
       if (mk.circle) body.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="none" stroke="${ink}" stroke-width="${n(pen.sketch.w)}"/>`);
       if (mk.dot) body.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(Math.max(0.25, r * 0.2))}" fill="${ink}" stroke="none"/>`);
+      finish();
       return;
     }
     // A Mask (MASK, WIPEOUT): white over what was drawn before it, no outline.
@@ -338,7 +346,7 @@ function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => nu
       // The outline and its islands as one path, filled and clipped even-odd (a circle as two arcs).
       const cx = circle ? X(it.pts[0][0]) : 0, cy = circle ? Y(it.pts[0][1]) : 0;
       const outline = circle ? (holes ? `<path d="M${n(cx - r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z${holes}" fill-rule="evenodd"` : `<circle cx="${X(it.pts[0][0])}" cy="${Y(it.pts[0][1])}" r="${n(r)}"`) : `<path d="M${it.pts.map(P).join('L')}Z${holes}" fill-rule="evenodd"`;
-      if (defOf(it.hatch).solid) { body.push(`${outline} fill="${it.hatch.opaque ? '#000' : inkOf({ w: 0, grey: Math.min(30, pen.hatch.grey) })}" stroke="none"/>`); return; }
+      if (defOf(it.hatch).solid) { body.push(`${outline} fill="${it.hatch.opaque ? '#000' : inkOf({ w: 0, grey: Math.min(30, pen.hatch.grey) })}" stroke="none"/>`); finish(); return; }
       const xs = circle ? [X(it.pts[0][0]) - r, X(it.pts[0][0]) + r] : it.pts.map((q) => X(q[0])), ys = circle ? [Y(it.pts[0][1]) - r, Y(it.pts[0][1]) + r] : it.pts.map((q) => Y(q[1]));
       const box: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
       // One path for the continuous lines, one per dashed family (its dash array), one for the dots; y is down on paper.
@@ -357,19 +365,21 @@ function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => nu
       if (lines) body.push(`<path d="${lines}" clip-path="url(#${id}-${i})" fill="none" stroke="${inkOf(pen.hatch)}" stroke-width="${n(pen.hatch.w)}"/>`);
       body.push(...dashed);
       if (dots) body.push(`<path d="${dots}" clip-path="url(#${id}-${i})" fill="none" stroke="${inkOf(pen.hatch)}" stroke-width="0.35" stroke-linecap="round"/>`);
+      finish();
       return;
     }
     if (it.kind === 'mtext') {
       // A note: each piece of each line at its place, bold and underlined as drawn.
       const b = noteBox(it);
       for (const line of b.lines) for (const seg of line.segs) text(noteSegAt(b, line, seg), seg.s, seg.h, it.rot ?? 0, 'start', seg);
+      finish();
       return;
     }
     if (it.kind === 'text') {
       // Its mask in the paper colour under it, the text, then its frame with the lines below.
       if (it.mask) body.push(`<path d="M${textCorners(it).map(P).join('L')}Z" fill="#fff" stroke="none"/>`);
       const b = textBaseAt(it); text(b.at, it.text ?? '', it.h ?? 0, it.rot ?? 0, b.align === 'center' ? 'middle' : b.align === 'right' ? 'end' : 'start');
-      if (!it.frame) return;
+      if (!it.frame) { finish(); return; }
     }
     let d = '', end = '';
     for (const [a, b] of segmentsOf(it, 1)) { const s = P(a); d += `${s === end ? '' : `M${s}`}L${(end = P(b))}`; }
@@ -383,6 +393,7 @@ function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => nu
       const tip = (s: number) => `${n(ax - 3 * Math.cos(ang + s))} ${n(ay - 3 * Math.sin(ang + s))}`;
       body.push(`<path d="M${ax} ${ay}L${tip(-0.3)}L${tip(0.3)}Z" fill="${ink}" stroke="none"/>`);
     }
+    finish();
   });
   if (!body.length) return '';
   defs.push(`<clipPath id="${id}"><rect x="${X(win.x0)}" y="${Y(win.y1)}" width="${n((win.x1 - win.x0) * f)}" height="${n((win.y1 - win.y0) * f)}"/></clipPath>`);
@@ -395,7 +406,7 @@ function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => nu
  * tags and the DB names are left out, too big to read there. `poly`: a clipped viewport's outline (metres): lines are
  * cut at it and symbols and tags outside it left out, so a sheet exported as DXF is cut there too. Returns the SVG
  * pieces and what the legend counts. */
-function contentSvg(p: Project, s: Pick<DrawingSheet, 'plot'> | undefined, c: Content, drawn: Drawn[], refs: ReturnType<typeof refsOnSheet>, rooms: { name: string; outline: Pt[] }[], win: Box, X: (x: number) => number, Y: (y: number) => number, f: number, id: string, frozen?: (layer: string) => boolean, tags = true, poly?: Pt[]) {
+function contentSvg(p: Project, s: Pick<DrawingSheet, 'plot'> | undefined, c: Content, drawn: Drawn[], refs: ReturnType<typeof refsOnSheet>, rooms: { name: string; outline: Pt[] }[], win: Box, X: (x: number) => number, Y: (y: number) => number, f: number, id: string, frozen?: (layer: string) => boolean, tags = true, poly?: Pt[], screenTransparency = false) {
   const line = ([a, b]: [Pt, Pt]) => `M${X(a[0])} ${Y(a[1])}L${X(b[0])} ${Y(b[1])}`;
   const seg = (a: Pt, b: Pt) => { const k = clip(a, b, win); return !k ? '' : poly ? segmentInPolygon(k[0], k[1], poly).map(line).join('') : line(k); };
   const inside = (q: Pt) => within(q, win) && (!poly || insidePolygon(q, poly));
@@ -419,7 +430,7 @@ function contentSvg(p: Project, s: Pick<DrawingSheet, 'plot'> | undefined, c: Co
     if (inside(at)) out.push(`<text x="${X(at[0])}" y="${n(Y(at[1]) + 3.5)}" font-size="2.6" text-anchor="middle" fill="${archInk}">${esc(r.name.toUpperCase())}</text>`);
   }
   // The drawn work, over the architect's plan and under the design.
-  out.push(drawnSvg(frozen ? drawn.filter((d) => !frozen(d.it.layer)) : drawn, X, Y, f, win, pen, plotOf(p, s).weights === 'thin', id));
+  out.push(drawnSvg(frozen ? drawn.filter((d) => !frozen(d.it.layer)) : drawn, X, Y, f, win, pen, plotOf(p, s).weights === 'thin', id, screenTransparency));
   // The containment, black: trays heavy and broken for their labels, cable routes dashed with their tags beside the
   // line. Tags of routes on one path stack outward rather than print over each other, a line's spacing apart.
   const h = TAG / f, taken: { x: number; y: number; w: number; a: number }[] = [], labels: string[] = [];
@@ -508,9 +519,9 @@ export function fileDesignOf(p: Project, file: string, insunits?: number, level:
  * and the lines at the set's default pens, as on a plan sheet; without `tags` (a key plan) the circuit, tray and route
  * tags and the DB names are left out. `poly`: a clipped viewport's outline in the model (drawing units). The architect's
  * plan is the drawing itself, so no room outlines are drawn. */
-export function fileDesignSvg(p: Project, d: FileDesign, win: [number, number, number, number], X: (x: number) => number, Y: (y: number) => number, mm: number, id: string, tags = true, poly?: Pt[]): string {
+export function fileDesignSvg(p: Project, d: FileDesign, win: [number, number, number, number], X: (x: number) => number, Y: (y: number) => number, mm: number, id: string, tags = true, poly?: Pt[], screenTransparency = false): string {
   const k = d.k;
-  return contentSvg(p, undefined, d.c, d.drawn, d.refs, [], { x0: win[0] * k, y0: win[1] * k, x1: win[2] * k, y1: win[3] * k }, (x) => n(X(x / k)), (y) => n(Y(y / k)), mm / k, id, undefined, tags, poly?.map(([x, y]): Pt => [x * k, y * k])).out.join('');
+  return contentSvg(p, undefined, d.c, d.drawn, d.refs, [], { x0: win[0] * k, y0: win[1] * k, x1: win[2] * k, y1: win[3] * k }, (x) => n(X(x / k)), (y) => n(Y(y / k)), mm / k, id, undefined, tags, poly?.map(([x, y]): Pt => [x * k, y * k]), screenTransparency).out.join('');
 }
 
 /** A legend or notes table placed on the sheet, drawn (src/model/sheetTables.ts): where it goes (mm, drawing area) and its

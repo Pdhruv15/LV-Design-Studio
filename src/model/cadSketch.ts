@@ -8,7 +8,7 @@ import { pdsizeOf, type PointStyle } from './cadPoints';
 import { attdefAsText, attributePlacements, expandInsert, type CadBlockDef } from './cadBlocks';
 import { pruneProjectGroups } from './cadGroups';
 import { colourOut } from './cadColours';
-import { isBuiltinLinetype, LINETYPES } from './cadLayerStyle';
+import { clampTransparency, isBuiltinLinetype, LINETYPES } from './cadLayerStyle';
 import { customLinetypeOf, type CustomLinetype } from './cadLinetypes';
 import type { CadSketch, Project, SketchItem } from '../types';
 
@@ -949,7 +949,7 @@ function dimShapeOut(it: SketchItem, metresPerUnit: number): ShapeOut[] {
 }
 
 /** Drawn items as the engine writes them into a DXF (drawing units). */
-export interface ShapeOut { layer: string; kind: 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'text' | 'mtext' | 'hatch' | 'point' | 'pointstyle' | 'insbase' | 'insert' | 'blockdef' | 'attdef' | 'group' | 'layer' | 'dim'; pts: Pt[]; mode?: number; name?: string; sc?: number; units?: number; items?: ShapeOut[]; tag?: string; prompt?: string; flags?: { invisible?: boolean; constant?: boolean; verify?: boolean; preset?: boolean; lock?: boolean }; atts?: ShapeOut[]; closed?: boolean; bulges?: number[]; r?: number; a0?: number; a1?: number; axis?: Pt; ratio?: number; text?: string; h?: number; rot?: number; just?: string; w?: number; lsp?: number; loops?: Pt[][]; solid?: boolean; lines?: { angle: number; base: Pt; offset: Pt; dashes: number[] }[]; id?: string; srcs?: string[]; hangle?: number; hscale?: number; color?: string; lt?: string; ltdash?: number[]; ltscale?: number; lw?: number; on?: boolean; freeze?: boolean; lock?: boolean; plot?: boolean; dim?: DimShapeOut }
+export interface ShapeOut { layer: string; kind: 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'text' | 'mtext' | 'hatch' | 'point' | 'pointstyle' | 'insbase' | 'insert' | 'blockdef' | 'attdef' | 'group' | 'layer' | 'dim'; pts: Pt[]; mode?: number; name?: string; sc?: number; units?: number; items?: ShapeOut[]; tag?: string; prompt?: string; flags?: { invisible?: boolean; constant?: boolean; verify?: boolean; preset?: boolean; lock?: boolean }; atts?: ShapeOut[]; closed?: boolean; bulges?: number[]; r?: number; a0?: number; a1?: number; axis?: Pt; ratio?: number; text?: string; h?: number; rot?: number; just?: string; w?: number; lsp?: number; loops?: Pt[][]; solid?: boolean; lines?: { angle: number; base: Pt; offset: Pt; dashes: number[] }[]; id?: string; srcs?: string[]; hangle?: number; hscale?: number; color?: string; lt?: string; ltdash?: number[]; ltscale?: number; lw?: number; transparency?: number; description?: string; on?: boolean; freeze?: boolean; lock?: boolean; plot?: boolean; dim?: DimShapeOut }
 export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadBlockDef[] = [], ltScale = 1, linetypes?: readonly CustomLinetype[]): ShapeOut[] {
   const unitsPerMm = 0.001 / metresPerUnit;
   const kLt = Number.isFinite(ltScale) && ltScale > 0 ? ltScale : 1;
@@ -1012,7 +1012,7 @@ export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadB
   // Each shape carries its object's id (an associative hatch names the shapes it follows).
   // A line's own colour, linetype and lineweight (none: by layer). The linetype is the drawing's own name, else the app's
   // (its pattern in paper mm at the plan's 1:100, as the hatches, in drawing units, for a drawing that has none of that name).
-  const styleOf = (it: SketchItem): Pick<ShapeOut, 'color' | 'lt' | 'ltdash' | 'ltscale' | 'lw'> => {
+  const styleOf = (it: SketchItem): Pick<ShapeOut, 'color' | 'lt' | 'ltdash' | 'ltscale' | 'lw' | 'transparency'> => {
     const color = colourOut(it.color);
     const custom = it.lt && !isBuiltinLinetype(it.lt) ? customLinetypeOf(linetypes, it.lt) : undefined;
     const lt = it.ltName ?? (custom ? custom.name : it.lt ? it.lt.toUpperCase() : '');
@@ -1021,12 +1021,16 @@ export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadB
       : it.ltName || !it.lt || !isBuiltinLinetype(it.lt)
         ? []
         : LINETYPES[it.lt].dash.map((d, i) => (i % 2 ? -d : d));
+    const itemLt = it.ltScale !== undefined && Number.isFinite(it.ltScale) && it.ltScale > 0 ? it.ltScale : 1;
+    const effLt = kLt * itemLt;
+    const tr = clampTransparency(it.transparency);
     return {
       ...(color ? { color } : {}),
       ...(lt ? { lt } : {}),
-      ...(signedDash.length ? { ltdash: signedDash.map((d) => d * 100 * unitsPerMm * kLt) } : {}),
-      ...(lt && Math.abs(kLt - 1) > 1e-12 ? { ltscale: kLt } : {}),
-      ...(it.lw && it.lw > 0 ? { lw: Math.round(it.lw * 100) } : {})
+      ...(signedDash.length ? { ltdash: signedDash.map((d) => d * 100 * unitsPerMm * effLt) } : {}),
+      ...((lt && Math.abs(effLt - 1) > 1e-12) || Math.abs(itemLt - 1) > 1e-12 ? { ltscale: effLt } : {}),
+      ...(it.lw && it.lw > 0 ? { lw: Math.round(it.lw * 100) } : {}),
+      ...(tr !== undefined ? { transparency: tr } : {})
     };
   };
   return [...items.flatMap((it) => { const st = styleOf(it); return one(it).map((s): ShapeOut => ({ ...s, ...(s.layer === MASK_LAYER ? {} : st), id: it.id })); }), ...fittingTexts];

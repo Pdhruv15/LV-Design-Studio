@@ -67,10 +67,20 @@ export const lineweightOf = (hundredths: number | undefined): number | undefined
   hundredths && hundredths > 0 ? LINEWEIGHTS.slice(1).reduce((b, w) => (Math.abs(w - hundredths / 100) < Math.abs(b - hundredths / 100) ? w : b)) : undefined;
 
 /** `noPrint`: the layer shows on screen but stays off the sheets. `freeze`: hidden, not picked, left out of zoom extents
- * and the sheets (apart from Off, which only hides). */
+ * and the sheets (apart from Off, which only hides). `transparency`: 0–90 % (absent or 0 = opaque). `newVpFreeze`:
+ * frozen automatically in new viewports. */
 /** `color`: '' / absent, a named or true colour (#rrggbb) or an index colour ('idx:8'), see cadColours.ts. */
-export interface LayerStyle { color?: string; lock?: boolean; hidden?: boolean; freeze?: boolean; noPrint?: boolean; lt?: LinetypeId; lw?: number }
-export interface ObjectProps { color?: string; lt?: LinetypeId; lw?: number }
+export interface LayerStyle { color?: string; lock?: boolean; hidden?: boolean; freeze?: boolean; noPrint?: boolean; lt?: LinetypeId; lw?: number; transparency?: number; description?: string; newVpFreeze?: boolean }
+/** Per-viewport layer overrides: colour, linetype, lineweight, transparency (0–90 %) and viewport freeze. */
+export interface VpLayerOverride { color?: string; lt?: LinetypeId; lw?: number; transparency?: number; freeze?: boolean }
+/** Drawn-object overrides: absent = ByLayer (for `ltScale`, absent = 1). */
+export interface ObjectProps { color?: string; lt?: LinetypeId; lw?: number; transparency?: number; ltScale?: number }
+
+/** Clamps a transparency percentage to the integer range 0–90 (undefined when absent or not finite). */
+export const clampTransparency = (v: number | undefined): number | undefined =>
+  v === undefined || !Number.isFinite(v) ? undefined : Math.round(Math.max(0, Math.min(90, v)));
+/** Screen alpha (0.1–1) for a transparency percentage (0–90; absent or 0 = 1, opaque). */
+export const transparencyAlpha = (v: number | undefined): number => (100 - (clampTransparency(v) ?? 0)) / 100;
 
 const keyOf = (file: string) => file.trim().toLowerCase();
 /** The styles of a drawing's layers, by layer name (as written; matched without case). */
@@ -82,7 +92,16 @@ export const styleOf = (styles: Record<string, LayerStyle>, layer: string): Laye
 /** The project with a layer's style changed (blank fields drop out; an empty style is removed). */
 export function withLayerStyle(p: Project, file: string, layer: string, patch: LayerStyle): Project {
   const all = { ...(p.cadLayerStyle ?? {}) }, mine = { ...(all[keyOf(file)] ?? {}) };
-  const next = Object.fromEntries(Object.entries({ ...styleOf(mine, layer), ...patch }).filter(([, v]) => v !== undefined && v !== '' && v !== false)) as LayerStyle;
+  const clean: LayerStyle = { ...patch };
+  if ('transparency' in clean) {
+    const t = clampTransparency(clean.transparency);
+    clean.transparency = t && t > 0 ? t : undefined;
+  }
+  if ('description' in clean) {
+    const d = clean.description?.trim();
+    clean.description = d ? d : undefined;
+  }
+  const next = Object.fromEntries(Object.entries({ ...styleOf(mine, layer), ...clean }).filter(([, v]) => v !== undefined && v !== '' && v !== false)) as LayerStyle;
   for (const k of Object.keys(mine)) if (k.toLowerCase() === layer.toLowerCase()) delete mine[k];
   if (Object.keys(next).length) mine[layer] = next;
   if (Object.keys(mine).length) all[keyOf(file)] = mine; else delete all[keyOf(file)];
@@ -90,29 +109,41 @@ export function withLayerStyle(p: Project, file: string, layer: string, patch: L
   return Object.keys(all).length ? { ...rest, cadLayerStyle: all } : rest;
 }
 
-/** What a drawn object shows with: its own colour, linetype and lineweight, else its layer's. */
-export function effective(it: SketchItem, styles: Record<string, LayerStyle>, loaded?: readonly CustomLinetype[]): { color?: string; dash: number[]; lw: number; hidden: boolean; lock: boolean } {
+/** What a drawn object shows with: its own colour, linetype, lineweight, transparency and linetype scale, else its layer's. */
+export function effective(it: SketchItem, styles: Record<string, LayerStyle>, loaded?: readonly CustomLinetype[]): { color?: string; dash: number[]; lw: number; hidden: boolean; lock: boolean; transparency: number; ltScale: number } {
   const l = styleOf(styles, it.layer);
   const lt = it.lt ?? l.lt ?? 'continuous';
-  return { color: colourCss(it.color ?? l.color), dash: linetypeDash(lt, loaded), lw: it.lw ?? l.lw ?? 0, hidden: !!l.hidden || !!l.freeze, lock: !!l.lock };
+  const transparency = clampTransparency(it.transparency ?? l.transparency) ?? 0;
+  const ltScale = it.ltScale !== undefined && Number.isFinite(it.ltScale) && it.ltScale > 0 ? it.ltScale : 1;
+  return { color: colourCss(it.color ?? l.color), dash: linetypeDash(lt, loaded), lw: it.lw ?? l.lw ?? 0, hidden: !!l.hidden || !!l.freeze, lock: !!l.lock, transparency, ltScale };
 }
 
 /** Objects with their own properties set (blank = ByLayer); `undefined` in the patch clears one. */
 export function withProps(it: SketchItem, patch: ObjectProps & { layer?: string }): SketchItem {
   const out: SketchItem = { ...it, ...(patch.layer ? { layer: patch.layer } : {}) };
-  for (const k of ['color', 'lt', 'lw'] as const) {
+  for (const k of ['color', 'lt', 'lw', 'transparency', 'ltScale'] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
     if (k === 'lt') delete out.ltName;
+    if (k === 'transparency') {
+      const t = clampTransparency(v as number | undefined);
+      if (t === undefined) delete out.transparency; else out.transparency = t;
+      continue;
+    }
+    if (k === 'ltScale') {
+      const s = v as number | undefined;
+      if (s === undefined || !Number.isFinite(s) || s <= 0 || Math.abs(s - 1) < 1e-12) delete out.ltScale; else out.ltScale = s;
+      continue;
+    }
     if (v === undefined || v === '') delete out[k]; else (out as unknown as Record<string, unknown>)[k] = v;
   }
   return out;
 }
-/** Match properties: the target takes the source's layer, colour, linetype and lineweight. A tray or cable route keeps
- * its own layer (the schedules find them by it). */
+/** Match properties: the target takes the source's layer, colour, linetype, lineweight, transparency and linetype scale.
+ * A tray or cable route keeps its own layer (the schedules find them by it). */
 export function matchedProps(from: SketchItem, to: SketchItem): SketchItem {
   const keepLayer = !!(to.tray || to.cable);
-  const m = withProps(to, { ...(keepLayer ? {} : { layer: from.layer }), color: from.color, lt: from.lt, lw: from.lw });
+  const m = withProps(to, { ...(keepLayer ? {} : { layer: from.layer }), color: from.color, lt: from.lt, lw: from.lw, transparency: from.transparency, ltScale: from.ltScale });
   // A hatch to a hatch also takes the pattern, spacing and angle (not its origin, islands or boundary).
   if (from.hatch && to.hatch) { const { custom: _c, ...own } = to.hatch; return { ...m, hatch: { ...own, pattern: from.hatch.pattern, scale: from.hatch.scale, angle: from.hatch.angle, ...(from.hatch.custom ? { custom: from.hatch.custom } : {}) } }; }
   return m;
@@ -141,6 +172,8 @@ export interface LayerShapeOut {
   freeze?: boolean;
   lock?: boolean;
   plot?: boolean;
+  transparency?: number;
+  description?: string;
 }
 
 type LayerShapeIn = { layer: string; kind?: string; items?: readonly LayerShapeIn[]; atts?: readonly { layer: string }[] };
@@ -210,7 +243,11 @@ export function layersOut(
     const freeze = st.freeze ? true : undefined;
     const lock = st.lock ? true : undefined;
     const plot = st.noPrint ? false : undefined;
-    if (color === undefined && lt === undefined && lw === undefined && on === undefined && freeze === undefined && lock === undefined && plot === undefined) continue;
+    const tr = clampTransparency(st.transparency);
+    const transparency = tr && tr > 0 ? tr : undefined;
+    const desc = st.description?.trim();
+    const description = desc ? desc : undefined;
+    if (color === undefined && lt === undefined && lw === undefined && on === undefined && freeze === undefined && lock === undefined && plot === undefined && transparency === undefined && description === undefined) continue;
     out.push({
       layer: '0',
       kind: 'layer',
@@ -223,7 +260,9 @@ export function layersOut(
       ...(on !== undefined ? { on } : {}),
       ...(freeze !== undefined ? { freeze } : {}),
       ...(lock !== undefined ? { lock } : {}),
-      ...(plot !== undefined ? { plot } : {})
+      ...(plot !== undefined ? { plot } : {}),
+      ...(transparency !== undefined ? { transparency } : {}),
+      ...(description !== undefined ? { description } : {})
     });
   }
   return out;

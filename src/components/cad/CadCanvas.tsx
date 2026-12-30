@@ -17,7 +17,7 @@ import { fittingLabel, trayFittings } from '../../model/cadTrayFittings';
 import { cssRgb, dashArray, hatchLines, lineBatches, mixCss, patternLength, screenColour } from '../../model/cadDraw';
 import { BAR_ALPHA, emPerCap, READ_PX, SCREEN_FONT, textBar, widthPerPx } from '../../model/cadTextScreen';
 import type { SketchItem } from '../../types';
-import { effective, styleOf, type LayerStyle } from '../../model/cadLayerStyle';
+import { effective, styleOf, transparencyAlpha, type LayerStyle } from '../../model/cadLayerStyle';
 import type { CustomLinetype } from '../../model/cadLinetypes';
 import { colourCss } from '../../model/cadColours';
 import { atOrigin, dotsOnly, hatchDots, hatchStrokes, defOf, placedLines } from '../../model/cadHatch';
@@ -185,8 +185,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   /** Best snap on drawn objects within `r` (drawing units, absolute) for the active snap bits and last picked point. */
   sketchSnap?: SketchSnapper;
   /** References under the plan (src/model/cadRefs.ts): their lines (drawing units, absolute) with each line's layer,
-   * the screen colour of each layer, and how faded they show (%). Drawn under the drawing; never picked. */
-  refs?: { segs: Float64Array; segLayers: Uint16Array; colours: (string | number)[]; fade: number }[];
+   * the screen colour of each layer, optional per-layer alpha (from layer transparency), and how faded they show (%). Drawn under the drawing; never picked. */
+  refs?: { segs: Float64Array; segLayers: Uint16Array; colours: (string | number)[]; fade: number; alphas?: number[] }[];
   /** Edit in place (REFEDIT): the drawn objects being edited (their ids); the drawing, its references and every other
    * drawn object show faded. */
   fadeExcept?: Set<string>;
@@ -345,7 +345,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
       if (!p) { p = new Path2D(); by.set(r.segLayers[i], p); }
       p.moveTo(r.segs[i * 4] - o0, r.segs[i * 4 + 1] - o1); p.lineTo(r.segs[i * 4 + 2] - o0, r.segs[i * 4 + 3] - o1);
     }
-    return { alpha: 1 - Math.min(90, Math.max(0, r.fade)) / 100, layers: [...by].map(([l, path]) => ({ path, colour: r.colours[l] ?? INK })) };
+    return { alpha: 1 - Math.min(90, Math.max(0, r.fade)) / 100, layers: [...by].map(([l, path]) => ({ path, colour: r.colours[l] ?? INK, alpha: r.alphas?.[l] ?? 1 })) };
   }), [refs, o0, o1]);
   // Filled areas (solid hatches and 2D solids, pattern hatches): their boundary paths and boxes, relative to the origin.
   const fills = useMemo(() => (view.info.fills ?? []).filter((f) => !gone || !f.loops.some(([a]) => gone.segs[a])).map((f) => {
@@ -416,9 +416,16 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     const bg = colour('--cad-bg', BG), ink = colour('--cad-ink', '#E6E8EB');
     // Stored colours too faint on this background are drawn lighter or darker (each worked out once per draw).
     const bgRgb = cssRgb(bg), shown = new Map<number, string>();
-    // A layer given a colour in the layer manager shows in it.
+    // A layer given a colour or transparency in the layer manager shows with it.
     const layerColour: Record<number, string> = {};
-    view.info.layers.forEach((l, i) => { const c = colourCss(styleOf(layerStyle, l.name).color); if (c) layerColour[i] = c; });
+    const layerAlpha: Record<number, number> = {};
+    view.info.layers.forEach((l, i) => {
+      const st = styleOf(layerStyle, l.name);
+      const c = colourCss(st.color);
+      if (c) layerColour[i] = c;
+      const a = transparencyAlpha(st.transparency);
+      if (a < 1) layerAlpha[i] = a;
+    });
     const shade = (rgb: number) => {
       if (rgb === INK) return ink;
       let v = shown.get(rgb);
@@ -467,21 +474,22 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     ctx.lineWidth = px;
     const fa = fadeExcept ? 0.35 : 1;
     for (const r of refPaths) {
-      ctx.globalAlpha = r.alpha * fa;
-      for (const l of r.layers) { ctx.strokeStyle = typeof l.colour === 'string' ? l.colour : shade(l.colour); ctx.stroke(l.path); }
+      for (const l of r.layers) { ctx.globalAlpha = r.alpha * l.alpha * fa; ctx.strokeStyle = typeof l.colour === 'string' ? l.colour : shade(l.colour); ctx.stroke(l.path); }
     }
     ctx.globalAlpha = fa;
     // Hatches under the lines: solid ones filled; pattern lines clipped to the boundary, or a light fill when they would
     // be closer than 3 pixels (or too many to draw).
     for (const f of fills) {
       if (!layersOn[f.layer] || !onScreen(f.box)) continue;
+      const la = (layerAlpha[f.layer] ?? 1) * fa;
+      ctx.globalAlpha = la;
       const col = shade(f.rgb);
       if (f.solid) { ctx.fillStyle = col; ctx.fill(f.path, 'evenodd'); continue; }
       const families = f.lines.map((l) => ({ l, lines: hatchLines({ angle: l.angle, base: [l.base[0] - o0, l.base[1] - o1], offset: l.offset }, f.box, 3 * px) }));
       ctx.save();
       ctx.clip(f.path, 'evenodd');
       if (!families.length || families.some((x) => !x.lines.length)) {
-        ctx.globalAlpha = 0.18 * fa; ctx.fillStyle = col; ctx.fill(f.path, 'evenodd'); ctx.globalAlpha = fa;
+        ctx.globalAlpha = 0.18 * la; ctx.fillStyle = col; ctx.fill(f.path, 'evenodd'); ctx.globalAlpha = la;
       } else {
         ctx.strokeStyle = col; ctx.lineWidth = px;
         for (const { l, lines } of families) {
@@ -495,6 +503,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
       }
       ctx.restore();
     }
+    ctx.globalAlpha = fa;
     ctx.lineWidth = px;
     // The selection colour (Drafting settings → Selection) and the look of what is picked.
     const look = draft.pickLook;
@@ -532,6 +541,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     const dashes = view.info.linetypes ?? [];
     for (const b of coarse && coarse.step * scale <= 0.5 ? coarse.batches : batches) {
       if (!layersOn[b.layer] || !onScreen(b.box)) continue;
+      ctx.globalAlpha = (layerAlpha[b.layer] ?? 1) * fa;
       ctx.strokeStyle = layerColour[b.layer] ?? shade(b.rgb);
       // A linetype too fine to see at this zoom (repeat under 4 pixels) is drawn continuous, as CAD does.
       const dash = b.lt ? dashArray(dashes[b.lt] ?? [], px) : [];
@@ -674,7 +684,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     for (const it of sketch) {
       const ef = effective(it, layerStyle, linetypes);
       if (ef.hidden) continue;
-      const ia = fadeExcept && !fadeExcept.has(it.id.split(':')[0]) ? 0.35 : 1;
+      const ia = (fadeExcept && !fadeExcept.has(it.id.split(':')[0]) ? 0.35 : 1) * transparencyAlpha(ef.transparency);
       ctx.globalAlpha = ia;
       if ((it.kind === 'text' && !it.frame) || it.kind === 'mtext') { drawLabel(it); continue; } // a framed text's frame is drawn with the lines first
       if (it.kind === 'point') {
@@ -738,7 +748,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
       }
       else for (const [a, b] of segmentsOf(it, 0.001 / unitsPerMm)) { ctx.moveTo(a[0] - o0, a[1] - o1); ctx.lineTo(b[0] - o0, b[1] - o1); }
       // A cable route is dashed; so is a linetype that shows at this zoom.
-      const dash = it.cable ? [10 / scale, 5 / scale] : ef.dash.length && ef.dash.reduce((t, v) => t + v, 0) * dashScale * scale >= 4 ? ef.dash.map((v) => v * dashScale) : [];
+      const itemDashScale = dashScale * ef.ltScale;
+      const dash = it.cable ? [10 / scale, 5 / scale] : ef.dash.length && ef.dash.reduce((t, v) => t + v, 0) * itemDashScale * scale >= 4 ? ef.dash.map((v) => v * itemDashScale) : [];
       strokeObject(isSel(it.id), swGone?.has(it.id) ? bad : ef.color ?? skC, (ef.lw && toggles.lwt !== false ? Math.max(1.5, ef.lw * 6) : it.tray ? 2.5 : 1.5) / scale, ia, dash);
       if (it.leader && it.pts.length > 1) {
         // The leader's arrow at its first point, 3 mm long on paper at 1:100.
@@ -783,7 +794,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     // under READ_PX, or past 6000 words a draw): a faint bar where the words are, as CAD shows text zoomed out.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textBaseline = 'alphabetic';
-    const bars = new Map<string, Path2D>();
+    const bars = new Map<string, { fill: string; alpha: number; path: Path2D }>();
     const pickedTx = new Set(pickedObjects);
     let drawn = 0;
     for (const tx of view.info.texts) {
@@ -793,19 +804,21 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
       if (!(cap > 0)) continue;
       const sx = (tx.x - o0 - ox) * scale, sy = size.h - (tx.y - o1 - oy) * scale;
       if (sx < -2000 || sx > size.w + 2000 || sy < -200 || sy > size.h + 200) continue;
-      const em = cap * emK, fill = shade(tx.rgb);
+      const em = cap * emK, fill = shade(tx.rgb), la = (layerAlpha[tx.layer] ?? 1) * fa;
       if (tx.o !== undefined && pickedTx.has(tx.o)) {
         // Picked: its box, as wide as the words are drawn (the bar, when too small to read).
         const w = tx.w ? tx.w * scale : widthPerPx(ctx, FONT, tx.s, widths) * em;
         ctx.save(); ctx.translate(sx, sy); ctx.rotate(-tx.rot); pickBox(tx.align === 1 ? -w / 2 : tx.align === 2 ? -w : 0, -cap, w, cap); ctx.restore();
       }
       if (cap < READ_PX || drawn >= 6000) {
-        let bar = bars.get(fill);
-        if (!bar) bars.set(fill, (bar = new Path2D()));
-        textBar(bar, sx, sy, tx.rot, cap, tx.w ? tx.w * scale : widthPerPx(ctx, FONT, tx.s, widths) * em, tx.align);
+        const key = `${fill}|${la}`;
+        let bar = bars.get(key);
+        if (!bar) bars.set(key, (bar = { fill, alpha: la, path: new Path2D() }));
+        textBar(bar.path, sx, sy, tx.rot, cap, tx.w ? tx.w * scale : widthPerPx(ctx, FONT, tx.s, widths) * em, tx.align);
         continue;
       }
       ctx.save();
+      ctx.globalAlpha = la;
       ctx.translate(sx, sy);
       ctx.rotate(-tx.rot);
       // The font no bigger than 200 px, scaled up past that so the words keep their shape as the view zooms in.
@@ -821,8 +834,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
       ctx.restore();
       drawn += 1;
     }
-    ctx.globalAlpha = BAR_ALPHA;
-    for (const [fill, bar] of bars) { ctx.fillStyle = fill; ctx.fill(bar); }
+    for (const { fill, alpha, path } of bars.values()) { ctx.globalAlpha = BAR_ALPHA * alpha; ctx.fillStyle = fill; ctx.fill(path); }
     ctx.globalAlpha = 1;
     for (const d of devices) {
       if (d.r * scale < 4) continue;

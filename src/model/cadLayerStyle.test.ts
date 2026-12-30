@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { drawnLayers, effective, layersOut, layerStylesOf, LINETYPES, linetypeIdOf, linetypeOptions, matchedProps, styleOf, withLayerStyle, withProps } from './cadLayerStyle';
+import { clampTransparency, drawnLayers, effective, layersOut, layerStylesOf, LINETYPES, linetypeIdOf, linetypeOptions, matchedProps, styleOf, transparencyAlpha, withLayerStyle, withProps } from './cadLayerStyle';
 import { applyLayerPatch } from './cadLayerState';
 import type { CustomLinetype } from './cadLinetypes';
 import type { Project, SketchItem } from '../types';
@@ -19,18 +19,26 @@ describe('layer manager styles', () => {
     expect(c.cadLayerStyle).toBeUndefined();
   });
 
-  it('an object shows with its own colour, linetype and lineweight, else its layer\'s', () => {
-    const styles = { 'LV-SKETCH': { color: '#34c759', lt: 'center' as const, lw: 0.5, lock: true } };
-    expect(effective(line, styles)).toEqual({ color: '#34c759', dash: LINETYPES.center.dash, lw: 0.5, hidden: false, lock: true });
-    const own = withProps(line, { color: '#ff3b30', lt: 'dot', lw: 0.18 });
-    expect(effective(own, styles)).toMatchObject({ color: '#ff3b30', dash: LINETYPES.dot.dash, lw: 0.18 });
-    expect(withProps(own, { color: undefined, lt: undefined })).toEqual({ ...line, lw: 0.18 }); // back to ByLayer
-    expect(effective(line, {})).toEqual({ color: undefined, dash: [], lw: 0, hidden: false, lock: false });
+  it('an object shows with its own colour, linetype, lineweight, transparency and ltScale, else its layer\'s', () => {
+    const styles = { 'LV-SKETCH': { color: '#34c759', lt: 'center' as const, lw: 0.5, lock: true, transparency: 40 } };
+    expect(effective(line, styles)).toEqual({ color: '#34c759', dash: LINETYPES.center.dash, lw: 0.5, hidden: false, lock: true, transparency: 40, ltScale: 1 });
+    const own = withProps(line, { color: '#ff3b30', lt: 'dot', lw: 0.18, transparency: 0, ltScale: 2 });
+    expect(effective(own, styles)).toMatchObject({ color: '#ff3b30', dash: LINETYPES.dot.dash, lw: 0.18, transparency: 0, ltScale: 2 });
+    expect(withProps(own, { color: undefined, lt: undefined, transparency: undefined, ltScale: 1 })).toEqual({ ...line, lw: 0.18 }); // back to ByLayer / default
+    expect(effective(line, {})).toEqual({ color: undefined, dash: [], lw: 0, hidden: false, lock: false, transparency: 0, ltScale: 1 });
+    expect([clampTransparency(-5), clampTransparency(120), transparencyAlpha(0), transparencyAlpha(50), transparencyAlpha(90)]).toEqual([0, 90, 1, 0.5, 0.1]);
+  });
+
+  it('layer transparency (0-90), description and newVpFreeze drop when cleared', () => {
+    const a = withLayerStyle(p, 'Plan.DWG', 'LV-SKETCH', { transparency: 120, description: '  Lighting overlay  ', newVpFreeze: true });
+    expect(layerStylesOf(a, 'plan.dwg')['LV-SKETCH']).toEqual({ transparency: 90, description: 'Lighting overlay', newVpFreeze: true });
+    const b = withLayerStyle(a, 'Plan.DWG', 'LV-SKETCH', { transparency: 0, description: '   ', newVpFreeze: false });
+    expect(b.cadLayerStyle).toBeUndefined();
   });
 
   it('match properties copies layer and properties; a tray keeps its own layer', () => {
-    const from: SketchItem = { ...line, id: 'S2', layer: 'LV-ANNO', color: '#0a84ff', lt: 'hidden', lw: 0.25 };
-    expect(matchedProps(from, line)).toEqual({ ...line, layer: 'LV-ANNO', color: '#0a84ff', lt: 'hidden', lw: 0.25 });
+    const from: SketchItem = { ...line, id: 'S2', layer: 'LV-ANNO', color: '#0a84ff', lt: 'hidden', lw: 0.25, transparency: 30, ltScale: 1.5 };
+    expect(matchedProps(from, line)).toEqual({ ...line, layer: 'LV-ANNO', color: '#0a84ff', lt: 'hidden', lw: 0.25, transparency: 30, ltScale: 1.5 });
     const tray: SketchItem = { ...line, id: 'T1', kind: 'pline', layer: 'E-TRAY', tray: { widthMm: 300 } };
     expect(matchedProps(from, tray)).toMatchObject({ layer: 'E-TRAY', lt: 'hidden' });
     expect(drawnLayers([tray, line])).toEqual(['E-TRAY', 'LV-SKETCH', 'LV-ANNO', 'LV-HATCH']);
@@ -149,5 +157,11 @@ describe('layersOut: layer settings sent on Save / Save As and WBLOCK', () => {
       { layer: '0', kind: 'layer', pts: [], name: 'LV-SKETCH', color: '#ff3b30', lw: 25 },
       { layer: '0', kind: 'layer', pts: [], name: 'E-ATT', color: 'idx:2' }
     ]);
+  });
+
+  it('emits layer transparency and description when set', () => {
+    const q = withLayerStyle(p, F, 'E-OVL', { transparency: 50, description: 'Overlay grid' });
+    const out = layersOut(q, F, { shapes: [{ layer: 'E-OVL', kind: 'line' }], metresPerUnit: 0.001 });
+    expect(out).toEqual([{ layer: '0', kind: 'layer', pts: [], name: 'E-OVL', transparency: 50, description: 'Overlay grid' }]);
   });
 });
