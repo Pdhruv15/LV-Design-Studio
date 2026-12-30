@@ -18,13 +18,6 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.721', date: '2026-12-30',
-    items: [
-      { title: 'Specification: better tables', text: 'Click a table to edit it: drag a column edge to set its width, pick cells with Shift+click or by dragging, then align them, make them bold, or merge and split them. Note row adds a note at the foot of the table. The page, the PDF and the Word file all follow.' },
-      { title: 'Specification: wide tables on a landscape page', text: 'Landscape page on the Insert tab puts a table, or a live schedule such as the cable schedule, on its own landscape page. The rest of the specification stays portrait.' }
-    ]
-  },
-  {
     version: '2.720', date: '2026-12-29',
     items: [
       { title: 'Building information in tabs', text: 'Levels show with the roof at the top beside a section sketch. Rooms, flats, room types and checks each have their own tab, and Checks shows how many items need a look.' },
