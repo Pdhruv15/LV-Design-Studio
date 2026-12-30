@@ -11,27 +11,28 @@ const ups = (w: number, extra: Partial<UpsSystem> = {}, pf = 1): UpsSystem => ({
 const p = sampleProject;
 
 describe('ENG-014: no suitable UPS DC breaker is reported, not clamped', () => {
-  it('600 kW: 1,899.70 A needs 2,374.62 A — no suitable breaker (not 1,600 A), shown on the report', () => {
+  it('600 kW: 2,026.34 A at the 640 kW rating needs 2,532.93 A — no suitable breaker (not 1,600 A), shown on the report', () => {
     const r = sizeUps(p, ups(600000));
     expect([r.upsKva, r.upsKw]).toEqual([800, 640]);
     expect([r.strings, r.blocksPerString, r.blockAh]).toEqual([4, 32, 200]);
     expect(r.dcKw).toBeCloseTo(638.297872, 5);
     expect(r.dcCurrentMaxA).toBeCloseTo(1899.696049, 5);
-    expect(r.dcBreakerRequiredA).toBeCloseTo(2374.620061, 5);
+    expect(r.dcBreakerRequiredA).toBeCloseTo(2532.928065, 5);
     expect(r.dcBreakerA).toBeUndefined();
     expect(r.dcBreakerNoFit).toBe(true);
-    expect(r.notes.join(' ')).toMatch(/No suitable DC breaker in the list for the battery bus: 2,374\.6 A needed .* largest listed 1600 A/);
+    expect(r.notes.join(' ')).toMatch(/No suitable DC breaker in the list for the battery bus: 2,532\.9 A needed .* largest listed 1600 A/);
     const html = buildUpsReportHtml(p, [ups(600000)]);
-    expect(html).toMatch(/No suitable DC breaker in the list — 2,375 A needed \(1\.25 × I\), largest listed 1600 A/);
+    expect(html).toMatch(/No suitable DC breaker in the list — 2,533 A needed \(1\.25 × the UPS rating current\), largest listed 1600 A/);
     expect(html).not.toMatch(/\/ 1600 A|undefined A/);
   });
 
   it('a requirement equal to the largest rating fits; just above does not clamp', () => {
-    // I = 1,280 A → 1.25 × I = 1,600 A exactly: DC power 1,280 × 336 V = 430.08 kW = load × ÷ 0.94.
-    const exact = sizeUps(p, ups(430.08 * 0.94 * 1000));
+    // I = 1,280 A → 1.25 × I = 1,600 A exactly: a 500 kVA UPS whose full rating draws 1,280 × 336 V = 430.08 kW from the battery.
+    const pf = (430.08 * 0.94) / 500;
+    const exact = sizeUps(p, ups(402000, { outputPf: pf }));
     expect(exact.dcBreakerRequiredA).toBeCloseTo(1600, 6);
     expect(exact.dcBreakerA).toBe(1600);
-    const above = sizeUps(p, ups(430.2 * 0.94 * 1000));
+    const above = sizeUps(p, ups(402000, { outputPf: pf * 1.001 }));
     expect(above.dcBreakerRequiredA).toBeGreaterThan(1600);
     expect(above.dcBreakerA).toBeUndefined();
     expect(above.dcBreakerNoFit).toBe(true);

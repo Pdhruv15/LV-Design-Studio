@@ -960,7 +960,7 @@ describe('transformer, generator and UPS sizing rules', () => {
   });
 
   // Rule 14
-  it('sizes the battery DC breaker to 1.25 x end-of-discharge current or flags no-fit', () => {
+  it('sizes the battery DC breaker to 1.25 x end-of-discharge current at the UPS rating or flags no-fit', () => {
     const rng = makeRng(1414);
     let noFitCount = 0;
     for (let i = 1; i <= CASES; i++) {
@@ -972,7 +972,7 @@ describe('transformer, generator and UPS sizing rules', () => {
       const r = sizeUps(project, ups);
 
       const g = 1 + ups.growthPct / 100;
-      const dcKw = (loadKw * g) / ups.inverterEff;
+      const dcKw = Math.max(loadKw * g, r.upsKva === undefined ? 0 : r.upsKva * ups.outputPf) / ups.inverterEff;
       const stringV = r.blocksPerString * ups.blockV;
       const vEnd = ups.chem === 'vrla' ? (stringV / 2) * (ups.endCellV ?? 1.75) : r.blocksPerString * (ups.endModuleV ?? ups.blockV * (2.8 / 3.2));
       const iEnd = (dcKw * 1000) / vEnd;
