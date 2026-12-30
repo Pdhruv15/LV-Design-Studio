@@ -1,6 +1,7 @@
 import { addZ, C_MV, cableImpedance, circuitNeutralZ, OPEN_SUPPLY_Z, mvNetworkImpedance, supplyFor, C_MV_MIN, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, gridFaultMvaMin, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped, parallelZ, transformerZ, type Impedance, type LevelSource } from './electrical';
+import { calcGridSources, calcMvSources } from './importedSupply';
 import { meshCutsAll, meshGridOf, meshGroupMinZ } from './mvMeshLevels';
-import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
+import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
@@ -38,8 +39,8 @@ export const hasInlineTx = (p: Pick<Project, 'feeders'>): boolean => p.feeders.s
 export function scNeedsSolver(p: Project): boolean {
   if (p.purpose !== 'shortCircuit') return false;
   if (hasInlineTx(p)) return true;
-  if (mvSourcesOf(p).some((s) => !s.off)) return true;
-  if ((p.gridSources ?? []).some((g) => g.off || g.couplerOpen)) return true;
+  if (calcMvSources(p).some((s) => !s.off)) return true;
+  if (calcGridSources(p).some((g) => g.off || g.couplerOpen)) return true;
   return new Set([p.voltageV, ...p.boards.map((b) => b.voltageV).filter(positive)]).size > 1;
 }
 
@@ -183,17 +184,17 @@ function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
   }
 
   // MV sources on the MV switchboards (section A = MV:<gid>, section B = MV:<gid>:B when couplerOpen, else section A).
-  const activeMv = mvSourcesOf(project).filter((s) => !s.off && positive(mvRatedKva(s)));
+  const activeMv = calcMvSources(project).filter((s) => !s.off && positive(mvRatedKva(s)));
   const busFormed = (g: GridSource, onB: boolean): boolean => {
     if (!onB && !g.off) return true;
     return activeMv.some((s) => {
-      const sg = s.gridSourceId ? (project.gridSources ?? []).find((x) => x.id === s.gridSourceId) : project.gridSources?.[0];
+      const sg = s.gridSourceId ? calcGridSources(project).find((x) => x.id === s.gridSourceId) : project.gridSources?.[0];
       return sg?.id === g.id && (s.section === 'B' && !!g.couplerOpen) === onB && mvSourceFormsIsland(s);
     });
   };
   for (const s of activeMv) {
     const kva = mvRatedKva(s);
-    const g = s.gridSourceId ? (project.gridSources ?? []).find((x) => x.id === s.gridSourceId) : project.gridSources?.[0];
+    const g = s.gridSourceId ? calcGridSources(project).find((x) => x.id === s.gridSourceId) : project.gridSources?.[0];
     if (!g || !positive(g.kv)) continue;
     const onB = s.section === 'B' && !!g.couplerOpen;
     if (!busFormed(g, onB)) continue;

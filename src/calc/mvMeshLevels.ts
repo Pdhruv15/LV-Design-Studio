@@ -3,6 +3,7 @@ import { intakeOfEnd, mvLinksOf, mvLinksOver, MAX_LINKS } from '../model/mvMesh'
 import { K_THETA_MIN } from './scSketch';
 import { mvCableData } from './mvRing';
 import { mvRatedKva, mvSourceGridId, mvSourcesOf } from './mvSources';
+import { rmuImported } from './importedSupply';
 import { C_MV, C_MV_MIN, gridFaultMvaMin, gridImpedance, gridImpedanceMin, parallelGroup, peakFactor, type LevelSource } from './electrical';
 import { rmuRecord, rmuWays } from './hvSupply';
 import { addBranch, invert, matrix, type Matrix, type Z } from './mvMeshNodal';
@@ -341,7 +342,7 @@ export function meshRmuNames(project: Project): Set<string> {
  * Every study behind a mesh RMU takes its level from here. */
 export function meshGridOf(project: Project, rmu: string | undefined): LevelSource | undefined {
   const name = rmu?.trim();
-  if (!name) return undefined;
+  if (!name || rmuImported(project, name)) return undefined;
   const levels = meshLevels(project);
   const node = levels?.net.nodes.findIndex((n) => n.rmu === name) ?? -1;
   if (!levels || node < 0) return undefined;
