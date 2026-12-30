@@ -37,7 +37,7 @@ export function supplyProgress(project: Project, withStudy = false): SupplyRow[]
     const s = summarize(plan);
     const kvas = plan.transformers.length ? plan.transformers.map((t) => t.kva) : Array.from({ length: s.requiredTransformers }, () => s.transformerKva);
     if (kvas.length) {
-      const totalKva = kvas.reduce((x, y) => x + y, 0);
+      const totalKva = (plan.transformers.some((t) => t.standby) ? plan.transformers.filter((t) => !t.standby).map((t) => t.kva) : kvas).reduce((x, y) => x + y, 0); // the duty units
       const transformers = sizesText(kvas);
       rows.push({ key: 'plan', transformers, count: kvas.length, totalKva, demandKva: s.demandKva, loadingPct: pct(s.demandKva, totalKva), rmus: plan.transformers.length ? s.rmus.length : s.requiredRmus, differs: text0 !== undefined && transformers !== text0 });
     }
@@ -58,8 +58,9 @@ export function supplyProgress(project: Project, withStudy = false): SupplyRow[]
   try {
     const d = buildDashboard(project);
     if (d.transformers.length) {
-      const transformers = sizesText(d.transformers.map((t) => t.kva));
-      rows.push({ key: 'network', transformers, count: d.transformers.length, totalKva: d.transformerKva, demandKva: d.demandKva, loadingPct: pct(d.demandKva, d.transformerKva), differs: text0 !== undefined && transformers !== text0 });
+      const kvas = [...d.transformers.map((t) => t.kva), ...(project.standbyTxs ?? []).map((t) => t.sourceKva)];
+      const transformers = sizesText(kvas);
+      rows.push({ key: 'network', transformers, count: kvas.length, totalKva: d.transformerKva, demandKva: d.demandKva, loadingPct: pct(d.demandKva, d.transformerKva), differs: text0 !== undefined && transformers !== text0 });
     }
   } catch { /* an incomplete project has no network figures yet */ }
   return rows;

@@ -779,7 +779,7 @@ export interface Board {
     allowedA?: number; // load the supply can give, A
     incomer?: SupplyIncomer; // the incoming cable from the supply point to this board
   };
-  /** Made by Building → Generate DBs: building / floor / unit key; 'la:mdb' for an MDB made by Load assessment → Create MDB + feeders. */
+  /** Made by Building → Generate DBs: building / floor / unit key; 'la:mdb' for an MDB made by Load assessment → Create MDB + feeders, 'la:lv:<reference>' for a board of its LV panels tab. */
   generated?: string;
   /** Enclosure chosen in Design → Enclosure sizing: a frozen copy with the catalogue revision used. */
   enclosure?: import('./calc/enclosure').EnclosureSelection;
@@ -1369,6 +1369,11 @@ export interface PlanTransformer {
   id: string;
   kva: number;
   rmu?: string;
+  substation?: string;
+  /** Carries no load in normal running. */
+  standby?: boolean;
+  /** Made with the boards of the load assessment's LV panels. */
+  from?: 'la';
 }
 
 export interface SpacePlanSettings {
@@ -1588,6 +1593,8 @@ export interface StandbyTx {
   ratingA: number; // each of its breakers
   rmu?: string;
   substation?: string;
+  /** Made from the load assessment's LV panels: brought up to date with them. */
+  generated?: 'la';
 }
 
 /** Title block of the SLD drawing. */

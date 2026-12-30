@@ -159,6 +159,28 @@ export interface LaSsStage {
   remarks?: Record<string, string>;
 }
 
+/** An LV panel or essential board of stage 4 (src/calc/laPanels.ts). */
+export interface LaPanel {
+  id: string; // its reference, e.g. LVP-1.3
+  ss: number; // substation, from 0
+  section: number; // busbar section of its main LV panel, from 0
+  name: string;
+  kind: 'lv' | 'essential';
+  /** Typed incomer rating, A; absent: the app's. */
+  incomerA?: number;
+}
+/** Where a load line is placed: one panel per part for the normal and for the essential load (null: none). */
+export interface LaPanelLine { parts?: number; normal?: (string | null)[]; essential?: (string | null)[] }
+/** Stage 4 of the supply chain. */
+export interface LaLvStage {
+  /** Absent (with the lines): the app's suggestion. */
+  panels?: LaPanel[];
+  lines?: Record<string, LaPanelLine>; // by "<group or group:item>@<substation>"
+  mains?: Record<string, { name?: string; incomerA?: number }>; // by reference, e.g. MDB-1A
+  standbyA?: Record<string, number>; // breakers of the standby transformer, by substation
+  remarks?: Record<string, string>;
+}
+
 /** The project's assessment (a full copy — library changes never move it). */
 export interface LoadAssessment {
   typeId: string;
@@ -187,6 +209,8 @@ export interface LoadAssessment {
   txStage?: LaTxStage;
   /** Stage 3: the number of substations and the split of the groups between them. */
   ssStage?: LaSsStage;
+  /** Stage 4: the LV panels and the load lines placed on them. */
+  lvStage?: LaLvStage;
   /** Group sheets (src/calc/loadGroups.ts). When present they are the load: the area schedule, services and custom loads above no longer drive the result. */
   groups?: LaGroup[];
   /** Columns hidden on the group sheets (a view choice; hidden columns still apply). */
