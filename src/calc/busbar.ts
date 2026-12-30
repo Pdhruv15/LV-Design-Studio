@@ -214,6 +214,10 @@ export function riserIncomerBreakerType(project: Project, r: BusRiser): 'ACB' | 
   return f?.device === 'MCCB' ? 'MCCB' : 'ACB';
 }
 
+/** Whether the busway runs both up and down from its feed: it then takes a tee unit and an end cap at each end. */
+export const runsBothWays = (s: Pick<RiserResult, 'sections'>): boolean =>
+  s.sections.some((x) => x.down) && s.sections.slice(1).some((x) => !x.down);
+
 export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = project.busbarData ?? TYPICAL_BUSBAR_DATA): RiserResult {
   const running = cableView(project); // the busway carries the fire-only loads too
   const ambientC = r.ambientC ?? project.ambientC;
