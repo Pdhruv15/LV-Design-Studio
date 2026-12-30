@@ -2169,7 +2169,7 @@ svg .ph-tag.click{cursor:pointer}svg .ph-tag.click:hover rect{fill:color-mix(in 
 /* Design CAD layer palette (LM): docked left of the drawing, a dense table with icon toggles */
 .cad-work:has(> .cad-lpal){grid-template-columns:420px minmax(0,1fr) 260px}
 .cad-work:has(> .cad-lpal):not(:has(> .cad-side)){grid-template-columns:420px minmax(0,1fr)}
-.cad-lpal{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border-right:1px solid var(--line-strong);font-size:var(--fs-sm);outline:0}
+.cad-lpal{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border-right:1px solid var(--line-strong);font-size:var(--fs-sm);outline:0}
 .cad-lp-head{display:flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 8px;background:var(--p2);border-bottom:1px solid var(--line);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--mut);white-space:nowrap;overflow:hidden}
 .cad-lp-head .sp{flex:1}
 .cad-lp-head button{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:3px;background:none;color:var(--mut)}
@@ -2187,7 +2187,7 @@ svg .ph-tag.click{cursor:pointer}svg .ph-tag.click:hover rect{fill:color-mix(in 
 .cad-lp-tree button.on{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--tx)}
 .cad-lp-tf{padding:2px 6px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cad-lp-grid{overflow:auto;min-width:0}
-.cad-lp-grid table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:var(--fs-xs)}
+.cad-lp-grid table{border-collapse:collapse;width:100%;min-width:390px;table-layout:fixed;font-size:var(--fs-xs)}
 .cad-lp-grid th{position:sticky;top:0;z-index:1;height:20px;padding:0 4px;background:var(--p2);color:var(--mut);font-weight:500;text-align:left;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;overflow:hidden}
 .cad-lp-grid td{height:22px;padding:0 3px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cad-lp-grid td:has(.cad-lp-dd),.cad-lp-grid td:has(.cad-colour){overflow:visible}
@@ -2720,6 +2720,7 @@ input.cad-dlg-ali{width:64px}
 
 /* Design CAD in its own window (src/components/detached): the window holds the Design CAD ribbon and the page, sized as in the main window. */
 .dtw-root{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--tx)}
+.dtw-root>.cad-lpal,.dtw-root>.cad-dock{flex:1 1 auto;min-height:0;border:0}
 .dtw-main{flex:1 1 auto;min-height:0}
 .dtw-dock{flex:none;display:inline-flex;align-items:center;gap:var(--space-1);height:26px;margin:0 0 1px var(--space-2);padding:0 var(--space-2);border-radius:var(--radius-sm);color:var(--mut);font-size:var(--fs-sm);white-space:nowrap}
 .dtw-dock:hover{background:var(--line);color:var(--tx)}

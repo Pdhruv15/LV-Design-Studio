@@ -61,7 +61,7 @@ export interface LayoutPlotOptions {
  * when the drawing has no design). The paper view draws them over the model and the plot prints them, each clipped to
  * its viewport's frame. A viewport at half the first one's scale or less is a key plan: no tags or DB names there.
  * `level`: the level the drawing shows (default: the one it is the plan of). */
-export function layoutDesign(p: Project, file: string, insunits: number | undefined, layout: FileLayout, level?: { building: string; level: string }): string[] {
+export function layoutDesign(p: Project, file: string, insunits: number | undefined, layout: FileLayout, level?: { building: string; level: string }, screenTransparency = false): string[] {
   const d = level ? fileDesignOf(p, file, insunits, level) : fileDesignOf(p, file, insunits);
   if (!d) return [];
   const paper = paperOf(layout), k = layout.mm_per_unit > 0 ? layout.mm_per_unit : 1;
@@ -73,7 +73,7 @@ export function layoutDesign(p: Project, file: string, insunits: number | undefi
     const X = (x: number) => paper.mm(map.ps(x, v.cy)[0], 0)[0], Y = (y: number) => paper.h - paper.mm(0, map.ps(v.cx, y)[1])[1];
     // A clipped viewport's outline in the model: its design is cut there, symbols and tags outside it left out.
     const poly = v.clip?.map(([fx, fy]): Pt => [v.cx + ((fx - 0.5) * v.w) / map.scale, v.cy + ((0.5 - fy) * v.h) / map.scale]);
-    return fileDesignSvg(p, d, [v.cx - hw, v.cy - hh, v.cx + hw, v.cy + hh], X, Y, map.scale * k, `ld${i}`, v === first || map.scale * 2 > s0, poly);
+    return fileDesignSvg(p, d, [v.cx - hw, v.cy - hh, v.cx + hw, v.cy + hh], X, Y, map.scale * k, `ld${i}`, v === first || map.scale * 2 > s0, poly, screenTransparency);
   });
 }
 

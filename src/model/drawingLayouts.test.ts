@@ -182,4 +182,9 @@ describe('viewports of a layout made on a drawing', () => {
     expect(z.cx + 40 * (z.vh / v.h)).toBeCloseTo(19000, 6);
     expect(zoomDrawingView(v, 0, [0, 0])).toEqual({ cx: v.cx, cy: v.cy, vh: v.vh });
   });
+  it('keeps per-viewport layer overrides and freezes on drawing viewports', () => {
+    const patched = patchDrawingViewport(one(), 0, { frozen: ['A-WALL'], layerOverrides: { 'LV-SKETCH': { color: 'idx:1', lt: 'dashed', lw: 0.25, transparency: 40, freeze: false } } });
+    expect(patched.viewports[0].frozen).toEqual(['A-WALL']);
+    expect(patched.viewports[0].layerOverrides?.['LV-SKETCH']).toEqual({ color: 'idx:1', lt: 'dashed', lw: 0.25, transparency: 40, freeze: false });
+  });
 });

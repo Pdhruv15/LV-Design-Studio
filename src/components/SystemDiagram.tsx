@@ -12,7 +12,7 @@ import { cableRefOf } from '../model/cableRefs';
 import { dbSpares, isDbBoard, spareBreaker } from '../model/spareWays';
 import { besideScaleOf, FeederSwitchSym, LEGEND_ROW, LEGEND_SYM_X, LEGEND_TEXT_X, elcbUnitOf, legendEntries, legendWidth, LoadSym, starterSymbolOf, SwitchSym, switchKindOf } from '../diagram/IecSymbols';
 import { legendLineY, legendPxFor, legendRows } from '../diagram/legendLayout';
-import { Sym, SYM_BOX, SYM_SCALE, SYMBOLS, SymStretch, type SymbolId } from '../diagram/symbolLibrary';
+import { BOARD_HALF_H, Sym, SYM_BOX, SYM_SCALE, SYMBOLS, SymStretch, type SymbolId } from '../diagram/symbolLibrary';
 import { boardSymbolOf, onlyWayOf, panelSymbolOf } from '../diagram/panelBox';
 import { izText, type FeederResult, type Status } from '../calc/electrical';
 import { boardSummary, loadTypeOf } from '../calc/summary';
@@ -501,13 +501,14 @@ const boardSymbolReach = (project: Project, b: Board) => Math.max(incomerReach(p
 /** Scale of a tap-off unit hanging from a level busbar trunking. */
 const TAP_S = 1.2;
 /** A board with no outgoing ways: the incomer ends on the board's symbol (its pattern tells the kind),
- * with the name and kind on its right. The symbol's body centre is 16 units under its lead-in's start. */
+ * with the name and kind on its right. The symbol's body centre is 16 units under `top`, the incomer's end. */
 function BoardSymbol({ project, board: b, x, top, status, sel, place, tint }: { project: Project; board: Board; x: number; top: number; /** None: no status dot. */ status?: string; sel: boolean; place?: string; tint?: string }) {
   const h = BOARD_SYM / 2;
   const kind = b.kind ?? (b.upstreamId ? 'DB' : 'MDB');
   const s = SYM_SCALE.load;
   return (
     <g className="board-sym">
+      <line x1={x} y1={top} x2={x} y2={top + (16 - BOARD_HALF_H) * s} className={tint ? 'ln screen-c' : 'ln'} style={tint ? { stroke: tint } : undefined} />
       <Sym id={boardSymbolOf(project, b)} x={x} y={top + 16 * s} s={s} existing={!!b.existing} tint={tint} />
       {sel && <rect x={x - 25 * s} y={top + 3.5 * s} width={50 * s} height={25 * s} style={{ fill: 'none', stroke: 'var(--acc)', strokeWidth: 2 }} />}
       <text className="b lod-name" x={x + h + 8} y={top + 16}>{trunc(b.id, 14)}</text>
@@ -2455,7 +2456,7 @@ export default function SystemDiagram({
                 <>
                   {panel && sym ? (
                     <>
-                      <line x1={n.x} y1={y + 76 + ex} x2={n.x} y2={y + 94 - 16 * SYM_SCALE.load + ex} className={supplyC ? 'ln screen-c' : 'ln'} style={supplyC ? { stroke: supplyC } : undefined} />
+                      <line x1={n.x} y1={y + 76 + ex} x2={n.x} y2={y + 94 - BOARD_HALF_H * SYM_SCALE.load + ex} className={supplyC ? 'ln screen-c' : 'ln'} style={supplyC ? { stroke: supplyC } : undefined} />
                       <g className="sched" onDoubleClick={(e) => { e.stopPropagation(); edit(onOpenSchedule, grp?.lead ?? panel.id)(); }}>
                         <title>{`${grp?.lead ?? panel.id}: its final circuits are on the load schedule — double-click to open it`}</title>
                         <Sym id={sym} x={n.x} y={y + 94 + ex} s={SYM_SCALE.load} existing={!!panel.existing} tint={supply && supplyTint(supply.board(panel))} />
@@ -2463,7 +2464,7 @@ export default function SystemDiagram({
                     </>
                   ) : (
                     <>
-                      <line x1={n.x} y1={y + 76 + ex} x2={n.x} y2={y + 94 - 14 * SYM_SCALE.load + ex} className="ln" />
+                      <line x1={n.x} y1={y + 76 + ex} x2={n.x} y2={y + 94 - (away ? BOARD_HALF_H : 14) * SYM_SCALE.load + ex} className="ln" />
                       {away ? <Sym id={away} x={n.x} y={y + 94 + ex} s={SYM_SCALE.load} /> : <LoadSym x={n.x} y={y + 94 + ex} type={loadTypeOf(f)} motor={isMotor(f)} fireFighting={loadTypeOf(f) === 'fire-pump'} />}
                     </>
                   )}
@@ -2560,7 +2561,7 @@ export default function SystemDiagram({
                 const status = r?.status ?? 'ok';
                 const supplyC = supply && SUPPLY_COLOR[supply.feeder(f)];
                 const sel = f.id === selectedFeederId || (f.feedsBoardId ? pickedBoards.has(f.feedsBoardId) && (!!t.panelBoardId || boxedBoards.has(f.feedsBoardId)) : pickedLoads.has(f.id));
-                const endY = t.childBoardId ? (headOf.get(t.childBoardId) ?? y + layout.levelH) - 58 : by + BUSWAY_BOX_DY - 16 * SYM_SCALE.load;
+                const endY = t.childBoardId ? (headOf.get(t.childBoardId) ?? y + layout.levelH) - 58 : by + BUSWAY_BOX_DY - BOARD_HALF_H * SYM_SCALE.load;
                 const cable = cableLines(whole, f, cableRefs);
                 const key = tapCableKey(f);
                 const samePrev = idx > 0 && tapCableKey(rn.taps[idx - 1].feeder) === key;

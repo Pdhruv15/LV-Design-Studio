@@ -1,5 +1,5 @@
 import { CAD_UNITS } from './cadUnits';
-import type { LayerStyle } from './cadLayerStyle';
+import { clampTransparency, type LayerStyle } from './cadLayerStyle';
 import type { Project } from '../types';
 
 /** Design CAD → References: other drawings (structure, other services, a site plan) shown under a level's plan without
@@ -12,6 +12,9 @@ import type { Project } from '../types';
 
 type Pt = [number, number];
 export type RefType = 'overlay' | 'attach';
+/** Per-layer overrides on an external reference's layer (NAME|LAYER). */
+export type RefLayerStyle = Pick<LayerStyle, 'hidden' | 'color' | 'noPrint' | 'lt' | 'lw' | 'transparency' | 'description' | 'newVpFreeze'>;
+
 export interface CadRef {
   /** Unique on its plan; its layers show as NAME|LAYER. */
   name: string;
@@ -29,8 +32,8 @@ export interface CadRef {
   unloaded?: boolean;
   /** Clip outline (plan drawing units, 3 or more corners): only what is inside shows. */
   clip?: Pt[];
-  /** Its layers' styles by the reference's own layer name: on / off, screen colour, print. */
-  layers?: Record<string, Pick<LayerStyle, 'hidden' | 'color' | 'noPrint'>>;
+  /** Its layers' styles by the reference's own layer name: on / off, screen colour, print, linetype, lineweight, transparency, description, new-viewport freeze. */
+  layers?: Record<string, RefLayerStyle>;
   /** Listed from an external reference inside the plan's own drawing. */
   found?: boolean;
 }
@@ -74,16 +77,25 @@ export function updateRef(p: Project, host: string, name: string, patch: Partial
 export const withoutRef = (p: Project, host: string, name: string): Project => withList(p, host, refsOf(p, host).filter((r) => !same(r.name, name)));
 
 /** The style of one of a reference's layers (by its own name, without case). */
-export function refLayerStyle(r: CadRef, layer: string): Pick<LayerStyle, 'hidden' | 'color' | 'noPrint'> {
+export function refLayerStyle(r: CadRef, layer: string): RefLayerStyle {
   const l = r.layers ?? {};
   return l[layer] ?? Object.entries(l).find(([k]) => k.toLowerCase() === layer.toLowerCase())?.[1] ?? {};
 }
 /** The project with a reference layer's style changed (blank fields drop out). */
-export function withRefLayer(p: Project, host: string, name: string, layer: string, patch: Pick<LayerStyle, 'hidden' | 'color' | 'noPrint'>): Project {
+export function withRefLayer(p: Project, host: string, name: string, layer: string, patch: RefLayerStyle): Project {
   const r = refsOf(p, host).find((x) => same(x.name, name));
   if (!r) return p;
   const layers = { ...(r.layers ?? {}) };
-  const merged = Object.fromEntries(Object.entries({ ...refLayerStyle(r, layer), ...patch }).filter(([, v]) => v !== undefined && v !== '' && v !== false));
+  const clean: RefLayerStyle = { ...patch };
+  if ('transparency' in clean) {
+    const t = clampTransparency(clean.transparency);
+    clean.transparency = t && t > 0 ? t : undefined;
+  }
+  if ('description' in clean) {
+    const d = clean.description?.trim();
+    clean.description = d ? d : undefined;
+  }
+  const merged = Object.fromEntries(Object.entries({ ...refLayerStyle(r, layer), ...clean }).filter(([, v]) => v !== undefined && v !== '' && v !== false)) as RefLayerStyle;
   for (const k of Object.keys(layers)) if (k.toLowerCase() === layer.toLowerCase()) delete layers[k];
   if (Object.keys(merged).length) layers[layer] = merged;
   const { layers: _old, ...rest } = r;

@@ -23,7 +23,7 @@ const n = (el: Element, a: string) => Number(el.getAttribute(a));
 const board = (host: HTMLElement, id: string) => host.querySelector<SVGGElement>(`g.bd[data-lv-id="board:${id}"]`)!;
 const texts = (g: Element) => [...g.querySelectorAll('text')].map((t) => t.textContent);
 
-/** The board symbol of a board: its group, the outline, the centre x and where its lead-in starts (the symbol's top). */
+/** The board symbol of a board: its group, the outline, the centre x and where the incomer hands over to the board's own line (the symbol's top). */
 const symOf = (g: Element) => {
   const el = g.querySelector<SVGGElement>('.board-sym g.iec[data-sym]')!;
   const outline = el.querySelector<SVGRectElement>('rect')!;
@@ -39,13 +39,14 @@ describe('SLD board with no outgoing ways', () => {
     expect(sym.id).toBe('p-mdb');
     // The outline is 2:1.
     expect(n(sym.outline, 'width') / n(sym.outline, 'height')).toBeCloseTo(2, 1);
-    // The incomer comes down to where the symbol's lead-in starts; nothing hangs below the symbol.
+    // The incomer comes down to the board's own line, which ends on the outline; nothing hangs below the symbol.
     const incomer = [...host.querySelectorAll<SVGLineElement>('g.tx line.ln')].filter((l) => n(l, 'x1') === sym.x && n(l, 'x2') === sym.x);
     expect(Math.max(...incomer.map((l) => n(l, 'y2')))).toBe(sym.top);
     for (const l of g.querySelectorAll<SVGLineElement>(':scope > line')) expect(n(l, 'y1')).toBeLessThan(bottom);
     // No square, busbar or marks of its own: the symbol is the whole drawing.
     expect(g.querySelector('.board-sym rect.box')).toBeNull();
-    expect(g.querySelectorAll('.board-sym > path, .board-sym > line').length).toBe(0);
+    const own = [...g.querySelectorAll('.board-sym > path, .board-sym > line')];
+    expect(own.map((l) => [n(l, 'x1'), n(l, 'y1'), n(l, 'y2')])).toEqual([[sym.x, sym.top, expect.closeTo(n(sym.outline, 'y'), 2)]]);
     expect(texts(g)).toEqual(expect.arrayContaining(['MDB-6', 'MDB', 'NO OUTGOING WAYS']));
     // Every text is right of the symbol, none inside it.
     for (const t of g.querySelectorAll<SVGTextElement>('text')) {

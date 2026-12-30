@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { Check, Lightbulb, LightbulbOff, Lock, LockOpen, Plus, Printer, Snowflake, Sun, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { Check, ExternalLink, Lightbulb, LightbulbOff, Lock, LockOpen, PanelLeft, Plus, Printer, Snowflake, Sun, Trash2, X } from 'lucide-react';
 import { drawnLayers, LINEWEIGHTS, linetypeOptions, styleOf, type LayerStyle, type LinetypeId } from '../../model/cadLayerStyle';
 import type { CustomLinetype } from '../../model/cadLinetypes';
 import { deleteRefusal, matchesFilter, renameRefusal, type LayerPatch, type LayerRef, type LayerSnap, type LayerStateSet } from '../../model/cadLayerState';
@@ -86,7 +86,7 @@ function CellList<T extends string | number>({ label, value, options, onPick }: 
 
 const LW_OPTIONS = LINEWEIGHTS.map((w) => ({ value: w, label: w ? w.toFixed(2) : 'Default' }));
 
-export function LayerPalette({ file, rows, current, states, isolated, viewport, linetypes, onApply, onNew, onRename, onDelete, onCurrent, onIsolate, onUnisolate, onSaveState, onRestoreState, onDeleteState, onClose, askStates, onStatesAsked }: {
+export function LayerPalette({ file, rows, current, states, isolated, viewport, linetypes, onApply, onNew, onRename, onDelete, onCurrent, onIsolate, onUnisolate, onSaveState, onRestoreState, onDeleteState, onClose, onDetach, onDock, onResizeStart, askStates, onStatesAsked }: {
   file: string;
   rows: LayerRow[];
   current: string;
@@ -109,6 +109,12 @@ export function LayerPalette({ file, rows, current, states, isolated, viewport, 
   onRestoreState: (name: string) => void;
   onDeleteState: (name: string) => void;
   onClose: () => void;
+  /** Opens the layer palette in its own window (when docked). */
+  onDetach?: () => void;
+  /** Docks the layer palette back into the CAD window (when in its own window). */
+  onDock?: () => void;
+  /** Starts dragging the right edge to resize the docked palette. */
+  onResizeStart?: (e: ReactPointerEvent) => void;
   /** LAYERSTATE was typed: open the Layer states list, then report it done. */
   askStates?: boolean;
   onStatesAsked?: () => void;
@@ -222,7 +228,12 @@ export function LayerPalette({ file, rows, current, states, isolated, viewport, 
   const saveState = () => { const n = stateName.trim(); if (!n) return; onSaveState(n); setStateName(''); setStatesOpen(false); setNote(`Layer state ${n} saved.`); };
   return (
     <section className="cad-lpal" aria-label="Layer palette" tabIndex={-1} onKeyDown={keys}>
-      <div className="cad-lp-head">Layers — {file}{viewport ? ` · ${viewport.name}` : ''}<span className="sp" /><button type="button" aria-label="Close the layer palette" title="Close (LM)" onClick={onClose}><X size={13} /></button></div>
+      <div className="cad-lp-head">
+        Layers — {file}{viewport ? ` · ${viewport.name}` : ''}<span className="sp" />
+        {onDetach && <button type="button" aria-label="Open layers in a window" title="Open in a window" onClick={onDetach}><ExternalLink size={12} /></button>}
+        {onDock && <button type="button" aria-label="Dock the layer palette" title="Dock back into Design CAD" onClick={onDock}><PanelLeft size={12} /></button>}
+        <button type="button" aria-label="Close the layer palette" title="Close (LM)" onClick={onClose}><X size={13} /></button>
+      </div>
       <div className="cad-lp-tb">
         <button type="button" className="cad-lp-btn" title="New layer" aria-label="New layer" onClick={newLayer}><Plus size={14} /></button>
         <button type="button" className="cad-lp-btn" title="Delete layer (empty only)" aria-label="Delete layer" onClick={() => del(picked)}><Trash2 size={14} /></button>
@@ -279,6 +290,7 @@ export function LayerPalette({ file, rows, current, states, isolated, viewport, 
         <span>Current layer: {current} · {rows.length} layers{shown.length !== rows.length ? ` · ${shown.length} shown by filter` : ''}{picked.length > 1 ? ` · ${picked.length} selected` : ''}</span>
         {note && <span className="cad-lp-note">{note}</span>}
       </div>
+      {onResizeStart && <span className="cad-dock-grip left" role="separator" aria-orientation="vertical" aria-label="Layer palette width" onPointerDown={onResizeStart} />}
     </section>
   );
 }

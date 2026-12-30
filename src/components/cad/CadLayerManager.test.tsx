@@ -129,4 +129,18 @@ describe('Layer palette', () => {
     expect(p.onSaveState).toHaveBeenCalledWith('Tray only');
     expect(status()).toContain('Layer state Tray only saved.');
   });
+
+  it('shows detach, dock and resize grip controls when callbacks are provided', () => {
+    const onDetach = vi.fn(), onResizeStart = vi.fn();
+    render(rowsOf(), { onDetach, onResizeStart });
+    act(() => { btn('Open layers in a window').click(); });
+    expect(onDetach).toHaveBeenCalledTimes(1);
+    const grip = q('[aria-label="Layer palette width"]');
+    expect(grip.className).toContain('cad-dock-grip');
+    const onDock = vi.fn();
+    render(rowsOf(), { onDock });
+    act(() => { btn('Dock the layer palette').click(); });
+    expect(onDock).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[aria-label="Layer palette width"]')).toBeNull();
+  });
 });
