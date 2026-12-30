@@ -4,7 +4,6 @@ import { changeoverSources } from '../calc/mvAlternate';
 import { meshGridOf, meshGap } from '../calc/mvMeshLevels';
 import { mvSourceIsMachine } from '../calc/mvSources';
 import { C_MV, C_MV_MIN, gridSourceOf, mvBusSources, mvNetworkImpedance, OPEN_SUPPLY_Z, type Impedance, type LevelSource } from '../calc/electrical';
-import { levelSource } from '../calc/importedSupply';
 import { boardTotals } from '../calc/summary';
 import { mainBoards, txTags } from '../model/transformers';
 import { EXCHANGE_SCHEMA, EXCHANGE_VERSION } from './contracts';
@@ -128,7 +127,17 @@ export function buildMvSupply(project: Project, exportedAt = new Date().toISOStr
 /** The project as LV sees it with a supply package: the MV network replaced by the package's equivalent sources. The
  * result is for calculation; it is not meant to be saved yet. */
 export function applyMvSupply(project: Project, pkg: MvSupplyPackage): Project {
-  const gridSources = pkg.supplies.map((s) => levelSource(s, C_MV_MIN / C_MV));
+  const gridSources: LevelSource[] = pkg.supplies.map((s) => {
+    // The short circuit solver reads a mesh supply's lowest level in kA, and needs one even where it equals the highest.
+    const min = s.min ?? (s.id.startsWith('mesh:') && s.max ? { mva: (s.max.mva * C_MV_MIN) / C_MV, xr: s.max.xr } : undefined);
+    return {
+      id: s.id, name: s.name, kv: s.kv,
+      ...(s.max ? { faultMva: s.max.mva, xr: s.max.xr } : {}),
+      ...(min ? { faultMvaMin: min.mva, faultKaMin: min.mva / (Math.sqrt(3) * s.kv), xrMin: min.xr } : {}),
+      ...(s.dead ? { off: true, dead: true } : {}),
+      ...(s.noMin ? { noMin: s.noMin } : {})
+    };
+  });
   const mvSources: MvSource[] = pkg.supplies.flatMap((s) => s.inverters.map((i) => ({ ...i, gridSourceId: s.id, faultMultiple: i.faultMultiple })));
   const rmus = new Map<string, Rmu>();
   const loops = new Map<string, MvLoop>();
@@ -152,14 +161,4 @@ export function applyMvSupply(project: Project, pkg: MvSupplyPackage): Project {
   });
   const { mvLinks: _links, mvLinksParallel: _parallel, ...rest } = project;
   return { ...rest, boards, gridSources, mvSources, rmus: [...rmus.values()], mvLoops: [...loops.values()] };
-}
-
-/** An 'mv-supply' package read from a file's text; throws with a message for the user. */
-export function readMvSupply(text: string): MvSupplyPackage {
-  let raw: unknown;
-  try { raw = JSON.parse(text); } catch { throw new Error('This is not a JSON file.'); }
-  const parsed = mvSupplyPackage.safeParse(raw);
-  if (parsed.success) return parsed.data;
-  const demand = (raw as { kind?: unknown } | null)?.kind === 'lv-demand';
-  throw new Error(demand ? 'This is an LV demand file. Choose the MV supply file exported from MV Design Studio.' : 'This is not an MV supply file from MV Design Studio.');
 }

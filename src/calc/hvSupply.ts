@@ -2,7 +2,6 @@ import type { Board, GridSource, Project, Rmu } from '../types';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
 import { C_MV, C_MV_MIN, gridFaultMva, gridFaultMvaMin, gridSourceOf, gridXr, intakeTxOf } from './electrical';
-import { calcGridSources, importedSupply } from './importedSupply';
 import { meshGridOf, meshIntakeOf, meshRmuNames } from './mvMeshLevels';
 
 /** MV supply and RMUs: the grid source's fault level, the RMU records and their labels (the RMU checks are in mvChecks.ts). */
@@ -57,17 +56,10 @@ export const rmuGrow = (config?: string): string | undefined => (config ? GROW[c
 /** One line on the MV network for the reports: the grid fault levels used, or undefined when the
  * network is taken as infinite (no grid source with a fault level). */
 export function mvNetworkText(project: Project): string | undefined {
-  const pkg = project.mvSupply;
-  const mine = project.boards.filter((b) => !b.upstreamId && b.sourceKva);
-  const covered = mine.filter((b) => importedSupply(project, b.id));
-  const ids = new Set(mine.filter((b) => !covered.includes(b)).map((b) => gridSourceOf(project, b)?.id));
-  // With a file in use the project's own sources count only where a transformer outside the file is fed by them.
-  const own = (project.gridSources ?? []).filter((g) => !covered.length || ids.has(g.id));
-  const used = [...own, ...calcGridSources({ mvSupply: pkg })].filter((g) => gridFaultMva(g));
+  const used = (project.gridSources ?? []).filter((g) => gridFaultMva(g));
   if (!used.length) return undefined;
   const one = (g: GridSource) => { const t = intakeTxOf(g); return `${g.name}${g.operator ? ` (${g.operator})` : ''} ${num(g.kv, 1)} kV${t ? ` (fed from ${num(t.hvKv, 1)} kV through ${(t.units ?? 1) > 1 ? `${t.units} × ` : ''}${num(t.kva / 1000, 2)} MVA, uk ${num(t.zPct, 1)} %)` : ''}, S″kQ ${num(gridFaultMva(g)!, 1)} MVA (${num(gridFaultKa(g)!, 1)} kA), X/R ${num(gridXr(g), 1)}`; };
-  const from = covered.length ? `MV supply imported from MV Design Studio (${pkg!.projectName}, ${pkg!.exportedAt.slice(0, 10)}). ` : '';
-  return `${from}MV network from the grid fault level: ${used.map(one).join('; ')}; c max = ${C_MV} on the MV side, impedance referred to the LV side through each transformer${meshRmuNames(project).size ? '; behind the MV mesh the level at each RMU' : ''}`;
+  return `MV network from the grid fault level: ${used.map(one).join('; ')}; c max = ${C_MV} on the MV side, impedance referred to the LV side through each transformer${meshRmuNames(project).size ? '; behind the MV mesh the level at each RMU' : ''}`;
 }
 
 /** The minimum-case MV network for the report's method line: the sources with a minimum fault level, else the note
