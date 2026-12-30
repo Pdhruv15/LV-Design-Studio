@@ -4,6 +4,7 @@ import { replaceRange } from './specFormat';
 import { DEAD_PARAM, nextParamId, paramKeyId, usedParamIds } from './specParams';
 import { DEAD_REF, refKey, refTarget, usedIds } from './specRefs';
 import { SCHEDULE_NAMES, withoutProjectIds } from './specSchedules';
+import { cleanTable } from './specTable';
 
 /**
  * Your office's specification templates: wording saved once and used again in other projects — a heading with its
@@ -62,11 +63,19 @@ const isTemplate = (t: unknown): t is SpecTemplate => {
   return !!x && typeof x === 'object' && typeof x.id === 'string' && !!x.id && typeof x.name === 'string' && !!x.name && x.kind in TEMPLATE_KINDS && Array.isArray(x.sections) && x.sections.length > 0 && x.sections.every(isSection);
 };
 
+const cleanClause = (c: SpecClause): SpecClause => {
+  const next: SpecClause = c.kind === 'table' && !c.schedule && c.table ? { ...c, table: cleanTable(c.table) } : { ...c };
+  if (next.kind === 'table' && (next.table || next.schedule) && next.landscape === true) next.landscape = true;
+  else delete next.landscape;
+  return next;
+};
+const cleanSections = (sections: SpecSection[]): SpecSection[] => sections.map((s) => ({ ...s, clauses: s.clauses.map(cleanClause) }));
+
 /** Your templates on this computer (synced from Library.json). */
 export function loadTemplates(): SpecTemplate[] {
   try {
     const v = JSON.parse(localStorage.getItem(SPEC_TEMPLATES_KEY) ?? '[]');
-    return Array.isArray(v) ? v.filter(isTemplate) : [];
+    return Array.isArray(v) ? v.filter(isTemplate).map((t) => ({ ...t, sections: cleanSections(t.sections) })) : [];
   } catch { return []; }
 }
 /** Saves the library; false when the computer's storage did not take it (full or blocked). */
@@ -154,7 +163,7 @@ export function templateOf(doc: SpecDoc, kind: SpecTemplateKind, name: string, a
   }
   const inside = kind === 'spec' ? undefined : new Set(kind === 'section' ? [sections[0].id, ...sections[0].clauses.map((c) => c.id)] : sections[0].clauses.map((c) => c.id));
   const knownParams = new Set((doc.params ?? []).filter((p) => p.name.trim()).map((p) => p.id));
-  sections = sections.map((s) => ({ ...s, clauses: s.clauses.map((c) => rewriteClause(withoutProjectIds(c), inside, knownParams)) }));
+  sections = sections.map((s) => ({ ...s, clauses: s.clauses.map((c) => rewriteClause(cleanClause(withoutProjectIds(c)), inside, knownParams)) }));
   const setup = kind === 'spec' ? rewriteSetupParams(doc.setup, (id) => (knownParams.has(id) ? id : DEAD_PARAM)) : undefined;
   const used = detailIds(sections), details = (doc.info?.details ?? []).filter((d) => used.has(d.id) && d.name.trim()).map((d) => ({ id: d.id, name: d.name.trim() }));
   const usedP = paramIds(sections, setup);
@@ -216,7 +225,7 @@ export function applyTemplate(doc: SpecDoc, t: SpecTemplate, at: { sectionId?: s
   }
   const mapParam = (id: string) => paramMap.get(id) ?? DEAD_PARAM;
   const clause = (c: SpecClause): SpecClause => {
-    let cur: SpecClause = { ...c, id: clIds.get(c)! };
+    let cur: SpecClause = { ...cleanClause(c), id: clIds.get(c)! };
     const matches = [...cur.text.matchAll(FIELD)];
     for (let i = matches.length - 1; i >= 0; i--) {
       const m = matches[i], key = m[1];
@@ -268,6 +277,6 @@ export const specFileText = (doc: SpecDoc): string => JSON.stringify({ format: '
 export function specFromFileText(text: string): SpecDoc | undefined {
   try {
     const v = JSON.parse(text) as { format?: string; spec?: unknown };
-    return v?.format === 'lvds-specification' && isSpecDoc(v.spec) ? v.spec : undefined;
+    return v?.format === 'lvds-specification' && isSpecDoc(v.spec) ? { ...v.spec, sections: cleanSections(v.spec.sections) } : undefined;
   } catch { return undefined; }
 }
