@@ -310,6 +310,32 @@ describe('mvSourceChecks', () => {
   });
 });
 
+describe('MV busbar before any transformer board is on it', () => {
+  // 250 MVA at 11 kV = 13.12 kA; three 2,000 kVA sets of 15 % on the bus = 40 MVA = 2.10 kA, 2.31 kA with c = 1.1.
+  const bare = (grid: Partial<GridSource> = {}) => makeProject([DG], { mvSwbKa: 10, mvSwbS: 1, ...grid }, { boards: [], feeders: [], rmus: [] });
+
+  it('counts the grid with the generators, so an underrated switchboard fails', () => {
+    const p = bare(), g = p.gridSources![0];
+    const [normal, island] = mvBusCases(p, g);
+    expect(normal.caseLabel).toBe('Normal (grid on)');
+    expect(normal.ikMaxKa).toBeGreaterThan(15);
+    expect(normal.ikMaxKa).toBeLessThan(15.5);
+    expect(island.caseLabel).toBe('Island (grid off)');
+    expect(island.ikMaxKa).toBeGreaterThan(2.1);
+    expect(island.ikMaxKa).toBeLessThan(2.4);
+    const swg = mvSwitchgearCheck(p, g)!;
+    expect(swg.status).toBe('bad');
+    expect(swg.worstIkKa).toBeCloseTo(normal.ikMaxKa, 9);
+  });
+
+  it('leaves out a grid that is off', () => {
+    const p = bare({ off: true });
+    const cases = mvBusCases(p, p.gridSources![0]);
+    expect(cases.map((c) => c.caseLabel)).toEqual(['Island (grid off)']);
+    expect(cases[0].ikMaxKa).toBeLessThan(2.4);
+  });
+});
+
 describe('RMU short-time rating against every source on the MV side', () => {
   /** Four 2,500 kVA sets on an 11 kV bus with a 20 kA grid; the RMU rated `ikKa` for 1 s. */
   const GENS: MvSource = { id: 'DG-1', name: 'Gensets', kind: 'generator', kva: 2500, units: 4, xdPct: 15 };
