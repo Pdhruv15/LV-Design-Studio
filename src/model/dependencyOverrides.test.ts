@@ -19,11 +19,11 @@ describe('dependency overrides', () => {
       'shell-quote': '1.11.0',
       exceljs: { uuid: '11.1.1' },
       '@electron/get': { 'global-agent': '4.1.3' },
-      'minimatch@^10.2.5': '11.0.10',
-      'minimatch@^9.0.3': '11.0.10',
-      'tar@^7.5.4': '8.0.5',
-      'tar@^7.5.7': '8.0.5',
+      'minimatch@^10.2.5': '11.0.25',
+      'minimatch@^9.0.3': '11.0.25',
+      'tar@^7.5.4': '8.2.2',
+      'tar@^7.5.7': '8.2.2',
     });
-    for (const pin of ['`uuid` **11.1.1**', '`global-agent` **4.1.3**', '`shell-quote` **1.11.0**', '`tar` **8.0.5**', '`minimatch` **11.0.10**']) expect(doc).toContain(pin);
+    for (const pin of ['`uuid` **11.1.1**', '`global-agent` **4.1.3**', '`shell-quote` **1.11.0**', '`tar` **8.2.2**', '`minimatch` **11.0.25**']) expect(doc).toContain(pin);
   });
 });
