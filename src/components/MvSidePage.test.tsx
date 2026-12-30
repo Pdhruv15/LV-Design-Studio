@@ -73,11 +73,11 @@ describe('MV side page', () => {
     expect(tab('Grid').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('has four tabs in the load schedule\'s tab row and opens on Substations', () => {
+  it('has five tabs in the load schedule\'s tab row and opens on Substations', () => {
     draw();
     const list = host.querySelector('.ls-nav [role="tablist"]')!;
     expect(list.getAttribute('aria-label')).toBe('MV side');
-    expect([...list.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Substations (1)', 'Transformers (2)', 'RMUs (1)', 'Grid & generators']);
+    expect([...list.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Substations (1)', 'Transformers (2)', 'RMUs (1)', 'Grid & generators', 'Sync panel (0)']);
     expect(tab('Substations').getAttribute('aria-selected')).toBe('true');
     expect(host.querySelector('table.gx')).toBeTruthy();
     act(() => tab('Transformers').click());
@@ -88,6 +88,12 @@ describe('MV side page', () => {
     act(() => tab('Grid').click());
     expect(host.querySelector('.md-title')!.textContent).toBe('MV SOURCES AND LOOPS');
     expect(host.querySelectorAll('table.gx')).toHaveLength(2);
+    act(() => tab('Sync').click());
+    expect(host.textContent).toContain('No sync panel yet.');
+    act(() => root.render(<Harness key="grid" withGrid />));
+    expect(tab('Sync').textContent).toBe('Sync panel (10)');
+    act(() => tab('Sync').click());
+    expect(host.querySelector('.md-title')!.textContent).toBe('SCHEDULE OF MV SYNCHRONISING PANEL');
   });
 
   it('draws the form: header, a row per transformer under merged substation and RMU cells, totals under the grid', () => {
