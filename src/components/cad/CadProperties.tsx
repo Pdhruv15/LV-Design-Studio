@@ -10,6 +10,7 @@ import { DIM_ARROWS } from '../../model/cadStyles';
 import { askedAttdefs, attrValue, blockDefOf, type CadBlockDef } from '../../model/cadBlocks';
 import type { SketchItem } from '../../types';
 import { ColourPicker } from './ColourPicker';
+import { CadDeviceProperties, type DevicePropertiesProps } from './CadDeviceProperties';
 
 /** Design CAD → Properties palette (Ctrl/Cmd+1), docked on the right while a drawing is open: General (layer, colour,
  * linetype, lineweight, print), Geometry and Text of the drawn objects picked, two columns, click a value to edit it
@@ -19,10 +20,12 @@ import { ColourPicker } from './ColourPicker';
 const VARIES = '__varies';
 type Shown = number | string | undefined | 'varies';
 
-export function PropertiesPalette({ items, devices, layers, styles, current, newProps = {}, linetypes, textMm, k, onItems, onCurrent, onNewProps, onTextMm, onClose, onDetach, onDock, bare, titleBlock, blocks = [] }: {
+export function PropertiesPalette({ items, devices, devicePanel, layers, styles, current, newProps = {}, linetypes, textMm, k, onItems, onCurrent, onNewProps, onTextMm, onClose, onDetach, onDock, bare, titleBlock, blocks = [] }: {
   items: SketchItem[];
-  /** Devices picked with them (their own panel edits them). */
+  /** Devices picked with them (count when `devicePanel` is not passed). */
   devices: number;
+  /** Placed devices selected: edited inline inside the palette via CadDeviceProperties. */
+  devicePanel?: DevicePropertiesProps;
   layers: string[];
   styles: Record<string, LayerStyle>;
   current: string;
@@ -143,6 +146,7 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
   const trays = sel.some((it) => it.tray || it.cable);
   const ltOpts = linetypeOptions(linetypes);
   const ltWith = (v: LinetypeId | undefined) => (v && !ltOpts.some((o) => o.value === v) ? [...ltOpts, { value: v, label: v }] : ltOpts);
+  const hasDevices = (devicePanel?.items.length ?? 0) > 0;
   return (
     <section className="cad-ppal" aria-label="Properties palette">
       {!bare && (
@@ -159,12 +163,12 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
         </select>
       )}
       <div className="cad-pp-body">
-        {!items.length && titleBlock && section('titleblock', `Title block: ${titleBlock.name}`, <>
+        {!items.length && !hasDevices && titleBlock && section('titleblock', `Title block: ${titleBlock.name}`, <>
           <p className="m">Draw its lines and texts at 1 : 1 mm. Click a field, then where it goes: it prints the sheet's value and goes to DWG as an attribute.</p>
           <div className="ds-tools">{titleBlock.fields.map((f) => <button key={f} type="button" className="chip" onClick={() => titleBlock.onField(f)}>{f}</button>)}</div>
           <div className="ds-tools"><button type="button" className="chip primary" onClick={titleBlock.onSave}>Save as template</button></div>
         </>)}
-        {!items.length ? section('general', 'General', <>
+        {!items.length && !hasDevices ? section('general', 'General', <>
           {row('Layer', <select aria-label="Current layer" value={current} onChange={(e) => onCurrent(e.target.value)}>{layers.map((l) => <option key={l} value={l}>{l}</option>)}</select>, 'New lines, polylines, rectangles, circles and arcs go on the current layer.')}
           {onNewProps ? <>
             {row('Colour', <ColourPicker label="Colour of new objects" value={newProps.color} onChange={(c) => onNewProps({ color: c })} />, 'New lines, polylines, rectangles, circles and arcs take this colour (also on the ribbon: Properties).')}
@@ -196,7 +200,7 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
               }} />
           ) : <button type="button" className="cad-pp-val r" aria-label="Text height" onClick={() => setEdit({ key: 'textMm', draft: String(textMm) })}>{textMm} mm</button>, 'Paper height of new text, at the annotation scale.')}
           {devices > 0 && row('Devices', `${devices} picked`, 'Devices are edited in the panel below.')}
-        </>) : <>
+        </>) : items.length > 0 ? <>
           {section('general', 'General', <>
             {row('Layer', (
               <select aria-label="Object layer" value={lay === 'varies' ? VARIES : lay.v} disabled={trays} title={trays ? 'Trays and cable routes stay on their own layers' : undefined} onChange={(e) => { if (e.target.value !== VARIES) general({ layer: e.target.value }, `Layer ${e.target.value}`); }}>
@@ -245,7 +249,8 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
             ) : <button type="button" className="cad-pp-val" aria-label={tag} onClick={() => setEdit({ key: `att:${tag}`, draft: v })}>{v || '—'}</button>, ad.prompt || undefined);
           }))}
           {!gk && sel.length > 0 && <div className="cad-pp-note m">Pick one kind above for its geometry.</div>}
-        </>}
+        </> : null}
+        {hasDevices && devicePanel && <CadDeviceProperties {...devicePanel} onNote={setNote} />}
       </div>
       <div className="cad-lp-foot" role="status"><span>{note || 'Enter applies · Esc puts it back · Tab next'}</span></div>
     </section>

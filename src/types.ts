@@ -759,6 +759,8 @@ export interface Board {
   level?: import('./model/levels').LevelRef; // the floor, from Building information
   /** Where the board's symbol sits on its CAD floor plan, in metres (from Board locations from CAD). */
   planPoint?: { x: number; y: number };
+  /** Recorded mounting height on the plan (m); metadata only, no effect on cable lengths. */
+  mountingHeightM?: number;
   earthRiser?: string; // earth riser (EarthRiserDef id) its floor earth bar is on; default the first riser serving its level
   manufacturer?: string;
   model?: string;
