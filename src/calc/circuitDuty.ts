@@ -1,5 +1,6 @@
 import type { Feeder, Project } from '../types';
 import { feedersOn, perProject } from './network';
+import { phaseSeenFrom } from './boardPhases';
 
 /** When a circuit runs. Only 'always' is in the normal demand:
  *  - 'standby': the spare unit of a duty / standby set, which runs in place of a duty unit;
@@ -48,7 +49,8 @@ export function firePhasePQ(project: Project, boardId: string): Record<'R' | 'Y'
   const out = { R: { p: 0, q: 0 }, Y: { p: 0, q: 0 }, B: { p: 0, q: 0 } };
   for (const f of fireCircuits(project, boardId)) {
     const q = f.loadKw * tanPhi(f);
-    if (f.cores === 2 && f.phase && f.phase !== 'RYB') { out[f.phase].p += f.loadKw; out[f.phase].q += q; continue; }
+    const on = phaseSeenFrom(project, boardId, f);
+    if (on) { out[on].p += f.loadKw; out[on].q += q; continue; }
     for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p += f.loadKw / 3; out[ph].q += q / 3; }
   }
   return out;

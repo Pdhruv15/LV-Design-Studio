@@ -1,4 +1,4 @@
-import { boardPhaseKw, isScheduleCircuit, nextFreeSlot, SINGLE_PHASES, type PhaseKw } from '../calc/loadSchedule';
+import { boardPhaseKw, incomerPhaseKw, isScheduleCircuit, nextFreeSlot, SINGLE_PHASES, type PhaseKw } from '../calc/loadSchedule';
 import type { Feeder, Phase, Project } from '../types';
 import { balanceInsideElcbs } from './schedule';
 
@@ -7,7 +7,8 @@ import { balanceInsideElcbs } from './schedule';
  * balancing a whole board (DB load schedule ways and other single-phase
  * feeders alike). Allocation as boardPhaseKw: a labelled single-phase circuit
  * on its phase, 3-phase circuits and unlabelled single-phase ones spread
- * evenly, an incomer carries the phase loads of the board it feeds. */
+ * evenly, an incomer carries the phase loads of the board it feeds (a
+ * single-phase incomer all of them on its one phase). */
 
 /** A single-phase (2-core) outgoing circuit, whose phase can be chosen. */
 export const isSinglePhase = (f: Feeder) => f.cores === 2 && !f.feedsBoardId;
@@ -20,7 +21,7 @@ export function phaseTag(f: Feeder): Phase | '' {
 
 /** Demand kW the circuit puts on each phase. */
 export function feederPhaseKw(project: Project, f: Feeder): PhaseKw {
-  if (f.feedsBoardId) return boardPhaseKw(project, f.feedsBoardId, new Set([f.boardId]));
+  if (f.feedsBoardId) return incomerPhaseKw(project, f, boardPhaseKw(project, f.feedsBoardId, new Set([f.boardId])));
   const kw = f.loadKw * f.demandFactor;
   const tag = phaseTag(f);
   if (tag && tag !== 'RYB') return { R: 0, Y: 0, B: 0, [tag]: kw };

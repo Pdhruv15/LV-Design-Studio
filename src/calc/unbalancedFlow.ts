@@ -1,6 +1,7 @@
 import { runningKw } from './circuitDuty';
 import { lvSupplied, supplyIncomerFeeder, type Board, type Feeder, type Project } from '../types';
 import { boardDiversity, withNetwork } from './network';
+import { supplyPhaseOf } from './boardPhases';
 import { boardVoltageV } from './boardVoltage';
 import { tapBoostPct } from './transformerVoltage';
 import { boardPhasePQ } from './loadSchedule';
@@ -30,6 +31,9 @@ import { feederRating, lengthMissing, rOperatingOhmPerKm, runsOf, supplyVdUsedPc
  *   (|U main| − |U|) ÷ U0 per phase, the worst phase reported (LV supply: from the
  *   nominal voltage). A value with missing data is never 'ok';
  * - voltage unbalance = negative ÷ positive sequence of the line voltages;
+ * - a board on a single-phase incomer has everything on that one phase; when the phase
+ *   is not known, it is worked on each phase in turn and the worst is reported, and
+ *   the boards above it see its load spread evenly;
  * - fundamental only: triplen harmonics add to the neutral and are not included. */
 
 export const VOLTAGE_UNBALANCE_LIMIT_PCT = 2; // IEC 61000-2-2 compatibility level
@@ -115,7 +119,7 @@ const scale = (a: C, k: number): C => c(a.re * k, a.im * k);
 const each = (f: (ph: Ph) => C): Three => ({ R: f('R'), Y: f('Y'), B: f('B') });
 const NEXT: Record<Ph, Ph> = { R: 'Y', Y: 'B', B: 'R' }, PREV: Record<Ph, Ph> = { R: 'B', Y: 'R', B: 'Y' };
 /** No-load secondary phase voltages for the primary potentials `up` and the primary neutral `n`. */
-const toSecondary = (t: InlineTx, up: Three, n: C): Three => each((ph) => (t.delta ? scale(sub(up[ph], up[NEXT[ph]]), t.k / Math.sqrt(3)) : scale(sub(up[ph], n), t.k)));
+const toSecondary = (t: InlineTx, up: Three, n: Three): Three => each((ph) => (t.delta ? scale(sub(up[ph], up[NEXT[ph]]), t.k / Math.sqrt(3)) : scale(sub(up[ph], n[ph]), t.k)));
 /** Primary line currents for the secondary currents (the same power on both sides). */
 const toPrimary = (t: InlineTx, i: Three): Three => each((ph) => (t.delta ? scale(sub(i[ph], i[PREV[ph]]), t.k / Math.sqrt(3)) : scale(i[ph], t.k)));
 
@@ -146,6 +150,19 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
   }
   const live = order.filter((b) => root.has(b.id));
 
+  // Boards on a single-phase supply, with their phase, or 'any' when it is not known: then R / Y / B are three separate cases.
+  const single = new Map<string, Ph | 'any'>();
+  for (const b of live) {
+    const f = b.upstreamId ? incomer.get(b.id)! : undefined, above = f && !f.inlineTx ? single.get(b.upstreamId!) : undefined;
+    const on = above ?? (f?.cores === 2 ? supplyPhaseOf(project, f) ?? 'any' : undefined);
+    if (!on) continue;
+    single.set(b.id, on);
+    const d = demand.get(b.id)!, all = add(add(d.R, d.Y), d.B);
+    demand.set(b.id, each((ph) => (on === 'any' || on === ph ? all : c(0))));
+  }
+  /** Its share on the phases of the board above. */
+  const fromAbove = (b: Board, x: Three): Three => (single.get(b.id) === 'any' && single.get(b.upstreamId!) !== 'any' ? each((ph) => scale(x[ph], 1 / 3)) : x);
+
   // Each board's path from the point above it: source voltage (first boards), impedance, in-line transformer.
   const zOf = new Map<string, C>(), e0 = new Map<string, Three>(), tx = new Map<string, InlineTx>();
   for (const b of live) {
@@ -167,7 +184,7 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
   }
 
   const ep = new Map<string, Three>(); // phase potentials to earth
-  const en = new Map<string, C>(); // neutral potential to earth
+  const en = new Map<string, Three>(); // neutral potential to earth (the same for the three phases, but for a board 'on any phase')
   const v = new Map<string, Three>(); // phase-to-neutral
   const cur = new Map<string, Three>(); // incomer (or transformer) phase currents
   for (const b of live) v.set(b.id, nominal(u0Of.get(b.id)!));
@@ -183,7 +200,7 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
       const s = demand.get(b.id)!, vb = v.get(b.id)!, factor = boardDiversity(project, b);
       const extra: Three = each(() => c(0));
       for (const ch of children.get(b.id) ?? []) {
-        const t = tx.get(ch.id), i = t ? toPrimary(t, cur.get(ch.id)!) : cur.get(ch.id)!, sc = demand.get(ch.id)!;
+        const t = tx.get(ch.id), own = fromAbove(ch, cur.get(ch.id)!), i = t ? toPrimary(t, own) : own, sc = fromAbove(ch, demand.get(ch.id)!);
         // Losses and the lower voltage below. A board below with no result (no cable length) counts at its demand.
         const more = each((ph) => sub(mul(vb[ph], conj(i[ph])), sc[ph]));
         if (PHASES.every((ph) => Number.isFinite(more[ph].re) && Number.isFinite(more[ph].im))) for (const ph of PHASES) extra[ph] = add(extra[ph], scale(more[ph], factor));
@@ -193,12 +210,12 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
     const change = new Map<string, number>();
     for (const b of live) {
       const i = cur.get(b.id)!, vb = v.get(b.id)!, z = zOf.get(b.id)!, t = tx.get(b.id), r = root.get(b.id)!.id;
-      const neutral = mul(z, add(add(i.R, i.Y), i.B)); // neutral return current raises the star point
-      let p: Three, n: C;
+      const neutral = single.get(b.id) === 'any' ? each((ph) => mul(z, i[ph])) : each(() => mul(z, add(add(i.R, i.Y), i.B))); // neutral return current raises the star point
+      let p: Three, n: Three;
       if (!b.upstreamId) {
         const e = e0.get(b.id)!;
         p = each((ph) => sub(e[ph], mul(z, i[ph])));
-        n = lvSupplied(b) ? neutral : c(0);
+        n = lvSupplied(b) ? neutral : each(() => c(0));
       } else if (t) {
         // Behind an in-line transformer the star point is earthed again, so the neutral starts from zero.
         const e = toSecondary(t, ep.get(b.upstreamId)!, en.get(b.upstreamId)!), zt = add(z, t.z);
@@ -207,9 +224,10 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
       } else {
         const up = ep.get(b.upstreamId)!;
         p = each((ph) => sub(up[ph], mul(z, i[ph])));
-        n = add(en.get(b.upstreamId)!, neutral);
+        const un = en.get(b.upstreamId)!;
+        n = each((ph) => add(un[ph], neutral[ph]));
       }
-      const next: Three = each((ph) => sub(p[ph], n));
+      const next: Three = each((ph) => sub(p[ph], n[ph]));
       // A board with missing data has no voltage: it does not count as "not settled".
       const d = Math.max(...PHASES.map((ph) => abs(sub(next[ph], vb[ph])))) / u0Of.get(b.id)!;
       if (Number.isFinite(d)) change.set(r, Math.max(change.get(r) ?? 0, d));
@@ -229,19 +247,20 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
     const voltageV = { R: abs(vb.R), Y: abs(vb.Y), B: abs(vb.B) };
     const vdPct = { R: 0, Y: 0, B: 0 };
     for (const ph of PHASES) vdPct[ph] = (refPu(b.id, ph) - voltageV[ph] / u0) * 100;
-    const worstPhase = PHASES.reduce((w, ph) => (vdPct[ph] > vdPct[w] ? ph : w), 'R' as Ph);
-    const neutralA = abs(add(add(i.R, i.Y), i.B));
+    const one = single.get(b.id);
+    const worstPhase = one && one !== 'any' ? one : PHASES.reduce((w, ph) => (vdPct[ph] > vdPct[w] ? ph : w), 'R' as Ph);
+    const neutralA = one === 'any' ? abs(i[worstPhase]) : abs(add(add(i.R, i.Y), i.B));
     // Sequence components of the phase potentials (the zero sequence drops out of the line voltages).
     const a2 = mul(A, A);
     const v1 = abs(add(add(p.R, mul(A, p.Y)), mul(a2, p.B)));
     const v2 = abs(add(add(p.R, mul(a2, p.Y)), mul(A, p.B)));
-    const unbalancePct = v1 === 0 ? 0 : (v2 / v1) * 100;
+    const unbalancePct = v1 === 0 || one ? 0 : (v2 / v1) * 100;
     const inc = incomer.get(b.id);
     const iz = inc ? feederRating(project, inc).iz : undefined;
     const neutralIz = iz !== undefined && Number.isFinite(iz) && neutralA > iz + 1e-9 ? iz : undefined;
     const statuses: Status[] = [ok(b.id) ? vdStatus(vdPct[worstPhase], limit) : 'bad', unbalancePct > VOLTAGE_UNBALANCE_LIMIT_PCT + 1e-9 ? 'warn' : 'ok', neutralIz !== undefined ? 'bad' : 'ok'];
     return {
-      boardId: b.id, voltageV, vdPct, worstPhase, neutralA, neutralShiftV: abs(en.get(b.id)!), unbalancePct, neutralIz,
+      boardId: b.id, voltageV, vdPct, worstPhase, neutralA, neutralShiftV: abs(en.get(b.id)![worstPhase]), unbalancePct, neutralIz,
       status: statuses.includes('bad') ? 'bad' : statuses.includes('warn') ? 'warn' : 'ok'
     };
   });
@@ -259,7 +278,8 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
     let phase: Ph | 'RYB' = 'RYB';
     if (f.cores === 2) {
       // Phase + neutral loop. No phase set: taken on the lowest phase (the worst case).
-      const on = f.phase && f.phase !== 'RYB' ? [f.phase] : PHASES;
+      const board = single.get(f.boardId), own = board ?? (f.phase && f.phase !== 'RYB' ? f.phase : 'any');
+      const on: readonly Ph[] = own === 'any' ? PHASES : [own];
       if (on.length === 1) phase = on[0];
       for (const ph of on) { const i = conj(div(s, vb[ph])); ends.push({ ph, u: abs(sub(vb[ph], mul(c(2 * z.re, 2 * z.im), i))) }); }
     } else {
