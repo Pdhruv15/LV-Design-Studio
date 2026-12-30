@@ -74,6 +74,11 @@ export function checkReferences(p: Project): RefIssue[] {
     else if (end) need(rmuNames, end, `MV link ${l.name}`, 'RMU');
   }
   for (const s of p.mvSources ?? []) need(grids, s.gridSourceId, `MV source ${s.name || s.id}`, 'Grid source');
+  for (const sp of p.mvSyncPanels ?? []) {
+    const where = `MV sync panel ${sp.name || sp.id}`;
+    need(grids, sp.gridSourceId, where, 'Grid source');
+    for (const c of sp.cubicles ?? []) need(mvSrcs, c.sourceId, `${where} (${c.name || c.id})`, 'MV source');
+  }
   for (const id of p.studyReport?.boards ?? []) need(boards, id, 'Study report', 'Selected panel');
   for (const id of p.pfc?.boards ?? []) need(boards, id, 'Power factor plan', 'Panel', 'pfc');
   for (const id of p.txGen?.txBoards ?? []) need(boards, id, 'Transformer plan', 'Panel', 'sizing');

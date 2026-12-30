@@ -55,24 +55,34 @@ const finiteKa = (v: number | undefined): number | undefined =>
   typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1e5 ? v : undefined;
 const kvaText = (v: number): string => Math.round(v).toLocaleString('en-US');
 
+/** The MV bus section a loop takes from: B only for a loop fed from the MV switchboard's section B. */
+const loopSection = (loop?: MvLoop): 'A' | 'B' => (loop?.feedKind === 'mv-switchboard' && loop.section === 'B' ? 'B' : 'A');
+
 /** Grid source id feeding a main board on the MV side (its RMU's / loop's source, else the project's first). */
 function boardGridId(project: Project, board: Board): string | undefined {
   const rmu = board.rmu?.trim();
   return rmu ? rmuSource(project, rmu)?.id : project.gridSources?.[0]?.id;
 }
 
-/** Combined demand (kVA) of the MV-side main boards fed from `gridId`. */
-function busDemandKva(project: Project, gridId: string): number {
+/** Combined demand (kW, kvar, kVA) of the MV-side main boards fed from `gridId`, optionally limited to one MV bus section. */
+export function mvBusDemand(project: Project, gridId: string, section?: 'A' | 'B'): { kw: number; kvar: number; kva: number } {
   let kw = 0;
   let kvar = 0;
   for (const b of project.boards) {
     if (!onMvSide(b) || boardGridId(project, b) !== gridId) continue;
+    if (section !== undefined) {
+      const rmu = b.rmu?.trim();
+      if (loopSection(rmu ? rmuLoop(project, rmu) : undefined) !== section) continue;
+    }
     const t = boardTotals(project, b.id);
     kw += t.demandKw;
     kvar += t.demandKvar;
   }
-  return Math.hypot(kw, kvar);
+  return { kw, kvar, kva: Math.hypot(kw, kvar) };
 }
+
+/** Combined demand (kVA) of the MV-side main boards fed from `gridId`. */
+const busDemandKva = (project: Project, gridId: string): number => mvBusDemand(project, gridId).kva;
 
 /** Active MV sources connected to `grid`'s MV bus (section B excluded while the coupler is open). */
 function activeBusSources(project: Project, grid: GridSource): MvSource[] {
@@ -237,9 +247,6 @@ export function rmuBusFault(project: Project, grid: GridSource, section: 'A' | '
 }
 
 const busFrom = ([first, ...rest]: string[], none: string) => (!rest.length ? first ?? none : rest.length === 1 ? `${first} and ${rest[0]}` : `${first} and ${rest.length} more MV sources`);
-
-/** The MV bus section a loop takes from: B only for a loop fed from the MV switchboard's section B. */
-const loopSection = (loop?: MvLoop): 'A' | 'B' => (loop?.feedKind === 'mv-switchboard' && loop.section === 'B' ? 'B' : 'A');
 
 /** What the RMUs tab says of an alternate that is not counted, or counted with no fault level. */
 function alternateChecks(project: Project, name: string): RmuCheck[] {

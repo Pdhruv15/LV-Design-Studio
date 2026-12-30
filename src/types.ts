@@ -541,8 +541,76 @@ export interface MvSource {
   kwh?: number;
   /** Genset minimum load in an island (%, default 30), for generator sources. */
   minLoadPct?: number;
+  /** Rated power factor of a genset (default 0.8), for generator sources. */
+  ratedPf?: number;
   /** Out of service: excluded from capacity and fault calculations. */
   off?: boolean;
+}
+
+/** Cubicle types in an MV generator synchronising switchboard. */
+export type MvSyncCubicleType = 'generator' | 'outgoing' | 'bus-vt' | 'bus-section' | 'bus-riser' | 'spare';
+
+/** One cubicle (panel) of an MV synchronising switchboard; an absent rating uses the app's suggested value. */
+export interface MvSyncCubicle {
+  id: string;
+  type: MvSyncCubicleType;
+  section: 'A' | 'B';
+  name?: string;
+  sourceId?: string;
+  /** 1-based set number within the source. */
+  setNo?: number;
+  /** Outgoing feeder target: that section of the MV switchboard. */
+  toSection?: 'A' | 'B' | 'both';
+  /** Outgoing feeder target: any other load outside the MV switchboard. */
+  toName?: string;
+  /** Rating of the other outgoing load (kVA). */
+  toKva?: number;
+  /** Demand of the other outgoing load (kVA). */
+  toDemandKva?: number;
+  /** Power factor of the other outgoing load (default 0.9). */
+  toPf?: number;
+  breakerA?: number;
+  breakerKa?: number;
+  ctPrimaryA?: number;
+  ctSecondaryA?: 1 | 5;
+  vt?: boolean;
+  cableMm2?: number;
+  cableMetal?: 'cu' | 'al';
+  cableRatedA?: number;
+  lengthM?: number;
+  relays?: string[];
+  syncCheck?: 'auto-dead-or-step' | 'auto-in-step' | 'manual' | 'none';
+  interlock?: string;
+  remarks?: string;
+}
+
+/** An MV generator synchronising panel serving one grid source's generator sets.
+ * Without `cubicles`, the panel is the app's suggestion worked out afresh; the first edit writes it down. */
+export interface MvSyncPanel {
+  id: string;
+  name: string;
+  gridSourceId: string;
+  sections?: 1 | 2;
+  /** Bus section breaker normally open (default closed). */
+  busSectionOpen?: boolean;
+  busbarA?: number;
+  withstandKa?: number;
+  /** Short-time withstand duration (s, default 3). */
+  withstandS?: number;
+  ratedKv?: number;
+  /** Operating mode (default 'short-parallel'). */
+  operation?: 'island' | 'short-parallel' | 'continuous';
+  /** Fault clearing time for cable withstand checks (s, default 0.5). */
+  clearingS?: number;
+  /** Load threshold to start the next set (%, default 90). */
+  startNextPct?: number;
+  /** Delay before starting the next set (s, default 10). */
+  startNextS?: number;
+  /** Load threshold below which a running set can stop (%, default 75). */
+  stopSetPct?: number;
+  /** Preferred start order as set keys ("<sourceId>#<n>"). */
+  startOrder?: string[];
+  cubicles?: MvSyncCubicle[];
 }
 
 /** What feeds an MV loop / ring: utility grid, shared MV switchboard bus, dedicated MV source (solar/DG/BESS), or a transformer. */
@@ -1081,6 +1149,8 @@ export interface Project {
   gridSources?: GridSource[];
   /** MV generation and storage sources on the MV switchboards. */
   mvSources?: MvSource[];
+  /** MV generator synchronising panels (cubicle schedules and load sharing). */
+  mvSyncPanels?: MvSyncPanel[];
   /** Named MV rings / loops (e.g. Loop 1, Loop 2) grouping substations and RMUs. */
   mvLoops?: MvLoop[];
   /** RMU details by name (main boards name their RMU in `Board.rmu`). */
