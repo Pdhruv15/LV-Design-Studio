@@ -15,7 +15,7 @@ The module has four parts:
 3. **Emergency escape lighting on the CAD plan** — `src/calc/emergencyLighting.ts`, after BS 5266-1:2016 / EN 1838:2013, by the **spacing-table method** (no illuminance calculation):
    - points of emphasis more than 2 m from any route get their own fitting (`emergencyLayout`);
    - open (anti-panic) areas: a grid of fittings in a room outline, cell ≤ min(open spacing, 2 × wall distance), with fittings added where the outline (L, T, U, angled) leaves floor uncovered or behind a wall (`openArea`, `coverFloor`);
-   - the exit door is a point of emphasis: its fitting is within 2 m of it, and points close together share a fitting only while each is within 2 m of it (`escapeRoute`);
+   - the exit door is a point of emphasis: its fitting is within 2 m of it, and points close together share a fitting only while each is within 2 m of it (`escapeRoute`); a route lit by a single fitting gives a warning;
    - exit signs at the exit door and direction signs at each change of direction; the farthest distance from any point of the route to a sign is checked against the sign's viewing distance d = z × h, z = 200 internally lit / 100 externally lit (`signViewingM`);
    - duration rule 3 h / 1 h (`durationH`) — shown only.
    The layout is placed as lighting points tagged as emergency fitting / exit sign / direction sign (`src/model/emergencyPlace.ts` `placeEmergency`).

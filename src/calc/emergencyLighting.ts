@@ -129,7 +129,9 @@ export function escapeRoute(route: Pt[], fitting: EmergencyFittingData, emphasis
   const worst = Math.max(signS[0], ...signS.slice(1).map((s, i) => (s - signS[i]) / 2), lengthM - signS[signS.length - 1]);
   const warnings = [
     ...(worst > signViewM + 1e-9 ? [`A point on the route is ${worst.toFixed(1)} m from the nearest exit sign, more than its ${signViewM} m viewing distance: add a direction sign or use a larger sign.`] : []),
-    ...(own.length ? [`${own.length} point${own.length === 1 ? ' is' : 's are'} more than ${EMPHASIS_REACH_M} m from the route and get${own.length === 1 ? 's its' : ' their'} own fitting.`] : [])
+    ...(own.length ? [`${own.length} point${own.length === 1 ? ' is' : 's are'} more than ${EMPHASIS_REACH_M} m from the route and get${own.length === 1 ? 's its' : ' their'} own fitting.`] : []),
+    // A fitting further off the route does not light it, so only those on the route count.
+    ...(all.length === 1 ? ['Only one fitting lights this route: if it fails the route is dark. Add a second fitting.'] : [])
   ];
   return { lengthM, fittings, signs, maxGapM, warnings };
 }

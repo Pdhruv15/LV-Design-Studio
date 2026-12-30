@@ -52,6 +52,14 @@ describe('emergency lighting — escape routes (BS 5266-1 / EN 1838)', () => {
     }
   });
 
+  it('warns when a single fitting lights the route', () => {
+    const warned = (L: number, e: Parameters<typeof escapeRoute>[2] = []) => escapeRoute([[0, 0], [L, 0]], f, e).warnings.some((w) => w.startsWith('Only one fitting lights this route'));
+    expect(warned(6)).toBe(true);
+    expect(warned(7)).toBe(false);
+    expect(warned(5, [{ at: [2, 6], kind: 'first-aid' }])).toBe(true); // its own fitting, 6 m off, does not light the route
+    expect(warned(6, [{ at: [1, 0], kind: 'call-point' }])).toBe(false); // a second fitting on the route
+  });
+
   it('points close together: none is left more than 2 m from a fitting', () => {
     const points: Pt[] = Array.from({ length: 8 }, (_, i) => [12 + 0.4 * i, 0.5]);
     const r = escapeRoute([[0, 0], [40, 0]], f, points.map((at) => ({ at, kind: 'call-point' as const })));
