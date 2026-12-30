@@ -1,4 +1,4 @@
-import { settingsOf, type Board, type GridSource, type MvRelay, type Project, type RelayCurve, type Rmu } from '../types';
+import { STUDY_DEFAULTS, settingsOf, type Board, type GridSource, type MvRelay, type Project, type RelayCurve, type Rmu } from '../types';
 import { onMvSide } from '../diagram/mvArrangement';
 import { boardVoltageV } from './boardVoltage';
 import { faultWithUnits, impedanceToBoard, sourceAssumed } from './electrical';
@@ -21,6 +21,20 @@ const fmtA = (v: number): string => Math.round(v).toLocaleString('en-US');
 const fmtKa = (v: number): string => v.toFixed(2);
 const fmtS = (v: number): string => (Number.isFinite(v) ? String(+v.toFixed(2)) : '∞');
 const fmtNum = (v: number): string => String(+v.toFixed(2));
+
+type GradingSettings = Pick<typeof STUDY_DEFAULTS, 'gradingMarginRelayS' | 'gradingMarginFuseS' | 'inrushMultiple' | 'inrushTimeS'>;
+
+/** The grading margins and transformer inrush settings; a blank or invalid one takes its default. */
+export function gradingSettings(project: Project): GradingSettings {
+  const s = settingsOf(project);
+  const valid = (k: keyof GradingSettings): number => (pos(s[k]) ? s[k] : STUDY_DEFAULTS[k]);
+  return {
+    gradingMarginRelayS: valid('gradingMarginRelayS'),
+    gradingMarginFuseS: valid('gradingMarginFuseS'),
+    inrushMultiple: valid('inrushMultiple'),
+    inrushTimeS: valid('inrushTimeS')
+  };
+}
 
 /** IEC 60255-151 IDMT curve constants: t = TMS × k / ((I / Is)^α − 1). */
 const CURVE_COEFFS: Record<Exclude<RelayCurve, 'DT'>, { k: number; alpha: number }> = {
@@ -270,7 +284,7 @@ export function mvGradingChains(
   project: Project,
   results?: Partial<Record<string, GradingBoardFaults>>
 ): MvGradingChain[] {
-  const settings = settingsOf(project);
+  const settings = gradingSettings(project);
   const mvMains = project.boards.filter((b) => onMvSide(b) && pos(b.sourceKva));
 
   // Total MV FLC per grid source (for G5 incomer relay pick-up check).
@@ -376,7 +390,7 @@ export function mvGradingChains(
 
     // G4 Grading at mvBusMaxKa.
     const incRelay = grid?.incomerRelay;
-    const hasInc = pos(incRelay?.pickupA) && hasPhaseRelay(incRelay);
+    const hasInc = hasPhaseRelay(incRelay);
     const upRelay = grid?.upstreamRelay;
     const hasUp = hasPhaseRelay(upRelay);
 

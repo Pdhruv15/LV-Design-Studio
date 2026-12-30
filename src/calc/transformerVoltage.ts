@@ -13,7 +13,7 @@ export function transformerPrimaryKv(project: Project, board: Board): number {
   const own = board.sourcePrimaryKv;
   if (own !== undefined && Number.isFinite(own) && own > 0) return own;
   const kv = gridSourceOf(project, board)?.kv;
-  return kv && kv > 0 ? kv : 11;
+  return kv && Number.isFinite(kv) && kv > 0 ? kv : 11;
 }
 
 /** No-load secondary voltage on the set tap as a % above (+) or below (−) nominal: (1 / (1 + tap/100) − 1) × 100.

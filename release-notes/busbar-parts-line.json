@@ -1,0 +1,4 @@
+{
+  "title": "Busbar page counts the tee unit and both end caps",
+  "text": "For a busbar running both up and down from its panel, the Parts line on the Busbar page now says 2 end caps and 1 tee unit, matching the BOQ."
+}

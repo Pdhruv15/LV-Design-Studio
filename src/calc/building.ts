@@ -386,3 +386,66 @@ export function floorsOf(info: BuildingInfo, b: ProjectBuilding): FloorInstance[
   }
   return out;
 }
+
+/** The levels of one use of a mixed-use building, with their figures. */
+export interface BuildingUse {
+  typeId?: string; // absent: the building's own type
+  label: string; // empty: the building has no type yet
+  levels: BuildingLevel[];
+  floors: number;
+  grossM2: number;
+  roomsM2: number;
+  connectedKw: number;
+  demandKw: number;
+  /** "4 to 9, basement, roof". */
+  where: string;
+}
+
+/** "1 to 3, 5" from floor numbers bottom to top. */
+function runs(ns: number[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < ns.length; i++) {
+    const from = ns[i];
+    while (ns[i + 1] === ns[i] + 1) i++;
+    out.push(from === ns[i] ? String(from) : `${from} to ${ns[i]}`);
+  }
+  return out.join(', ');
+}
+
+/** Where some levels are, in words, with the floor numbers of `floorsOf`. */
+function floorWords(floors: FloorInstance[], levels: BuildingLevel[]): string {
+  const at = floors.filter((f) => levels.some((l) => l.id === f.level.id));
+  const parts: string[] = [];
+  const typical = runs(at.filter((f) => f.level.kind === 'typical').map((f) => Number(f.tag.slice(1))));
+  if (typical) parts.push(typical);
+  const podium = at.filter((f) => f.level.kind === 'podium').map((f) => Number(f.tag.slice(1)));
+  if (podium.length) parts.push(`podium ${runs(podium)}`);
+  for (const kind of ['ground', 'basement', 'roof'] as const) if (at.some((f) => f.level.kind === kind)) parts.push(kind);
+  parts.push(...levels.filter((l) => l.kind === 'other').map((l) => l.name));
+  const words = parts.join(', ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The uses of a building: its own type first, then the types set on single levels, from the top down. */
+export function buildingUses(info: BuildingInfo, b: ProjectBuilding, sum = summarizeBuilding(info, b)): BuildingUse[] {
+  const floors = floorsOf(info, b), by = new Map<string, LevelInfo[]>();
+  const own = (l: BuildingLevel) => (l.typeId && l.typeId !== b.typeId ? l.typeId : '');
+  for (const li of [...sum.levels].reverse()) by.set(own(li.level), [...(by.get(own(li.level)) ?? []), li]);
+  const add = (ls: LevelInfo[], k: 'count' | 'grossM2' | 'roomsM2' | 'connectedKw' | 'demandKw') => ls.reduce((s, x) => s + x[k], 0);
+  return [...by].sort(([a], [c]) => Number(a !== '') - Number(c !== '')).map(([id, ls]) => ({
+    ...(id ? { typeId: id } : {}), label: id ? ls[0].level.use ?? id : b.use ?? '', levels: ls.map((x) => x.level),
+    floors: add(ls, 'count'), grossM2: add(ls, 'grossM2'), roomsM2: add(ls, 'roomsM2'), connectedKw: add(ls, 'connectedKw'), demandKw: add(ls, 'demandKw'),
+    where: floorWords(floors, ls.map((x) => x.level))
+  }));
+}
+
+/** The Use line of the documents: the building's type, or every use with its levels when a level has its own type.
+ * A basement or roof that only follows the building is left out. */
+export function buildingUseText(info: BuildingInfo, b: ProjectBuilding): string {
+  if (!b.levels.some((l) => l.typeId)) return b.use ?? '';
+  const floors = floorsOf(info, b);
+  const uses = buildingUses(info, b).map((u) => ({ label: u.label, where: u.typeId ? u.where : floorWords(floors, u.levels.filter((l) => l.kind !== 'basement' && l.kind !== 'roof')) })).filter((u) => u.label && u.where);
+  if (uses.length < 2) return uses[0]?.label ?? b.use ?? '';
+  const first = uses.findIndex((u) => /^\d/.test(u.where));
+  return `Mixed: ${uses.map((u, i) => `${u.label} (${i === first ? (/^\d+$/.test(u.where) ? 'level ' : 'levels ') : ''}${u.where})`).join(', ')}`;
+}
