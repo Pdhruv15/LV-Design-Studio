@@ -11,6 +11,8 @@ import { summarize } from '../calc/spacePlan';
 import { rmuTeeOffs } from '../calc/hvSupply';
 import type { LaGroup } from '../calc/loadGroups';
 import type { Project } from '../types';
+import { panelSummary } from '../calc/panelDemand';
+import { designCurrentA } from '../calc/electrical';
 
 const group = (id: string, name: string, kind: LaGroup['kind'], rows: LaGroup['types'][0]['rows']): LaGroup => ({ id, name, kind, pf: 0.9, uf: 1, df: 1, types: [{ id: `${id}t`, label: 't', qty: 1, rows }] });
 /** Made-up site: 2,700 kW normal demand at 0.9, and a 90 kW fire pump on the generator only. */
@@ -39,7 +41,8 @@ describe('createLaBoards', () => {
     expect(p.ties ?? []).toEqual([]);
   });
   it('carries the whole load once: 2,700 kW, the fire pump apart', () => {
-    expect(mains(p).reduce((s, b) => s + boardTotals(p, b.id).demandKw, 0)).toBeCloseTo(2700, 0);
+    expect(mains(p).reduce((s, b) => s + boardTotals(p, b.id).demandKw, 0)).toBeCloseTo(2700 * 0.9, 0); // aggregate MD
+    expect(mains(p).reduce((s, b) => s + panelSummary(p, b).mdlKw, 0)).toBeCloseTo(2700, 0);
     const fire = p.feeders.filter((f) => f.fireOnly);
     expect(fire.reduce((s, f) => s + f.loadKw, 0)).toBeCloseTo(90, 1);
     expect(fire.every((f) => f.loadType === 'fire-pump' && p.boards.find((b) => b.id === f.boardId)!.kind === 'ESMDB')).toBe(true);
@@ -105,7 +108,7 @@ describe('createLaBoards', () => {
   it('takes over the main boards of “Create MDB + feeders”, so the load is not there twice', () => {
     const old = createMdbFromAssessment(empty(), a), s = make(old.project, a);
     expect(mains(s.project).map((b) => b.id)).toEqual(old.boardIds);
-    expect(mains(s.project).reduce((t, b) => t + boardTotals(s.project, b.id).demandKw, 0)).toBeCloseTo(2700, 0);
+    expect(mains(s.project).reduce((t, b) => t + boardTotals(s.project, b.id).demandKw, 0)).toBeCloseTo(2700 * 0.9, 0);
   });
   it('leaves boards of your own with the same reference alone, and says what is not placed', () => {
     const p0: Project = { ...empty(), boards: [{ id: 'MDB-1A', name: 'Mine', kind: 'MDB' }] };
@@ -136,6 +139,29 @@ describe('createLaBoards', () => {
     const s = updateSupply(p, plan);
     expect(s.project.boards.map((b) => b.id)).toEqual(['T9']);
     expect(s.project.standbyTxs).toEqual([]);
+  });
+  it('shows TCL, MD and aggregate MD: the demand factor of the loads, then the diversity once', () => {
+    // One main board: 2 villas × 100 kW at 0.6 and 50 kW of pumps at 0.8; diversity 0.9.
+    const b: LoadAssessment = { ...a, txStage: undefined, ssStage: undefined, supply: { ...a.supply, coincidence: 0.9 }, groups: [
+      { ...group('v', 'Villas', 'units', [{ id: 'a', label: 'Load', kw: 100 }]), uf: 0.6, types: [{ id: 'v2', label: '2-bed', qty: 2, rows: [{ id: 'a', label: 'Load', kw: 100 }] }] },
+      { ...group('s', 'Services', 'services', [{ id: 'c', label: 'Water pumps', kw: 50 }]), uf: 0.8 }] };
+    const q = make(empty(), b).project, m = mains(q)[0];
+    expect(mains(q)).toHaveLength(1);
+    const sm = panelSummary(q, m);
+    expect([sm.tclKw, sm.mdlKw, sm.aggregateKw!].map((v) => +v.toFixed(2))).toEqual([250, 160, 144]);
+    expect(m.mdDemandFactor).toBeUndefined();
+    expect(boardTotals(q, m.id).demandKw).toBeCloseTo(144, 2); // what the transformer and main breaker are checked with
+    // The LV panels: their own MD, not the project's 0.80, and no diversity.
+    const lv = q.boards.filter((x) => x.upstreamId).map((x) => panelSummary(q, x));
+    expect(lv.reduce((s, x) => s + x.mdlKw, 0)).toBeCloseTo(160, 2);
+    expect(lv.every((x) => x.aggregateKw === undefined)).toBe(true);
+    const villas = q.feeders.find((f) => f.loadKw === 200)!;
+    expect(designCurrentA(q.feeders.find((f) => f.feedsBoardId === villas.boardId)!, q)).toBeCloseTo(120000 / (Math.sqrt(3) * q.voltageV * 0.9), 1);
+    // Another diversity is out of step until the boards are updated; a demand factor of your own is kept.
+    const c = { ...b, supply: { ...b.supply, coincidence: 0.8 } };
+    expect([laBoardsStep(q, b)!.inStep, laBoardsStep(q, c)!.inStep]).toEqual([true, false]);
+    const own = { ...q, boards: q.boards.map((x) => (x.id === m.id ? { ...x, mdDemandFactor: 0.5 } : x)) };
+    expect(make(own, c).project.boards.find((x) => x.id === m.id)).toMatchObject({ mdDemandFactor: 0.5, aggregateFactor: 0.8 });
   });
   it('nothing without a load', () => { expect(createLaBoards(empty(), { ...a, groups: [] })).toBeUndefined(); });
 });

@@ -291,7 +291,7 @@ function SummaryTab({ a, r, groups, onOpen, onChange }: { a: LoadAssessment; r: 
           {row(`Rated current at ${f0(x.voltage)} V, three-phase`, f0(x.currentA), 'A')}
           {row('Essential load, all groups', f0(x.essentialKva), 'kVA', true)}
           {row('Essential load, all groups', f0(x.essentialKw), 'kW')}
-          {row(`Standby generator required (essential kVA × margin ${f2(x.genMargin)}; without spare and coincidence)`, f0(x.generatorKva), 'kVA')}
+          {row(`Standby generator required (essential load × margin ${f2(x.genMargin)}, in kVA and kW; without spare and coincidence)`, f0(x.generatorKva), 'kVA')}
         </tbody>
       </table>
       <p className="lg-hint">Typed here: coincidence factor, spare % and Remarks. Qty is read from the unit types on the group tab. Per-unit figures of a group with several unit types are averages.</p>

@@ -76,8 +76,8 @@ export default function SingleLineDiagram({
   incomerLabel?: string;
   /** For each circuit's cable type (insulation, armour) on the cards. */
   project?: Project;
-  /** The panel's summary box (LOC, TCL, DF, MDL) — drawn on the single-panel view only, not on the system tree. */
-  summary?: { loc: string; tclKw: number; df: number; mdlKw: number };
+  /** The panel's summary box (LOC, TCL, DF, MD) — drawn on the single-panel view only, not on the system tree. */
+  summary?: { loc: string; tclKw: number; df: number; mdlKw: number; aggregateKw?: number };
   results: FeederResult[];
   selected: string | null;
   onSelect: (feederId: string) => void;
@@ -102,8 +102,8 @@ export default function SingleLineDiagram({
   const finalKw = finals.reduce((s, r) => s + normalKw(r.feeder), 0);
   const n = drawn.length + (finals.length ? 1 : 0);
   const locLines = summary ? wrapText(`LOC : ${summary.loc || '—'}`, 34, 2) : [];
-  const sumH = 18 + (locLines.length + 3) * 12;
-  // Taller by a line where a way feeds a board: its card adds the board's TCL and MDL.
+  const sumH = 18 + (locLines.length + 3 + (summary?.aggregateKw === undefined ? 0 : 1)) * 12;
+  // Taller by a line where a way feeds a board: its card adds the board's TCL and MD.
   const H = 406 + (drawn.some((r) => r.feeder.feedsBoardId) ? 13 : 0);
   const width = Math.max(n, 4) * SPACING + 2 * MARGIN;
   // Never below 85 % scale: a board with many ways scrolls sideways rather than shrinking past reading.
@@ -309,10 +309,10 @@ export default function SingleLineDiagram({
       )}
       {summary && (
         <g className="panel-sum" data-menu="bus">
-          <title>{`${board.id}: TCL ${fmtFixed(summary.tclKw, 2)} kW × DF ${summary.df.toFixed(2)} = MDL ${fmtFixed(summary.mdlKw, 2)} kW`}</title>
+          <title>{`${board.id}: TCL ${fmtFixed(summary.tclKw, 2)} kW × DF ${summary.df.toFixed(2)} = MD ${fmtFixed(summary.mdlKw, 2)} kW`}</title>
           <rect x="8" y="8" width="214" height={sumH} rx="6" className="sum-box" />
           <text x="14" y="21" className="b" style={{ textDecoration: 'underline' }}>{board.id.length > 32 ? `${board.id.slice(0, 31)}…` : board.id}</text>
-          {[...locLines, `TCL : ${fmtFixed(summary.tclKw, 2)} kW`, `DF : ${summary.df.toFixed(2)}`, `MDL : ${fmtFixed(summary.mdlKw, 2)} kW`].map((t, i) => (
+          {[...locLines, `TCL : ${fmtFixed(summary.tclKw, 2)} kW`, `DF : ${summary.df.toFixed(2)}`, `MD : ${fmtFixed(summary.mdlKw, 2)} kW`, ...(summary.aggregateKw === undefined ? [] : [`Aggregate MD : ${fmtFixed(summary.aggregateKw, 2)} kW`])].map((t, i) => (
             <text key={i} x="14" y={35 + i * 12} className="m" xmlSpace="preserve">{i > 0 && i < locLines.length ? `      ${t}` : t}</text>
           ))}
         </g>
@@ -363,7 +363,7 @@ export default function SingleLineDiagram({
               ));
             })()}
             {(() => {
-              // A board: its name, TCL and MDL (the way's reference is in the tooltip). A load: as before.
+              // A board: its name, TCL and MD (the way's reference is in the tooltip). A load: as before.
               const sm = fed && project ? panelSummary(project, fed) : undefined;
               const name = wrapText((fed ? fed.name : f.room || f.name) || '—', NAME_CHARS, 2);
               const top = CARD_Y, cardH = 68 + (name.length - 1) * 13 + (sm ? 13 : 0), bottom = top + cardH;
@@ -390,7 +390,7 @@ export default function SingleLineDiagram({
                   {sm ? (
                     <>
                       <text x={x - CARD_W / 2 + 8} y={bottom - 25}>TCL {fmtFixed(sm.tclKw, 2)} kW</text>
-                      <text x={x - CARD_W / 2 + 8} y={bottom - 12}>MDL {fmtFixed(sm.mdlKw, 2)} kW · {fmtFixed(r.ib, 0)} A</text>
+                      <text x={x - CARD_W / 2 + 8} y={bottom - 12}>MD {fmtFixed(sm.mdlKw, 2)} kW · {fmtFixed(r.ib, 0)} A</text>
                     </>
                   ) : (
                     <text x={x - CARD_W / 2 + 8} y={bottom - 12}>

@@ -34,12 +34,12 @@ describe('Board view symbols', () => {
     expect(svg).toMatch(/<circle cx="[\d.]+" cy="252" r="9.1"/); // the load size every SLD shares
   });
 
-  it('ends a way to a board in its symbol, with a card for the board name, TCL and MDL', () => {
+  it('ends a way to a board in its symbol, with a card for the board name, TCL and MD', () => {
     const svg = view('SMDB-GF');
     expect(svg).toMatch(/<rect x="[\d.]+" y="243.88" width="32.5" height="16.25"/); // DB symbol at load size
     expect(svg).toContain('>DB-GF1</text>');
     expect(svg).toMatch(/>TCL [\d,]+\.\d\d kW</);
-    expect(svg).toMatch(/>MDL [\d.]+ kW · \d+ A</);
+    expect(svg).toMatch(/>MD [\d.]+ kW · \d+ A</);
     expect(svg).not.toContain('→ DB-GF1');
   });
 
