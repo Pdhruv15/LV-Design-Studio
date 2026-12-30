@@ -17,9 +17,6 @@ export class ProjectFileError extends Error {}
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isId = (v: unknown) => typeof v === 'string' && v.trim() !== '';
-/** What the calculations read of an imported MV supply (the full check is made on import, src/exchange/mvBridge.ts). */
-const readableSupply = (v: unknown) => isObj(v) && Array.isArray(v.supplies) && v.supplies.every((s) => isObj(s) && isId(s.id) && typeof s.kv === 'number' && Array.isArray(s.inverters))
-  && Array.isArray(v.transformers) && v.transformers.every((t) => isObj(t) && isId(t.boardId) && isId(t.supplyId));
 
 /** The project, when the data has the structure the app needs; otherwise a ProjectFileError naming the problem. */
 export function checkProjectShape(raw: unknown, name = 'The file'): Project {
@@ -35,7 +32,6 @@ export function checkProjectShape(raw: unknown, name = 'The file'): Project {
   // Values that reach the drawings must have the right types; refuse a file built to inject markup or strain the app.
   const unsafe = unsafeReason(raw);
   if (unsafe) fail(unsafe);
-  if (raw.mvSupply !== undefined && !readableSupply(raw.mvSupply)) fail('the imported MV supply cannot be read');
   return raw as unknown as Project;
 }
 

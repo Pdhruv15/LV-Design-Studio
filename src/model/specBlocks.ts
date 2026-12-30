@@ -1,13 +1,16 @@
 import { cellAt } from '../calc/sheetFormula';
 import { shownRows, type Sheet } from './sheets';
 import type { SpecImage, SpecTable } from './specDoc';
+import { TABLE_MAX_COLS, TABLE_MAX_ROWS } from './specTable';
+
+export { addCol, addRow, deleteCol, deleteRow, TABLE_MAX_COLS, TABLE_MAX_ROWS } from './specTable';
 
 /**
  * Tables and pictures of the specification: reading a table from copied cells (Sheets, Excel) or from one of the
  * project's sheets, editing its rows and columns, and reading a picture's size from its own bytes.
  */
 
-export const TABLE_MAX_ROWS = 200, TABLE_MAX_COLS = 30, IMAGE_MAX_BYTES = 1_000_000;
+export const IMAGE_MAX_BYTES = 1_000_000;
 
 /** Rows of equal length, trailing empty rows and columns dropped, within the size a page can carry (`whole`: never cut). */
 function tidy(rows: string[][], whole = false): string[][] | undefined {
@@ -55,18 +58,6 @@ function cellsOf(sheet: Sheet, whole: boolean): string[][] | undefined {
 export const fitsTable = (rows: string[][]): boolean => rows.length <= TABLE_MAX_ROWS && (rows[0]?.length ?? 0) <= TABLE_MAX_COLS;
 export const tableSize = (t: SpecTable): [number, number] => [t.rows.length, t.rows[0]?.length ?? 0];
 export const setCell = (t: SpecTable, r: number, c: number, v: string): SpecTable => ({ ...t, rows: t.rows.map((x, i) => (i === r ? x.map((y, j) => (j === c ? v : y)) : x)) });
-/** Adds an empty row after row `r` (at the end when none). */
-export function addRow(t: SpecTable, r = t.rows.length - 1): SpecTable {
-  if (t.rows.length >= TABLE_MAX_ROWS) return t;
-  const rows = [...t.rows];
-  rows.splice(r + 1, 0, Array.from({ length: tableSize(t)[1] }, () => ''));
-  return { ...t, rows };
-}
-/** Adds an empty column after column `c` (at the end when none). */
-export const addCol = (t: SpecTable, c = tableSize(t)[1] - 1): SpecTable => (tableSize(t)[1] >= TABLE_MAX_COLS ? t : { ...t, rows: t.rows.map((x) => [...x.slice(0, c + 1), '', ...x.slice(c + 1)]) });
-/** Deletes a row or a column; the last one stays. */
-export const deleteRow = (t: SpecTable, r: number): SpecTable => (t.rows.length <= 1 ? t : { ...t, rows: t.rows.filter((_, i) => i !== r) });
-export const deleteCol = (t: SpecTable, c: number): SpecTable => (tableSize(t)[1] <= 1 ? t : { ...t, rows: t.rows.map((x) => x.filter((_, j) => j !== c)) });
 
 /** A picture from its data: URL — PNG or JPEG only, its size in pixels read from the file's own header. None: not
  * such a picture, or no size found in it. */
