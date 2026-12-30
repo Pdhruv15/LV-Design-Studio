@@ -6,7 +6,7 @@ import { addDetail, specView, withInfo, withSetup, type SpecDoc } from '../model
 import { starterSpec } from '../model/specStarter';
 import type { Project } from '../types';
 import { CATALOGUE, unavailable } from '../components/docs/exportCatalogue';
-import { buildSpecHtml, missingList, specPlainText, styleCss } from './specReport';
+import { buildSpecHtml, missingList, specPlainText, styleCss, wideTable } from './specReport';
 import { setStyle } from '../model/specStyle';
 import { buildSpecDocx } from './specWord';
 
@@ -522,5 +522,115 @@ describe('specification — document styles in PDF', () => {
     expect(html).toContain('<h2 class="sn cld"><span><svg class="rv"');
     expect(html).toContain('</span><span>Main switchboards</span></h2>');
     expect(html).toContain('h2:not(.cld) { border-bottom: 0.75pt solid #000; padding-bottom: 2mm; }');
+  });
+});
+
+describe('specification — rich tables and landscape pages in PDF', () => {
+  it('adds nothing new to the HTML of a plain document', () => {
+    const plain: SpecDoc = {
+      title: 'Plain', setup: { cover: { on: false }, watermark: 'DRAFT' },
+      sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+        { id: 'C1', kind: 'table', text: 'Boards', table: { rows: [['Board', 'Rating'], ['MDB-1', '1600 A']] } }
+      ] }]
+    };
+    const html = buildSpecHtml(sampleProject, plain);
+    expect(html).not.toContain('<colgroup>');
+    expect(html).not.toContain('table-layout: fixed');
+    expect(html).not.toContain('overflow-wrap: anywhere');
+    expect(html).not.toContain('class="ls"');
+    expect(html).not.toContain('@page landscape');
+    expect(html).not.toContain('@left-middle');
+    expect(html).toContain('<div class="wm"><span>DRAFT</span></div>');
+    expect(html).toContain('<figure class="blk"><figcaption>Table 1 — Boards</figcaption><table class="tb"><thead><tr><th>Board</th><th>Rating</th></tr></thead><tbody><tr><td>MDB-1</td><td>1600 A</td></tr></tbody></table></figure>');
+  });
+
+  it('prints colgroup, spans, alignment, bold, note row, and plain-text note', () => {
+    const d: SpecDoc = {
+      title: 'Spec', setup: { cover: { on: false }, contents: { on: false } },
+      sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+        {
+          id: 'T1', kind: 'table', text: 'Schedule',
+          table: {
+            rows: [['H1', 'H2', 'H3'], ['Span', '', 'Right'], ['', '', 'Plain']],
+            widths: [30, 30, 40],
+            merges: [[1, 0, 2, 2]],
+            cells: { '0,0': { align: 'left' }, '1,0': { align: 'center', b: true }, '1,2': { align: 'right' } },
+            note: 'Dimensions in mm.'
+          }
+        },
+        { id: 'T2', kind: 'table', text: 'Blank note', table: { rows: [['A', 'B']], note: '   ' } }
+      ] }]
+    };
+    const html = buildSpecHtml(sampleProject, d);
+    expect(html).toContain('overflow-wrap: anywhere');
+    expect(html).toContain('<table class="tb" style="table-layout: fixed"><colgroup><col style="width: 30%"><col style="width: 30%"><col style="width: 40%"></colgroup>');
+    expect(html).toContain('<th style="text-align: left">H1</th><th>H2</th><th>H3</th>');
+    expect(html).toContain('<td rowspan="2" colspan="2" style="text-align: center; font-weight: 700">Span</td><td style="text-align: right">Right</td>');
+    expect(html).toContain('<tr style="break-before: avoid"><td colspan="3">Dimensions in mm.</td></tr>');
+    // Blank note prints nothing
+    expect(html).toContain('<figcaption>Table 2 — Blank note</figcaption><table class="tb"><thead><tr><th>A</th><th>B</th></tr></thead><tbody></tbody></table>');
+    expect(specPlainText(sampleProject, d)).toContain('Dimensions in mm.');
+    expect(specPlainText(sampleProject, d).endsWith('A\tB')).toBe(true);
+  });
+
+  it('wideTable uses 10 columns on portrait and 14 columns on landscape', () => {
+    const cols = (n: number) => [Array.from({ length: n }, (_, i) => `C${i}`)];
+    expect(wideTable(cols(10), false)).toBe(false);
+    expect(wideTable(cols(11), false)).toBe(true);
+    expect(wideTable(cols(14), true)).toBe(false);
+    expect(wideTable(cols(15), true)).toBe(true);
+  });
+
+  it('groups consecutive landscape tables, puts a leading section title and deleted lines inside .ls, omits figure brk, and draws SVG watermarks safely', () => {
+    const first: SpecDoc = {
+      title: 'Spec', setup: { paper: 'A4', watermark: 'DRAFT <\'A"(1)>' },
+      sections: [
+        { id: 'S1', title: 'Leading landscape', included: true, clauses: [
+          { id: 'D1', kind: 'clause', text: 'Deleted before table.' },
+          { id: 'T1', kind: 'table', text: 'First', breakBefore: true, landscape: true, table: { rows: [Array.from({ length: 12 }, (_, i) => `H${i}`), Array.from({ length: 12 }, (_, i) => `V${i}`)] } },
+          { id: 'T2', kind: 'table', text: 'Second', landscape: true, table: { rows: [['A', 'B'], ['1', '2']] } },
+          { id: 'C1', kind: 'clause', text: 'Back to portrait.' }
+        ] }
+      ]
+    };
+    const revA = issueRevision(first, { id: 'A', description: 'Issued' }, new Date('2026-10-01T08:00:00Z'));
+    const next = withMarks({
+      ...revA,
+      sections: [{ ...revA.sections[0], clauses: revA.sections[0].clauses.filter((c) => c.id !== 'D1') }]
+    }, { deleted: true });
+    const html = buildSpecHtml(sampleProject, next);
+    expect(html).toContain('.ls { page: landscape; }');
+    expect(html).toContain('@page landscape { size: A4 landscape; @left-middle { content: url("data:image/svg+xml,');
+    expect(html).toContain('@page cover { @left-middle { content: url("data:image/svg+xml,');
+    // Section title, destMarker, deleted line, and both landscape tables are inside one .ls div; portrait clause outside
+    expect(html).toMatch(/<section id="spec_S1"><div class="ls"><a class="dest"[^>]*><\/a><h2>1 Leading landscape<\/h2><div class="cl del">[\s\S]*?Table 1 — First[\s\S]*?Table 2 — Second[\s\S]*?<\/figure><\/div><div class="cl "><span>1\.1<\/span><span>Back to portrait\.<\/span><\/div><\/section>/);
+    // Figure inside .ls drops brk, and 12-col landscape table is not wide
+    expect(html).not.toContain('<figure class="blk brk"><figcaption>Table 1');
+    expect(html).toContain('<figcaption>Table 1 — First</figcaption><table class="tb">');
+    // Fixed watermark box omitted; hidden preload imgs present; special chars XML-escaped and ' ( ) percent-encoded
+    expect(html).not.toContain('<div class="wm">');
+    expect((html.match(/<img src="data:image\/svg\+xml,/g) ?? []).length).toBe(3);
+    const urls = [...html.matchAll(/@left-middle \{ content: url\("(data:image\/svg\+xml,[^"]+)"\)/g)].map((m) => m[1]);
+    expect(urls.length).toBe(3);
+    for (const u of urls) {
+      expect(u).not.toMatch(/[()']/);
+      const decoded = decodeURIComponent(u.slice('data:image/svg+xml,'.length));
+      expect(decoded).toContain('DRAFT &lt;');
+      expect(decoded).toContain('&quot;');
+      expect(decoded).toContain('&gt;');
+      expect(decoded).toContain("font-size='29.6'");
+    }
+    expect(decodeURIComponent(urls[1].slice('data:image/svg+xml,'.length))).toContain("width='297mm' height='168mm' viewBox='0 0 297 168'");
+  });
+
+  it('a page break asked for between two landscape tables holds', () => {
+    const table = { rows: [['A', 'B'], ['1', '2']] };
+    const d: SpecDoc = { title: 'T', sections: [{ id: 'S1', title: 'Tables', included: true, clauses: [
+      { id: 'T1', kind: 'table', text: 'One', landscape: true, breakBefore: true, table },
+      { id: 'T2', kind: 'table', text: 'Two', landscape: true, breakBefore: true, table }
+    ] }] };
+    const html = buildSpecHtml(sampleProject, d);
+    expect(html).toContain('<figure class="blk"><figcaption>Table 1');
+    expect(html).toContain('<figure class="blk brk"><figcaption>Table 2');
   });
 });

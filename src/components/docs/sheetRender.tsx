@@ -9,6 +9,7 @@ import { printableSvg } from '../../diagram/exportSvg';
 import { autoSize, drawable, atIncomerSetting, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize } from '../../model/drawingSet';
 import { borderOf } from '../../model/titleBlock';
 import { boardSymbolOf } from '../../diagram/panelBox';
+import { drawnFeederIds } from '../../diagram/dbGroups';
 import type { DrawnProject } from '../../diagram/separateBoards';
 import { buildSldSheetHtml, legendColsFor, legendColumnFits, SIDE_MM, sideInnerMm, stripInnerMm, type SheetInfo } from '../../docs/sldSheet';
 import { legendHeightMm, stringLegendSvg, stripColumns, type LegendItem } from '../../diagram/legendLayout';
@@ -97,7 +98,7 @@ export async function renderSheet(project: Project, set: DrawingSet, s: DrawingS
     const mv = isMvView(s);
     const drawing = drawnProject(project, set, s);
     const full = evaluateProject(project);
-    const onSheet = new Set(drawing.feeders.map((f) => f.id));
+    const onSheet = drawnFeederIds(drawing);
     const results = full.filter((r) => onSheet.has(r.feeder.id));
     flushSync(() => root.render(
       <SystemDiagram project={drawing} calcProject={project} wholeProject={project} results={results} annotations={buildAnnotations(project, full)} layers={s.tags ?? set.tags ?? SHEET_LAYERS} cableRefs={cableRefs} hideLegend clouds={s.clouds} arrows={s.arrows} anchors fromSheet={fromSheetLabels(project, set, s)}

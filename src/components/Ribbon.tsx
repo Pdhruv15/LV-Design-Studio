@@ -140,6 +140,8 @@ export interface RibbonActions {
   onAddFeeder: (preset: Partial<Feeder>) => void;
   /** Add a board; with a kind and rating, the form starts with them. */
   onAddBoard: (preset?: { kind: BoardKind; ratingA: number }) => void;
+  /** Add panels from load assessment; absent without load groups. */
+  onLaPanels?: () => void;
   onBoardProperties: () => void;
   onEditSelected: () => void;
   onDeleteSelected: () => void;
@@ -472,6 +474,7 @@ const SLD_MOVES = CAPTIONS.sld.length - 5;
 /** Load schedule tab: the same, for the groups after Circuits and loads. */
 const SCHEDULE_MOVES = CAPTIONS.schedule.length - 3;
 
+const LA_PANELS_TITLE = 'Choose the panels to put on the SLD, each as one load or as DBs, and compare their MD with the load assessment';
 const ADD_BOARD: { kind: BoardKind; ratingA: number }[] = [
   { kind: 'DB', ratingA: 63 }, { kind: 'EDB', ratingA: 63 }, { kind: 'SMDB', ratingA: 250 },
   { kind: 'MCC', ratingA: 400 }, { kind: 'EMCC', ratingA: 400 }, { kind: 'EMDB', ratingA: 400 }
@@ -768,8 +771,10 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
   const selName = sel ? `${sel.kind === 'board' ? 'board' : 'feeder'} ${sel.id}` : '';
   const boardMenu = [
     ...ADD_BOARD.map((x) => ({ label: `${x.kind} · ${x.ratingA} A`, title: `Add a ${x.kind} rated ${x.ratingA} A fed from ${a.boardId || 'the selected board'}`, onClick: () => a.onAddBoard(x) })),
-    { label: 'Build hierarchy…', title: 'Panels: create by count (levels later), edit levels and connections in one list, rename by level; typical floors, repeat group, templates', onClick: go('panels'), sep: true }
+    { label: 'Build hierarchy…', title: 'Panels: create by count (levels later), edit levels and connections in one list, rename by level; typical floors, repeat group, templates', onClick: go('panels'), sep: true },
+    ...(a.onLaPanels ? [{ label: 'Add panels from load assessment…', title: LA_PANELS_TITLE, onClick: a.onLaPanels }] : [])
   ];
+  const laPanels: Tool[] = a.onLaPanels ? [{ label: 'From assessment', icon: ClipboardList, title: `Add panels from load assessment — ${LA_PANELS_TITLE}`, onClick: a.onLaPanels }] : [];
   /** The stage gate of a stage: issues its package and moves on; only the stage the project is in can be issued. */
   const gate = (s: DesignStage): Tool => {
     const here = a.stage === s, done = s === 'ifc' ? a.ifcIssued : false;
@@ -796,7 +801,8 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     ],
     [
       { label: 'Boards', icon: AddBoardIcon, title: `Add a board fed from ${a.boardId || 'an existing board'} — the arrow beside it for a DB, SMDB, MCC or EMDB with its usual rating, or Build hierarchy to create many at once`, onClick: () => a.onAddBoard(), active: a.view === 'panels', page: true, menu: boardMenu },
-      { label: 'Board', icon: BoardPropsIcon, sub: a.boardId || undefined, title: a.boardId ? `Properties of ${a.boardId}: general, supply (its transformer and feed chain), electrical, protection, location` : 'Board properties — select a board first', onClick: a.onBoardProperties, disabled: !a.boardId }
+      { label: 'Board', icon: BoardPropsIcon, sub: a.boardId || undefined, title: a.boardId ? `Properties of ${a.boardId}: general, supply (its transformer and feed chain), electrical, protection, location` : 'Board properties — select a board first', onClick: a.onBoardProperties, disabled: !a.boardId },
+      ...laPanels
     ],
     [
       { label: 'Add load', icon: Zap, title: `Add a load ${addTo} — the arrow beside it for a motor, solar PV, EV charger or a feeder cable`, onClick: () => a.onAddFeeder({ loadType: 'general' }),

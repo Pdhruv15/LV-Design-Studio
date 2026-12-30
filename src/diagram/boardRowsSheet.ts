@@ -123,7 +123,7 @@ export function boardRowsDrawing(project: Project, boardId: string, o: BoardRows
     if (!i) {
       const idW = textWidth(b.id, 14, true) + 10, tw = x - BUS_X - (shown ? 170 : 110);
       out.push(text(BUS_X, F + 27, b.id, 14, true), text(BUS_X + idW, F + 27, cut([bus && `${bus[0]} ${bus[1].replace('BUSBAR', 'busbar')}`, Number.isFinite(isc) && `Isc ${isc.toFixed(1)} kA`].filter(Boolean).join(' · '), tw - idW, 9), 9));
-      out.push(text(BUS_X, F + 40, cut([`TCL ${fmtFixed(sm.tclKw, 2)} kW`, `MDL ${fmtFixed(sm.mdlKw, 2)} kW`, boardLocation(project, b)].filter(Boolean).join(' · '), tw, 9), 9));
+      out.push(text(BUS_X, F + 40, cut([`TCL ${fmtFixed(sm.tclKw, 2)} kW`, `MD ${fmtFixed(sm.mdlKw, 2)} kW`, ...(sm.aggregateKw === undefined ? [] : [`Aggregate MD ${fmtFixed(sm.aggregateKw, 2)} kW`]), boardLocation(project, b)].filter(Boolean).join(' · '), tw, 9), 9));
       if (spd) { const sx = busEnd - 100; out.push(line(sx, B, sx, B - 10), symSvg('spd', sx, B - 22.8, 0.8, true), text(sx + 12, B - 20, `SPD ${spd}`, 9)); }
       anchors.set(b.id, { x: 0, y: F, w: frameW, h: foot - F });
     } else {

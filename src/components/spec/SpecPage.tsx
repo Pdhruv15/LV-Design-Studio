@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   AlignJustify, AlignLeft, ArrowDown, ArrowUp, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileSpreadsheet, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, Paintbrush, RemoveFormatting,
-  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link, Link2, Cloud, Highlighter as MarkIcon, ListChecks, SlidersHorizontal, Stamp, Strikethrough, Triangle, Type, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
+  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link, Link2, Cloud, Highlighter as MarkIcon, ListChecks, SlidersHorizontal, Stamp, Strikethrough, Triangle, Type, Undo as WithdrawIcon, LibraryBig, Save, Image as ImageIcon, RectangleHorizontal, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
 } from 'lucide-react';
 import type { Project } from '../../types';
 import {
@@ -14,7 +14,9 @@ import { SpecSettings, type SpecTopic } from './SpecSettings';
 import { cleanMarks, clearFormat, formatOf, hasMark, moveMarks, replaceRange, toggleMark, withFormat, type ClauseFormat, type MarkKey, type TextRange } from '../../model/specFormat';
 import { findInSpec, replaceHits, type SpecHit } from '../../model/specSearch';
 import { starterSpec } from '../../model/specStarter';
-import { addCol, addRow, deleteCol, deleteRow, imageFromDataUrl, setCell, tableFromSheet, tableFromText, tableSize, IMAGE_MAX_BYTES } from '../../model/specBlocks';
+import { imageFromDataUrl, tableFromSheet, tableFromText, IMAGE_MAX_BYTES } from '../../model/specBlocks';
+import { cleanTable } from '../../model/specTable';
+import { SpecTableEdit, TABLE_EDIT_CSS } from './SpecTableEdit';
 import { Big, Group, Icons, IconTool, PageRibbon, RIBBON_CSS, Rows, Small } from '../pageRibbon';
 import { buildSpecHtml, specPdfPage } from '../../docs/specReport';
 import { safeFileName, saveBinary, savePdf, saveText } from '../../util/files';
@@ -154,6 +156,7 @@ const CSS = `${RIBBON_CSS}
 .spx-paper.spx-sty-cap h5 { text-transform: uppercase; letter-spacing: .03em; border-bottom: 1px solid currentColor; padding-bottom: 5px; margin-bottom: 8px; }
 .spx-paper h5.spx-sty-sn { display: grid; grid-template-columns: var(--spx-no, 52px) 1fr; gap: 6px; padding-left: 4px; }
 .spx-paper.spx-sty-th .spx-tb th { color: inherit; background: color-mix(in srgb, currentColor 15%, transparent); }
+${TABLE_EDIT_CSS}
 `;
 
 type Tab = 'file' | 'home' | 'setup' | 'insert' | 'review';
@@ -266,7 +269,7 @@ const cloneClause = (doc: SpecDoc, src: SpecClause, keepId = false): SpecClause 
   return {
     ...src, id,
     ...(src.marks ? { marks: src.marks.map((m) => ({ ...m })) } : {}),
-    ...(src.table ? { table: { ...src.table, rows: src.table.rows.map((r) => [...r]) } } : {}),
+    ...(src.table ? { table: cleanTable(src.table) } : {}),
     ...(src.schedule ? { schedule: { ...src.schedule, ...(src.schedule.boardIds ? { boardIds: [...src.schedule.boardIds] } : {}) } } : {}),
     ...(src.image ? { image: { ...src.image } } : {})
   };
@@ -505,13 +508,12 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const logoFile = useRef<HTMLInputElement>(null);
   const picFile = useRef<HTMLInputElement>(null);
   const [choosing, setChoosing] = useState(false); // the boards of the live schedule being edited are being chosen
-  const [cell, setCell_] = useState<[number, number] | null>(null); // the table cell last clicked, for row and column tools
   /** Puts a table (typed or live) or a picture after the clause being edited (at the end of the section when none) and selects it. */
   const addBlock = (kind: 'table' | 'image', block: Pick<SpecClause, 'table' | 'image' | 'schedule'>, what: string, caption = '') => {
     const next = addClause(doc, section!.id, kind, caption, clause?.id, block);
     const before = new Set(section!.clauses.map((c) => c.id));
     save(next);
-    setClauseId(next.sections.find((x) => x.id === section!.id)!.clauses.find((c) => !before.has(c.id))!.id); setCell_(null);
+    setClauseId(next.sections.find((x) => x.id === section!.id)!.clauses.find((c) => !before.has(c.id))!.id);
     onStatus?.(what);
   };
   const addCells = (text: string, from: string): boolean => {
@@ -567,7 +569,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const toTyped = (c: SpecClause) => {
     const r = typedTable(project, c.schedule!);
     if ('error' in r) { onStatus?.(`Not changed to a typed table: ${r.error}`); return; }
-    save(withClause(doc, section!.id, c.id, { table: r.table, schedule: undefined })); setCell_(null);
+    save(withClause(doc, section!.id, c.id, { table: r.table, schedule: undefined }));
     onStatus?.('Changed to a table you can edit: it no longer follows the project (undo to return)');
   };
   // ---- templates and the specification's own file
@@ -777,7 +779,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     const base = isBlock ? clause : draftOf(clause);
     const line = block?.lines.find((x) => x.id === clause.id);
     const plain = base.kind === 'table'
-      ? (line?.table ? [captionText(line), ...line.table.rows.map((row) => row.join('\t'))].join('\n') : base.text)
+      ? (line?.table ? [captionText(line), ...line.table.rows.map((row) => row.join('\t')), ...(line.table.note?.trim() ? [line.table.note] : [])].join('\n') : base.text)
       : base.kind === 'image' ? (line ? captionText(line) : base.text)
       : base.text === clause.text && line ? lineText(line) : base.text;
     copiedLine.current = { clause: base, text: plain, cut, projectId: project.id };
@@ -1058,7 +1060,31 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             </Group>
             <Group name="Picture and page">
               <Big icon={ImageIcon} label="Add picture" onClick={() => picFile.current?.click()} />
-              <Rows><Small icon={SeparatorHorizontal} label="Page break" onClick={() => { if (clause) save(withClause(doc, section.id, clause.id, { breakBefore: !clause.breakBefore })); }} disabled={!clause} pressed={!!clause?.breakBefore} /></Rows>
+              <Rows>
+                <Small icon={SeparatorHorizontal} label="Page break" onClick={() => { if (clause) save(withClause(doc, section.id, clause.id, { breakBefore: !clause.breakBefore })); }} disabled={!clause} pressed={!!clause?.breakBefore} />
+                {(() => {
+                  const isTable = clause?.kind === 'table' && !!(clause.table || clause.schedule);
+                  const lsDisabled = !isTable || setup.landscape;
+                  const lsTitle = setup.landscape ? 'The whole document is already landscape' : !isTable ? 'Pick a table first' : 'Landscape page';
+                  return (
+                    <button
+                      type="button"
+                      className="prb-sm"
+                      disabled={lsDisabled}
+                      aria-pressed={!!isTable && !!clause.landscape && !setup.landscape}
+                      title={lsTitle}
+                      onClick={() => {
+                        if (!clause || lsDisabled) return;
+                        const on = !clause.landscape;
+                        save(withClause(doc, section.id, clause.id, { landscape: on }));
+                        if (on) onStatus?.('Table on a landscape page');
+                      }}
+                    >
+                      <RectangleHorizontal size={18} aria-hidden /><span>Landscape page</span>
+                    </button>
+                  );
+                })()}
+              </Rows>
             </Group>
             <Group name="Project data">
               {fieldPicker}
@@ -1479,12 +1505,15 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             const c = section.clauses.find((x) => x.id === l.id)!;
             const sel = l.id === clauseId;
             if (l.table || l.image) {
-              const t = c.table, [nr, nc] = t ? tableSize(t) : [0, 0], at = sel ? cell : null;
+              const t = c.table;
               return (
-                <div key={l.id} data-clause={l.id} className={`spx-line blk${sel ? ' sel' : ''}${l.breakBefore ? ' brk' : ''}${lineMark(l.id) ? ' rvc' : ''}`} data-rev={lineMark(l.id)} onClick={() => { if (!sel) { pick(l.id); setCell_(null); } }}>
+                <div key={l.id} data-clause={l.id} className={`spx-line blk${sel ? ' sel' : ''}${l.breakBefore ? ' brk' : ''}${lineMark(l.id) ? ' rvc' : ''}`} data-rev={lineMark(l.id)} onClick={() => { if (!sel) pick(l.id); }}>
                   {sel
-                    ? <input key={`${c.id}:${c.text}`} className="spx-capin" aria-label={`${l.label} caption`} defaultValue={c.text} placeholder={`${l.label} — caption (optional)`} onBlur={(e) => commitText(c.id, e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                    : l.table && <div className="spx-cap">{renderCaption(c, l)}{l.live && <span className="spx-live">Live: follows {l.live.kind === 'sheet' ? 'a sheet' : 'the project'}</span>}</div>}
+                    ? <div style={l.landscape ? { display: 'flex', alignItems: 'center', gap: 8 } : undefined}>
+                        <input key={`${c.id}:${c.text}`} className="spx-capin" aria-label={`${l.label} caption`} defaultValue={c.text} placeholder={`${l.label} — caption (optional)`} onBlur={(e) => commitText(c.id, e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                        {l.landscape && <span className="spx-live" style={{ flex: 'none' }}>Landscape page</span>}
+                      </div>
+                    : l.table && <div className="spx-cap">{renderCaption(c, l)}{l.live && <span className="spx-live">Live: follows {l.live.kind === 'sheet' ? 'a sheet' : 'the project'}</span>}{l.landscape && <span className="spx-live">Landscape page</span>}</div>}
                   {l.live && l.table && (
                     <div className="spx-tb-w">
                       <table className="spx-tb" aria-label={l.label}><tbody>
@@ -1511,30 +1540,18 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                     </div>
                   )}
                   {!l.live && l.table && t && (
-                    <table className="spx-tb" aria-label={l.label}>
-                      <tbody>
-                        {t.rows.map((row, r) => (
-                          <tr key={r}>{row.map((v, k) => {
-                            const Tag = l.table!.header && r === 0 ? 'th' : 'td';
-                            const cellHits = sel ? [] : hitsFor(c.id, [r, k]);
-                            return <Tag key={k}>{sel ? <input key={`${r}:${k}:${v}`} aria-label={`${l.label} row ${r + 1} column ${k + 1}`} defaultValue={v} onFocus={() => setCell_([r, k])} onBlur={(e) => { if (e.currentTarget.value !== v) setTable(c, setCell(t, r, k, e.currentTarget.value)); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /> : cellHits.length ? renderHitsInText(v, 0, v.length, undefined, cellHits, `c${r}_${k}`) : v}</Tag>;
-                          })}</tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <SpecTableEdit
+                      table={t}
+                      label={l.label ?? ''}
+                      editing={sel}
+                      hitsFor={(pos) => hitsFor(c.id, pos)}
+                      renderHits={(text, cellHits, keyPrefix) => renderHitsInText(text, 0, text.length, undefined, cellHits, keyPrefix)}
+                      onChange={(next) => setTable(c, next)}
+                      onStatus={onStatus}
+                    />
                   )}
                   {l.image && <img className="spx-pic" src={l.image.src} alt={captionText(l)} style={{ width: `${l.image.widthPct}%` }} />}
                   {!sel && l.image && <div className="spx-cap">{renderCaption(c, l)}</div>}
-                  {sel && !l.live && t && (
-                    <div className="spx-blk-tools" aria-label="Table tools">
-                      <button type="button" onClick={() => setTable(c, addRow(t, at?.[0]))}><Rows3 size={13} aria-hidden /> Add row</button>
-                      <button type="button" onClick={() => setTable(c, addCol(t, at?.[1]))}><Columns3 size={13} aria-hidden /> Add column</button>
-                      <button type="button" disabled={!at || nr <= 1} onClick={() => { setTable(c, deleteRow(t, at![0])); setCell_(null); }}>Delete row</button>
-                      <button type="button" disabled={!at || nc <= 1} onClick={() => { setTable(c, deleteCol(t, at![1])); setCell_(null); }}>Delete column</button>
-                      <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={l.table!.header} onChange={(e) => setTable(c, { ...t, header: e.target.checked })} /> Header row</label>
-                      <span>{nr} × {nc}{at ? ` · row ${at[0] + 1}, column ${at[1] + 1}` : ' · click a cell for row and column tools'}</span>
-                    </div>
-                  )}
                   {sel && c.image && (
                     <div className="spx-blk-tools" aria-label="Picture tools">
                       <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Width

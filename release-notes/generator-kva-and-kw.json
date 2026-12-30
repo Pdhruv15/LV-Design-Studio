@@ -1,0 +1,4 @@
+{
+  "title": "Load assessment: generator sized in kVA and in kW",
+  "text": "The standby generator must now carry the essential load in kW too (rated kW = 0.8 × kVA). It can come out larger than before."
+}

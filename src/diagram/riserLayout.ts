@@ -428,7 +428,7 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
     const n = place(root, x);
     const ps = panelSummary(project, root);
     if (ps.tclKw > 0) {
-      const extra = `TCL ${fmtFixed(ps.tclKw, 1)} kW · DF ${fmtFixed(ps.df, 2)} · MDL ${fmtFixed(ps.mdlKw, 1)} kW`;
+      const extra = `TCL ${fmtFixed(ps.tclKw, 1)} kW · DF ${fmtFixed(ps.df, 2)} · MD ${fmtFixed(ps.mdlKw, 1)} kW${ps.aggregateKw === undefined ? '' : ` · Aggregate MD ${fmtFixed(ps.aggregateKw, 1)} kW`}`;
       const joined = n.sub ? `${n.sub} · ${extra}` : extra;
       if (joined.length <= 24) n.sub = joined;
       else n.sub2 = extra;

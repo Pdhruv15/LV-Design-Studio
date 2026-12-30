@@ -2,7 +2,8 @@ import type { SpecClause, SpecDoc } from './specDoc';
 import { replaceRange } from './specFormat';
 
 /** Plain-text find and replace across the specification: searches headings, clauses, notes, captions and the cells
- * of typed tables (never live schedules, and never inside or across a {{field}}). */
+ * and note row of typed tables (never live schedules, and never inside or across a {{field}}).
+ * For a typed table `t`, `cell: [t.rows.length, 0]` stands for `t.note`. */
 
 export interface SpecHit { sectionId: string; clauseId: string; start: number; end: number; cell?: [number, number] }
 export interface FindOptions { matchCase?: boolean; wholeWord?: boolean; sectionId?: string }
@@ -62,6 +63,11 @@ export function findInSpec(doc: SpecDoc, query: string, options: FindOptions = {
             }
           }
         }
+        if (typeof cl.table.note === 'string') {
+          for (const [start, end] of findInText(cl.table.note, query, matchCase, wholeWord)) {
+            out.push({ sectionId: sec.id, clauseId: cl.id, start, end, cell: [cl.table.rows.length, 0] });
+          }
+        }
       }
     }
   }
@@ -89,22 +95,35 @@ export function replaceHits(doc: SpecDoc, hits: SpecHit[], text: string): SpecDo
       for (const h of textHits) cur = replaceRange(cur, h.start, h.end, text);
       const cellHits = list.filter((h) => h.cell);
       if (cellHits.length && cur.table) {
-        const rows = cur.table.rows.map((row) => [...row]);
-        const byCell = new Map<string, SpecHit[]>();
-        for (const h of cellHits) {
-          const ck = `${h.cell![0]},${h.cell![1]}`;
-          const clist = byCell.get(ck);
-          if (clist) clist.push(h); else byCell.set(ck, [h]);
+        const noteRow = cur.table.rows.length;
+        const noteHits = cellHits.filter((h) => h.cell![0] === noteRow && h.cell![1] === 0);
+        const bodyHits = cellHits.filter((h) => !(h.cell![0] === noteRow && h.cell![1] === 0));
+        let nextTable = cur.table;
+        if (bodyHits.length) {
+          const rows = cur.table.rows.map((row) => [...row]);
+          const byCell = new Map<string, SpecHit[]>();
+          for (const h of bodyHits) {
+            const ck = `${h.cell![0]},${h.cell![1]}`;
+            const clist = byCell.get(ck);
+            if (clist) clist.push(h); else byCell.set(ck, [h]);
+          }
+          for (const clist of byCell.values()) {
+            const [r, k] = clist[0].cell!;
+            if (!rows[r] || k >= rows[r].length) continue;
+            clist.sort((a, b) => b.start - a.start);
+            let val = rows[r][k];
+            for (const h of clist) val = `${val.slice(0, h.start)}${text}${val.slice(h.end)}`;
+            rows[r][k] = val;
+          }
+          nextTable = { ...nextTable, rows };
         }
-        for (const clist of byCell.values()) {
-          const [r, k] = clist[0].cell!;
-          if (!rows[r] || k >= rows[r].length) continue;
-          clist.sort((a, b) => b.start - a.start);
-          let val = rows[r][k];
-          for (const h of clist) val = `${val.slice(0, h.start)}${text}${val.slice(h.end)}`;
-          rows[r][k] = val;
+        if (noteHits.length && typeof cur.table.note === 'string') {
+          noteHits.sort((a, b) => b.start - a.start);
+          let val = cur.table.note;
+          for (const h of noteHits) val = `${val.slice(0, h.start)}${text}${val.slice(h.end)}`;
+          nextTable = { ...nextTable, note: val };
         }
-        cur = { ...cur, table: { ...cur.table, rows } };
+        if (nextTable !== cur.table) cur = { ...cur, table: nextTable };
       }
       if (cur !== cl) { secChanged = true; changed = true; }
       return cur;

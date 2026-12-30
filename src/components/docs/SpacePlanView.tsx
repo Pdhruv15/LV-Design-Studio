@@ -5,6 +5,7 @@ import type { PlanPanel, Project, SpacePlan, SpaceUse } from '../../types';
 import { autoAssign, DEFAULT_USES, emptyPlan, panelLoad, planSizes, sizeListOf, summarize, usesOf, withSizeList, type PlanSizeList } from '../../calc/spacePlan';
 import { txSizeChoices } from '../../calc/sizeLists';
 import { applyPlanEdits, buildPlanSheet } from '../../docs/planSheet';
+import { isLaBoard, LA_LV } from '../../calc/loadAssessmentMdb';
 import { updateSupply } from '../../model/planToSld';
 import ClassicGrid from '../grid/ClassicGrid';
 import { Page } from '../ui';
@@ -59,11 +60,15 @@ export default function SpacePlanView({ project, onChange, onStatus, onCreated, 
   }
 
   async function createSld() {
+    if (plan.transformers.some((t) => t.from === 'la') && project.boards.some((b) => b.generated?.startsWith(LA_LV))) {
+      onStatus('This plan was made with the boards of the load assessment, which are on the SLD already: change them on Load assessment → Load groups → LV panels, or press Re-plan from scratch first');
+      return;
+    }
     if (sum.unassignedAreas.length || sum.unfedPanels.length) {
       onStatus('Assign every area to a panel and every panel to a transformer first — use Auto-assign');
       return;
     }
-    const own = project.boards.filter((b) => !b.generated?.startsWith('sp:') && b.generated !== 'la:mdb').length;
+    const own = project.boards.filter((b) => !b.generated?.startsWith('sp:') && !isLaBoard(b)).length;
     if (!(await ask(`Create or update the supply from this plan? Its transformers, panels and load feeders are made or brought up to date.${own ? ` The ${own} other boards of the project and their feeders are kept.` : ''} The load assessment's own MDB feeders are removed: the plan's rows carry those loads. You can undo.`))) return;
     const r = updateSupply(project, plan);
     onChange({ ...r.project, spacePlan: plan }, true);
@@ -74,6 +79,7 @@ export default function SpacePlanView({ project, onChange, onStatus, onCreated, 
   }
 
   const panelsOf = (tx: string) => plan.panels.filter((p) => p.kind === 'MDB' && p.transformer === tx);
+  const bySub = plan.transformers.some((t) => t.substation || t.standby);
   const childrenOf = (id: string) => plan.panels.filter((p) => p.kind === 'SMDB' && p.parent === id);
   const areaNames = (id: string) => plan.areas.filter((a) => a.panel === id).map((a) => [a.floor, a.name].filter(Boolean).join(' ')).join(', ');
 
@@ -212,20 +218,22 @@ export default function SpacePlanView({ project, onChange, onStatus, onCreated, 
         <section>
           <h3 className="section-title">3 · Transformers &amp; RMUs <button className="chip" onClick={addTransformer}>+ Transformer</button></h3>
           <table className="schedule plan-table">
-            <thead><tr><th>Transformer</th><th>Size</th><th>RMU</th><th>Panels</th><th>MD (kVA)</th><th>Loading</th><th /></tr></thead>
+            <thead><tr><th>Transformer</th>{bySub && <th>Substation</th>}<th>Size</th><th>RMU</th>{bySub && <th>Duty</th>}<th>Panels</th><th>MD (kVA)</th><th>Loading</th><th /></tr></thead>
             <tbody>
               {sum.transformers.map((t) => (
                 <tr key={t.transformer.id}>
                   <td><b>{t.transformer.id}</b></td>
+                  {bySub && <td>{t.transformer.substation ?? '—'}</td>}
                   <td>
                     <select value={t.transformer.kva} onChange={(e) => setPlan({ ...plan, transformers: plan.transformers.map((x) => (x.id === t.transformer.id ? { ...x, kva: +e.target.value } : x)) })}>
                       {[...new Set([...planSizes(s), t.transformer.kva])].sort((x, y) => x - y).map((k) => <option key={k} value={k}>{k} kVA</option>)}
                     </select>
                   </td>
                   <td><input value={t.transformer.rmu ?? ''} placeholder="RMU-1" onChange={(e) => setPlan({ ...plan, transformers: plan.transformers.map((x) => (x.id === t.transformer.id ? { ...x, rmu: e.target.value || undefined } : x)) })} /></td>
+                  {bySub && <td>{t.transformer.standby ? 'Standby' : 'Duty'}</td>}
                   <td>{t.panels.map((p) => p.id).join(', ') || '—'}</td>
-                  <td>{txt.power(t.demandKva)}</td>
-                  <td className={t.status}><b>{txt.loading(t.loadingPct)}%</b></td>
+                  <td>{t.transformer.standby ? '—' : txt.power(t.demandKva)}</td>
+                  <td className={t.transformer.standby ? undefined : t.status}>{t.transformer.standby ? '—' : <b>{txt.loading(t.loadingPct)}%</b>}</td>
                   <td><button className="icon-btn" title={`Remove ${t.transformer.id}`} onClick={() => setPlan({ ...plan, transformers: plan.transformers.filter((x) => x.id !== t.transformer.id), panels: plan.panels.map((p) => (p.transformer === t.transformer.id ? { ...p, transformer: undefined } : p)) }, true)} aria-label={`Remove ${t.transformer.id}`}><X size={14} aria-hidden /></button></td>
                 </tr>
               ))}
@@ -247,7 +255,7 @@ export default function SpacePlanView({ project, onChange, onStatus, onCreated, 
               const l = sum.transformers.find((x) => x.transformer.id === t.id)!;
               return (
                 <div key={t.id} className="plan-tx">
-                  <span className={l.status}>├─ {t.id} {t.kva} kVA ({txt.loading(l.loadingPct)} %)</span>
+                  <span className={l.status}>├─ {t.id} {t.kva} kVA ({t.standby ? 'standby' : `${txt.loading(l.loadingPct)} %`})</span>
                   {panelsOf(t.id).map((p) => (
                     <div key={p.id} className="plan-panel">
                       │   ├─ {p.id} · {p.building || '—'}{p.location ? ` ${p.location}` : ''} · {txt.power(panelLoad(plan, p.id).demandKva)} kVA

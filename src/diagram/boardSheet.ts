@@ -26,7 +26,7 @@ import { symSvg, SYM_SCALE } from './symbolLibrary';
 
 /** One board's single line diagram as a printable drawing (black on white,
  * SVG for the PDF sheet and the DXF): the supply and incomer, the busbar and
- * every outgoing circuit with its phase, then the panel summary (TCL, DF, MDL,
+ * every outgoing circuit with its phase, then the panel summary (TCL, DF, MD,
  * fault level, R / Y / B loading, unbalance, earth) beside the circuit table
  * with each circuit's load on R, Y and B. Colour-free: status is written. */
 
@@ -220,7 +220,8 @@ export function boardSheetSvg(project: Project, board: Board, results: FeederRes
     ['BOARD', cut(`${board.id}${board.name && board.name !== board.id ? ` — ${board.name}` : ''}`, 40)],
     ['LOCATION', cut(boardLocation(project, board) || '—', 40)],
     ['SUPPLY', riser ? `Tap-off from ${riser.name} (${board.upstreamId})${opts.fromSheet ? `, sheet ${opts.fromSheet}` : ''}` : board.upstreamId ? `From ${board.upstreamId}${opts.fromSheet ? `, sheet ${opts.fromSheet}` : ''}` : sp ? supplyRow(sp, board) : `Transformer ${board.sourceKva ?? '—'} kVA`],
-    ['TCL / DF / MDL', `${fmtFixed(ps.tclKw, 2)} kW / ${ps.df.toFixed(2)} / ${fmtFixed(ps.mdlKw, 2)} kW`],
+    ['TCL / DF / MD', `${fmtFixed(ps.tclKw, 2)} kW / ${ps.df.toFixed(2)} / ${fmtFixed(ps.mdlKw, 2)} kW`],
+    ...(ps.aggregateKw === undefined ? [] : [['AGGREGATE MD', `${fmtFixed(ps.aggregateKw, 2)} kW`] as [string, string]]),
     ['DEMAND CURRENT', `${fmtFixed(s.currentA, 1)} A${boardRatedA(board) ? ` of ${boardRatedA(board)} A (${fmtFixed(s.loadingPct ?? 0, 0)} %)` : ''}`],
     ['FAULT LEVEL', `${s.faultKA.toFixed(1)} kA`],
     ...(icw ? [['BUSBAR Icw', `${fmtFixed(icw.icwKa, Number.isInteger(icw.icwKa) ? 0 : 1)} kA / 1 s — ${icw.assumed ? 'not verified: assumed source' : icw.ok ? 'OK' : 'CHECK (below the fault level)'}`] as [string, string]] : []),

@@ -149,7 +149,7 @@ export function substationsFromProject(project: Project, type: DmSubstationType 
     source = 'space plan';
     for (const t of plan.transformers) {
       const buildings = plan.panels.filter((p) => p.transformer === t.id).map((p) => p.building).filter(Boolean);
-      add(t.rmu ?? `Substation ${t.id}`, t.kva, buildings[0]);
+      add(t.substation ?? t.rmu ?? `Substation ${t.id}`, t.kva, buildings[0]);
     }
   } else {
     const mains = project.boards.filter((b) => !b.upstreamId && b.sourceKva);

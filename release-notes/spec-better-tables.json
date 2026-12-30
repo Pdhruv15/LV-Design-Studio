@@ -1,0 +1,4 @@
+{
+  "title": "Specification: better tables",
+  "text": "Click a table to edit it: drag a column edge to set its width, pick cells with Shift+click or by dragging, then align them, make them bold, or merge and split them. Note row adds a note at the foot of the table. The page, the PDF and the Word file all follow."
+}

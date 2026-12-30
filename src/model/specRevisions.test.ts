@@ -446,4 +446,33 @@ describe('specification revisions — live clause references', () => {
     expect(specChanges(styled, sampleProject).count).toBe(0);
     expect(changeRows(styled, specView(styled, sampleProject), undefined, sampleProject)).toEqual([]);
   });
+
+  it('table note counts as a change while widths, merges, alignment, bold and landscape alone do not, and plain table signatures are unchanged', () => {
+    const oldSig = a.revisions![0].sections[0].lines[4].sig;
+    // Formatting-only edits on the table keep the exact same signature and produce zero changes
+    const formatted: SpecDoc = {
+      ...a,
+      sections: a.sections.map((s, i) => (i ? s : {
+        ...s,
+        clauses: s.clauses.map((c) => (c.id === 'C5'
+          ? { ...c, landscape: true as const, table: { ...c.table!, widths: [40, 60], merges: [[0, 0, 1, 2]] as [number, number, number, number][], cells: { '0,0': { align: 'left' as const } } } }
+          : c))
+      }))
+    };
+    expect(snapshot(formatted)[0].lines[4].sig).toBe(oldSig);
+    expect(changedSinceIssue(formatted)).toBe(false);
+    expect(specChanges(formatted).count).toBe(0);
+
+    // Adding a non-blank note changes the signature and marks C5 changed
+    const noted: SpecDoc = {
+      ...formatted,
+      sections: formatted.sections.map((s, i) => (i ? s : {
+        ...s,
+        clauses: s.clauses.map((c) => (c.id === 'C5' ? { ...c, table: { ...c.table!, note: 'All ratings at 50 °C.' } } : c))
+      }))
+    };
+    expect(snapshot(noted)[0].lines[4].sig).not.toBe(oldSig);
+    expect(changedSinceIssue(noted)).toBe(true);
+    expect([...specChanges(noted).lines]).toEqual([['C5', 'changed']]);
+  });
 });

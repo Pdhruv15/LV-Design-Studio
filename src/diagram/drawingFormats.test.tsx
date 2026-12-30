@@ -43,7 +43,7 @@ describe('SLD labels', () => {
   it('add the comma and keep their compact decimals', () => {
     expect(gf.tclKw).toBeGreaterThan(1000);
     expect(texts).toContain(`TCL = ${fmtFixed(gf.tclKw, 2)} kW`);
-    expect(texts).toContain(`MDL = ${fmtFixed(gf.mdlKw, 2)} kW`);
+    expect(texts).toContain(`MD = ${fmtFixed(gf.mdlKw, 2)} kW`);
     const f = project.feeders.find((x) => x.id === 'GF-LTG')!;
     expect(texts).toContain(`TCL : ${fmtFixed(f.loadKw, 2)} kW`);
     const r = results.find((x) => x.feeder.id === 'GF-LTG')!;
@@ -56,11 +56,11 @@ describe('SLD labels', () => {
   it('a board label under its symbol matches the circuit labels', () => {
     expect(db.tclKw).toBeGreaterThan(1000);
     expect(texts).toContain(`TCL ${fmtFixed(db.tclKw, 2)} kW`); // one line each, so neighbouring labels stay in their columns
-    expect(texts).toContain(`MDL ${fmtFixed(db.mdlKw, 2)} kW`);
+    expect(texts).toContain(`MD ${fmtFixed(db.mdlKw, 2)} kW`);
   });
 
   it('never print a large calculated value without its comma', () => {
-    const labels = texts.filter((t) => /\b(TCL|MDL|kW|% of In|% loaded)\b|^\d+ A$/.test(t));
+    const labels = texts.filter((t) => /\b(TCL|MD|kW|% of In|% loaded)\b|^\d+ A$/.test(t));
     expect(labels.length).toBeGreaterThan(20);
     for (const t of labels) expect(t, t).not.toMatch(/(?<![\d,.-])\d{4,}(\.\d+)?(?! kVA)/);
   });

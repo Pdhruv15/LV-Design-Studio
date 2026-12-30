@@ -37,7 +37,9 @@ describe('siteSummary', () => {
     expect(f.diversifiedKva).toBe(0);
     expect(f.essentialPct).toBe(1);
     expect(s.essentialKva).toBeCloseTo(s.lines[0].essentialKva + f.essentialKva, 6);
-    expect(s.generatorKva).toBeCloseTo(s.essentialKva * 1.25, 6);
+    // Large enough in kVA and in kW: the set gives 0.8 × its kVA in kW.
+    expect(s.essentialKw / 0.8).toBeGreaterThan(s.essentialKva);
+    expect(s.generatorKva).toBeCloseTo((s.essentialKw / 0.8) * 1.25, 6);
   });
   it('generator-only load is not in the demanded kVA, so the site diversity is that of the normal load', () => {
     const s = siteSummary(base(), assess(base()));

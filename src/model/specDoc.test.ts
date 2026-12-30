@@ -298,4 +298,22 @@ describe('specification — bullets, alignment and inline marks', () => {
     const asHeading = withClause(d, 'S1', 'C1', { kind: 'heading' }).sections[0].clauses[0];
     expect([asHeading.bullet, asHeading.align]).toEqual([undefined, undefined]);
   });
+
+  it('landscape on a table clause sets SpecLine.landscape only when the page setup is portrait, and withClause drops it when false or non-table', () => {
+    const d: SpecDoc = { title: 'Spec', sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+      { id: 'C1', kind: 'clause', text: 'Clause.' },
+      { id: 'T1', kind: 'table', text: 'Wide', table: { rows: [['A', 'B'], ['1', '2']], widths: [30, 70], note: 'N' }, landscape: true },
+      { id: 'T2', kind: 'table', text: 'Live', schedule: { kind: 'boards' }, landscape: true }
+    ] }] };
+    const lines = specView(d, sampleProject).blocks[0].lines;
+    expect([lines[0].landscape, lines[1].landscape, lines[2].landscape]).toEqual([undefined, true, true]);
+    expect(lines[1].table).toEqual({ rows: [['A', 'B'], ['1', '2']], header: true, widths: [30, 70], note: 'N' });
+    // Whole document already landscape -> line.landscape is omitted
+    const lsDoc = specView({ ...d, setup: { landscape: true } }, sampleProject).blocks[0].lines;
+    expect([lsDoc[1].landscape, lsDoc[2].landscape]).toEqual([undefined, undefined]);
+    // withClause drops landscape when false or when kind is not table
+    expect(withClause(d, 'S1', 'T1', { landscape: false }).sections[0].clauses[1].landscape).toBeUndefined();
+    expect(withClause(d, 'S1', 'C1', { landscape: true }).sections[0].clauses[0].landscape).toBeUndefined();
+    expect(withClause(d, 'S1', 'T1', { kind: 'clause' }).sections[0].clauses[1].landscape).toBeUndefined();
+  });
 });
