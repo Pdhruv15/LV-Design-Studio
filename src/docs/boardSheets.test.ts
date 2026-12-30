@@ -32,7 +32,7 @@ describe('board sheet drawing', () => {
     expect(svg).toContain('FROM SMDB-GF (SHEET E-SLD-02)');
     for (const f of run.project.feeders.filter((x) => x.boardId === 'DB-GF1')) expect(svg).toContain(`>${f.id.replace('DB-GF1-', '')}<`);
     expect(svg).toContain('PH R');
-    for (const t of ['PANEL SUMMARY', 'TCL / DF / MDL', 'R / Y / B LOAD', 'NEUTRAL CURRENT', 'CURRENT UNBALANCE', 'EARTH', 'CIRCUITS', 'TOTAL']) expect(svg).toContain(t);
+    for (const t of ['PANEL SUMMARY', 'TCL / DF / MD', 'R / Y / B LOAD', 'NEUTRAL CURRENT', 'CURRENT UNBALANCE', 'EARTH', 'CIRCUITS', 'TOTAL']) expect(svg).toContain(t);
   });
   it('a small calculated level keeps two decimals on the busbar line (0.17 kA, not 0.2)', () => {
     const base = { ...sampleProject, feeders: sampleProject.feeders.filter((f) => f.feedsBoardId !== 'MDB-1' && !f.generation) };

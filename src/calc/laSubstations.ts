@@ -26,6 +26,8 @@ export interface SsLine {
   diversifiedKva: number; essentialKva: number;
   pct: number[]; sumPct: number; ok: boolean; basis: SplitBasis;
   kva: number[]; essential: number[]; remarks: string;
+  /** Units (villas, flats…) of each type per substation, by type id. Whole numbers unless the shares are typed. */
+  units?: Record<string, number[]>;
 }
 export interface SsRoom { ref: string; name: string; duty: number; units: number; diversifiedKva: number; essentialKva: number; mdKva: number; capacityKva: number; loading: number }
 export interface SsStage {
@@ -56,6 +58,17 @@ export function sharesOf(split: 'equal' | number[] | undefined, duty: number[]):
   }
   const sum = duty.reduce((s, d) => s + d, 0);
   return { pct: duty.map((d) => (sum ? (d / sum) * 100 : 0)), basis: 'duty' };
+}
+
+/** A whole quantity divided by weight into whole numbers (largest remainder; `from` turns where the ties go). Undefined
+ * when it is not whole or there is less than one for each share: it is then divided by percentage. */
+export function wholeShares(qty: number, weights: number[], from = 0): number[] | undefined {
+  const n = weights.length, all = weights.reduce((s, w) => s + w, 0);
+  if (!Number.isInteger(qty) || qty < n || !(all > 0)) return undefined;
+  const exact = weights.map((w) => (qty * w) / all), out = exact.map((v) => Math.floor(v + 1e-9));
+  const order = exact.map((v, i) => ({ i, rest: v - out[i], turn: (i - from + n) % n })).sort((p, q) => (Math.abs(p.rest - q.rest) > 1e-9 ? q.rest - p.rest : p.turn - q.turn));
+  for (let left = qty - out.reduce((s, v) => s + v, 0), k = 0; left > 0; left--, k++) out[order[k].i]++;
+  return out;
 }
 
 const near100 = (v: number) => Math.abs(v - 100) < 0.05;
@@ -92,9 +105,22 @@ export function ssStage(a: LoadAssessment, r: LaResult): SsStage {
   const opt = options[active - 1];
   const lines: SsLine[] = [];
   const line = (key: string, ref: string, name: string, g: LaGroup, item: boolean, byItem: boolean, diversifiedKva: number, essentialKva: number) => {
-    const { pct, basis } = sharesOf(st.split?.[key], opt.duty), sumPct = pct.reduce((s, p) => s + p, 0);
-    lines.push({ key, ref, name, groupId: g.id, kind: g.kind, item, byItem, diversifiedKva, essentialKva, pct, sumPct, ok: byItem || near100(sumPct), basis,
-      kva: pct.map((p) => (diversifiedKva * p) / 100), essential: pct.map((p) => (essentialKva * p) / 100), remarks: st.remarks?.[key] ?? '' });
+    const shares = sharesOf(st.split?.[key], opt.duty), { basis } = shares;
+    let { pct } = shares, kva = pct.map((p) => (diversifiedKva * p) / 100), essential = pct.map((p) => (essentialKva * p) / 100), units: SsLine['units'];
+    if (g.kind === 'units') {
+      // Villas and flats go to a substation whole, unless you typed the shares.
+      let from = 0;
+      const whole = basis === 'typed' ? [] : g.types.map((t) => { const u = wholeShares(t.qty, pct, from); if (u) from = (from + (t.qty % pct.length)) % pct.length; return u; });
+      units = Object.fromEntries(g.types.map((t, i) => [t.id, whole[i] ?? pct.map((p) => (Math.max(0, t.qty || 0) * p) / 100)]));
+      if (whole.some(Boolean) && diversifiedKva > 0) {
+        const one = g.types.map((t) => ({ id: t.id, ...groupTotals({ ...g, types: [{ ...t, qty: 1 }] }) }));
+        kva = pct.map((_, k) => one.reduce((s, o) => s + o.diversifiedKva * units![o.id][k], 0));
+        essential = pct.map((_, k) => one.reduce((s, o) => s + o.essentialKva * units![o.id][k], 0));
+        pct = kva.map((v) => (v / diversifiedKva) * 100);
+      }
+    }
+    const sumPct = pct.reduce((s, p) => s + p, 0);
+    lines.push({ key, ref, name, groupId: g.id, kind: g.kind, item, byItem, diversifiedKva, essentialKva, pct, sumPct, ok: byItem || near100(sumPct), basis, kva, essential, remarks: st.remarks?.[key] ?? '', ...(units ? { units } : {}) });
   };
   (a.groups ?? []).forEach((g, gi) => {
     const t = groupTotals(g), letter = groupLetter(gi);

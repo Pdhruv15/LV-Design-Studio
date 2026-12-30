@@ -1,3 +1,4 @@
+import { isLaPanel } from '../calc/laTags';
 import type { Board, Feeder, Project } from '../types';
 import { boardAndDescendants } from './edit';
 
@@ -78,6 +79,8 @@ export function pasteBoard(project: Project, sourceId: string, targetBusId: stri
     .filter((b) => plan.boards.has(b.id))
     .map((b) => {
       const copy: Board = { ...structuredClone(b), id: plan.boards.get(b.id)!, name: nameOf(b.name) ?? b.name, location: nameOf(b.location) };
+      // A copy of an LV panel of the load assessment is a board of your own: the assessment counts its panel once.
+      if (isLaPanel(b)) { delete copy.generated; delete copy.laDetailed; }
       if (b.id === sourceId) {
         copy.upstreamId = targetBusId;
         delete copy.supply; // fed from the busbar it's pasted on
@@ -101,6 +104,7 @@ export function pasteBoard(project: Project, sourceId: string, targetBusId: stri
         boardId: isIncomer ? targetBusId : plan.boards.get(f.boardId)!,
         name: nameOf(f.name) ?? f.name
       };
+      if (f.fromRoom?.startsWith('la:p:')) delete copy.fromRoom;
       if (f.feedsBoardId) copy.feedsBoardId = plan.boards.get(f.feedsBoardId) ?? f.feedsBoardId;
       return copy;
     });

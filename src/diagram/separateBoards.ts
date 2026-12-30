@@ -3,6 +3,7 @@ import { subtree } from '../calc/pfc';
 import { boardTotals } from '../calc/summary';
 import { borderOf } from '../model/titleBlock';
 import { autoSize, furnitureOf, minMmPerPx, scaleOn, sheetReserveMm, type DrawingSet, type DrawingSheet, type SheetSize } from '../model/drawingSet';
+import type { DbGroup } from './dbGroups';
 import { DEWA_EXTRA_Y, layoutSystem, type SystemLayout } from './layout';
 import { drawsRing, MV_DY, mvPlan, mvSwitchboardDy } from './mvArrangement';
 import { boardSymbolOf, symbolBoardIds } from './panelBox';
@@ -23,6 +24,9 @@ export interface DrawnProject extends Project {
   fedFrom?: Record<string, string>;
   /** DBs with one outgoing way drawn as their symbol, with that way written under it. */
   oneWayDbs?: string[];
+  /** Equal DBs drawn as one symbol, by the board that stands for them, and the way numbers beside them by feeder (src/diagram/dbGroups.ts). */
+  dbGroups?: Record<string, DbGroup>;
+  wayNos?: Record<string, string>;
   /** The board whose busbar risers this sheet draws going up from it (src/diagram/riserSheet.ts). */
   riserUp?: string;
   /** The board this sheet draws alone with its busbar in rows, because one row is too wide for its paper (src/diagram/boardRowsSheet.ts). */

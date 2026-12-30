@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { capacityAtRate, sizeUps, UPS_DEFAULTS, upsLoad, type UpsSystem } from './ups';
-import { PV_DEFAULTS, sizePv } from './solar';
+import { DEFAULT_PANEL, PV_DEFAULTS, sizePv } from './solar';
 import { boardTotals } from './summary';
 
 const ups = (patch: Partial<UpsSystem> = {}): UpsSystem => ({
@@ -33,7 +33,10 @@ describe('UPS and battery sizing', () => {
     expect([r.blockAh, r.strings, r.totalBlocks]).toEqual([33, 1, 32]);
     expect(r.energyKwh).toBeCloseTo((33 * 384) / 1000, 6);
     expect(r.dcCurrentMaxA).toBeCloseTo((12000 / 0.94) / (192 * 1.75), 6);
-    expect(r.dcBreakerA).toBe(50);
+    // Full rating: kVA × 0.9 ÷ 0.94 ÷ 336 V, × 1.25.
+    expect(r.dcCurrentRatedA).toBeCloseTo((r.upsKva! * 900) / 0.94 / 336, 6);
+    expect(r.dcBreakerRequiredA).toBeCloseTo(1.25 * r.dcCurrentRatedA!, 6);
+    expect(r.dcBreakerA).toBe(80);
     expect(r.runtimeMin!).toBeGreaterThanOrEqual(15);
     expect(r.runtimeMin!).toBeLessThan(20);
   });
@@ -129,5 +132,47 @@ describe('UPS and PV reports', () => {
     expect(p).toContain('91 panels = 50.0 kWp');
     expect(p).toContain('7 strings of 13');
     expect(p).not.toContain('class="bad"');
+  });
+});
+
+describe('strings within the MPPT current, and the UPS battery notes', () => {
+  const pv = (extra: Partial<typeof PV_DEFAULTS>) => ({ ...PV_DEFAULTS, ...extra, panel: { ...DEFAULT_PANEL, betaVmpPct: -0.35 } });
+
+  it('a string length that keeps the MPPT current within its limit is taken before a closer panel count', () => {
+    for (const targetKwp of [95, 170, 175]) {
+      const r = sizePv(pv({ targetKwp }));
+      expect([targetKwp, r.mpptCurrentA <= PV_DEFAULTS.inverter.maxInputA, r.status]).toEqual([targetKwp, true, 'ok']);
+      expect(r.kwp).toBeGreaterThanOrEqual(targetKwp);
+      expect(r.panels - Math.ceil((targetKwp * 1000) / 550)).toBeLessThan(r.perString);
+      expect(r.perString).toBeGreaterThanOrEqual(r.minPerString);
+      expect(r.perString).toBeLessThanOrEqual(r.maxPerString);
+    }
+    const roof = sizePv(pv({ mode: 'area', roofAreaM2: 900 }));
+    expect(roof.roofNeededM2).toBeLessThanOrEqual(900);
+    expect(roof.mpptCurrentA).toBeLessThanOrEqual(PV_DEFAULTS.inverter.maxInputA);
+  });
+
+  it('with no such length the closest count stays, and the overload is still reported', () => {
+    const r = sizePv(pv({ targetKwp: 95, inverter: { ...PV_DEFAULTS.inverter, maxInputA: 10 } }));
+    expect(r.panels).toBeGreaterThan(0);
+    expect(r.status).toBe('warn');
+    expect(r.notes.join()).toMatch(/MPPT current [\d.]+ A > 10 A/);
+  });
+
+  it('the battery breaker covers the UPS at full rating, not only the load with growth', () => {
+    const load = (w: number) => sizeUps(sampleProject, ups({ growthPct: 0, maxLoadingPct: 80, loads: [{ id: 'a', name: 'x', qty: 1, w, pf: 1 }] }));
+    const [small, large] = [load(33000), load(42000)];
+    expect([small.upsKva, large.upsKva]).toEqual([60, 60]);
+    expect(small.dcBreakerRequiredA).toBeCloseTo((1.25 * 54000) / 0.94 / 336, 6);
+    expect(large.dcBreakerA).toBe(small.dcBreakerA);
+    expect(small.dcCurrentMaxA).toBeLessThan(large.dcCurrentMaxA);
+  });
+
+  it('notes more than four VRLA strings, and an end voltage the estimate does not use', () => {
+    const many = sizeUps(sampleProject, ups({ loads: [{ id: 'a', name: 'x', qty: 1, w: 150000, pf: 1 }], autonomyMin: 60 }));
+    expect(many.strings).toBeGreaterThan(4);
+    expect(many.notes.join()).toContain('More than 4 VRLA strings');
+    expect(sizeUps(sampleProject, ups()).notes.join()).not.toMatch(/VRLA strings|V\/cell/);
+    expect(sizeUps(sampleProject, ups({ endCellV: 1.8 })).notes.join()).toContain('does not change with the 1.8 V/cell');
   });
 });

@@ -1,10 +1,10 @@
-import { normalKw } from './circuitDuty';
+import { dutyOf, normalKw } from './circuitDuty';
 import type { Feeder, Project } from '../types';
 import { boardVoltageV } from './boardVoltage';
 import { settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals, loadTypeOf } from './summary';
 import { applyRecommendation, breakerRatings, recommend } from './sizing';
-import { feedersOn } from './network';
+import { boardDiversity, feedersOn } from './network';
 import { switchedKvar } from './capSwitching';
 import { suggestStep } from './pfcCalc';
 import { fig } from '../util/format';
@@ -17,7 +17,8 @@ import { fig } from '../util/format';
  *  - individual: fixed capacitors at the larger motors / HVAC units, plus
  *    optionally the main board for what's left.
  * Banks are sized from the bottom up: a board's bank only covers what the
- * banks below it (planned, and already on the SLD) don't. */
+ * banks below it (planned, and already on the SLD) don't. The figures after
+ * correction are the app's own board demand with the planned banks in place. */
 
 export type PfcStrategy = 'central' | 'group' | 'individual';
 export type Detuning = 'auto' | 0 | 7 | 14;
@@ -95,6 +96,7 @@ export interface PfcMain {
   kvaAfter: number;
   releasedKva: number;
   plannedKvar: number;
+  /** What the planned banks take off the main board's reactive demand. */
   switchedKvar: number;
   existingKvar: number;
   transformerKva?: number;
@@ -145,12 +147,12 @@ export const capVoltage = (systemV: number, detunedPct: number) => {
   return CAP_VOLTAGES.find((v) => v >= needV - 1e-6) ?? Math.ceil(needV / 10 - 1e-9) * 10;
 };
 
-/** A capacitor bank way: breaker ≥ 1.43 × its current and a cable to suit. */
+/** A capacitor bank way: breaker ≥ 1.43 × its current and a cable to suit. steps 0: a fixed capacitor, always on. */
 export function capacitorFeeder(project: Project, boardId: string, id: string, name: string, kvar: number, steps = 1, detunedPct = 0): Feeder {
   const f: Feeder = {
     id, boardId, name, loadKw: 0, demandFactor: 1, powerFactor: 1, kvar, lengthM: 10, cableCsaMm2: 4, cores: 4,
     breakerRatingA: 16, breakerIcuKa: 25, loadType: 'capacitor',
-    capSteps: Math.max(1, Math.round(steps)), // an automatic bank (APFC relay) — switched by steps in the calculations
+    ...(steps ? { capSteps: Math.max(1, Math.round(steps)) } : {}), // an automatic bank (APFC relay) — switched by steps in the calculations
     ...(detunedPct ? { detunedPct } : {})
   };
   return applyRecommendation(f, recommend({ ...project, feeders: [...project.feeders, f] }, f, 'optimise'));
@@ -178,33 +180,64 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
           ...(plan.remainder ? mains.map((b) => b.id) : [])
         ].filter((id, i, a) => a.indexOf(id) === i);
   const loads = plan.strategy === 'individual'
-    ? project.feeders.filter((f) => !f.feedsBoardId && !f.generation && !isCap(f) && ['motor', 'hvac'].includes(loadTypeOf(f)) && f.loadKw >= plan.minKw && f.powerFactor < target)
+    ? project.feeders.filter((f) => !f.feedsBoardId && !f.generation && !isCap(f) && ['motor', 'hvac'].includes(loadTypeOf(f)) && f.loadKw >= plan.minKw && f.powerFactor < target
+      && dutyOf(f) === 'always') // a standby or fire-only unit is not in the normal demand
     : [];
 
   const rows: PfcRow[] = [];
-  const i = (kva: number, boardId: string) => (kva * 1000) / (SQRT3 * boardVoltageV(project, boardId));
+  const voltageOf = (boardId: string) => nn(boardVoltageV(project, boardId)) || 400;
+  const i = (kva: number, boardId: string) => (kva * 1000) / (SQRT3 * voltageOf(boardId));
   const existingIn = (boards: Set<string>) => project.feeders.filter((f) => boards.has(f.boardId) && isCap(f)).reduce((s, f) => s + (f.kvar ?? 0), 0);
-  const demandOf = (id: string) => {
-    const t = boardTotals(project, id);
+  const demandOf = (id: string, inProject = project) => {
+    const t = boardTotals(inProject, id);
     const bad = !Number.isFinite(t.demandKw) || t.demandKw < 0;
     return { p: bad ? 0 : t.demandKw, q: !bad && Number.isFinite(t.demandKvar) ? t.demandKvar : 0 };
+  };
+
+  // The project with the banks planned so far: its board demand is what is left to correct.
+  let work = project;
+  const place = (key: string, boardId: string, kvar: number, capSteps?: number) => {
+    if (kvar > 0) work = { ...work, feeders: [...work.feeders, { id: `pfc-plan:${key}`, boardId, name: key, loadKw: 0, demandFactor: 1, powerFactor: 1, kvar, capSteps, lengthM: 0, cableCsaMm2: 4, cores: 4, breakerRatingA: 0, breakerIcuKa: 0, loadType: 'capacitor' }] };
+  };
+
+  // What fixed capacitors can still take off each board without making it leading, the automatic banks being off.
+  const boardById = new Map(project.boards.map((b) => [b.id, b]));
+  const noAuto = loads.length ? { ...project, feeders: project.feeders.filter((f) => !(isCap(f) && f.capSteps)) } : project;
+  const left = new Map<string, number>();
+  const leftAt = (id: string) => { let q = left.get(id); if (q === undefined) left.set(id, (q = demandOf(id, noAuto).q)); return q; };
+  /** The board and those above it, each with the share of a kvar at the board that it sees (the diversity factors between). */
+  const upward = (boardId: string) => {
+    const out: { id: string; share: number }[] = [];
+    let share = 1;
+    for (let b = boardById.get(boardId); b && !out.some((x) => x.id === b!.id); b = b.upstreamId ? boardById.get(b.upstreamId) : undefined) {
+      if (out.length) share *= boardDiversity(project, b);
+      out.push({ id: b.id, share });
+    }
+    return out;
   };
 
   // Individual capacitors first (fixed, at the load; rounded down so the
   // motor is never over-corrected).
   for (const f of loads) {
     const p = nn(f.loadKw) * nn(f.demandFactor);
-    const q = kvarOf(p, f.powerFactor);
+    const own = project.feeders.filter((x) => x.id === `${f.id}-CAP` && x.boardId === f.boardId && isCap(x)).reduce((s, x) => s + nn(x.kvar), 0); // added from an earlier plan
+    const q = kvarOf(p, f.powerFactor) - own;
     const vfd = f.starter === 'VFD';
     const need = vfd ? 0 : Math.max(0, q - kvarOf(p, target));
     const unit = step <= 5 ? step : 2.5;
-    const bank = Math.max(0, Math.floor(need / unit + 1e-9) * unit);
+    const full = Math.max(0, Math.floor(need / unit + 1e-9) * unit);
+    const path = full ? upward(f.boardId) : [];
+    const room = Math.max(0, Math.min(...path.map((x) => leftAt(x.id) / x.share)));
+    const bank = full && full > room ? Math.floor(room / unit + 1e-9) * unit : full;
+    for (const x of path) left.set(x.id, leftAt(x.id) - bank * x.share);
+    place(f.id, f.boardId, bank);
     const notes = [
+      ...(bank < full ? [`${bank ? `${fig.plain(bank, 1)} kvar` : 'No capacitor'} instead of ${fig.plain(full, 1)} kvar: more would make a board leading`] : []),
       ...(vfd ? ['VFD: the drive keeps the supply PF ≈ 0.95 — no capacitor at a drive output'] : []),
       ...(bank ? ['Fixed capacitor switched with the motor; keep it ≤ 90 % of the motor’s no-load kvar (maker’s data) to avoid self-excitation'] : []),
       ...(f.starter === 'SD' && bank ? ['Star-delta: connect on the line side of the starter'] : [])
     ];
-    rows.push(makeRow({ key: `load:${f.id}`, kind: 'load', boardId: f.boardId, feederId: f.id, label: `${f.name} (${f.id})`, p, q, existing: 0, downstream: 0, bank, switched: bank, steps: 1, stepKvar: bank, harmonic: vfd ? 1 : 0, detuned: 0, notes }));
+    rows.push(makeRow({ key: `load:${f.id}`, kind: 'load', boardId: f.boardId, feederId: f.id, label: `${f.name} (${f.id})`, p, q, existing: own, downstream: 0, bank, switched: bank, steps: 1, stepKvar: bank, harmonic: vfd ? 1 : 0, detuned: 0, notes }));
   }
 
   // Board banks, deepest first, each after the planned banks below it.
@@ -212,13 +245,14 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
   for (const id of byDepth) {
     const d = demandOf(id);
     const below = tree(id);
-    const downstream = rows.filter((r) => below.has(r.boardId)).reduce((s, r) => s + r.switchedKvar, 0);
     const p = d.p;
-    const q = d.q - downstream;
+    const q = work === project ? d.q : demandOf(id, work).q;
+    const downstream = Math.abs(d.q - q) < 1e-9 ? 0 : d.q - q;
     const need = Math.max(0, q - kvarOf(p, target));
     const bank = Math.max(0, Math.ceil(need / step - 1e-9) * step);
     const steps = bank ? Math.round(bank / step) : 0;
     const switched = bank ? switchedKvar(p, q, bank, steps, target) : 0;
+    place(id, id, bank, steps);
     const harmonic = harmonicShare(project, below);
     const detuned = plan.detuning === 'auto' ? (harmonic >= DETUNE_AT ? 7 : 0) : plan.detuning;
     const notes: string[] = [];
@@ -243,8 +277,8 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
     const kvaBefore = Math.hypot(a.p, a.q + a.downstream);
     const qAfter = a.q - a.switched;
     const kvaAfter = Math.hypot(a.p, qAfter);
-    const boardV = boardVoltageV(project, a.boardId), bankCurrentA = (a.bank * 1000) / (SQRT3 * boardV);
-    const way = a.bank ? capacitorFeeder(project, a.boardId, 'x', 'x', a.bank, a.steps, a.detuned) : undefined;
+    const boardV = voltageOf(a.boardId), bankCurrentA = (a.bank * 1000) / (SQRT3 * boardV);
+    const way = a.bank ? capacitorFeeder(project, a.boardId, 'x', 'x', a.bank, a.kind === 'load' ? 0 : a.steps, a.detuned) : undefined;
     return {
       key: a.key, kind: a.kind, boardId: a.boardId, feederId: a.feederId, label: a.label, remainder: a.remainder,
       demandKw: a.p, demandKvar: a.q + a.downstream, existingKvar: a.existing, downstreamKvar: a.downstream,
@@ -266,12 +300,12 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
     const below = tree(b.id);
     const inTree = rows.filter((r) => below.has(r.boardId));
     const planned = inTree.reduce((s, r) => s + r.bankKvar, 0);
-    const switched = inTree.reduce((s, r) => s + r.switchedKvar, 0);
+    const qAfter = inTree.some((r) => r.bankKvar) ? demandOf(b.id, work).q : q;
     const kvaBefore = Math.hypot(p, q);
-    const kvaAfter = Math.hypot(p, q - switched);
+    const kvaAfter = Math.hypot(p, qAfter);
     return {
-      boardId: b.id, demandKw: p, pfBefore: pfOf(p, q), pfAfter: pfOf(p, q - switched),
-      kvaBefore, kvaAfter, releasedKva: kvaBefore - kvaAfter, plannedKvar: planned, switchedKvar: switched, existingKvar: existingIn(below),
+      boardId: b.id, demandKw: p, pfBefore: pfOf(p, q), pfAfter: pfOf(p, qAfter),
+      kvaBefore, kvaAfter, releasedKva: kvaBefore - kvaAfter, plannedKvar: planned, switchedKvar: q - qAfter, existingKvar: existingIn(below),
       transformerKva: b.sourceKva, loadingBeforePct: b.sourceKva ? (kvaBefore / b.sourceKva) * 100 : undefined, loadingAfterPct: b.sourceKva ? (kvaAfter / b.sourceKva) * 100 : undefined
     };
   });
@@ -284,8 +318,8 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
   };
 }
 
-/** Puts the planned banks on the SLD: a board with a capacitor bank already
- * gets it enlarged, others a new bank way; individual capacitors go on the
+/** Puts the planned banks on the SLD: a board whose last automatic bank has the
+ * same step size gets it enlarged, others a new bank way; individual capacitors go on the
  * load's board, named after the load. keys: only these rows. */
 export function addPfcBanks(project: Project, result: PfcResult, keys?: string[]): { project: Project; added: string[] } {
   let p = project;
@@ -294,7 +328,9 @@ export function addPfcBanks(project: Project, result: PfcResult, keys?: string[]
   const unique = (base: string) => { if (!taken.has(base)) { taken.add(base); return base; } for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) { taken.add(`${base}-${n}`); return `${base}-${n}`; } };
   for (const r of result.rows) {
     if (!r.bankKvar || (keys && !keys.includes(r.key))) continue;
-    const existing = r.kind === 'board' ? p.feeders.find((f) => f.boardId === r.boardId && isCap(f) && !f.name.startsWith('PFC for ')) : undefined;
+    // Only the last automatic bank: enlarging an earlier one would change the order the banks switch in.
+    const last: Feeder | undefined = r.kind === 'board' ? p.feeders.filter((f) => f.boardId === r.boardId && isCap(f) && f.capSteps).slice(-1)[0] : undefined;
+    const existing = last && Math.abs((last.kvar ?? 0) / last.capSteps! - r.stepKvar) < 1e-6 && !last.name.startsWith('PFC for ') ? last : undefined;
     if (existing) {
       const kvar = (existing.kvar ?? 0) + r.bankKvar;
       const f = capacitorFeeder(p, r.boardId, existing.id, existing.name, kvar, Math.round(kvar / r.stepKvar), r.detunedPct);
@@ -303,7 +339,7 @@ export function addPfcBanks(project: Project, result: PfcResult, keys?: string[]
     } else {
       const load = r.feederId ? p.feeders.find((f) => f.id === r.feederId) : undefined;
       const id = unique(load ? `${load.id}-CAP` : `${r.boardId}-CAP`);
-      const f = capacitorFeeder(p, r.boardId, id, load ? `PFC for ${load.name}` : `PFC bank ${r.bankKvar} kvar`, r.bankKvar, r.steps, r.detunedPct);
+      const f = capacitorFeeder(p, r.boardId, id, load ? `PFC for ${load.name}` : `PFC bank ${r.bankKvar} kvar`, r.bankKvar, load ? 0 : r.steps, r.detunedPct);
       // Next to the load it corrects, else at the end of the board.
       const at = load ? p.feeders.findIndex((x) => x.id === load.id) + 1 : p.feeders.length;
       p = { ...p, feeders: [...p.feeders.slice(0, at), f, ...p.feeders.slice(at)] };

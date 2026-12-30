@@ -1,7 +1,8 @@
-import { GENERATOR_KVA } from './sizeLists';
+import { GENERATOR_KVA, GENERATOR_RATED_PF } from './sizeLists';
 import { boardVoltageV, breakerSideRatio } from './boardVoltage';
 import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultWithUnits, feederStartZ, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
 import { boardTotals, loadTypeOf } from './summary';
+import { switchedKvar } from './capSwitching';
 import { dutyOf, fireView, normalKw } from './circuitDuty';
 import { breakerTypeOf, evaluateEarthing } from './earthing';
 import { cables, cpcOf } from './cableTable';
@@ -75,9 +76,8 @@ export function boardDemandKva(project: Project, boardId: string): number {
 
 // ---- Generator selection: running kVA and running kW, both within the loading limit ----
 
-/** Rated PF of a standard generator set (typical 3-phase rating): rated kW = 0.8 × rated kVA,
- * unless the Generators catalogue gives the set's own kW. */
-export const GENERATOR_RATED_PF = 0.8;
+export { GENERATOR_RATED_PF };
+/** Rated kW = 0.8 × rated kVA, unless the Generators catalogue gives the set's own kW. */
 export const generatorRatedKw = (kva: number): number => generatorFor(kva)?.kw ?? kva * GENERATOR_RATED_PF;
 
 export interface GeneratorChoice {
@@ -200,7 +200,7 @@ export function sizePfc(project: Project, boardId: string): PfcSizing {
   const pfBefore = kvaBefore > 0 ? p / kvaBefore : 1;
   const requiredKvar = pfBefore >= target ? 0 : Math.max(0, q - p * Math.tan(Math.acos(target)));
   const bankKvar = Math.max(0, Math.ceil(requiredKvar / 25 - 1e-9)) * 25;
-  const qAfter = Math.max(0, q - bankKvar);
+  const qAfter = q - switchedKvar(p, q, bankKvar, bankKvar / 25, target); // the steps an automatic bank switches in
   const kvaAfter = Math.hypot(p, qAfter);
   const i = (kva: number) => (kva * 1000) / (SQRT3 * boardVoltageV(project, boardId));
   return {

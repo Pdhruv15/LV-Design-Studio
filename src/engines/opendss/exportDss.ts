@@ -1,5 +1,8 @@
 import { normalKw } from '../../calc/circuitDuty';
-import { DEFAULT_TRANSFORMER_XR, GENERATOR_XR, boardDemandKw, resistanceFactor, rOperatingOhmPerKm, runsOf, supplySourceLevel } from '../../calc/electrical';
+import { boardDiversity } from '../../calc/network';
+import { busductPerKm } from '../../calc/busduct';
+import { feederFamily, familyKey, isDefaultFamily } from '../../calc/cableFamily';
+import { DEFAULT_TRANSFORMER_XR, GENERATOR_XR, boardDemandKw, lengthMissing, resistanceFactor, rOperatingOhmPerKm, runsOf, supplySourceLevel, validPowerFactor } from '../../calc/electrical';
 import { boardVoltageV, feederVoltageV } from '../../calc/boardVoltage';
 import { cablesSource } from '../../calc/cableTable';
 import { getCable } from '../../calc/cableTable';
@@ -46,11 +49,43 @@ const fmt = (n: number, digits = 6) => Number(n.toFixed(digits)).toString();
 const busbar = (boardName: string) => `bb_${boardName}`;
 const loadBus = (feederName: string) => `ld_${feederName}`;
 const isSinglePhase = (f: Feeder) => f.cores === 2;
-const lineCodeName = (csa: number, singlePhase: boolean, runs = 1) => `cu${String(csa).replace('.', 'p')}_${singlePhase ? '1ph' : '3ph'}${runs > 1 ? `_x${runs}` : ''}`;
+const usable = (n: number | undefined): n is number => n !== undefined && Number.isFinite(n) && n > 0;
+
+/** R (at the voltage-drop temperature) and X of a feeder's own cable type or busduct, Ω/km of one run, and the runs in parallel. */
+export function feederPerKm(project: Project, f: Feeder): { r: number; x: number; runs: number } {
+  const b = busductPerKm(f, 'op');
+  if (b) return { ...b, runs: 1 };
+  const family = feederFamily(project, f);
+  return { r: rOperatingOhmPerKm(f.cableCsaMm2, project.vdTempC, family), x: getCable(f.cableCsaMm2, family).xOhmPerKm, runs: runsOf(f) };
+}
+/** One line code per cable type, size, phases and runs; a busduct has its own (R and X are typed on the feeder). */
+const lineCodeName = (project: Project, name: string, f: Feeder) => {
+  const ph = isSinglePhase(f) ? '1ph' : '3ph', runs = runsOf(f), family = feederFamily(project, f);
+  if (f.busduct) return `busduct_${name}_${ph}`;
+  return `${isDefaultFamily(family) ? 'cu' : `${familyKey(family)}-`}${String(f.cableCsaMm2).replace('.', 'p')}_${ph}${runs > 1 ? `_x${runs}` : ''}`;
+};
+
+/** What the script cannot show, for the .dss export and the engine comparison. */
+export function diversityWarning(project: Project): string | undefined {
+  const ids = project.boards.filter((b) => boardDiversity(project, b) !== 1).map((b) => b.id);
+  return ids.length ? `Diversity of ${ids.join(', ')} is not applied: the loads are at full demand, so the current and voltage drop of the incomers are higher than in the app.` : undefined;
+}
+/** The names the script gives to boards and feeders. */
+export const dssNames = (project: Project) => ({ boards: uniqueDssNames(project.boards.map((b) => b.id)), feeders: uniqueDssNames(project.feeders.map((f) => f.id)) });
+
+/** Why a feeder cannot be written, or undefined. */
+function missingData(project: Project, f: Feeder): string | undefined {
+  if (lengthMissing(f)) return 'no valid cable length';
+  if (!usable(feederVoltageV(project, f))) return 'no valid voltage';
+  if (f.feedsBoardId) return undefined;
+  if (f.kvar) return Number.isFinite(f.kvar) ? undefined : 'no valid kvar';
+  const kw = normalKw(f);
+  return !Number.isFinite(kw) ? 'no valid load' : kw !== 0 && Number.isNaN(validPowerFactor(f.powerFactor)) ? 'no valid power factor' : undefined;
+}
 /** The Line of a cable between two buses (a feeder, or the incoming cable of a first board on an LV supply). */
-const lineText = (name: string, f: Feeder, bus1: string, bus2: string, nodes = '') =>
+const lineText = (project: Project, name: string, f: Feeder, bus1: string, bus2: string, nodes = '') =>
   `New Line.${name} phases=${isSinglePhase(f) ? 1 : 3} bus1=${bus1}${nodes} bus2=${bus2}${nodes} ` +
-  `linecode=${lineCodeName(f.cableCsaMm2, isSinglePhase(f), runsOf(f))} length=${fmt(f.lengthM, 3)} units=m`;
+  `linecode=${lineCodeName(project, name, f)} length=${fmt(f.lengthM, 3)} units=m`;
 const sourceBus = (boardName: string) => `src_${boardName}`;
 const txBus = (feederName: string) => `tx_${feederName}`;
 /** A transformer's R and X as % of its rating: from the load loss Pk when it is below Z, else Z split by X/R. */
@@ -75,8 +110,11 @@ export function exportDss(project: Project): DssExport {
   const kvLL = project.voltageV / 1000;
   const kvOf = (boardId: string) => boardVoltageV(project, boardId) / 1000; // a board's own level, else the project's
   const out: string[] = [];
-  const boardNames = uniqueDssNames(project.boards.map((b) => b.id));
-  const feederNames = uniqueDssNames(project.feeders.map((f) => f.id));
+  const { boards: boardNames, feeders: feederNames } = dssNames(project);
+  const diversity = diversityWarning(project);
+  if (diversity) warnings.push(diversity);
+  const hz = usable(project.frequencyHz) ? project.frequencyHz : 50;
+  if (hz !== project.frequencyHz) warnings.push('The project has no valid frequency: 50 Hz was written.');
   const boardName = (id: string) => boardNames.get(id) ?? dssName(id);
   const feederName = (id: string) => feederNames.get(id) ?? dssName(id);
 
@@ -96,12 +134,13 @@ export function exportDss(project: Project): DssExport {
     `!  - 2-core circuits are single-phase: phase + neutral loop modelled as one`,
     `!    conductor with 2x impedance.`,
     `!  - Loads are constant kW/kvar (model=1) at connected kW x demand factor.`,
+    ...(diversity ? [`!    ${dssComment(diversity)}`] : []),
     `!  - Generation feeders are Generator elements that inject power, whereas the`,
     `!    built-in engine treats them like a load of the same current.`,
     `!  - Capacitor banks are Capacitor elements at their full rated kvar.`,
     ``,
     `Clear`,
-    `Set DefaultBaseFrequency=${project.frequencyHz}`,
+    `Set DefaultBaseFrequency=${hz}`,
     `New Circuit.${dssName(project.name) || 'lvds'} basekv=${MV_KV} pu=1.0 phases=3 bus1=sourcebus MVAsc3=${STIFF_SOURCE_MVA} MVAsc1=${STIFF_SOURCE_MVA}`,
     ``
   );
@@ -109,7 +148,13 @@ export function exportDss(project: Project): DssExport {
   // --- Transformers: one per main (root) board that has source data ---
   out.push(`! ---- Transformers ----`);
   for (const b of project.boards.filter((b) => !b.upstreamId)) {
-    if (!b.sourceKva || !b.sourceImpedancePct) {
+    if (!usable(kvOf(b.id))) {
+      const w = `Main board ${b.id} has no valid voltage and was left unconnected.`;
+      warnings.push(w);
+      out.push(`! WARNING: ${dssComment(w)}`);
+      continue;
+    }
+    if (!usable(b.sourceKva) || !usable(b.sourceImpedancePct)) {
       const level = supplySourceLevel(project, b), ka = level.basis === 'assumed' ? undefined : level.ka;
       if (ka) {
         // LV supply with a stated fault level: a source equivalent on the board's own busbar, at -30 deg
@@ -151,14 +196,16 @@ export function exportDss(project: Project): DssExport {
   out.push(`! ---- Cable line codes (ohm/km) ----`);
   const codes = new Map<string, string>();
   const incomers = project.boards.flatMap((b) => { const f = supplyIncomerFeeder(b); return f && supplySourceLevel(project, b).basis !== 'assumed' ? [{ board: b, feeder: f }] : []; });
-  for (const f of [...project.feeders, ...incomers.map((i) => i.feeder)]) {
+  const skipped = new Map(project.feeders.flatMap((f) => { const why = missingData(project, f); return why ? [[f, why] as const] : []; }));
+  for (const [f, id] of [...project.feeders.map((f) => [f, feederName(f.id)] as const), ...incomers.map((i) => [i.feeder, `SUPPLY_${boardName(i.board.id)}`] as const)]) {
+    if (skipped.has(f)) continue;
     const single = isSinglePhase(f);
-    const runs = runsOf(f);
-    const name = lineCodeName(f.cableCsaMm2, single, runs);
+    const name = lineCodeName(project, id, f);
     if (codes.has(name)) continue;
     const k = single ? 2 : 1; // single-phase: go + return conductor
-    const r = (rOperatingOhmPerKm(f.cableCsaMm2, project.vdTempC) * k) / runs; // parallel runs
-    const x = (getCable(f.cableCsaMm2).xOhmPerKm * k) / runs;
+    const one = feederPerKm(project, f);
+    const r = (one.r * k) / one.runs; // parallel runs
+    const x = (one.x * k) / one.runs;
     codes.set(
       name,
       `New LineCode.${name} nphases=${single ? 1 : 3} r1=${fmt(r)} x1=${fmt(x)} r0=${fmt(r)} x0=${fmt(x)} c1=0 c0=0 units=km`
@@ -168,7 +215,7 @@ export function exportDss(project: Project): DssExport {
 
   // --- Incoming cables: from the supply point (source bus) to the busbar of a first board on an LV supply ---
   if (incomers.length) out.push(`! ---- Supply incomers ----`);
-  for (const { board, feeder } of incomers) out.push(lineText(`SUPPLY_${boardName(board.id)}`, feeder, sourceBus(boardName(board.id)), busbar(boardName(board.id))));
+  for (const { board, feeder } of incomers) out.push(lineText(project, `SUPPLY_${boardName(board.id)}`, feeder, sourceBus(boardName(board.id)), busbar(boardName(board.id))));
   if (incomers.length) out.push(``);
 
   // --- Feeders: cable + load / generator, or cable to a downstream board ---
@@ -177,6 +224,13 @@ export function exportDss(project: Project): DssExport {
   for (const f of project.feeders) {
     if (!boardIds.has(f.boardId)) {
       warnings.push(`Feeder ${f.id} is on unknown board ${f.boardId} and was skipped.`);
+      continue;
+    }
+    const why = skipped.get(f);
+    if (why) {
+      const w = `Feeder ${f.id} has ${why} and was left out${f.feedsBoardId ? `, so board ${f.feedsBoardId} is not connected` : ''}.`;
+      warnings.push(w);
+      out.push(`! WARNING: ${dssComment(w)}`);
       continue;
     }
     const single = isSinglePhase(f);
@@ -195,10 +249,10 @@ export function exportDss(project: Project): DssExport {
         `New Transformer.TXI_${name} phases=3 windings=2 buses=[${busbar(boardName(f.boardId))} ${txBus(name)}] conns=[${conns}] ` +
           `kVs=[${fmt(kvOf(f.boardId))} ${fmt(kvOf(f.feedsBoardId))}] kVAs=[${t.sourceKva} ${t.sourceKva}] XHL=${fmt(xPct, 4)} %loadloss=${fmt(rPct, 4)} %noloadloss=0 %imag=0`
       );
-      out.push(lineText(name, f, txBus(name), toBus, nodes));
+      out.push(lineText(project, name, f, txBus(name), toBus, nodes));
     } else {
       if (f.inlineTx && f.feedsBoardId) warnings.push(`In-line transformer on ${f.id} has no kVA / %Z and was written as a cable only.`);
-      out.push(lineText(name, f, busbar(boardName(f.boardId)), toBus, nodes));
+      out.push(lineText(project, name, f, busbar(boardName(f.boardId)), toBus, nodes));
     }
 
     if (f.feedsBoardId) {
@@ -215,7 +269,7 @@ export function exportDss(project: Project): DssExport {
     const kw = normalKw(f);
     const element = f.generation ? 'Generator' : 'Load';
     out.push(
-      `New ${element}.${name} bus1=${loadBus(name)}${nodes} phases=${phases} kv=${fmt(kv, 4)} kW=${fmt(kw, 3)} pf=${fmt(f.powerFactor, 3)} model=1`
+      `New ${element}.${name} bus1=${loadBus(name)}${nodes} phases=${phases} kv=${fmt(kv, 4)} kW=${fmt(kw, 3)} pf=${fmt(kw === 0 && Number.isNaN(validPowerFactor(f.powerFactor)) ? 1 : f.powerFactor, 3)} model=1`
     );
   }
   out.push(``);
@@ -224,8 +278,8 @@ export function exportDss(project: Project): DssExport {
   const mainKw = project.boards.filter((b) => !b.upstreamId).reduce((s, b) => s + boardDemandKw(project, b.id), 0);
   out.push(
     `! ---- Studies ----`,
-    `! Total demand at main board(s): ${fmt(mainKw, 1)} kW`,
-    `Set voltagebases=[${[MV_KV, ...new Set((project.boards.length ? project.boards.map((b) => kvOf(b.id)) : [kvLL]).sort((a, b) => a - b).map((v) => fmt(v)))].join(' ')}]`,
+    `! Total demand at main board(s): ${Number.isFinite(mainKw) ? `${fmt(mainKw, 1)} kW` : 'not available (missing load data)'}`,
+    `Set voltagebases=[${[MV_KV, ...new Set((project.boards.length ? project.boards.map((b) => kvOf(b.id)) : [kvLL]).filter(usable).sort((a, b) => a - b).map((v) => fmt(v)))].join(' ')}]`,
     `Calcvoltagebases`,
     ``,
     `! Load flow`,

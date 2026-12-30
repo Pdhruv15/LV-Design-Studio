@@ -1,6 +1,7 @@
-import { ShadingType, AlignmentType, BorderStyle, Bookmark, Document, ImportedXmlComponent, LeaderType, LineRuleType, PageReference, Footer, Header, HeadingLevel, ImageRun, Packer, PageNumber, PageOrientation, Paragraph, TabStopType, Table, TableCell, TableRow, TextRun, WidthType, type ParagraphChild } from 'docx';
+import { ShadingType, AlignmentType, BorderStyle, Bookmark, Document, ImportedXmlComponent, LeaderType, LineRuleType, PageReference, Footer, Header, HeadingLevel, ImageRun, Packer, PageNumber, PageOrientation, Paragraph, SectionType, TabStopType, Table, TableCell, TableLayoutType, TableRow, TextRun, VerticalAlign, WidthType, type ParagraphChild } from 'docx';
 import { changeRows, deletedBySection, marksOf, specChanges } from '../model/specRevisions';
 import { missingText, slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, type SpecDoc, type SpecLine, type SpecPage, type SpecRun } from '../model/specDoc';
+import { tableGrid } from '../model/specTable';
 import { headingPt, specStyle } from '../model/specStyle';
 import type { Project } from '../types';
 import { missingList, specInfoRows, wideTable } from './specReport';
@@ -60,6 +61,15 @@ function watermark(text: string, n = 1): Paragraph {
   return new Paragraph({ children: [run as unknown as ParagraphChild] }); // a ready-made run: the library has no watermark of its own
 }
 
+const ALIGN_MAP = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT } as const;
+/** Column widths in twips summing exactly to `total`. */
+function colTwips(widths: number[], total: number): number[] {
+  const out = widths.map((w) => Math.max(1, Math.round((w / 100) * total)));
+  const diff = total - out.reduce((a, b) => a + b, 0);
+  if (diff !== 0) out[out.length - 1] = Math.max(1, out[out.length - 1] + diff);
+  return out;
+}
+
 export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
   const v = specView(doc, project), missing = missingList(v), setup = specSetup(doc, project), st = specStyle(doc);
   const hp = (pt: number) => Math.round(pt * 2);
@@ -78,9 +88,17 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
   const headShade = st.tableHead === 'grey' ? { shading: { type: ShadingType.CLEAR, fill: 'D9D9D9', color: 'auto' } } : {};
   const [w, h] = SPEC_PAPER_MM[setup.paper], m = setup.marginsMm;
   const fields = new Map(specFields(project, doc).map((f) => [f.key, f.value]));
-  const textWide = Math.round(((setup.landscape ? h : w) - m.left - m.right) * TWIP);
+  const textWideOf = (ls: boolean) => Math.round(((ls ? h : w) - m.left - m.right) * TWIP);
+  const textWide = textWideOf(setup.landscape);
   const infoLines = (rows: [string, string][], after: number) => rows.map(([k, x], i) => new Paragraph({ tabStops: [{ type: TabStopType.LEFT, position: 2600 }], spacing: { after: i === rows.length - 1 ? after : 0 }, children: [new TextRun({ text: `${k}\t`, bold: true }), new TextRun(x)] }));
-  const body: (Paragraph | Table)[] = [];
+  const parts: { landscape: boolean; children: (Paragraph | Table)[] }[] = [{ landscape: setup.landscape, children: [] }];
+  const curPart = () => parts[parts.length - 1];
+  const body = parts[0].children;
+  const wantLandscape = (ls: boolean) => {
+    if (curPart().landscape === ls) return;
+    if (curPart().children.length === 0) { curPart().landscape = ls; return; }
+    parts.push({ landscape: ls, children: [] });
+  };
   if (setup.cover.on) {
     const c = setup.cover, logo = c.logo ? logoRun(setup.logo, 180, 60) : undefined;
     const revs = c.revisions ? specRevisionRows(project, doc) : [];
@@ -133,7 +151,7 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
     const hit = on && changed;
     return { hit, run: hit && mk.highlight ? shade : {}, para: hit && mk.cloud ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : {}, tail: hit && mk.triangle ? [new TextRun({ text: `  △${ch.rev}`, bold: true, size: 16 })] : [] };
   };
-  const struck = (sectionId: string, after: string) => { for (const l of gone?.get(sectionId)?.get(after) ?? []) body.push(new Paragraph({ indent: { left: indent + (l.level ?? 0) * STEP }, spacing: { after: 100 }, children: [new TextRun({ text: l.text.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_, k: string) => fields.get(k) ?? k) || (l.kind === 'table' ? 'Table' : 'Picture'), strike: true }), ...(mk.triangle ? [new TextRun({ text: `  △${ch.rev}`, bold: true, size: 16 })] : [])] })); };
+  const struck = (sectionId: string, after: string) => { for (const l of gone?.get(sectionId)?.get(after) ?? []) curPart().children.push(new Paragraph({ indent: { left: indent + (l.level ?? 0) * STEP }, spacing: { after: 100 }, children: [new TextRun({ text: l.text.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_, k: string) => fields.get(k) ?? k) || (l.kind === 'table' ? 'Table' : 'Picture'), strike: true }), ...(mk.triangle ? [new TextRun({ text: `  △${ch.rev}`, bold: true, size: 16 })] : [])] })); };
   if (on && mk.list) {
     const rows = changeRows(doc, v, ch, project), line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }, box = { top: line, bottom: line, left: line, right: line };
     const cell = (text: string, bold = false) => new TableCell({ borders: box, ...(bold ? headShade : {}), margins: { top: 40, bottom: 40, left: 90, right: 90 }, children: [new Paragraph({ children: [new TextRun({ text, bold, size: 18 })] })] });
@@ -145,39 +163,96 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
   for (const b of v.blocks) {
     const fresh = ch.newSections.has(b.id), hm = marks(fresh || ch.titles.has(b.id));
     const numTitle = capTitle && !b.appendix;
-    body.push(new Paragraph({
-      heading: HeadingLevel.HEADING_1, pageBreakBefore: true,
+    const startsLs = !!b.lines[0]?.landscape;
+    wantLandscape(startsLs ? true : setup.landscape);
+    const secAtTop = curPart().children.length === 0;
+    curPart().children.push(new Paragraph({
+      heading: HeadingLevel.HEADING_1, ...(secAtTop ? {} : { pageBreakBefore: true }),
       ...(numTitle ? { indent: { left: indent, hanging: indent }, tabStops: [{ type: TabStopType.LEFT, position: indent }] } : {}),
       ...hm.para,
       children: [new Bookmark({ id: specAnchor(b.id), children: [new TextRun({ text: numTitle ? `${b.no}\t${b.title}` : b.heading, ...hm.run })] }), ...hm.tail]
     }));
     struck(b.id, '');
-    for (const l of b.lines) {
-      const brk = l.breakBefore ? { pageBreakBefore: true } : {}, m = marks(!fresh && ch.lines.has(l.id));
+    for (let li = 0; li < b.lines.length; li++) {
+      const l = b.lines[li];
+      const wantLs = l.landscape ? true : setup.landscape;
+      wantLandscape(wantLs);
+      const lineAtTop = curPart().children.length === 0;
+      const partWide = textWideOf(wantLs);
+      const brk = l.breakBefore && (!l.landscape || b.lines[li - 1]?.landscape) && !lineAtTop ? { pageBreakBefore: true } : {}, m = marks(!fresh && ch.lines.has(l.id));
+      const out = curPart().children;
       if (l.table || l.image) {
         const caption = (before: number, after: number) => new Paragraph({ ...(l.table ? brk : {}), keepNext: !!l.table, indent: { left: indent }, spacing: { before, after }, children: [new TextRun({ text: l.label ?? '', bold: true, size: smallSize, ...m.run }), ...(l.runs.some((r) => !('text' in r) || r.text.trim()) ? [new TextRun({ text: ' — ', bold: true, size: smallSize }), ...runs(l, { bold: true, size: smallSize, ...m.run })] : []), ...m.tail] });
         if (l.table) {
-          const t = l.table, wide = wideTable(t.rows), side = wide ? 50 : 90, line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }, box = { top: line, bottom: line, left: line, right: line };
-          body.push(caption(120, 60), new Table({
-            width: { size: textWide - indent, type: WidthType.DXA }, indent: { size: indent, type: WidthType.DXA },
-            rows: t.rows.map((cells, i) => new TableRow({ tableHeader: t.header && i === 0, cantSplit: true, children: cells.map((c) => new TableCell({ borders: box, ...(t.header && i === 0 ? headShade : {}), margins: { top: 40, bottom: 40, left: side, right: side }, children: [new Paragraph({ children: [new TextRun({ text: c, size: wide ? 13 : smallSize, bold: (t.header && i === 0) || !!l.live?.missing })] })] })) }))
-          }), new Paragraph({ spacing: { after: 60 }, children: [] }));
+          const t = l.table, wide = wideTable(t.rows, !!l.landscape), side = wide ? 50 : 90, tblWide = partWide - indent;
+          const line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }, box = { top: line, bottom: line, left: line, right: line };
+          let tableEl: Table;
+          if (l.live) {
+            tableEl = new Table({
+              width: { size: tblWide, type: WidthType.DXA }, indent: { size: indent, type: WidthType.DXA },
+              rows: t.rows.map((cells, i) => new TableRow({ tableHeader: t.header && i === 0, cantSplit: true, children: cells.map((c) => new TableCell({ borders: box, ...(t.header && i === 0 ? headShade : {}), margins: { top: 40, bottom: 40, left: side, right: side }, children: [new Paragraph({ children: [new TextRun({ text: c, size: wide ? 13 : smallSize, bold: (t.header && i === 0) || !!l.live?.missing })] })] })) }))
+            });
+          } else {
+            const grid = tableGrid(t), nc = t.rows[0]?.length ?? 1;
+            const twips = t.widths ? colTwips(t.widths, tblWide) : undefined;
+            const tableRows = grid.map((cells, i) => new TableRow({
+              tableHeader: t.header && i === 0, cantSplit: true,
+              children: cells.map((cell) => {
+                const isHead = t.header && i === 0, merged = cell.rs > 1 || cell.cs > 1;
+                const cellW = twips ? twips.slice(cell.c, cell.c + cell.cs).reduce((a, x) => a + x, 0) : undefined;
+                const align = cell.align ? ALIGN_MAP[cell.align] : undefined;
+                return new TableCell({
+                  borders: box,
+                  ...(isHead ? headShade : {}),
+                  ...(cell.cs > 1 ? { columnSpan: cell.cs } : {}),
+                  ...(cell.rs > 1 ? { rowSpan: cell.rs } : {}),
+                  ...(merged ? { verticalAlign: VerticalAlign.CENTER } : {}),
+                  ...(cellW !== undefined ? { width: { size: cellW, type: WidthType.DXA } } : {}),
+                  margins: { top: 40, bottom: 40, left: side, right: side },
+                  children: [new Paragraph({ ...(align ? { alignment: align } : {}), children: [new TextRun({ text: cell.text, size: wide ? 13 : smallSize, bold: isHead || !!cell.b })] })]
+                });
+              })
+            }));
+            if (t.note?.trim()) {
+              tableRows.push(new TableRow({
+                cantSplit: true,
+                children: [new TableCell({
+                  borders: box,
+                  ...(nc > 1 ? { columnSpan: nc } : {}),
+                  ...(twips ? { width: { size: tblWide, type: WidthType.DXA } } : {}),
+                  margins: { top: 40, bottom: 40, left: side, right: side },
+                  children: [new Paragraph({ children: [new TextRun({ text: t.note, size: wide ? 13 : smallSize })] })]
+                })]
+              }));
+            }
+            tableEl = new Table({
+              width: { size: tblWide, type: WidthType.DXA }, indent: { size: indent, type: WidthType.DXA },
+              // The library counts the columns by the cells of a row, too few where cells are merged.
+              ...(twips ? { layout: TableLayoutType.FIXED, columnWidths: twips } : t.merges ? { columnWidths: Array<number>(nc).fill(100) } : {}),
+              rows: tableRows
+            });
+          }
+          out.push(caption(120, 60), tableEl, new Paragraph({ spacing: { after: 60 }, children: [] }));
         } else {
-          const pic = pictureRun(l.image!, (textWide - indent) / 15); // 15 twips to a pixel
-          if (pic) body.push(new Paragraph({ ...brk, keepNext: true, indent: { left: indent }, spacing: { before: 120 }, children: [pic] }));
-          body.push(caption(40, 160));
+          const pic = pictureRun(l.image!, (partWide - indent) / 15); // 15 twips to a pixel
+          if (pic) out.push(new Paragraph({ ...brk, keepNext: true, indent: { left: indent }, spacing: { before: 120 }, children: [pic] }));
+          out.push(caption(40, 160));
         }
-        struck(b.id, l.id);
+        if ((gone?.get(b.id)?.get(l.id)?.length ?? 0) > 0) {
+          if (l.landscape && !b.lines[li + 1]?.landscape) wantLandscape(setup.landscape);
+          struck(b.id, l.id);
+        }
         continue;
       }
       const left = indent + (l.kind === 'heading' ? 0 : l.level * STEP), hang = l.level ? STEP : indent; // an item's letter hangs in a narrower column
-      if (l.kind === 'heading') body.push(new Paragraph({ ...brk, ...m.para, heading: l.level ? HeadingLevel.HEADING_3 : HeadingLevel.HEADING_2, tabStops: [{ type: TabStopType.LEFT, position: indent }], children: marked ? [new Bookmark({ id: specAnchor(b.id, l.id), children: [new TextRun(`${l.no}\t`), ...runs(l, m.run)] }), ...m.tail] : [new TextRun(`${l.no}\t`), ...runs(l, m.run), ...m.tail] }));
-      else if (l.kind === 'note') body.push(new Paragraph({ ...brk, ...m.para, indent: { left }, spacing: { after: 100 }, ...(l.justify ? { alignment: AlignmentType.JUSTIFIED } : {}), children: [...runs(l, { italics: true, ...m.run }), ...m.tail] }));
-      else body.push(new Paragraph({ ...brk, ...m.para, indent: { left, hanging: hang }, tabStops: [{ type: TabStopType.LEFT, position: left }], spacing: { after: 100 }, alignment: l.justify ? AlignmentType.JUSTIFIED : AlignmentType.LEFT, children: [new TextRun(`${l.no}\t`), ...runs(l, m.run), ...m.tail] }));
+      if (l.kind === 'heading') out.push(new Paragraph({ ...brk, ...m.para, heading: l.level ? HeadingLevel.HEADING_3 : HeadingLevel.HEADING_2, tabStops: [{ type: TabStopType.LEFT, position: indent }], children: marked ? [new Bookmark({ id: specAnchor(b.id, l.id), children: [new TextRun(`${l.no}\t`), ...runs(l, m.run)] }), ...m.tail] : [new TextRun(`${l.no}\t`), ...runs(l, m.run), ...m.tail] }));
+      else if (l.kind === 'note') out.push(new Paragraph({ ...brk, ...m.para, indent: { left }, spacing: { after: 100 }, ...(l.justify ? { alignment: AlignmentType.JUSTIFIED } : {}), children: [...runs(l, { italics: true, ...m.run }), ...m.tail] }));
+      else out.push(new Paragraph({ ...brk, ...m.para, indent: { left, hanging: hang }, tabStops: [{ type: TabStopType.LEFT, position: left }], spacing: { after: 100 }, alignment: l.justify ? AlignmentType.JUSTIFIED : AlignmentType.LEFT, children: [new TextRun(`${l.no}\t`), ...runs(l, m.run), ...m.tail] }));
       struck(b.id, l.id);
     }
   }
   const mark = (n: number) => (setup.watermark ? [watermark(setup.watermark, n)] : []); // one shape per header, as Word numbers its own
+  const pageOf = (ls: boolean) => ({ size: { width: Math.round(w * TWIP), height: Math.round(h * TWIP), orientation: ls ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT }, margin: { top: Math.round(m.top * TWIP), right: Math.round(m.right * TWIP), bottom: Math.round(m.bottom * TWIP), left: Math.round(m.left * TWIP) } });
   return new Document({
     features: { updateFields: setup.contents.on && setup.contents.pageNumbers }, // Word then fills in the contents page numbers
     creator: 'LV Design Studio', title: `${project.name} — ${doc.title}`,
@@ -191,14 +266,17 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
         { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { size: h2Size, bold: true, color: '000000' }, paragraph: { spacing: { before: 200, after: 80 } } }
       ]
     },
-    sections: [{
+    sections: parts.map((part, pi) => (pi === 0 ? {
       // Word swaps width and height itself for landscape.
-      properties: { titlePage: setup.cover.on, page: { size: { width: Math.round(w * TWIP), height: Math.round(h * TWIP), orientation: setup.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT }, margin: { top: Math.round(m.top * TWIP), right: Math.round(m.right * TWIP), bottom: Math.round(m.bottom * TWIP), left: Math.round(m.left * TWIP) } } },
+      properties: { titlePage: setup.cover.on, page: pageOf(part.landscape) },
       // The cover carries no header or footer (only the watermark).
       headers: { default: new Header({ children: [slotRow('header', setup.header, doc, project, setup), ...mark(1)] }), ...(setup.cover.on ? { first: new Header({ children: [new Paragraph({}), ...mark(2)] }) } : {}) },
       footers: { default: new Footer({ children: [slotRow('footer', setup.footer, doc, project, setup)] }), ...(setup.cover.on ? { first: new Footer({ children: [new Paragraph({})] }) } : {}) },
-      children: body
-    }]
+      children: part.children
+    } : {
+      properties: { type: SectionType.NEXT_PAGE, page: pageOf(part.landscape) },
+      children: part.children
+    }))
   });
 }
 

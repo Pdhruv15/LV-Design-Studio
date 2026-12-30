@@ -1,0 +1,4 @@
+{
+  "title": "Typical DB for each villa or flat type",
+  "text": "All DBs of a type are made in one go, with a circuit for each load of the load sheet. Change the typical DB (the first one) and the linked DBs change with it. A linked DB that you change yourself stands on its own, and can be linked again in the list."
+}

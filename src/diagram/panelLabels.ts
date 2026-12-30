@@ -8,6 +8,7 @@ import { atsLines, atsOf, isInterlocked } from '../model/changeover';
 import { deviceKind, devicePoles } from './deviceText';
 import { elcbUnitOf, rcdInSwitch, sldDevices } from './sldDevices';
 import { supplyPoint } from './supplyPoint';
+import { fmtFixed } from '../util/format';
 
 /** What a DEWA-style panel prints beside its ways and its incomer, shared by the SLD (which draws it) and the layout
  * (which sizes each panel's frame, and the room after it, to it), so a panel's labels stay inside its own frame. */
@@ -31,11 +32,16 @@ const SCREEN_ALLOWANCE = 1.06;
 export const textWidth = (text: string, px: number, bold = false): number =>
   [...text].reduce((w, c) => w + (EM_OF.get(c)?.[bold ? 1 : 0] ?? 1), 0) * px * SCREEN_ALLOWANCE;
 
-/** The TCL and MDL under an end board's symbol: one line "TCL 25.30 · MDL 22.77 kW" when it fits `maxW`, else "TCL 25.30 kW" and "MDL 22.77 kW" on two. */
+/** The TCL and MD under an end board's symbol: one line "TCL 25.30 · MD 22.77 kW" when it fits `maxW`, else "TCL 25.30 kW" and "MD 22.77 kW" on two. */
 export const demandLines = (tcl: string, mdl: string, maxW: number, px = 11): string[] => {
-  const one = `TCL ${tcl} · MDL ${mdl} kW`;
-  return textWidth(one, px) <= maxW ? [one] : [`TCL ${tcl} kW`, `MDL ${mdl} kW`];
+  const one = `TCL ${tcl} · MD ${mdl} kW`;
+  return textWidth(one, px) <= maxW ? [one] : [`TCL ${tcl} kW`, `MD ${mdl} kW`];
 };
+
+/** The aggregate MD (after the diversity between units) of a main panel, on two lines when one does not fit `maxW`. */
+export const aggregateText = (kw: number) => `Aggregate MD = ${fmtFixed(kw, 2)} kW`;
+export const aggregateLines = (kw: number, maxW: number, px = 11): string[] =>
+  textWidth(aggregateText(kw), px) <= maxW ? [aggregateText(kw)] : ['Aggregate MD', `      = ${fmtFixed(kw, 2)} kW`];
 
 /** Breaker of a way, DEWA wording: "160A TPN MCCB". The word is the device drawn: ISOLATOR for a switch-disconnector,
  * RCBO (IEC symbols) when the earth leakage is in the breaker symbol. */
@@ -54,11 +60,11 @@ export const fireRatedWarning = (project: Project, f: Feeder) => needsFireRated(
 
 /** The cable's two lines under the breaker: size and type, then the protective conductor and length. With cable
  * reference numbers the type goes to the cable schedule and the length prints smaller. */
-export function cableLines(project: Project, f: Feeder, cableRefs = false): [string, string] {
+export function cableLines(project: Project, f: Feeder, cableRefs = false, lengths = `${f.lengthM}`): [string, string] {
   const t = cableTypeOf(project, f), runs = runsOf(f) > 1 ? `${runsOf(f)}×` : '';
   return cableRefs
-    ? [`${runs}${f.cores}C ${f.cableCsaMm2}mm²${t.fireRated ? ' *' : ''}`, `${f.lengthM}m`]
-    : [`${runs}${f.cores}C ${f.cableCsaMm2}mm² CU/${t.code}`, `${t.armoured ? `+${runs}1C ${cpcOf(f)}mm² ECC · ` : ''}${f.lengthM}m`];
+    ? [`${runs}${f.cores}C ${f.cableCsaMm2}mm²${t.fireRated ? ' *' : ''}`, `${lengths}m`]
+    : [`${runs}${f.cores}C ${f.cableCsaMm2}mm² CU/${t.code}`, `${t.armoured ? `+${runs}1C ${cpcOf(f)}mm² ECC · ` : ''}${lengths}m`];
 }
 
 /** The only way of a DB drawn as its symbol, written under it: the load, its breaker, any earth leakage unit, its cable. */

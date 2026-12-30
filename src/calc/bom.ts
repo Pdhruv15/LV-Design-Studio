@@ -9,7 +9,7 @@ import { lightningBoqLines } from './lightningProtection';
 import { spareBreaker, spareWaysOf } from '../model/spareWays';
 import { runsOf } from './electrical';
 import { gridKv, rmuRecord, rmuWays, txKv, txRatio } from './hvSupply';
-import { riserFixingLevels, riserIncomerBreakerType, sizeRiser } from './busbar';
+import { riserFixingLevels, riserIncomerBreakerType, runsBothWays, sizeRiser } from './busbar';
 import { busRiserOfBoard } from './busway';
 import { starterInfo } from './motor';
 import { sldDevices } from '../diagram/sldDevices';
@@ -471,7 +471,7 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     add('G', `busway:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, straight lengths`, 'm', s.lengthM, r.name);
     add('G', `busway-el:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, elbow`, 'no', r.elbows, r.name);
     add('G', `busway-feed:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, feed unit / flanged end`, 'no', 1, r.name);
-    const bothWays = s.sections.some((x) => x.down) && s.sections.slice(1).some((x) => !x.down);
+    const bothWays = runsBothWays(s);
     add('G', `busway-end:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, end cap`, 'no', bothWays ? 2 : 1, r.name); // one at each end
     if (bothWays) add('G', `busway-tee:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, tee unit`, 'no', 1, r.name);
     add('G', `busway-tap:${r.material}`, `Tap-off unit with MCCB (rating to schedule), ${mat} busway`, 'no', s.tapOffs, r.name);

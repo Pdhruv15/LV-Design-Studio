@@ -103,6 +103,7 @@ import SldSheetsMenu from './components/sld/SldSheetsMenu';
 import Ribbon, { type BomCommand, tabForStage, tabForView, viewForTab, type DiagramTool, type RibbonActions, type RibbonTab } from './components/Ribbon';
 import { advanceStage, ifcIssued, nextStage, prevStage, setTenderRoute, STAGE_INFO, stageOf, stepBackStage, tenderRoute } from './model/designStage';
 const ProjectSettings = onDemand(() => import('./components/ProjectSettings'));
+const LaPanelsDialog = onDemand(() => import('./components/docs/LaPanelsDialog'));
 const TurnIntoFullDialog = onDemand(() => import('./components/TurnIntoFullDialog'));
 import type { BoardTab } from './components/BoardPanel';
 import BoardEditForm from './components/BoardEditForm';
@@ -116,6 +117,7 @@ import { EXTERNAL_ENGINES } from './engines';
 import type { StudyResults } from './engines/types';
 import { deleteBoard } from './model/edit';
 import { stepLabel, useHistory } from './model/history';
+import { syncTypical } from './model/typicalDbs';
 import { autoRunDelayMs, runCalculations, staleStudies, STUDY_LABEL, type CalcRun } from './calc/runs';
 import { StaleBanner } from './components/ui';
 import { generatorScenario, transformerOutage, type SupplyMode } from './calc/scenario';
@@ -264,7 +266,7 @@ export default function App() {
   const setProject: typeof history.set = useCallback((value, opts) => setHistory((prev) => {
     const before = withEarthPitIds(prev);
     const next = typeof value === 'function' ? value(before) : value;
-    return withUids(withEarthPitIds(next, before), before);
+    return withUids(withEarthPitIds(syncTypical(next, before), before), before);
   }, opts), [setHistory]);
   // SLD tabs: null = Design (the working canvas), else a drawing sheet.
   const [sheetTab, setSheetTab] = useState<string | null>(null);
@@ -375,6 +377,14 @@ export default function App() {
   const [boardTab, setBoardTab] = useState<BoardTab>('general');
   const [showSettings, setShowSettings] = useState(false);
   const [showTurnFull, setShowTurnFull] = useState(false);
+  const [showLaPanels, setShowLaPanels] = useState(false);
+  // A linked DB that was changed itself stands on its own from then on (src/model/typicalDbs.ts): say so once.
+  const linkedDbs = useRef<string[]>([]);
+  useEffect(() => {
+    const own = linkedDbs.current.filter((id) => project.boards.some((b) => b.id === id && b.generated && !b.typical));
+    linkedDbs.current = project.boards.filter((b) => b.typical === 'linked').map((b) => b.id);
+    if (own.length) setStatus(`${own.join(', ')} no longer follows the typical DB, as you changed it. Boards → Add panels from load assessment… links it again.`);
+  }, [project.boards]);
   const [showAnonymized, setShowAnonymized] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -1925,6 +1935,7 @@ export default function App() {
           selection: panel === 'feeder' && selected ? { kind: 'feeder', id: selected } : board ? { kind: 'board', id: board.id } : null,
           onAddFeeder: openAddFeeder,
           onAddBoard: (preset) => { setBoardPreset(preset); setShowBoardForm(true); },
+          onLaPanels: project.loadAssessment?.groups?.length ? () => setShowLaPanels(true) : undefined,
           onBoardProperties: () => { setView('design'); if (board) selectBoard(board.id); setBoardTab('general'); },
           onEditSelected: () => { setView('design'); if (panel === 'feeder' && selectedFeeder) setShowFeederForm('edit'); else if (board) setEditBoardId(board.id); },
           onDeleteSelected: confirmDeleteSelected,
@@ -2020,7 +2031,7 @@ export default function App() {
           onAdvanceStage: issueStage,
           route: tenderRoute(project),
           onRoute: (r) => setProject(setTenderRoute(project, r), { step: true }),
-          onConceptReport: async () => { const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, (await import('./docs/conceptReport')).buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: false, cssPages: true }, { output: 'conceptReport', project }); if (m) setStatus(m); }
+          onConceptReport: async () => { const c = await import('./docs/conceptReport'); const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, c.buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: c.conceptReportLandscape(project), cssPages: true }, { output: 'conceptReport', project }); if (m) setStatus(m); }
         });
 
   // The Design CAD page, drawn in this window or in its own (`dock`: it is in its own, so it offers Put back).
@@ -2858,6 +2869,7 @@ export default function App() {
           onKeepCopy={keepStudyCopy}
         />
       )}
+      {showLaPanels && <LaPanelsDialog project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onClose={() => setShowLaPanels(false)} />}
       {showTurnFull && isStudyProject(project) && (
         <TurnIntoFullDialog
           project={project}

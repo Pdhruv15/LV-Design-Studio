@@ -1,6 +1,8 @@
 import { applyAllRecommendations, applyRecommendation, recommend, transformerBreakerA } from '../calc/sizing';
 import { reconcilePlanLoads } from '../calc/loadAssessmentLumps';
 import { areaLoad } from '../calc/spacePlan';
+import { isLaBoard } from '../calc/loadAssessmentMdb';
+import { keepStandbys } from './standbyTx';
 import type { Board, Feeder, LoadType, Project, SpacePlan } from '../types';
 import { typicalImpedancePct } from '../calc/sizeLists';
 
@@ -223,7 +225,7 @@ export function updateSupply(project: Project, plan: SpacePlan): SupplyUpdate {
   // Boards the plan no longer has, and the load assessment's own MDBs: removed when nothing
   // of yours is on them (leaves first), else left in place.
   const removed: string[] = [];
-  const stale = () => boards.filter((b) => !planBoards.has(b.id) && (b.generated?.startsWith('sp:') || b.generated === 'la:mdb'));
+  const stale = () => boards.filter((b) => !planBoards.has(b.id) && (b.generated?.startsWith('sp:') || isLaBoard(b)));
   for (let again = true; again;) {
     again = false;
     for (const b of stale()) {
@@ -236,7 +238,7 @@ export function updateSupply(project: Project, plan: SpacePlan): SupplyUpdate {
   }
   const left = stale().map((b) => b.id);
 
-  let p: Project = { ...project, boards, feeders };
+  let p: Project = { ...project, boards, feeders, ...(removed.length && project.standbyTxs ? { standbyTxs: keepStandbys(project.standbyTxs, (id) => boards.some((b) => b.id === id)) } : {}) };
   for (const id of toSize) {
     const f = p.feeders.find((x) => x.id === id);
     if (f) p = { ...p, feeders: p.feeders.map((x) => (x.id === id ? applyRecommendation(f, recommend(p, f, 'optimise')) : x)) };

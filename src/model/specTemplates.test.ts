@@ -310,3 +310,55 @@ describe('specification templates — design parameters', () => {
     expect(applied.text.slice(applied.marks![1].start, applied.marks![1].end)).toBe('copper');
   });
 });
+
+describe('specification templates and files — rich tables', () => {
+  it('keeps widths, merges, cells, note and landscape across templates and .lvspec files, and ignores malformed optional parts on open', () => {
+    const rich: SpecDoc = {
+      title: 'Rich',
+      sections: [{
+        id: 'S1', title: 'Schedules', included: true,
+        clauses: [{
+          id: 'C1', kind: 'table', text: 'Boards', landscape: true,
+          table: {
+            rows: [['Board', 'Rating', 'IP'], ['MDB-1', '1600 A', ''], ['SMDB', '400 A', 'IP54']],
+            widths: [30, 40, 30], merges: [[1, 1, 1, 2]], cells: { '1,1': { align: 'right', b: true } }, note: 'At 50 °C.'
+          }
+        }]
+      }]
+    };
+    const fromFile = specFromFileText(specFileText(rich))!;
+    expect(fromFile.sections[0].clauses[0]).toEqual(rich.sections[0].clauses[0]);
+
+    const tpl = templateOf(rich, 'clauses', 'Boards', { sectionId: 'S1', clauseId: 'C1' }, when)!;
+    const applied = applyTemplate({ title: 'Dest', sections: [{ id: 'S1', title: 'S', included: true, clauses: [] }] }, tpl, { sectionId: 'S1' });
+    expect(applied.doc.sections[0].clauses[0]).toMatchObject({
+      kind: 'table', landscape: true,
+      table: rich.sections[0].clauses[0].table
+    });
+
+    // Malformed optional parts in a file open cleanly and bad parts are ignored
+    const corrupt = JSON.stringify({
+      format: 'lvds-specification', version: 1,
+      spec: {
+        title: 'Corrupt',
+        sections: [{
+          id: 'S1', title: 'S', included: true,
+          clauses: [{
+            id: 'C1', kind: 'table', text: 'T', landscape: 'yes',
+            table: {
+              rows: [['A', 'B'], ['1', '2']],
+              widths: ['bad', -1],
+              merges: [[0, 0, 2, 1], [9, 9, 2, 2]],
+              cells: { '9,9': { align: 'right' }, '1,0': { align: 'right' } },
+              note: 999
+            }
+          }]
+        }]
+      }
+    });
+    const opened = specFromFileText(corrupt)!;
+    expect(opened).toBeDefined();
+    expect(opened.sections[0].clauses[0].landscape).toBeUndefined();
+    expect(opened.sections[0].clauses[0].table).toEqual({ rows: [['A', 'B'], ['1', '2']], cells: { '1,0': { align: 'right' } } });
+  });
+});

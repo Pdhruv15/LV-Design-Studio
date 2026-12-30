@@ -309,7 +309,7 @@ describe('PFC design study edge cases and hand-calculated regression', () => {
   });
 
   it('addPfcBanks partial keys inserts only the chosen individual bank and reduces MDB remainder', () => {
-    // Hand working: adding only M1-CAP (20 kvar, 1 step) on MCC-1 switches 20 kvar (Q_MCC: 60 -> 40, Q_MDB: 135 -> 115).
+    // Hand working: adding only M1-CAP (20 kvar, fixed) on MCC-1 takes off 20 kvar (Q_MCC: 60 -> 40, Q_MDB: 135 -> 115).
     // Re-planning central at MDB-1: Qc = 115.00 - 59.16 = 55.84 -> bank = 75 kvar, existingKvar = 20.
     const proj = mkProject(
       [
@@ -331,8 +331,13 @@ describe('PFC design study edge cases and hand-calculated regression', () => {
     expect(cap.id).toBe('M1-CAP');
     expect(cap.boardId).toBe('MCC-1');
     expect(cap.kvar).toBe(20);
-    expect(cap.capSteps).toBe(1);
+    expect(cap.capSteps).toBeUndefined(); // fixed: switched with its motor, not by the board's relay
     expect(cap.breakerRatingA).toBe(50);
+
+    // Planning the motors again gives M1 nothing more.
+    const again = planPfc(updated, { ...PFC_DEFAULTS, strategy: 'individual', minKw: 11, remainder: false, stepKvar: 25 }).rows.find((r) => r.key === 'load:M1')!;
+    expect(again.existingKvar).toBe(20);
+    expect(again.bankKvar).toBe(0);
 
     const replan = planPfc(updated, { ...PFC_DEFAULTS, strategy: 'central', stepKvar: 25 }).rows[0];
     expect(replan.existingKvar).toBe(20);

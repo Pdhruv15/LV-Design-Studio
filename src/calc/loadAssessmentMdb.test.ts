@@ -206,11 +206,18 @@ describe('group sheets → MDB + feeders', () => {
     };
   };
 
+  it('a unit type is one feeder with all its units, not one per load inside it', () => {
+    const items = assessmentFeeders(site());
+    // 10 shops × (40 + 80) kW at demand factor 0.8.
+    expect(items.filter((x) => x.label.startsWith('Shops'))).toEqual([{ key: 'c-g1-t', label: 'Shops: Shop', kw: 1200, demandFactor: 0.8, loadType: 'general', powerFactor: 0.9 }]);
+    const made = createMdbFromAssessment(empty(), site()).project.feeders;
+    expect(made.map((f) => f.id)).toEqual(['MDB-01-F1', 'MDB-01-F2', 'MDB-01-F3']);
+  });
+
   it('fire and life safety load (diversity 0) gets essential feeders at full demand and its own load type', () => {
     const items = assessmentFeeders(site());
     expect(items.find((x) => x.label.endsWith('Fire pump'))).toMatchObject({ kw: 90, demandFactor: 1, essential: true, loadType: 'fire-pump' });
     expect(items.find((x) => x.label.endsWith('fan'))).toMatchObject({ kw: 15, demandFactor: 1, essential: true, loadType: 'motor' });
-    expect(items.find((x) => x.label.endsWith('HVAC'))).toMatchObject({ demandFactor: 0.8, loadType: 'hvac' });
     const ess = items.filter((x) => x.essential).reduce((s, x) => s + x.kw * x.demandFactor, 0);
     expect(ess).toBeCloseTo(assess(site()).generatorKw, 1);
   });

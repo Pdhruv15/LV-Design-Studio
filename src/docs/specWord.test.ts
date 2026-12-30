@@ -104,3 +104,112 @@ describe('specification — document styles in Word', () => {
     expect(doc).toMatch(/<w:shd [^>]*w:fill="D9D9D9"[^>]*\/>(?:(?!<\/w:tc>)[\s\S])*Board/);
   });
 });
+
+describe('specification — rich tables and landscape sections in Word', () => {
+  const readXml = async (d: SpecDoc) => {
+    const { default: JSZip } = await import('jszip');
+    const zip = await JSZip.loadAsync(await Packer.toBuffer(buildSpecDocx(sampleProject, d)));
+    return await zip.file('word/document.xml')!.async('string');
+  };
+
+  it('writes gridSpan, vMerge, vertical alignment, fixed tblGrid summing to table width, alignment, bold, and note row only when used', async () => {
+    const plain: SpecDoc = {
+      title: 'Plain', setup: { cover: { on: false }, contents: { on: false } },
+      sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+        { id: 'T1', kind: 'table', text: 'Simple', table: { rows: [['A', 'B'], ['1', '2']] } }
+      ] }]
+    };
+    const plainXml = await readXml(plain);
+    expect(plainXml).not.toContain('w:tblLayout');
+    expect(plainXml).not.toContain('w:gridSpan');
+    expect(plainXml).not.toContain('w:vMerge');
+    expect(plainXml).not.toContain('w:vAlign');
+
+    const rich: SpecDoc = {
+      title: 'Rich', setup: { cover: { on: false }, contents: { on: false } },
+      sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+        {
+          id: 'T1', kind: 'table', text: 'Detailed',
+          table: {
+            rows: [['H1', 'H2', 'H3'], ['Merged', '', 'Right'], ['', '', 'Plain']],
+            widths: [25, 25, 50],
+            merges: [[1, 0, 2, 2]],
+            cells: { '0,0': { align: 'left' }, '1,0': { align: 'center', b: true }, '1,2': { align: 'right' } },
+            note: 'Note across all columns.'
+          }
+        }
+      ] }]
+    };
+    const xml = await readXml(rich);
+    expect(xml).toContain('<w:tblLayout w:type="fixed"/>');
+    expect(xml).toContain('<w:gridSpan w:val="2"/>');
+    expect(xml).toContain('<w:gridSpan w:val="3"/>'); // note row
+    expect(xml).toContain('<w:vMerge w:val="restart"/>');
+    expect(xml).toContain('<w:vMerge w:val="continue"/>');
+    expect(xml).toContain('<w:vAlign w:val="center"/>');
+    expect(xml).toContain('<w:jc w:val="center"/>');
+    expect(xml).toContain('<w:jc w:val="right"/>');
+    expect(xml).toContain('Note across all columns.');
+
+    // Verify tblGrid columns sum exactly to tblW
+    const tblW = Number(xml.match(/<w:tblW[^>]*w:w="(\d+)"[^>]*\/>/)![1]);
+    const gridCols = [...xml.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map((m) => Number(m[1]));
+    expect(gridCols.length).toBe(3);
+    expect(gridCols.reduce((a, b) => a + b, 0)).toBe(tblW);
+  });
+
+  it('creates portrait/landscape Word sections, keeps headers only on the first section, puts leading section title in landscape without pageBreakBefore, and sizes table to landscape width', async () => {
+    const d: SpecDoc = {
+      title: 'Mixed', setup: { paper: 'A4', cover: { on: true }, contents: { on: false } },
+      sections: [
+        { id: 'S1', title: 'Portrait', included: true, clauses: [{ id: 'C1', kind: 'clause', text: 'Intro.' }] },
+        { id: 'S2', title: 'Wide section', included: true, clauses: [
+          { id: 'T1', kind: 'table', text: 'Wide table', breakBefore: true, landscape: true, table: { rows: [['A', 'B'], ['1', '2']], widths: [40, 60] } },
+          { id: 'C2', kind: 'clause', text: 'After landscape.', breakBefore: true }
+        ] }
+      ]
+    };
+    const xml = await readXml(d);
+    const sectPrs = [...xml.matchAll(/<w:sectPr>[\s\S]*?<\/w:sectPr>/g)].map((m) => m[0]);
+    expect(sectPrs.length).toBe(3); // portrait -> landscape -> portrait
+
+    // First section keeps titlePg and headerReference; later sections have nextPage and NO headerReference or titlePg
+    expect(sectPrs[0]).toContain('<w:titlePg/>');
+    expect(sectPrs[0]).toContain('w:headerReference');
+    expect(sectPrs[1]).toContain('w:orient="landscape"');
+    expect(sectPrs[1]).toContain('<w:type w:val="nextPage"/>');
+    expect(sectPrs[1]).not.toContain('w:headerReference');
+    expect(sectPrs[1]).not.toContain('w:footerReference');
+    expect(sectPrs[1]).not.toContain('<w:titlePg/>');
+    expect(sectPrs[2]).not.toContain('w:orient="landscape"');
+    expect(sectPrs[2]).toContain('<w:type w:val="nextPage"/>');
+    expect(sectPrs[2]).not.toContain('w:headerReference');
+
+    // Section 2 heading is inside the landscape part (after the paragraph holding section 0's sectPr) and has NO pageBreakBefore
+    const firstSectEnd = xml.indexOf('</w:p>', xml.indexOf('</w:sectPr>'));
+    const secondSectStart = xml.indexOf('<w:sectPr>', firstSectEnd);
+    const lsBody = xml.slice(firstSectEnd, secondSectStart);
+    expect(lsBody).toContain('2 Wide section');
+    expect(lsBody).toContain('Table 1');
+    expect(lsBody).not.toContain('<w:pageBreakBefore/>');
+
+    // Table width matches landscape text width minus indent: round((297 - 18 - 16) * 1440 / 25.4) - 850 = 14910 - 850 = 14060
+    const expectedTblW = Math.round((297 - 18 - 16) * (1440 / 25.4)) - 850;
+    expect(lsBody).toMatch(new RegExp(`<w:tblW[^>]*w:w="${expectedTblW}"[^>]*\\/>`));
+
+    // First clause in third (portrait) part omits pageBreakBefore because nextPage already breaks
+    const thirdBody = xml.slice(xml.indexOf('</w:p>', xml.indexOf('</w:sectPr>', secondSectStart)));
+    expect(thirdBody).toContain('After landscape.');
+    expect(thirdBody).not.toContain('<w:pageBreakBefore/>');
+  });
+
+  it('keeps every column when each row has merged cells, and a page break asked for between two landscape tables', async () => {
+    const d: SpecDoc = { title: 'T', setup: { contents: { on: false } }, sections: [{ id: 'S1', title: 'Tables', included: true, clauses: [
+      { id: 'T1', kind: 'table', text: 'One', landscape: true, table: { rows: [['A', '', 'B'], ['1', '2', '']], merges: [[0, 0, 1, 2], [1, 1, 1, 2]] } },
+      { id: 'T2', kind: 'table', text: 'Two', landscape: true, breakBefore: true, table: { rows: [['A', 'B'], ['1', '2']] } }
+    ] }] };
+    const xml = await readXml(d);
+    expect((/<w:tblGrid>([\s\S]*?)<\/w:tblGrid>/.exec(xml)![1].match(/<w:gridCol/g) ?? []).length).toBe(3);
+    expect(xml.slice(xml.indexOf('One'))).toMatch(/<w:pageBreakBefore\/>[\s\S]*Two/);
+  });
+});

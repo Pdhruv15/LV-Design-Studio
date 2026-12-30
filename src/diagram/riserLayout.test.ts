@@ -227,12 +227,12 @@ describe('busbar riser schedule, load box and F3 header', () => {
     for (const src of L.sources) expect(s.y).toBeGreaterThan(src.y);
     expect(L.height).toBeGreaterThanOrEqual(s.y + s.height);
 
-    // Root panel (MDB-1) F3 header has TCL / DF / MDL
+    // Root panel (MDB-1) F3 header has TCL / DF / MD
     const root = L.nodes.find((n) => n.board.id === 'MDB-1')!;
     const rootText = `${root.sub} ${root.sub2 ?? ''}`;
     expect(rootText).toContain('TCL');
     expect(rootText).toContain('DF');
-    expect(rootText).toContain('MDL');
+    expect(rootText).toContain('MD');
     expect(s.notes).toContain('PANELS WITH NO LEVEL: MDB-1');
   });
 

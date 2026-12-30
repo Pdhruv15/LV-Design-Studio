@@ -105,6 +105,29 @@ describe('Building information page', () => {
     expect(document.querySelectorAll('[role="tab"]').length).toBe(4);
   });
 
+  it('gives a level a type of its own: room types first in the list, the Uses grid, and back again', async () => {
+    await open(tower());
+    expect(document.querySelector('[aria-label="Type of Ground"]')).toBeNull();
+    await click('Type per level');
+    expect(text()).not.toContain('worked out from the levels');
+    await choose('Type of Ground', 'hosp');
+    expect(now.building!.buildings[0].levels[1]).toMatchObject({ typeId: 'hosp', use: 'Hospital' });
+    expect(now.building!.roomTypes!.some((t) => t.id === 'ward')).toBe(true); // its usual room types are added
+    expect(text()).toContain('worked out from the levels');
+    expect(button('Type per level')!.disabled).toBe(true);
+    await act(async () => buttons().find((x) => x.textContent!.includes('Rooms') && x.getAttribute('role') === 'tab')!.click());
+    expect([...field('Type of Lobby').querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['Usual for Hospital', 'Other room types']);
+    expect(document.querySelector('[aria-label="Equipment (kW) of Lobby"]')).not.toBeNull();
+    await click('Ground (1)');
+    await click('+ Room');
+    expect(now.building!.rooms[now.building!.rooms.length - 1]).toMatchObject({ levelId: 'T-G', type: 'ward' });
+    await click('Building and levels');
+    await choose('Type of Ground', '');
+    expect(now.building!.buildings[0].levels[1]).toEqual({ id: 'T-G', name: 'Ground', kind: 'ground', heightM: 4.5 });
+    await click('Type per level');
+    expect(document.querySelector('[aria-label="Type of Ground"]')).toBeNull();
+  });
+
   it('opens on the Site tab with more than one building, multiplies by the quantity and opens a building', async () => {
     const t = tower();
     t.buildings[0].levels[1].grossM2 = 500;

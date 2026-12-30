@@ -12,7 +12,7 @@ import { DEAD_REF, refIds, refTarget } from './specRefs';
 
 const hash = (v: string): string => { let h = 2166136261; for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const sigOf = (c: SpecClause): string | undefined =>
-  c.kind === 'table' && c.schedule ? `live:${hash(JSON.stringify([c.schedule.kind, c.schedule.sheetId ?? c.schedule.sheetName, c.schedule.boardIds]))}` : c.kind === 'table' && c.table ? hash(JSON.stringify([c.table.rows, c.table.header ?? true])) : c.kind === 'image' && c.image ? `${c.image.w}x${c.image.h}:${c.image.widthPct ?? 60}:${hash(c.image.src)}` : undefined;
+  c.kind === 'table' && c.schedule ? `live:${hash(JSON.stringify([c.schedule.kind, c.schedule.sheetId ?? c.schedule.sheetName, c.schedule.boardIds]))}` : c.kind === 'table' && c.table ? hash(JSON.stringify(typeof c.table.note === 'string' && c.table.note.trim() ? [c.table.rows, c.table.header ?? true, c.table.note] : [c.table.rows, c.table.header ?? true])) : c.kind === 'image' && c.image ? `${c.image.w}x${c.image.h}:${c.image.widthPct ?? 60}:${hash(c.image.src)}` : undefined;
 const fmtOf = (c: SpecClause): string | undefined => {
   const align = (c.kind === 'clause' || c.kind === 'note') && c.align === 'justify' ? 'j' : '';
   const marks = cleanMarks(c.text, c.marks);

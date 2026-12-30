@@ -186,29 +186,31 @@ export function sizePv(s: PvSystem, voltageV = 400): PvResult {
   // String length: of the lengths that fit, the one that matches the target
   // best — whole strings, rounded up for a kWp / energy target, down for a
   // roof area; the longer string wins a tie (fewer strings, less cable).
+  // A length that keeps the busiest MPPT within its current limit always comes before one that doesn't.
+  // Inverters: total AC for the DC/AC ratio, in units of the chosen inverter.
+  const invertersFor = (count: number) => (count ? Math.max(1, Math.ceil((count * p.pmaxW) / 1000 / s.dcAcRatio / inv.acKw - 1e-9)) : 0);
+  const mpptStrings = (n: number, count: number) => { const total = invertersFor(count) * inv.mppts; return total ? Math.ceil(n / total) : 0; };
   let perString = 0;
   let strings = 0;
   const wanted = panels;
   if (minPerString <= maxPerString && wanted > 0) {
-    let best: { len: number; n: number; off: number } | undefined;
+    let best: { len: number; n: number; off: number; fits: boolean } | undefined;
     for (let len = maxPerString; len >= Math.max(1, minPerString); len--) {
       const n = s.mode === 'area' ? Math.floor(wanted / len) : Math.ceil(wanted / len);
       if (n < 1) continue;
       const off = Math.abs(n * len - wanted);
-      if (!best || off < best.off) best = { len, n, off };
+      const fits = mpptStrings(n, n * len) * p.iscA * 1.25 <= inv.maxInputA + 1e-9;
+      if (!best || (fits === best.fits ? off < best.off : fits)) best = { len, n, off, fits };
     }
     if (best) { perString = best.len; strings = best.n; }
   }
   panels = perString * strings;
   if (wanted && panels !== wanted) notes.push(`${panels} panels (${strings} strings of ${perString}) instead of ${wanted} — whole strings`);
-  // Inverters: total AC for the DC/AC ratio, in units of the chosen inverter.
-  const kwpRaw = (panels * p.pmaxW) / 1000;
-  const inverters = panels ? Math.max(1, Math.ceil(kwpRaw / s.dcAcRatio / inv.acKw - 1e-9)) : 0;
+  const inverters = invertersFor(panels);
   const kwp = (panels * p.pmaxW) / 1000;
-  const mpptTotal = inverters * inv.mppts;
-  const stringsPerMppt = mpptTotal ? Math.ceil(strings / mpptTotal) : 0;
+  const stringsPerMppt = mpptStrings(strings, panels);
   const mpptCurrentA = stringsPerMppt * p.iscA * 1.25;
-  if (mpptCurrentA > inv.maxInputA) warn(`MPPT current ${fig.current(mpptCurrentA)} A > ${inv.maxInputA} A — add inverters or use more MPPTs`);
+  if (mpptCurrentA > inv.maxInputA + 1e-9) warn(`MPPT current ${fig.current(mpptCurrentA)} A > ${inv.maxInputA} A — add inverters or use more MPPTs`);
   const ratio = inverters ? kwp / (inverters * inv.acKw) : 0;
   if (ratio > 1.35) warn(`DC/AC ratio ${ratio.toFixed(2)} — the inverters will clip`);
   if (ratio > 0 && ratio < 0.9) warn(`DC/AC ratio ${ratio.toFixed(2)} — inverters oversized`);

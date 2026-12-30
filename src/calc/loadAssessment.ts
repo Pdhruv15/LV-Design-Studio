@@ -1,6 +1,6 @@
 import type { Project } from '../types';
 import { catalog } from '../database/catalog';
-import { catalogueTxKva, generatorSizes, txSizeList, type TxSizeList } from './sizeLists';
+import { catalogueTxKva, GENERATOR_RATED_PF, generatorSizes, txSizeList, type TxSizeList } from './sizeLists';
 import type { BuildingInfo, ProjectBuilding } from '../types';
 import type { RoomType } from '../types';
 import { buildingCount, buildingInfoOf, carParkAreaOf, isCarParkType, roomEquipment, roomLoad, roomTypesOf, summarizeBuilding, unitRoomLoads } from './building';
@@ -159,6 +159,28 @@ export interface LaSsStage {
   remarks?: Record<string, string>;
 }
 
+/** An LV panel or essential board of stage 4 (src/calc/laPanels.ts). */
+export interface LaPanel {
+  id: string; // its reference, e.g. LVP-1.3
+  ss: number; // substation, from 0
+  section: number; // busbar section of its main LV panel, from 0
+  name: string;
+  kind: 'lv' | 'essential';
+  /** Typed incomer rating, A; absent: the app's. */
+  incomerA?: number;
+}
+/** Where a load line is placed: one panel per part for the normal and for the essential load (null: none). */
+export interface LaPanelLine { parts?: number; normal?: (string | null)[]; essential?: (string | null)[] }
+/** Stage 4 of the supply chain. */
+export interface LaLvStage {
+  /** Absent (with the lines): the app's suggestion. */
+  panels?: LaPanel[];
+  lines?: Record<string, LaPanelLine>; // by "<group or group:item>@<substation>"
+  mains?: Record<string, { name?: string; incomerA?: number }>; // by reference, e.g. MDB-1A
+  standbyA?: Record<string, number>; // breakers of the standby transformer, by substation
+  remarks?: Record<string, string>;
+}
+
 /** The project's assessment (a full copy — library changes never move it). */
 export interface LoadAssessment {
   typeId: string;
@@ -187,6 +209,8 @@ export interface LoadAssessment {
   txStage?: LaTxStage;
   /** Stage 3: the number of substations and the split of the groups between them. */
   ssStage?: LaSsStage;
+  /** Stage 4: the LV panels and the load lines placed on them. */
+  lvStage?: LaLvStage;
   /** Group sheets (src/calc/loadGroups.ts). When present they are the load: the area schedule, services and custom loads above no longer drive the result. */
   groups?: LaGroup[];
   /** Columns hidden on the group sheets (a view choice; hidden columns still apply). */
@@ -660,7 +684,8 @@ function supplyFigures(a: LoadAssessment, categories: LaCategory[], base: Pick<L
   }
   // Generator: each category's demand (life safety at full load) times its share on the generator.
   const generatorKw = categories.reduce((x, c) => x + c.connectedKw * (c.diversity || 1) * c.generatorShare, 0);
-  const generatorKvaRequired = (kva ? kva.essentialKva : generatorKw / pf) * (sup.genMargin || 1);
+  // The set must carry the kVA and the kW: its rated kW is 0.8 × its kVA (GENERATOR_RATED_PF).
+  const generatorKvaRequired = Math.max(kva ? kva.essentialKva : generatorKw / pf, generatorKw / GENERATOR_RATED_PF) * (sup.genMargin || 1);
   const gs = genSizes();
   let generatorKva: number | undefined, generatorCount = 0;
   if (generatorKvaRequired > 0) {

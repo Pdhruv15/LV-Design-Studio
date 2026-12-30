@@ -217,7 +217,7 @@ export function autoAssign(plan: SpacePlan): SpacePlan {
     .map((x) => ({ panel: x, kva: panelLoad(p, x.id).demandKva }))
     .sort((a, b) => b.kva - a.kva);
   for (const { panel, kva } of unfed) {
-    const fits = p.transformers.filter((t) => (txKva.get(t.id) ?? 0) + kva <= t.kva * (s.maxLoadingPct / 100));
+    const fits = p.transformers.filter((t) => !t.standby && (txKva.get(t.id) ?? 0) + kva <= t.kva * (s.maxLoadingPct / 100));
     const sameBuilding = fits.find((t) => txBuildings.get(t.id)?.has(panel.building));
     // Otherwise the fullest one it still fits in (keeps transformers few).
     let t = sameBuilding ?? fits.sort((a, b) => (txKva.get(b.id) ?? 0) - (txKva.get(a.id) ?? 0))[0];

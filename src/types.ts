@@ -779,7 +779,7 @@ export interface Board {
     allowedA?: number; // load the supply can give, A
     incomer?: SupplyIncomer; // the incoming cable from the supply point to this board
   };
-  /** Made by Building → Generate DBs: building / floor / unit key; 'la:mdb' for an MDB made by Load assessment → Create MDB + feeders. */
+  /** Made by Building → Generate DBs: building / floor / unit key; 'la:mdb' for an MDB made by Load assessment → Create MDB + feeders, 'la:lv:<reference>' for a board of its LV panels tab. */
   generated?: string;
   /** Enclosure chosen in Design → Enclosure sizing: a frozen copy with the catalogue revision used. */
   enclosure?: import('./calc/enclosure').EnclosureSelection;
@@ -789,6 +789,14 @@ export interface Board {
   substation?: string;
   /** Demand factor of this transformer on the summary form (else the project's). */
   mdDemandFactor?: number;
+  /** Diversity between the units and services on a main board made from the load assessment: aggregate MD = MD × this.
+   * The demand it passes to its incomer and transformer is the aggregate MD (see boardDiversity). */
+  aggregateFactor?: number;
+  /** An LV panel of the load assessment that is in detailed design: the assessment no longer changes it (src/model/laLink.ts). */
+  laDetailed?: true;
+  /** DBs of one villa or flat type made from the load assessment (same `generated`): the typical DB, and those that
+   * take its circuits and settings. Absent: a DB of its own. */
+  typical?: 'lead' | 'linked';
   /** Transformer reference on the summary form, e.g. "SS1-LV-MDB-01" (else the board id). */
   txRef?: string;
   /** Typed on the summary form while nothing is drawn below this board. */
@@ -1229,6 +1237,8 @@ export interface BuildingLevel {
   count?: number; // identical floors (typical), default 1
   /** Flats / tenants on each of these floors: unit type and how many per floor. */
   units?: { unitTypeId: string; count: number }[];
+  typeId?: string; // building type of this level in a mixed-use building; absent: the building's
+  use?: string; // the label of that type, e.g. "Office"
 }
 
 export type BuildingPart = 'units' | 'riser' | 'equipment';
@@ -1240,6 +1250,7 @@ export interface ProjectBuilding {
   typeId?: string; // building type id; absent = older project, no type chosen
   parts?: Partial<Record<BuildingPart, boolean>>; // parts the user turned on or off, over the type's own
   use?: string; // e.g. "Residential tower"
+  levelTypes?: boolean; // the Type column of the levels is shown; always when a level has its own type
   plotAreaM2?: number;
   buaM2?: number; // built-up area (DEWA forms); the GFA when absent
   gfaM2?: number; // typed in; else the sum of the levels
@@ -1366,6 +1377,11 @@ export interface PlanTransformer {
   id: string;
   kva: number;
   rmu?: string;
+  substation?: string;
+  /** Carries no load in normal running. */
+  standby?: boolean;
+  /** Made with the boards of the load assessment's LV panels. */
+  from?: 'la';
 }
 
 export interface SpacePlanSettings {
@@ -1585,6 +1601,8 @@ export interface StandbyTx {
   ratingA: number; // each of its breakers
   rmu?: string;
   substation?: string;
+  /** Made from the load assessment's LV panels: brought up to date with them. */
+  generated?: 'la';
 }
 
 /** Title block of the SLD drawing. */
@@ -1604,6 +1622,7 @@ export interface DrawingInfo {
   borderByPaper?: Partial<Record<import('./model/titleBlock').Paper, string>>; // a drawn template that is the whole border of this paper's sheets (src/model/titleBlock.ts Border)
   notes?: string[]; // text notes on the SLD sheet; {Parameters} are filled in
   abbreviations?: boolean; // abbreviations table on the sheets (default on)
+  openDbs?: string[]; // groups of equal villa / flat DBs drawn one by one on the SLD (src/diagram/dbGroups.ts keys); the others are one symbol
   incomerDetails?: boolean; // meters, lamps, protection, PMU and SPD at the incomers of the SLD (default on)
 }
 

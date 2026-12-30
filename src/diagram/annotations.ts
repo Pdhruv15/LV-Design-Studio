@@ -63,6 +63,15 @@ export interface Annotations {
   boards: Record<string, BoardAnnotation>;
 }
 
+/** One label for several equal feeders: the least favourable value of each. */
+export function worstOfFeeders(all: (FeederAnnotation | undefined)[]): FeederAnnotation | undefined {
+  const as = all.filter((a): a is FeederAnnotation => !!a);
+  if (as.length < 2) return as[0];
+  const top = (k: 'currentA' | 'vdTotalPct' | 'faultKA' | 'loadingPct') => as.reduce((m, a) => ((a[k] ?? -Infinity) > (m[k] ?? -Infinity) ? a : m));
+  const vd = top('vdTotalPct'), load = top('loadingPct');
+  return { currentA: top('currentA').currentA, vdTotalPct: vd.vdTotalPct, vdStatus: vd.vdStatus, faultKA: top('faultKA').faultKA, loadingPct: load.loadingPct, loadingStatus: load.loadingStatus, pf: as.reduce((m, a) => ((a.pf ?? Infinity) < (m.pf ?? Infinity) ? a : m)).pf };
+}
+
 const vdStatus = (pct: number, limit: number): Status => (pct > limit ? 'bad' : pct > limit * 0.85 ? 'warn' : 'ok');
 const loadStatus = (pct: number): Status => (pct > 100 ? 'bad' : pct > 85 ? 'warn' : 'ok');
 

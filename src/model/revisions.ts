@@ -140,7 +140,7 @@ export const BOARD_FIELDS: Fields<Board> = [
   ['voltageV', 'Board voltage (V)'], ['sourceXr', 'Transformer X/R'], ['sourcePkKw', 'Transformer load loss Pk (kW)'], ['vectorGroup', 'Vector group'], ['sourcePrimaryKv', 'Transformer primary voltage (kV)'], ['sourceTapPct', 'Transformer tap (%)'], ['protection', 'Incomer protection'], ['upsKva', 'UPS (kVA)'],
   ['busbarMaterial', 'Busbar material'], ['busbarIcwKa', 'Busbar Icw (kA, 1 s)'], ['sections', 'Panel sections'], ['ipRating', 'IP rating'], ['manufacturer', 'Manufacturer'], ['model', 'Model'], ['instruments', 'Instruments on the SLD'], ['incomerShows', 'Incomer details'], ['incomerDevice', 'Incomer device on the SLD'], ['incomerBreaker', 'Incomer breaker data'],
   ['earthing', 'Earth pit detail on the SLD'], ['rmu', 'RMU'], ['spd', 'Surge protection'], ['pmu', 'Power meter (PMU) to BMS'], ['existing', 'Existing (recorded maximum demand)'], ['enclosure', 'Enclosure'], ['form4', 'Form-4 enclosure'], ['substation', 'Substation'],
-  ['mdDemandFactor', 'MD demand factor'], ['txRef', 'Transformer reference'], ['summaryLoad', 'Summary load'], ['summaryMeters', 'Summary meters'],
+  ['mdDemandFactor', 'MD demand factor'], ['aggregateFactor', 'Diversity factor (aggregate MD)'], ['txRef', 'Transformer reference'], ['summaryLoad', 'Summary load'], ['summaryMeters', 'Summary meters'],
   ['pointItems', 'Library item per column'], ['spareNames', 'Spare names'], ['spareWays', 'Spares and spaces'], ['elcbs', 'ELCBs (ways, poles, rating, mA)'], ['elcbRatingA', 'ELCB rating (A)']
 ];
 
