@@ -1941,4 +1941,80 @@ describe('Specification page — document styles', () => {
     expect(spec().setup).toEqual({ style: { font: 'Cambria', textPt: 11.5 } });
     expect(tool('Default page setup').disabled).toBe(true);
   });
+
+  it('toggles Landscape page on a typed or live table from the Insert ribbon, shows its mark, and disables when not a table or document is already landscape', () => {
+    render(sampleProject);
+    tabTo('Insert');
+    // No table selected -> disabled with title
+    expect(tool('Landscape page').disabled).toBe(true);
+    expect(tool('Landscape page').title).toContain('Pick a table');
+
+    // Add a typed table and toggle Landscape page on
+    press('Add table');
+    expect(tool('Landscape page').disabled).toBe(false);
+    press('Landscape page');
+    const tblClause = () => spec().sections[0].clauses.find((x) => x.kind === 'table')!;
+    expect(tblClause().landscape).toBe(true);
+    expect(tool('Landscape page').getAttribute('aria-pressed')).toBe('true');
+    expect(status[status.length - 1]).toBe('Table on a landscape page');
+    expect(document.querySelector('.spx-line.sel .spx-live')!.textContent).toBe('Landscape page');
+
+    // Click another clause: mark still shows beside the table caption
+    act(() => lines()[0].click());
+    expect(document.querySelector('[data-clause="' + tblClause().id + '"] .spx-cap .spx-live')!.textContent).toBe('Landscape page');
+
+    // When whole document is landscape, the button is disabled with reason
+    render({ ...last, spec: { ...spec(), setup: { ...spec().setup, landscape: true } } });
+    act(() => document.querySelector<HTMLElement>('[data-clause="' + tblClause().id + '"]')!.click());
+    tabTo('Insert');
+    expect(tool('Landscape page').disabled).toBe(true);
+    expect(tool('Landscape page').title).toContain('already landscape');
+  });
+
+  it('copying a rich table clause keeps all parts and includes the note row in clipboard text, and Find highlights in the note row', () => {
+    const p: Project = {
+      ...sampleProject,
+      spec: {
+        title: 'Spec',
+        sections: [{
+          id: 'S1', title: 'General', included: true,
+          clauses: [{
+            id: 'T1', kind: 'table', text: 'Boards', landscape: true,
+            table: {
+              rows: [['Board', 'Rating'], ['MDB-1', '1600 A']],
+              widths: [40, 60], merges: [[0, 0, 1, 2]], cells: { '1,1': { align: 'right', b: true } }, note: 'Copper busbars.'
+            }
+          }]
+        }]
+      }
+    };
+    const clip: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: (t: string) => { clip.push(t); return Promise.resolve(); }, readText: () => Promise.resolve(clip[clip.length - 1] ?? '') }
+    });
+    render(p);
+    // Find highlights match in table note row
+    press('Find and replace');
+    const findIn = document.querySelector<HTMLInputElement>('section.spx-card[aria-label="Find and replace"] input[aria-label="Find"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(findIn, 'copper');
+      findIn.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(document.querySelector('tr.spx-tb-note mark.spx-hit')!.textContent).toBe('Copper');
+
+    // Copy and Paste keeps all parts and puts note on the last line of plain text
+    act(() => document.querySelector<HTMLElement>('[data-clause="T1"]')!.click());
+    press('Copy');
+    expect(clip[clip.length - 1]).toBe('Table 1 — Boards\nBoard\tRating\nMDB-1\t1600 A\nCopper busbars.');
+    return act(async () => {
+      tool('Paste').click();
+      await Promise.resolve();
+    }).then(() => {
+      const cls = spec().sections[0].clauses;
+      expect(cls.length).toBe(2);
+      expect(cls[1].landscape).toBe(true);
+      expect(cls[1].table).toEqual(cls[0].table);
+    });
+  });
 });

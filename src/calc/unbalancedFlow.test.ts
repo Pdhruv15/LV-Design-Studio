@@ -103,6 +103,54 @@ describe('unbalanced load flow', () => {
     expect(f.circuits).toEqual([]);
   });
 
+  const inline = (vectorGroup?: string, sourceTapPct?: number): Project => ({
+    name: 'T', voltageV: 690, frequencyHz: 50, ambientC: 30, vdLimitPct: 5, updatedAt: '',
+    boards: [{ id: 'M', name: 'M', sourceKva: 1000, sourceImpedancePct: 5 }, { id: 'U', name: 'U', upstreamId: 'M' }, { id: 'S', name: 'S', upstreamId: 'U', voltageV: 400 }],
+    feeders: [
+      { ...load('I1', 'RYB', 0, 1, 4), boardId: 'M', feedsBoardId: 'U', lengthM: 40, cableCsaMm2: 95 },
+      { ...load('I2', 'RYB', 0, 1, 4), boardId: 'U', feedsBoardId: 'S', lengthM: 40, cableCsaMm2: 95, inlineTx: { sourceKva: 160, sourceImpedancePct: 4, vectorGroup, sourceTapPct } },
+      { ...load('R', 'R', 35, 0.9), boardId: 'S' }, { ...load('Y', 'Y', 10, 0.8), boardId: 'S' }, { ...load('B', 'B', 3), boardId: 'S' }, { ...load('K', 'R', 12, 0.95), boardId: 'U' }
+    ]
+  });
+
+  it('an in-line transformer with unbalanced loads agrees with a four-wire OpenDSS model of the same network', () => {
+    // Phase-to-neutral voltages R / Y / B and the neutral-to-earth voltage, solved in OpenDSS.
+    const want = {
+      Dyn11: { M: [397.72, 396.94, 397.98, 0], U: [396.53, 396.47, 397.99, 0.31], S: [222.46, 228.09, 231.54, 1.3] },
+      YNyn0: { M: [396.49, 397.8, 398.34, 0], U: [394.19, 397.74, 399.04, 1.05], S: [221.32, 228.57, 232.17, 1.3] }
+    };
+    for (const [group, boards] of Object.entries(want)) {
+      const f = unbalancedFlow(inline(group));
+      for (const [id, [r, y, b, n]] of Object.entries(boards)) {
+        const got = board(f, id);
+        for (const [is, was] of [[got.voltageV.R, r], [got.voltageV.Y, y], [got.voltageV.B, b], [got.neutralShiftV, n]]) expect(Math.abs(is - was), `${group} ${id} ${is} vs ${was}`).toBeLessThan(0.02);
+      }
+    }
+  });
+
+  it('the tap of an in-line transformer raises its secondary voltage (−2.5 %: about 2.56 % more)', () => {
+    const plain = board(unbalancedFlow(inline()), 'S'), tapped = board(unbalancedFlow(inline(undefined, -2.5)), 'S');
+    expect(plain.vdPct.B - tapped.vdPct.B).toBeCloseTo(2.56, 0);
+    expect(tapped.voltageV.B).toBeGreaterThan(plain.voltageV.B * 1.02);
+  });
+
+  it('an LV supply: the incoming cable carries the neutral current of the main board', () => {
+    const p = net([load('a', 'R', 20)]);
+    const lv: Project = { ...p, boards: [{ id: 'MDB', name: 'MDB', supply: { faultKa: 25, incomer: { cableCsaMm2: 50, lengthM: 100 } } }, p.boards[1]] };
+    const m = board(unbalancedFlow(lv), 'MDB');
+    const z = Math.hypot((rOperatingOhmPerKm(50, p.vdTempC) * 100) / 1000, (0.08 * 100) / 1000);
+    expect(m.neutralShiftV).toBeCloseTo(m.neutralA * z, 6);
+    expect(m.neutralShiftV).toBeGreaterThan(1);
+  });
+
+  it('a board whose circuit has an impossible load or power factor is not passed', () => {
+    for (const bad of [load('x', 'R', -5), load('x', 'R', 5, 0), load('x', 'R', 5, 1.4)]) {
+      const f = unbalancedFlow(net([load('a', 'R', 2), bad]));
+      expect(board(f, 'DB').status).toBe('bad');
+      expect(f.circuits.find((c) => c.feeder.id === 'x')!.status).toBe('bad');
+    }
+  });
+
   it('runs on the sample project: every board energised, finite results, converged', () => {
     const f = unbalancedFlow(sampleProject);
     expect(f.converged).toBe(true);

@@ -1,0 +1,4 @@
+{
+  "title": "Load flow: board voltages, in-line transformers, LV supplies and cable types",
+  "text": "The Phase balance study now uses each board's own voltage, counts in-line transformers and LV supplies, and no longer shows OK when a length, load, power factor or voltage is missing. The OpenDSS and pandapower comparison and the .dss export use the data of aluminium cables and busducts, keep similar board names apart, and warn about diversity and missing data. Compare a phase balance study already issued with the new one."
+}

@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { Project } from '../types';
-import { buildingCount, buildingInfoOf, summarizeBuilding } from '../calc/building';
+import { buildingCount, buildingInfoOf, buildingUseText, summarizeBuilding } from '../calc/building';
 import { floorLoads, unitLoads } from '../calc/buildingDesign';
 import { panelSummary } from './mdSheet';
 import { connectedPhaseKw } from './mdSheet';
@@ -40,7 +40,7 @@ export function buildingSheet(project: Project, buildingId: string): BuildingShe
   const src = b.riser?.fromBoardId ? project.boards.find((x) => x.id === b.riser!.fromBoardId) : undefined;
   const df = src ? panelSummary(project, src).df : tclKw ? fl.reduce((s, r) => s + r.demandKw, 0) / tclKw : 1;
   return {
-    name: b.name, count: buildingCount(b), use: b.use ?? '', description: sum.description, floors: sum.floors, gfaM2: sum.gfaM2, buaM2: sum.buaM2, heightM: sum.heightM,
+    name: b.name, count: buildingCount(b), use: buildingUseText(info, b), description: sum.description, floors: sum.floors, gfaM2: sum.gfaM2, buaM2: sum.buaM2, heightM: sum.heightM,
     rows: fl.map((r) => ({ tag: r.floor.tag, level: r.floor.name, kind: r.floor.level.kind, grossM2: r.grossM2, connectedKw: r.connectedKw, demandKw: r.demandKw, wPerM2: r.grossM2 ? (r.connectedKw * 1000) / r.grossM2 : 0, dbs: r.dbs.join(', ') })),
     units: [...byType.entries()].map(([type, t]) => ({ type, count: t.count, connectedKw: t.kw, meters: [...t.meters.entries()].map(([m, n]) => `${n} × ${m}`).join(', ') })),
     meters, tclKw, mdlKw: tclKw * df, df, source: src ? `${src.id} (TCL incl. services ${fig.power(connectedPhaseKw(project, src.id).R + connectedPhaseKw(project, src.id).Y + connectedPhaseKw(project, src.id).B)} kW)` : undefined
@@ -51,7 +51,7 @@ export function buildingSummaryHtml(project: Project, ids: string[]): string {
   const sheets = ids.map((id) => buildingSheet(project, id)).filter((x): x is BuildingSheet => !!x);
   const page = (s: BuildingSheet) => `<section class="pg">
   <header><div><h1>${esc(s.name)} — building load summary</h1><div class="m">${esc(project.name)} · ${esc(revisionStamp(project))}${project.info?.plotNo ? ` · Plot ${esc(project.info.plotNo)}` : ''}</div>${s.count > 1 ? `<div>${s.count} identical buildings: the figures are for one</div>` : ''}</div></header>
-  <table class="kv"><tr><th>Use</th><td>${esc(s.use || '—')}</td><th>Floors</th><td>${esc(s.description || '—')} (${s.floors})</td><th>Height</th><td>${fig.fixed(s.heightM, 1)} m</td></tr>
+  <table class="kv"><tr><th>Use</th><td>${esc(s.use || '—')}</td><th>Floors</th><td>${esc(s.description || '—')} (${s.floors})</td><th>Height</th><td>${fig.fixed(s.heightM, 1)}&nbsp;m</td></tr>
   <tr><th>GFA</th><td>${fig.size(s.gfaM2)} m²</td><th>Built-up area</th><td>${fig.size(s.buaM2)} m²</td><th>Fed from</th><td>${esc(s.source ?? '—')}</td></tr></table>
   <h2>Load per floor</h2>
   <table><colgroup><col style="width:14mm"><col style="width:28mm"><col style="width:26mm"><col style="width:26mm"><col style="width:26mm"><col style="width:18mm"><col></colgroup><thead><tr><th>Floor</th><th>Level</th><th class="n">Gross area (m²)</th><th class="n">Connected (kW)</th><th class="n">Demand (kW)</th><th class="n">W/m²</th><th>DBs</th></tr></thead><tbody>
