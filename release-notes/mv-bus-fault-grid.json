@@ -1,0 +1,4 @@
+{
+  "title": "MV switchgear check counts the grid before boards are drawn",
+  "text": "With a grid and MV generators but no transformer board on the grid yet, the fault at the MV switchboard now includes the grid. Before, the switchgear was checked against the generators alone, which could pass a rating that is too low."
+}
