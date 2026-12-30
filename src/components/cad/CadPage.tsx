@@ -176,7 +176,7 @@ import { arcSweepDeg, captureErased, createLastErasedStore, formatArcAngleMeasur
 import { colorPrompt, formatLtScale, lineweightLabel, lineweightPrompt, linetypeLabel, linetypeListText, linetypePrompt, ltScalePrompt, parseColorInput, parseLineweightInput, parseLinetypeInput, parseLtScaleInput, type PropAsk } from './cadPropCmds';
 import { DONUT_CENTRE_PROMPT, DONUT_DEFAULT_INSIDE, donutDefaultOutside, donutInsidePrompt, donutItem, donutOutsidePrompt, formatDonutNumber, nextOutsideDefault, parseDonutDiameter, type DonutStep } from './cadDonut';
 import { attDispLabel, attDispPrompt, basePrompt, formatBaseCoord, parseAttDispInput } from './cadBaseAttdisp';
-import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
+import { ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { rotateClick, rotatePreviewAngle, rotatePrompt, rotateTyped, scaleClick, scalePreviewFactor, scalePrompt, scaleTyped, transformRubberLine, type RotateOpt, type ScaleOpt } from '../../model/cadTransformOpts';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
@@ -4711,7 +4711,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         cad.setTool('none'); return;
       }
       const items = typedTable(tbl, at, textH, ANNO_LAYER);
-      change(items.reduce((q, x) => addSketch(q, view.file, x).project, project), `TABLE  ${tbl.rows} row${tbl.rows === 1 ? '' : 's'} × ${tbl.cols} column${tbl.cols === 1 ? '' : 's'}: edit a cell with ED or a double-click · ⌘Z to undo`);
+      const tag = { id: nextDataTableId(sketch), kind: 'blank' as const, at, h: textH };
+      change(items.reduce((q, x) => addSketch(q, view.file, { ...x, dtable: tag }).project, project), `TABLE  ${tbl.rows} row${tbl.rows === 1 ? '' : 's'} × ${tbl.cols} column${tbl.cols === 1 ? '' : 's'}: edit a cell with ED or a double-click · ⌘Z to undo`);
       cad.setTool('none'); return;
     }
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwClick(at, pixel); return; }
@@ -7831,22 +7832,96 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
             {sheetL && selV && <ViewportPanel project={project} sheet={sheetL} vp={selV} refs={xr.refs.map((r) => r.name)} onChange={(patch, what) => patchVp(selV, patch, what)}
             onDelete={() => { setVps((l) => l.filter((x) => x.id !== selV.id), `${vpName(vps, selV.id)} deleted${vps.length === 1 ? ' (the layout shows the level as worked out again)' : ''}`); cad.setVpSel(null); cad.setMsVp(null); }}
             onLayers={() => setShowLM(true)} onClip={() => clipStart(selV.id)} onUnclip={() => clipOff(selV.id)} />}
-          {view && (srcSk.length > 0 || !pickedName) && <PropertiesPalette blocks={defsAll} key={srcSk.map((it) => it.id).join()} items={srcSk} devices={pickedItems.length} layers={drawnLayers(sketch, [...(layerFile.layers ?? []), curLayer])} styles={styles} current={curLayer} textMm={anno.textMm} k={units.factor}
-                  onItems={(next, what) => {
-                    // Objects of the opened drawing changed are taken over with their changes, in the one change.
-                    const mine = next.filter((it) => !standInHandle(it.id)), theirs = next.filter((it) => standInHandle(it.id));
-                    if (theirs.length && !changeStandIns(theirs, `${what} · ⌘Z to undo`, mine)) return;
-                    if (!theirs.length) change(mine.reduce((q, it) => updateSketch(q, fileOf(), it), project), `${what} · ⌘Z to undo`);
-                  }}
-                  onCurrent={setCurrentLayer} newProps={newProps} linetypes={project.cadLinetypes} onNewProps={setProps} onTextMm={(mm) => change({ ...project, cadAnno: { ...anno, textMm: mm } }, `Annotation: ${mm} mm text at 1:${anno.scale} · ⌘Z to undo`)}
-                  titleBlock={tb ? { name: project.titleTemplates?.find((x) => x.id === tbIdOf(view.file))?.name ?? '', fields: TB_FIELDS, onField: (f) => { cad.setTextPreset({ text: f, h: 2.5, layer: TB_LAYERS.field }); cad.setTool('text'); cad.say(`TEXT  Click where ${f} goes:`); }, onSave: () => { const r = saveTitleBlockFromCad(project, view.file); if (r.project !== project) change(r.project, r.message); else cad.say(r.message); } } : undefined}
-                  bare />}
-          {(pickedName || result) && <>
-          <h4>{pickedName ? 'Selected' : 'Result'}{pickedName && <span className="m">{pickedName}</span>}</h4>
-          <div className="cad-res">
-            {many && pickedSk.length ? <DrawnSelectionPanel items={pickedSk} devices={pickedItems.length} onEdit={editSketch} /> : many ? <SelectionPanel key={[...pickedKeys].join()} project={project} items={pickedItems} circuits={circuits} level={floor ? floorLabel(project.building, floor) : undefined} onEdit={editDevices} /> : result ? <ResultView r={result.kind === 'sketch' && selSketch ? { kind: 'sketch', it: selSketch } : result} view={view!} toM={toM} toM2={toM2} project={project} onChange={onChange} onMove={() => cad.setTool('move')} onRemove={removeSelected} onCopy={() => cad.setTool('copy')} onRotate={() => cad.setTool('rotate')} onAdded={() => setResult(null)} fittings={fittings} /> : null}
-          </div>
-          </>}
+          {(() => {
+            const archInfo = view && srcSk.length === 0 && result?.kind === 'object'
+              ? { obj: result.o, layerName: view.info.layers[result.o.layer]?.name ?? '—', layerColor: hex(view.info.layers[result.o.layer]?.rgb ?? 0) }
+              : undefined;
+            const drawnMany = many && pickedSk.length > 0;
+            const showLegacyBox = !drawnMany && ((many && pickedItems.length > 0) || (!!result && (result.kind === 'device' || result.kind === 'dist' || result.kind === 'area')));
+            const ds = dimStylesOf(project);
+            const unitMeta = CAD_UNITS.find((u) => u.id === units.unit);
+            return (
+              <>
+                {view && (srcSk.length > 0 || !!archInfo || !pickedName) && (
+                  <PropertiesPalette
+                    blocks={defsAll}
+                    key={srcSk.map((it) => it.id).join() || (archInfo ? `arch:${archInfo.obj.handle}` : 'none')}
+                    items={srcSk}
+                    devices={pickedItems.length}
+                    layers={drawnLayers(sketch, [...(layerFile.layers ?? []), curLayer])}
+                    styles={styles}
+                    current={curLayer}
+                    textMm={anno.textMm}
+                    k={units.factor}
+                    onItems={(next, what) => {
+                      // Objects of the opened drawing changed are taken over with their changes, in the one change.
+                      const mine = next.filter((it) => !standInHandle(it.id)), theirs = next.filter((it) => standInHandle(it.id));
+                      if (theirs.length && !changeStandIns(theirs, `${what} · ⌘Z to undo`, mine)) return;
+                      if (!theirs.length) change(mine.reduce((q, it) => updateSketch(q, fileOf(), it), project), `${what} · ⌘Z to undo`);
+                    }}
+                    onCurrent={setCurrentLayer}
+                    newProps={newProps}
+                    linetypes={project.cadLinetypes}
+                    onNewProps={setProps}
+                    onTextMm={(mm) => change({ ...project, cadAnno: { ...anno, textMm: mm } }, `Annotation: ${mm} mm text at 1:${anno.scale} · ⌘Z to undo`)}
+                    onEdit={drawnMany ? editSketch : undefined}
+                    onQuickSelect={() => setDlg('qselect')}
+                    onSelectObjects={() => { cad.setTool('none'); cad.say('SELECT  Click or drag a window to select objects.'); }}
+                    annoScale={anno.scale}
+                    onAnnoScale={(scale) => change({ ...project, cadAnno: { ...anno, scale } }, `Annotation scale 1:${scale} · ⌘Z to undo`)}
+                    drawingUnits={unitMeta ? `${unitMeta.label} (${units.label})` : units.label}
+                    drawingFormat={view.info.format}
+                    linkedLevel={floor ? floorLabel(project.building, floor) : undefined}
+                    fileName={view.file}
+                    textStyles={textStylesOf(project).styles.map((s) => s.name)}
+                    dimStyles={ds.styles}
+                    dimStyleCurrent={ds.current}
+                    onDimStyleCurrent={(name) => {
+                      const keep = dimStylesToStore(project, { ...ds, current: name });
+                      const { cadDimStyles: _d, ...rest } = project;
+                      change(keep ? { ...rest, cadDimStyles: keep } : rest, `Dimension style: ${name} · ⌘Z to undo`);
+                    }}
+                    mleaderStyles={mleaderStylesOf(project).styles}
+                    patterns={project.cadPatterns}
+                    trayRoutes={trayPlanOf(project).routes.map((r) => ({ id: r.id, name: r.name, from: r.from, to: r.to }))}
+                    fittings={fittings}
+                    cables={cablesOf(project).map((f) => ({
+                      id: f.id,
+                      label: cableLabel(project, f),
+                      lengthM: f.lengthM,
+                      verticalM: f.cadVerticalM ?? project.cadLength?.verticalM ?? 6,
+                      trayRoute: f.trayRoute,
+                      size: f.busduct ? 'Busduct' : `${f.parallel && f.parallel > 1 ? `${f.parallel}×` : ''}${f.cores}C × ${f.cableCsaMm2} mm²`
+                    }))}
+                    onFeederVertical={(feederId, verticalM) => change({
+                      ...project,
+                      feeders: project.feeders.map((f) => (f.id === feederId ? { ...f, cadVerticalM: verticalM } : f))
+                    }, `Cable vertical allowance ${verticalM.toFixed(1)} m · ⌘Z to undo`)}
+                    feeders={project.feeders}
+                    onRefreshTable={() => {
+                      const r = refreshDataTables(project, view.file, floor?.ref);
+                      if (r.tables) change(r.project, `TABLEUPDATE  ${r.tables} table${r.tables === 1 ? '' : 's'} updated · ⌘Z to undo`);
+                    }}
+                    archObject={archInfo}
+                    onAction={(act) => {
+                      if (act === 'move') cad.setTool('move');
+                      else if (act === 'copy') cad.setTool('copy');
+                      else if (act === 'rotate') cad.setTool('rotate');
+                      else removeSelected();
+                    }}
+                    titleBlock={tb ? { name: project.titleTemplates?.find((x) => x.id === tbIdOf(view.file))?.name ?? '', fields: TB_FIELDS, onField: (f) => { cad.setTextPreset({ text: f, h: 2.5, layer: TB_LAYERS.field }); cad.setTool('text'); cad.say(`TEXT  Click where ${f} goes:`); }, onSave: () => { const r = saveTitleBlockFromCad(project, view.file); if (r.project !== project) change(r.project, r.message); else cad.say(r.message); } } : undefined}
+                    bare
+                  />
+                )}
+                {showLegacyBox && <>
+                  <h4>{pickedName ? 'Selected' : 'Result'}{pickedName && <span className="m">{pickedName}</span>}</h4>
+                  <div className="cad-res">
+                    {many && pickedItems.length > 0 ? <SelectionPanel key={[...pickedKeys].join()} project={project} items={pickedItems} circuits={circuits} level={floor ? floorLabel(project.building, floor) : undefined} onEdit={editDevices} /> : result ? <ResultView r={result} view={view!} toM={toM} toM2={toM2} project={project} onChange={onChange} onMove={() => cad.setTool('move')} onRemove={removeSelected} onCopy={() => cad.setTool('copy')} onRotate={() => cad.setTool('rotate')} onAdded={() => setResult(null)} fittings={fittings} /> : null}
+                  </div>
+                </>}
+              </>
+            );
+          })()}
       </div>
   );
   const dock = !showProps ? (

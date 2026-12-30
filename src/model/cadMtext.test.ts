@@ -106,7 +106,7 @@ describe('Notes: the DXF MTEXT codes', () => {
 describe('Notes in the Properties palette', () => {
   it('shows contents as plain lines, the height, width, rotation and justification, and sets them', async () => {
     const { propValue, textRows, withProp } = await import('./cadProps');
-    expect(textRows('mtext').map((d) => d.key)).toEqual(['text', 'h', 'boxw', 'rot', 'attach']);
+    expect(textRows('mtext').map((d) => d.key)).toEqual(['text', 'tstyle', 'h', 'boxw', 'lsp', 'rot', 'attach', 'mask']);
     expect(propValue(note, 'text', 0.001)).toBe(plainText(note));
     expect([propValue(note, 'boxw', 0.001), propValue(note, 'attach', 0.001)]).toEqual([1.5, 'TL']);
     expect(withProp(note, 'text', 'ONE\nTWO', 0.001)!.note).toEqual([{ runs: [{ s: 'ONE' }] }, { runs: [{ s: 'TWO' }] }]);

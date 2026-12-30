@@ -925,6 +925,8 @@ export interface SketchItem {
   rot?: number;
   /** A text: where its anchor (pts[0]) sits on its box (src/model/cadText.ts); left out: the left end of its baseline. */
   just?: import('./model/cadText').TextJust;
+  /** A text or note: the name of its text style (left out: Standard). */
+  textStyle?: string;
   /** A note (mtext, a paragraph text in a box): its paragraphs of plain, bold and underlined runs, its box's width
    * (drawing units; none: as wide as its longest line) and its line spacing (1: lines 5/3 of the height apart). Its
    * anchor (pts[0]) sits at `just` on the box, TL when left out (src/model/cadMtext.ts). */
@@ -956,7 +958,7 @@ export interface SketchItem {
   swlink?: { sw: string; lights: string[] };
   /** A project-data CAD table (TABLE / DTABLE / TABLEUPDATE; src/model/cadTable.ts): every line and text of one table
    * shares this id so TABLEUPDATE can refresh its rows from the latest project data at its anchor. */
-  dtable?: { id: string; kind: import('./model/cadTable').DataTableKind; at: [number, number]; h: number; scope?: 'level' | 'all'; heading?: string };
+  dtable?: { id: string; kind: import('./model/cadTable').TableSource; at: [number, number]; h: number; scope?: 'level' | 'all'; heading?: string };
   /** A cable tray run (a polyline along its centreline): its width, what it carries, and the tray route it is on, once
    * assigned. */
   tray?: { widthMm: number; service?: string; route?: string };
