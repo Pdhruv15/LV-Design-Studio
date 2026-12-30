@@ -70,7 +70,7 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
     const { proposals, unmet } = suggestMvSettings(project, ch);
     const notes = unmet.map((u) => <div key={u} className="m">{u}</div>);
     if (!proposals.length) {
-      await ask({ title: 'The settings already meet the margins', message: notes.length ? <>{notes}</> : undefined, confirmLabel: 'Close', notice: true });
+      await ask({ title: unmet.length ? 'No setting can meet every check' : 'The settings already meet the margins', message: notes.length ? <>{notes}</> : undefined, confirmLabel: 'Close', notice: true });
       return;
     }
     const ok = await ask({

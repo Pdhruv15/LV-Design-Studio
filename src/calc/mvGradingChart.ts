@@ -1,5 +1,5 @@
-import { settingsOf, type Board, type MvRelay, type Project } from '../types';
-import { fuseTimeS, lvBreakerTimeAtS, relayTimeS, type MvGradingChain } from './mvGrading';
+import { type Board, type MvRelay, type Project } from '../types';
+import { fuseTimeS, gradingSettings, lvBreakerTimeAtS, relayTimeS, type MvGradingChain } from './mvGrading';
 
 /** One curve on the grading chart: current (A, referred to the MV voltage) against operating time (s). */
 export interface GradingCurve {
@@ -79,7 +79,7 @@ function lvBreakerCurve(board: Board, ratio: number, toA: number): { a: number; 
 
 /** Curves, markers and fault lines of one grading chain, all currents referred to the chain's MV voltage. */
 export function mvGradingChart(project: Project, chain: MvGradingChain): GradingChart {
-  const settings = settingsOf(project);
+  const settings = gradingSettings(project);
   const { board, rmu, grid, tx, faults } = chain;
   const ratio = tx.lvKv / tx.mvKv;
   const topA = Math.max(faults.mvBusMaxKa ?? 0, faults.lvMaxKaAtMv ?? 0, 1) * 1000 * 1.5;
