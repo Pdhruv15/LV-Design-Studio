@@ -159,6 +159,27 @@ describe('external engines on the reference networks', () => {
   });
 });
 
+describe.skipIf(!python)('external engines read the project as the app does', () => {
+  const inc = (id: string, to: string, lengthM: number) => ({ id, boardId: 'MDB', feedsBoardId: to, name: id, loadKw: 0, demandFactor: 1, powerFactor: 1, lengthM, cableCsaMm2: 95, cores: 4 as const, breakerRatingA: 250, breakerIcuKa: 36 });
+  const net = (a: string, b: string): Project => ({
+    name: 'Ref as the app', voltageV: 400, frequencyHz: 50, ambientC: 30, vdLimitPct: 4, updatedAt: '',
+    boards: [{ id: 'MDB', name: 'MDB', sourceKva: 1000, sourceImpedancePct: 5 }, { id: a, name: a, upstreamId: 'MDB' }, { id: b, name: b, upstreamId: 'MDB' }],
+    feeders: [inc('F 1', a, 20), inc('F.1', b, 90), { ...inc('L1', '', 20), boardId: a, feedsBoardId: undefined, loadKw: 60, powerFactor: 0.9 }, { ...inc('L2', '', 20), boardId: b, feedsBoardId: undefined, loadKw: 90, powerFactor: 0.9 }]
+  });
+  const base = net('DB 1', 'DB.1'); // two names that OpenDSS would read as one
+  const cases: Record<string, Project> = {
+    'similar names': base,
+    'aluminium cables': { ...base, cableDataByType: true, feeders: base.feeders.map((f) => ({ ...f, cableType: 'AL/XLPE/SWA/PVC' })) },
+    'a busduct': { ...base, feeders: base.feeders.map((f) => (f.id === 'F.1' ? { ...f, busduct: { rMohmPerM: 0.05, xMohmPerM: 0.03, ratingA: 800 } } : f)) }
+  };
+  for (const id of ENGINES) for (const [name, p] of Object.entries(cases)) {
+    it.skipIf(!has(id))(`${id}: ${name}`, async () => {
+      const r = await study(id, p);
+      for (const e of evaluateProject(p)) expect(Math.abs(r.feeders[e.feeder.id].vdTotalPct! / e.vdTotalPct - 1), `${e.feeder.id} ${r.feeders[e.feeder.id].vdTotalPct} vs ${e.vdTotalPct}`).toBeLessThan(0.06);
+    }, 60_000);
+  }
+});
+
 describe.skipIf(!python)('external engine error messages', () => {
   const net = referenceNetworks['three-level'];
   const overloaded: Project = { ...net, feeders: net.feeders.map((f) => (f.id === 'MDB-CH' ? { ...f, loadKw: 40000 } : f)) };

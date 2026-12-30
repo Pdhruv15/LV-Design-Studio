@@ -1,6 +1,6 @@
-import { exportDss } from './opendss/exportDss';
+import { diversityWarning, dssNames, exportDss, feederPerKm } from './opendss/exportDss';
 import type { CalcEngine, EngineProbe, StudyResults } from './types';
-import type { Project } from '../types';
+import type { Feeder, Project } from '../types';
 import { cables } from '../calc/cableTable';
 import { resistanceFactor } from '../calc/electrical';
 
@@ -30,11 +30,28 @@ export interface EngineRequest {
   dss?: string;
   cables: [number, number, number, number][];
   rFactor: number;
+  /** R and X (Ω/km, one run, at the voltage-drop temperature) and runs of each feeder's own cable or busduct, by feeder id; null: no data for it. */
+  lines: Record<string, [number, number, number] | null>;
+  /** OpenDSS: the script's names of the boards and feeders, by id. */
+  names?: { boards: Record<string, string>; feeders: Record<string, string> };
+}
+
+function lineOf(project: Project, f: Feeder): [number, number, number] | null {
+  try {
+    const { r, x, runs } = feederPerKm(project, f);
+    return [r, x, runs];
+  } catch {
+    return null; // no cable data for the size
+  }
 }
 
 /** What the Python helper is sent to study a project (also used by the engine golden tests). */
 export function engineRequest(engine: EngineRequest['engine'], project: Project): EngineRequest {
-  return { engine, project, ...(engine === 'opendss' ? { dss: exportDss(project).script } : {}), ...engineCableData(project) };
+  const names = dssNames(project);
+  return {
+    engine, project, ...engineCableData(project), lines: Object.fromEntries(project.feeders.map((f) => [f.id, lineOf(project, f)])),
+    ...(engine === 'opendss' ? { dss: exportDss(project).script, names: { boards: Object.fromEntries(names.boards), feeders: Object.fromEntries(names.feeders) } } : {})
+  };
 }
 
 function pythonEngine(id: EngineRequest['engine'], name: string): CalcEngine {
@@ -50,7 +67,8 @@ function pythonEngine(id: EngineRequest['engine'], name: string): CalcEngine {
       if (project.mvLinks?.length) throw new Error('This comparison does not cover an MV mesh (links between RMUs): the engine reads the MV supplies only, so its figures would not compare.');
       const res = await window.lvds.engines.run(engineRequest(id, project));
       if ('error' in res) throw new Error(res.error);
-      return res;
+      const diversity = diversityWarning(project);
+      return diversity ? { ...res, messages: [diversity, ...res.messages] } : res;
     }
   };
 }
