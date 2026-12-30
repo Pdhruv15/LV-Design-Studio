@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { boardLocation } from '../../model/levels';
 import type { Project } from '../../types';
 import { boardsInSupplyOrder, boardSummary } from '../../calc/summary';
-import { iecDiversity, MATERIAL_LABEL, riserFromBuilding, newRiser, sizeRiser, TYPICAL_BUSBAR_DATA, type BusbarData, type BusbarType, type BusMaterial, type BusRiser, type RiserFloor, type RiserResult } from '../../calc/busbar';
+import { iecDiversity, MATERIAL_LABEL, riserFromBuilding, newRiser, runsBothWays, sizeRiser, TYPICAL_BUSBAR_DATA, type BusbarData, type BusbarType, type BusMaterial, type BusRiser, type RiserFloor, type RiserResult } from '../../calc/busbar';
 import { boardTapOffInfo, DEFAULT_TAP_OFF_CABLE_WARN_M, tapOffCableWarnM } from '../../calc/busway';
 import { downstreamSummary } from '../../diagram/riserLayout';
 import { buildSection, buildStudyReportHtml, scopeOf, setupOf } from '../../docs/studyReport';
@@ -258,7 +258,7 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
                   <dt>Length</dt><dd>{txt.fixed(res.lengthM, 1)} m <span className="m">({txt.fixed(riser.feedM, 1)} feed + {txt.fixed(res.lengthM - riser.feedM, 1)} vertical)</span></dd>
                   <dt>Straight lengths</dt><dd>{res.elements} × {riser.elementM} m</dd>
                   {res.weightKg !== undefined && <><dt>Weight</dt><dd>{f0(res.weightKg)} kg · {res.type!.kgPerM} kg/m <span className="m">(check the slab and the riser supports)</span></dd></>}
-                  <dt>Parts</dt><dd>1 end-feed unit, 1 end cap, {riser.elbows} elbows, {res.tapOffs} tap-off units, fire barriers at each slab</dd>
+                  <dt>Parts</dt><dd>1 end-feed unit, {runsBothWays(res) ? '2 end caps, 1 tee unit' : '1 end cap'}, {riser.elbows} elbows, {res.tapOffs} tap-off units, fire barriers at each slab</dd>
                 </dl>
               </section>
               {alt && (
