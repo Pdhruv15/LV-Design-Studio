@@ -48,9 +48,11 @@ const lampAt = (u: number, acc?: true): SymPrim[] => [c(u, 40, 6, 'sym', acc), p
 const smallBox = (code: string): SymPrim[] => [r(16, 29.5, 28, 21), t(30, 40, code)];
 /** A motor starter's code in a box less tall than the frame (18 of 32), drawn at SYM_SCALE.starter: room round the code. */
 const starterBox = (code: string): SymPrim[] => [r(16, 31, 28, 18), t(30, 40, code)];
-/** A board: lead-in, the 50 × 25 outline (`edge`) and its pattern, which tells the kind of board. */
-const board = (...pattern: SymPrim[]): SymPrim[] => [p('M30 24V27.5'), { k: 'r', x: 5, y: 27.5, w: 50, h: 25, edge: true }, ...pattern];
+/** A board: the 50 × 25 outline (`edge`) and its pattern, which tells the kind of board. */
+const board = (...pattern: SymPrim[]): SymPrim[] => [{ k: 'r', x: 5, y: 27.5, w: 50, h: 25, edge: true }, ...pattern];
 const fillP = (d: string) => p(d, 'fill');
+/** A board symbol's outline is this far above and below its body centre: a cable from above or below ends there. */
+export const BOARD_HALF_H = 12.5;
 const boardCode = (code: string): SymPrim[] => board(t(30, 40, code, code.length <= 2 || undefined));
 const FRAME = r(8.5, 31, 43, 18, 'open');
 const CROSS_LINES = p('M5 27.5L55 52.5M5 52.5L55 27.5');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { PANEL_SYMBOL_IDS, placePath, Sym, SYM_BOX, SYM_SCALE, SYMBOL_IDS, SYMBOLS, symSvg, type SymPrim } from './symbolLibrary';
+import { BOARD_HALF_H, PANEL_SYMBOL_IDS, placePath, Sym, SYM_BOX, SYM_CY, SYM_SCALE, SYMBOL_IDS, SYMBOLS, symSvg, type SymPrim } from './symbolLibrary';
 import RiserDiagram, { RiserLegendSvg } from './RiserDiagram';
 import { sampleProject } from '../data/sampleProject';
 import FeederRiserDiagram, { FeederRiserLegendSvg } from './FeederRiserDiagram';
@@ -30,14 +30,14 @@ describe('symbol library', () => {
     for (const q of body) for (const [u, v] of points(q)) expect(inBox(u, v), `${id} ${q.k} at ${u},${v}`).toBe(true);
   });
 
-  // Board symbols are 2:1: a 50 × 25 outline centred on the body centre, a lead-in from the box top, the pattern inside the outline.
-  it.each(PANEL_SYMBOL_IDS)('%s is a 50 × 25 outline centred on (30, 40), entered from the top', (id) => {
+  // Board symbols are 2:1: a 50 × 25 outline centred on the body centre with the pattern inside it, and nothing standing out of it.
+  it.each(PANEL_SYMBOL_IDS)('%s is a 50 × 25 outline centred on (30, 40) with nothing outside it', (id) => {
     const prims = SYMBOLS[id].prims as SymPrim[];
     const edge = prims.find((q) => q.k === 'r' && q.edge) as Extract<SymPrim, { k: 'r' }>;
     expect([edge.x, edge.y, edge.w, edge.h]).toEqual([5, 27.5, 50, 25]);
-    expect(prims[0]).toMatchObject({ k: 'p', d: 'M30 24V27.5' });
-    expect(prims.indexOf(edge)).toBe(1);
-    for (const q of prims.slice(2)) for (const [u, v] of points(q)) {
+    expect(edge.y).toBe(SYM_CY - BOARD_HALF_H);
+    expect(prims.indexOf(edge)).toBe(0);
+    for (const q of prims) for (const [u, v] of points(q)) {
       expect(u >= 5 - 0.01 && u <= 55.01 && v >= 27.5 - 0.01 && v <= 52.5 + 0.01, `${id} ${q.k} at ${u},${v}`).toBe(true);
     }
   });
@@ -48,7 +48,7 @@ describe('symbol library', () => {
     expect(live).toContain('stroke-dasharray:4 2.5');
     expect(live).toContain('<rect x="85" y="42.5" width="30" height="15"'); // the outline stays
     expect(live).toContain('M 86.5 44 L 113.5 44 L 86.5 56 Z'); // the fill, inset 2.5 units
-    expect(live).toContain('M 100 40.4 V 42.5'); // the lead-in is drawn as normal
+    expect(live).not.toContain('M 100 40.4'); // no line on top
     const print = symSvg('p-smdb', 100, 50, 0.6, false, true);
     expect(print).toContain('data-sym-ex="1"');
     expect(print).toContain('stroke-dasharray="4 2.5"');

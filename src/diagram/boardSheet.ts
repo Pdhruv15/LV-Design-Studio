@@ -22,7 +22,7 @@ import { boardSymbolOf } from './panelBox';
 import { supplyPoint, type SupplyPoint } from './supplyPoint';
 import { textWidth } from './panelLabels';
 import { sourceSymSvg } from './sourceSymbol';
-import { symSvg, SYM_SCALE } from './symbolLibrary';
+import { BOARD_HALF_H, symSvg, SYM_SCALE } from './symbolLibrary';
 
 /** One board's single line diagram as a printable drawing (black on white,
  * SVG for the PDF sheet and the DXF): the supply and incomer, the busbar and
@@ -135,7 +135,7 @@ export function boardSheetSvg(project: Project, board: Board, results: FeederRes
   } else {
     // The board above as its symbol (the line alone when it is not in the project).
     const up = project.boards.find((b) => b.id === board.upstreamId);
-    out.push(up ? `${symSvg(boardSymbolOf(project, up), cx, 14, SYM_SCALE.legend, false, !!up.existing)}${ln(cx, 14 + 12.5 * SYM_SCALE.legend, cx, 90)}` : ln(cx, 0, cx, 90));
+    out.push(up ? `${symSvg(boardSymbolOf(project, up), cx, 14, SYM_SCALE.legend, false, !!up.existing)}${ln(cx, 14 + BOARD_HALF_H * SYM_SCALE.legend, cx, 90)}` : ln(cx, 0, cx, 90));
     // A board on a busway riser is named by its tap-off, the riser's source board below it.
     const sheetNote = opts.fromSheet ? ` (SHEET ${opts.fromSheet})` : '';
     const lines = riser

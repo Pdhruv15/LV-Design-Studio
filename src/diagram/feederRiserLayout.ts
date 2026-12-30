@@ -8,7 +8,7 @@ import { deviceKind, devicePoles } from './deviceText';
 import { sizeRiser, type BusRiser } from '../calc/busbar';
 import { boardSymbolOf } from './panelBox';
 import type { SymbolId } from './symbolLibrary';
-import { ATS_GEN, ATS_REACH, GEN_REACH, TX_REACH, U } from './riserLayout';
+import { ATS_GEN, ATS_REACH, GEN_REACH, PANEL_HALF_H, TX_REACH, U } from './riserLayout';
 import { fmtFixed } from '../util/format';
 
 /** Riser schematic with individual feeders: every panel that feeds other
@@ -173,7 +173,7 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
       const cp = panels.get(c.id), lf = leaves.get(c.id);
       const targetY = cp ? cp.busY : lf!.y;
       const up = targetY < p.busY;
-      const yTo = cp ? (up ? cp.y2 : cp.y1) : lf!.y + (up ? 0.45 : -0.45) * U;
+      const yTo = cp ? (up ? cp.y2 : cp.y1) : lf!.y + (up ? PANEL_HALF_H : -PANEL_HALF_H);
       const edge = up ? p.y1 : p.y2;
       const brk: [number, number] = up ? [p.busY - 0.5 * U, p.busY - 1.3 * U] : [p.busY + 0.25 * U, p.busY + 0.95 * U];
       const fr = !!(f && cableTypeOf(project, f).fireRated);
@@ -234,7 +234,7 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
   for (const r of roots) {
     const p = panels.get(r.id);
     const x = p ? p.incomerX : xOf(r);
-    const yIn = p ? p.y2 : leaves.get(r.id)!.y + 0.45 * U;
+    const yIn = p ? p.y2 : leaves.get(r.id)!.y + PANEL_HALF_H;
     if (p) feeders.push({ x, yBus: p.busY, brk: [p.busY + 0.2 * U, p.busY + 0.95 * U], yTo: p.y2, device: [r.incomerDevice === 'ACB' || (r.ratedCurrentA ?? 0) > 1600 ? 'ACB' : 'MCCB'], cable: '', incomer: true });
     if (r.sourceKva) {
       sources.push({ kind: 'tx', x, y: srcY, title: txName(project, r.id) ?? `TX-${r.id}`, sub: `${r.sourceKva} kVA` });

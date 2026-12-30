@@ -7,7 +7,7 @@ import { addZ, faultWithUnits, feederStartZ, impedanceToBoard, runsOf, upstreamV
 import { buswayZMax } from '../calc/busway';
 import { panelSummary } from '../calc/panelDemand';
 import { boardSymbolOf } from './panelBox';
-import type { SymbolId } from './symbolLibrary';
+import { BOARD_HALF_H, SYM_SCALE, type SymbolId } from './symbolLibrary';
 import { riserIncomerBreakerType, riserVoltageV, sizeRiser, type BusRiser, type RiserFloorResult, type RiserResult } from '../calc/busbar';
 import { fmtFixed } from '../util/format';
 
@@ -17,6 +17,8 @@ import { fmtFixed } from '../util/format';
  * Every symbol is drawn from one unit U, so they all scale together. */
 
 export const U = 20; // symbol unit (px): DB 1.6U × 0.9U, tap-off 0.6U
+/** Half the height of a board symbol on the riser views, where a cable from above or below ends. */
+export const PANEL_HALF_H = BOARD_HALF_H * SYM_SCALE.legend;
 /** Library symbols of the sources: their scales, and how far each reaches along its line. */
 export const TX_S = 1.1, GEN_S = 0.86, ATS_S = 0.6;
 export const TX_REACH = 16 * TX_S, GEN_REACH = 14 * GEN_S, ATS_REACH = 16 * ATS_S;
@@ -371,7 +373,7 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
       used.add(fr ? 'fr' : 'cable');
       const pts: [number, number][] = sameRow
         ? [[parent.x + 0.8 * U, parent.y], [n.x - 0.8 * U, n.y]]
-        : [[parent.x + 0.8 * U, parent.y], [n.x, parent.y], [n.x, n.y + (n.y < parent.y ? 0.45 * U : -0.45 * U)]];
+        : [[parent.x + 0.8 * U, parent.y], [n.x, parent.y], [n.x, n.y + (n.y < parent.y ? PANEL_HALF_H : -PANEL_HALF_H)]];
       const midY = (parent.y + n.y) / 2;
       links.push({ points: pts, label: cableText(c), fireRated: fr, labelAt: sameRow ? [(parent.x + n.x) / 2, parent.y - 0.4 * U] : [n.x - 0.35 * U, midY], vertical: !sameRow });
       walk(n);
