@@ -91,6 +91,13 @@ const tg = (label: string) => document.querySelector<HTMLButtonElement>(`.cad-st
 const result = () => document.querySelector('.cad-res')?.textContent ?? '';
 /** A layer's On switch in the layer palette. */
 const layerOn = (name: string) => document.querySelector<HTMLButtonElement>(`[aria-label="${name} on"]`)!;
+/** The Properties palette: its text, and a row's value by the row's label (a list or field: its value). */
+const palette = () => document.querySelector('[aria-label="Properties palette"]')?.textContent ?? '';
+const prop = (label: string) => {
+  const v = [...document.querySelectorAll('[aria-label="Properties palette"] .cad-pp-row')].find((r) => r.querySelector('.k')?.textContent === label)?.querySelector('.v');
+  const field = v?.querySelector('select, input') as HTMLSelectElement | null | undefined;
+  return field ? field.value : v?.textContent ?? '';
+};
 const command = async (text: string) => {
   const input = document.querySelector('input[aria-label="Command"]') as HTMLInputElement;
   await act(async () => {
@@ -196,9 +203,10 @@ describe('CAD view', () => {
     act(() => root.render(<Host />));
     await flush();
     await clickAt(6687.5 + 190, 7375); // on the light's circle
-    expect(result()).toMatch(/Block · L1/);
-    expect(result()).toMatch(/LayerE-LIGHT/);
-    expect(result()).toMatch(/CCTDB-GF1\/R1/);
+    await until(() => prop('Block name') === 'L1'); // the drawing's object read into the palette
+    expect(document.querySelector('.cad-dock-h')?.textContent).toContain('Block · L1');
+    expect(prop('Layer')).toBe('E-LIGHT');
+    expect(prop('CCT')).toBe('DB-GF1/R1');
   });
 
   it('crops a light block (CROP): asks first as it is on a circuit, cuts it at a window and erases it, in one change (one ⌘Z)', async () => {
@@ -231,7 +239,8 @@ describe('CAD view', () => {
     for (const it of items.filter((x) => x.kind === 'line' || x.kind === 'pline')) for (const [x] of it.pts) expect(x).toBeLessThanOrEqual(6687.5 + 1e-6);
     // The block is no longer picked: a click where it was finds what is under it, not the light.
     await clickAt(6687.5 + 190, 7375);
-    expect(result()).not.toMatch(/CCTDB-GF1\/R1/);
+    await flush();
+    expect(prop('CCT')).not.toBe('DB-GF1/R1');
   });
 
   it('finds a room area from the walls and adds it to Building information', async () => {
@@ -254,7 +263,7 @@ describe('CAD view', () => {
     await flush();
     const last = () => state.history[state.history.length - 1];
     await clickAt(6687.5 + 190, 7375); // on the light's circle
-    expect(result()).toMatch(/Block · L1/);
+    await until(() => prop('Block name') === 'L1');
     expect(button('Erase')).toBeTruthy();
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' })); });
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -263,13 +272,14 @@ describe('CAD view', () => {
     expect(project.cadSketch ?? []).toEqual([]); // nothing drawn in its place
     await flush();
     await clickAt(6687.5 + 190, 7375);
-    expect(result()).not.toMatch(/Block · L1/);
+    await flush();
+    expect(prop('Block name')).not.toBe('L1');
     await command('RESTOREDWG');
     expect(last()).toMatch(/^RESTOREDWG {2}1 erased drawing object back/);
     expect(project.cadErased?.['sample-villa-gf.dxf'] ?? []).toEqual([]);
     await flush();
     await clickAt(6687.5 + 190, 7375);
-    expect(result()).toMatch(/Block · L1/);
+    await until(() => prop('Block name') === 'L1');
     await command('RESTOREDWG');
     expect(last()).toBe('RESTOREDWG  Nothing of this drawing is erased.');
   });
@@ -633,9 +643,9 @@ describe('CAD view', () => {
     await command('tmask');
     await command('');
     expect(items()[0].mask).toBe(true);
-    await until(() => !!document.querySelector('[aria-label="Frame"]'));
+    await until(() => !!document.querySelector('[aria-label="Frame"]') && !!document.querySelector('[aria-label="Background mask"]'));
     expect((document.querySelector('[aria-label="Frame"]') as HTMLSelectElement).value).toBe('hexagon');
-    expect((document.querySelector('[aria-label="Mask"]') as HTMLSelectElement).value).toBe('Yes');
+    expect((document.querySelector('[aria-label="Background mask"]') as HTMLSelectElement).value).toBe('Yes');
     await command('tframe');
     await command('none');
     expect(items()[0].frame).toBeUndefined();
@@ -859,11 +869,14 @@ describe('CAD view', () => {
     expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toMatch(/^Cable tray 300 mm power, 10\.\d\d m \(no route: assign one when you know it\)/);
     act(() => state.setTool('none'));
     await clickAt(5000, 3000);
-    expect(result()).toMatch(/Cable tray.*Length10\.\d\d m.*CarriesPower.*Routenot assigned/);
-    const width = document.querySelector('.cad-res select[aria-label="Tray width"]') as HTMLSelectElement;
+    expect(document.querySelector('.cad-dock-h')?.textContent).toContain('Cable tray');
+    expect(prop('Length')).toMatch(/^10\.\d\d m$/);
+    expect([prop('Service'), prop('Route')]).toEqual(['Power', '']);
+    expect(document.querySelector('[aria-label="Route"] option:checked')?.textContent).toBe('Not assigned');
+    const width = document.querySelector('[aria-label="Properties palette"] select[aria-label="Width"]') as HTMLSelectElement;
     act(() => { width.value = '450'; width.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(project.cadSketch![0].items[0].tray).toEqual({ widthMm: 450, service: 'Power' });
-    const service = document.querySelector('.cad-res select[aria-label="Tray service"]') as HTMLSelectElement;
+    const service = document.querySelector('[aria-label="Properties palette"] select[aria-label="Service"]') as HTMLSelectElement;
     act(() => { service.value = 'ELV'; service.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(project.cadSketch![0].items[0].tray).toEqual({ widthMm: 450, service: 'ELV' });
     await saveCmd('save');
@@ -1378,8 +1391,8 @@ describe('CAD view', () => {
     const bar = () => document.querySelector('[aria-label="Edit drawn objects"]') as HTMLElement | null;
     await dragWindow([X - 500, -500], [X + 4500, 3500]);
     expect(bar()!.textContent).toBe('2 selectedJoinMirrorScaleArrayMoveCopyErase');
-    expect(result()).toMatch(/^2 objects selectedJoin/);
-    // The properties palette counts them by kind.
+    // The properties palette has the edits of the selection, and counts them by kind.
+    expect(palette()).toMatch(/2 objects selectedJoinMirrorScaleArrayMoveCopyErase/);
     expect([...document.querySelectorAll('[aria-label="Objects shown"] option')].map((o) => o.textContent)).toEqual(['All (2)', 'Line (2)']);
     await act(async () => { [...bar()!.querySelectorAll('button')].find((b) => b.textContent === 'Join')!.click(); });
     expect(project.cadSketch![0].items).toEqual([{ id: 'S1', kind: 'pline', layer: 'LV-SKETCH', pts: [[X, 0], [X + 4000, 0], [X + 4000, 3000]] }]);
@@ -1958,11 +1971,11 @@ describe('file tabs', () => {
     expect(result()).not.toMatch(/Distance/);
     await command('li');
     await clickAt(6687.5 + 190, 7375);
-    await flush();
-    expect(result()).toMatch(/Block · L1/);
+    await until(() => prop('Block name') === 'L1');
     await command('closeall'); // what was picked needs its drawing: it goes with it
     await flush();
     expect(result()).toContain('No drawing open.');
+    expect(palette()).toBe('');
     expect(state.view).toBeNull();
   });
 
@@ -4384,8 +4397,8 @@ describe('Design CAD properties dock', () => {
     expect(dock().querySelector('[aria-label="Properties palette"]')).not.toBeNull(); // defaults for new objects
     await clickAt(6687.5 + 190, 7375); // the architect's light block
     expect(head()).toContain('Block · L1');
-    expect(dock().textContent).toMatch(/LayerE-LIGHT/);
-    await until(() => dock().querySelector('[aria-label="Properties palette"]') !== null); // it stands in as a drawn object: editable (the first edit takes it over)
+    await until(() => prop('Block name') === 'L1'); // it stands in as a drawn object: editable (the first edit takes it over)
+    expect(prop('Layer')).toBe('E-LIGHT');
     act(() => state.toggle('osnap'));
     act(() => { state.setDevice('camera'); state.setTool('dev'); });
     await clickAt(5000, 5000);
@@ -4596,7 +4609,7 @@ describe('CAD 2D gap plan: zoom, quick select and radial / angular dimensions', 
     await until(() => !!document.querySelector('[aria-label="Quick select"]'));
     expect([...document.querySelectorAll('[aria-label="Object type"] option')].map((o) => o.textContent)).toEqual(['Multiple (5)', 'Line (3)', 'Circle (1)', 'Text (1)']);
     setSelect('Object type', 'Line');
-    expect([...document.querySelectorAll('[aria-label="Property"] option')].map((o) => o.textContent)).toEqual(['Layer', 'Colour', 'Linetype', 'Lineweight', 'Start X', 'Start Y', 'End X', 'End Y', 'Length', 'Angle']);
+    expect([...document.querySelectorAll('[aria-label="Property"] option')].map((o) => o.textContent)).toEqual(['Layer', 'Colour', 'Linetype', 'Lineweight', 'Start X', 'Start Y', 'End X', 'End Y', 'Delta X', 'Delta Y', 'Length', 'Angle']);
     expect([...document.querySelectorAll('[aria-label="Value"] option')].map((o) => o.textContent)).toEqual(['LV-ANNO', 'LV-SKETCH']);
     setSelect('Value', 'LV-SKETCH');
     expect(document.querySelector('.cad-dlg-ft .m')!.textContent).toBe('2 objects');
@@ -7179,6 +7192,7 @@ describe('Annotate → Tables: TABLE, a table typed by hand (v2.416)', () => {
     const items = sketchOf(project, F);
     expect(items.filter((it) => it.kind === 'text').map((it) => it.text)).toEqual(['Socket schedule', 'Column 1', 'Column 2', 'Column 3', 'Column 4', ...Array(8).fill('-')]);
     expect(items.every((it) => it.layer === 'LV-ANNO')).toBe(true);
+    expect(items.every((it) => it.dtable?.kind === 'blank' && it.dtable.id === 'DT1')).toBe(true);
     expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toBe('TABLE  2 rows × 4 columns: edit a cell with ED or a double-click · ⌘Z to undo');
     // The next table starts from the last one asked; Cancel ends the command.
     await command('TABLE');

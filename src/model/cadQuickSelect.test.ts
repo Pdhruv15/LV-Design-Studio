@@ -17,7 +17,7 @@ describe('QSELECT', () => {
   it('offers the kinds present with their counts, and a kind\'s properties as the palette shows them', () => {
     expect(qsKinds(items).map((k) => `${k.label}:${k.n}`)).toEqual(['All:10', 'Line:3', 'Circle:2', 'Text:2', 'Cable tray:3']);
     expect(qsFields('', items).map((f) => f.key)).toEqual(['layer', 'color', 'lt', 'lw']);
-    expect(qsFields('Circle', items).map((f) => f.label)).toEqual(['Layer', 'Colour', 'Linetype', 'Lineweight', 'Centre X', 'Centre Y', 'Radius']);
+    expect(qsFields('Circle', items).map((f) => f.label)).toEqual(['Layer', 'Colour', 'Linetype', 'Lineweight', 'Centre X', 'Centre Y', 'Radius', 'Diameter', 'Circumference', 'Area']);
     expect(qsFields('Text', items).map((f) => f.key)).toContain('text');
     expect(qsValues(items, 'layer', K)).toEqual(['E-LIGHT', 'E-POWER', 'E-TRAY', 'LV-SKETCH']);
     expect(qsValues(items, 'color', K)).toEqual(['#ff0000', 'ByLayer']);
