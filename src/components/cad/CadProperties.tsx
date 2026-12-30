@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ExternalLink, PanelLeft, X } from 'lucide-react';
 import { LINEWEIGHTS, linetypeOptions, styleOf, withProps, type LayerStyle, type LinetypeId, type ObjectProps } from '../../model/cadLayerStyle';
 import type { CustomLinetype } from '../../model/cadLinetypes';
 import { geometryRows, geomKind, hatchRows, kindChoices, kindLabel, parseTyped, sharedValue, shownValue, textRows, withProp, type PropDef } from '../../model/cadProps';
@@ -19,7 +19,7 @@ import { ColourPicker } from './ColourPicker';
 const VARIES = '__varies';
 type Shown = number | string | undefined | 'varies';
 
-export function PropertiesPalette({ items, devices, layers, styles, current, newProps = {}, linetypes, textMm, k, onItems, onCurrent, onNewProps, onTextMm, onClose, bare, titleBlock, blocks = [] }: {
+export function PropertiesPalette({ items, devices, layers, styles, current, newProps = {}, linetypes, textMm, k, onItems, onCurrent, onNewProps, onTextMm, onClose, onDetach, onDock, bare, titleBlock, blocks = [] }: {
   items: SketchItem[];
   /** Devices picked with them (their own panel edits them). */
   devices: number;
@@ -40,6 +40,10 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
   onNewProps?: (patch: ObjectProps) => void;
   onTextMm: (mm: number) => void;
   onClose?: () => void;
+  /** Opens the properties palette in its own window (when docked). */
+  onDetach?: () => void;
+  /** Docks the properties palette back into the CAD window (when in its own window). */
+  onDock?: () => void;
   /** Inside the properties dock, which has the title and the fold button: no header of its own. */
   bare?: boolean;
   /** The drawing's own blocks: an insert's attributes are listed and typed here. */
@@ -141,7 +145,14 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
   const ltWith = (v: LinetypeId | undefined) => (v && !ltOpts.some((o) => o.value === v) ? [...ltOpts, { value: v, label: v }] : ltOpts);
   return (
     <section className="cad-ppal" aria-label="Properties palette">
-      {!bare && <div className="cad-lp-head">Properties<span className="sp" /><button type="button" aria-label="Close the properties palette" title="Show / hide (Ctrl/Cmd+1)" onClick={onClose}><X size={13} /></button></div>}
+      {!bare && (
+        <div className="cad-lp-head">
+          Properties<span className="sp" />
+          {onDetach && <button type="button" aria-label="Open properties in a window" title="Open in a window" onClick={onDetach}><ExternalLink size={12} /></button>}
+          {onDock && <button type="button" aria-label="Dock the properties palette" title="Dock back into Design CAD" onClick={onDock}><PanelLeft size={12} /></button>}
+          <button type="button" aria-label="Close the properties palette" title="Show / hide (Ctrl/Cmd+1)" onClick={onClose}><X size={13} /></button>
+        </div>
+      )}
       {items.length > 0 && (
         <select className="cad-pp-kind" aria-label="Objects shown" value={shownKind} onChange={(e) => { setKind(e.target.value); setEdit(null); setVtx(0); }}>
           {choices.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.n})</option>)}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '../ui';
 import { chooseDrawing, fileStamp, readRefGeometry, refGeometryOf, type CadView, type CadXref } from '../../engines/cad/cadEngine';
 import { colourCss } from '../../model/cadColours';
+import { transparencyAlpha } from '../../model/cadLayerStyle';
 import { ColourPicker } from './ColourPicker';
 import type { ShapeOut } from '../../model/cadSketch';
 import { boundLayerName, dropRefGeometry, keepRefGeometry, newRef, placeRef, placeRefExtras, REF_STATUS, refFromXref, refGeometry, refLayerStyle, refSnaps, refsOf, updateRef, withRef, withRefLayer, withoutRef, xrefCandidates, xrefFile, type CadRef, type RefGeometry, type RefStatus } from '../../model/cadRefs';
@@ -80,7 +81,7 @@ export function useCadRefs({ project, view, tabOf, change, say }: {
     const g = !r.unloaded ? refGeometry(r.file) : undefined;
     if (!g) return [];
     const p = placeRef(g, r, false, drawingBaseOverrideOf(project, r.file));
-    return [{ ref: r, g, ...p, colours: g.layers.map((l) => colourCss(refLayerStyle(r, l.name).color) || l.rgb), fade: r.fade }];
+    return [{ ref: r, g, ...p, colours: g.layers.map((l) => colourCss(refLayerStyle(r, l.name).color) || l.rgb), alphas: g.layers.map((l) => transparencyAlpha(refLayerStyle(r, l.name).transparency)), fade: r.fade }];
   }), [refs, tick, project.cadLayerFile]); // eslint-disable-line react-hooks/exhaustive-deps -- geometry is kept outside React; tick follows it
   const snap = useMemo(() => refSnaps(placed), [placed]);
 

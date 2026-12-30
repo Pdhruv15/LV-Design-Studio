@@ -962,10 +962,13 @@ export interface SketchItem {
   tray?: { widthMm: number; service?: string; route?: string };
   /** A cable route (a polyline on E-CABLE): the feeder whose cable runs along it. */
   cable?: { feederId: string };
-  /** Its own colour (screen), linetype and lineweight (mm); blank = ByLayer (src/model/cadLayerStyle.ts). */
+  /** Its own colour (screen), linetype, lineweight (mm), transparency (0–90 %, blank = ByLayer) and linetype scale
+   * (positive factor, blank = 1); see src/model/cadLayerStyle.ts. */
   color?: string;
   lt?: import('./model/cadLayerStyle').LinetypeId;
   lw?: number;
+  transparency?: number;
+  ltScale?: number;
   /** The drawing's own linetype name of an object taken over from an opened drawing, written back on save. */
   ltName?: string;
   /** A polyline's arc segments: the bulge of the segment after each point (tan of a quarter of its angle; positive:

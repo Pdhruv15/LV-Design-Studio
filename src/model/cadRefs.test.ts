@@ -73,6 +73,10 @@ describe('references of a plan', () => {
     expect([...placeRef(g, ref({ clip: [[-1, -1], [5, -1], [5, 5], [-1, 5]] })).segs]).toEqual([0, 0, 5, 0, 0, 0, 0, 5]);
     expect(refLayerName(r, 'S-GRID')).toBe('STR-GF|S-GRID');
     expect(boundLayerName(r, 'S-GRID')).toBe('STR-GF$0$S-GRID');
+    const styled = refsOf(withRefLayer(off, 'GF.dwg', 'STR-GF', 'S-GRID', { lt: 'dashed', lw: 0.18, transparency: 60, description: 'Grid', newVpFreeze: true }), 'GF.dwg')[0];
+    expect(refLayerStyle(styled, 'S-GRID')).toEqual({ hidden: true, lt: 'dashed', lw: 0.18, transparency: 60, description: 'Grid', newVpFreeze: true });
+    const cleared = refsOf(withRefLayer(withRef(p, 'GF.dwg', styled), 'GF.dwg', 'STR-GF', 'S-GRID', { transparency: 0, description: ' ', newVpFreeze: false }), 'GF.dwg')[0];
+    expect(refLayerStyle(cleared, 'S-GRID')).toEqual({ hidden: true, lt: 'dashed', lw: 0.18 });
   });
 
   it('snaps to the ends and middles of reference lines, the nearest within reach', () => {

@@ -1,0 +1,6 @@
+{
+  "title": "Design CAD transparency and detachable palettes",
+  "text": "Layers and drawn objects support screen transparency (saved to DXF/DWG while printed PDF sheets stay solid black-and-white), and the Layer and Properties palettes can be resized or opened in their own windows.",
+  "action": "cad",
+  "actionLabel": "Open Design CAD"
+}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CadText, CadView, FileLayout } from '../../engines/cad/cadEngine';
 import { paperOf, viewportMap } from '../../model/fileLayouts';
+import { styleOf, transparencyAlpha, type LayerStyle } from '../../model/cadLayerStyle';
 import { BAR_ALPHA, emPerCap, READ_PX, textBar, widthPerPx } from '../../model/cadTextScreen';
 import { insidePolygon } from '../../model/viewportClip';
 import { sanitizeSvgFragment } from '../../util/sanitize';
@@ -50,13 +51,15 @@ export interface PaperEdit {
 
 const boxOf = (a: Pt, b: Pt): Box => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])];
 
-export function CadFilePaper({ layout, model, layersOn, design, onDblClick, onContext, edit, wheel }: {
+export function CadFilePaper({ layout, model, layersOn, layerStyle, design, onDblClick, onContext, edit, wheel }: {
   /** The mouse wheel's zoom step (1.15 = 15 % a notch) and whether its direction is reversed (Options → General → Mouse); 1.2 as before when not given. */
   wheel?: { step: number; reverse: boolean };
   layout: FileLayout;
   model: Pick<CadView, 'segs' | 'segLayers' | 'info'>;
   /** The model's layers that show, in the drawing's order, as the app has them (default: as the drawing has them). */
   layersOn?: ArrayLike<number | boolean>;
+  /** Layer styles for screen transparency in the paper view (printed PDFs stay solid black-and-white). */
+  layerStyle?: Record<string, LayerStyle>;
   /** The design through each viewport, by its place in layout.viewports: SVG pieces in mm on the page from its top left
    * corner (src/docs/layoutPlot.ts, layoutDesign). Drawn over the model, clipped to the viewport's frame. */
   design?: string[];
@@ -136,6 +139,8 @@ export function CadFilePaper({ layout, model, layersOn, design, onDblClick, onCo
     // The model through each viewport that is on, clipped to its frame.
     const [mox, moy] = model.info.origin;
     const on = model.info.layers.map((l, i) => (layersOn && layersOn[i] !== undefined ? !!layersOn[i] : l.on));
+    const layerAlpha = model.info.layers.map((l) => (layerStyle ? transparencyAlpha(styleOf(layerStyle, l.name).transparency) : 1));
+    const hasAlpha = layerAlpha.some((a) => a < 1);
     for (const [i, v0] of layout.viewports.entries()) {
       if (!v0.on) continue;
       // The view being dragged in the viewport worked in follows the pointer before it is kept.
@@ -155,21 +160,46 @@ export function CadFilePaper({ layout, model, layersOn, design, onDblClick, onCo
       const half: Pt = [v.w / 2 / map.scale, v.h / 2 / map.scale];
       const [x0, x1, y0, y1] = [v.cx - half[0] - mox, v.cx + half[0] - mox, v.cy - half[1] - moy, v.cy + half[1] - moy];
       ctx.strokeStyle = MODEL_INK; ctx.lineWidth = 0.75;
-      ctx.beginPath();
       const s = model.segs;
-      for (let i = 0, n = model.segLayers.length; i < n; i++) {
-        if (on[model.segLayers[i]] === false) continue;
-        const [a, b, c2, d] = [s[i * 4], s[i * 4 + 1], s[i * 4 + 2], s[i * 4 + 3]];
-        if (Math.max(a, c2) < x0 || Math.min(a, c2) > x1 || Math.max(b, d) < y0 || Math.min(b, d) > y1) continue;
-        const p = toScreen(map.ps(a + mox, b + moy)), q = toScreen(map.ps(c2 + mox, d + moy));
-        ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
+      if (!hasAlpha) {
+        ctx.beginPath();
+        for (let j = 0, n = model.segLayers.length; j < n; j++) {
+          if (on[model.segLayers[j]] === false) continue;
+          const [a, b, c2, d] = [s[j * 4], s[j * 4 + 1], s[j * 4 + 2], s[j * 4 + 3]];
+          if (Math.max(a, c2) < x0 || Math.min(a, c2) > x1 || Math.max(b, d) < y0 || Math.min(b, d) > y1) continue;
+          const p = toScreen(map.ps(a + mox, b + moy)), q = toScreen(map.ps(c2 + mox, d + moy));
+          ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
+        }
+        ctx.stroke();
+      } else {
+        const byAlpha = new Map<number, number[]>();
+        for (let j = 0, n = model.segLayers.length; j < n; j++) {
+          const li = model.segLayers[j];
+          if (on[li] === false) continue;
+          const [a, b, c2, d] = [s[j * 4], s[j * 4 + 1], s[j * 4 + 2], s[j * 4 + 3]];
+          if (Math.max(a, c2) < x0 || Math.min(a, c2) > x1 || Math.max(b, d) < y0 || Math.min(b, d) > y1) continue;
+          const al = layerAlpha[li] ?? 1;
+          const list = byAlpha.get(al);
+          if (list) list.push(j); else byAlpha.set(al, [j]);
+        }
+        for (const [al, idxs] of byAlpha) {
+          ctx.globalAlpha = al;
+          ctx.beginPath();
+          for (const j of idxs) {
+            const p = toScreen(map.ps(s[j * 4] + mox, s[j * 4 + 1] + moy)), q = toScreen(map.ps(s[j * 4 + 2] + mox, s[j * 4 + 3] + moy));
+            ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
+          }
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
       }
-      ctx.stroke();
       ctx.fillStyle = MODEL_INK;
       for (const t of model.info.texts) {
         if (t.inv || on[t.layer] === false || t.x < x0 + mox || t.x > x1 + mox || t.y < y0 + moy || t.y > y1 + moy) continue;
+        ctx.globalAlpha = layerAlpha[t.layer] ?? 1;
         text(ctx, t, toScreen(map.ps(t.x, t.y)), t.h * map.scale * layout.mm_per_unit * k, (t.w ?? 0) * map.scale * layout.mm_per_unit * k, widths);
       }
+      ctx.globalAlpha = 1;
       ctx.restore();
       ctx.strokeStyle = FRAME; ctx.lineWidth = 1;
       outline(); ctx.stroke();
