@@ -7,7 +7,7 @@ import { elcbUnitOf } from './sldDevices';
 import { changeoverHeight, hasInstruments } from '../model/incomerItems';
 import { busbarReach, flagGenReach, LEAF_W, onlyWayLines, hasBusSpd, incomerReach, SPD_LABEL_END, spareReach, spdReach, textWidth, wayReach } from './panelLabels';
 import { FLAG_LINE, feedFlag, flagReach, placeLines, wayPlace } from './feedFlag';
-import { boardRowsOf, fedFromOf } from './separateBoards';
+import { boardRowsOf, fedFromOf, type DrawnProject } from './separateBoards';
 import { groupBoardWays, type RiserTapOffItem, type RiserWayGroup } from '../model/boardRiserWays';
 
 /** Horizontal slot per load, vertical distance between board levels. */
@@ -64,6 +64,7 @@ export interface FeederNode {
   busY: number; // bus of the board it's connected to
   childBoardId?: string; // set for incomers to a sub-board
   panelBoardId?: string; // feeds a sub-board drawn as one panel box, in a load's slot
+  slot?: number; // width of its slot, when its label needs more than LEAF_W
 }
 
 /** One tap-off drop leaving a busway trunk toward a floor board. */
@@ -278,12 +279,15 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
       const child = subBoard(f);
       if (child && boxed.has(child.id) && !placed.has(child.id)) {
         placed.add(child.id);
-        const x = cursor + LEAF_W / 2;
-        feeders.push({ feeder: f, x, busY, panelBoardId: child.id });
+        // One symbol for several equal DBs: its label ("DB-A-01 to 10 (10 nos.)") may need a wider slot.
+        const g = (project as DrawnProject).dbGroups?.[child.id];
+        const slot = g ? Math.max(LEAF_W, Math.ceil(textWidth(g.label, 12, true)) + 8) : LEAF_W;
+        const x = cursor + slot / 2;
+        feeders.push({ feeder: f, x, busY, panelBoardId: child.id, ...(slot > LEAF_W ? { slot } : {}) });
         boards.push({ board: child, circuits: scheduled(child.id), terminal: true, boxed: true, depth: depth + 1, x, busY: busY + BOX_DY + row, headY: busY + BOX_DY + row, busX1: x, busX2: x });
         xs.push(x);
-        if (opts.frames) reach = Math.max(reach, x + wayReach(whole, f, true, opts.cableRefs, opts.iec));
-        cursor += LEAF_W;
+        if (opts.frames) reach = Math.max(reach, x + wayReach(whole, f, true, opts.cableRefs, opts.iec) + (g ? textWidth(`${g.ids.length} × `, 11, true) : 0));
+        cursor += slot;
       } else if (child && !placed.has(child.id)) {
         const w = units(child.id, new Set());
         const { node, right } = place(child, cursor, depth + 1);
