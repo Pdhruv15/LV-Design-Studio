@@ -1,13 +1,19 @@
 import { useEffect, useId, useMemo, useRef } from 'react';
 import type { Project } from '../types';
 import type { SyncPanelResult } from '../calc/mvSyncPanel';
-import { SYNC_ROWS as R, syncPanelGeom, type SyncColumn } from './syncPanelLayout';
+import { Sym, SYM_SCALE } from './symbolLibrary';
+import { SYNC_FRAME, SYNC_ROWS as R, syncPanelGeom, type SyncColumn } from './syncPanelLayout';
 
 const INK = 'var(--canvas-ink)', MUT = 'var(--mut)', BUS = 'var(--bus)', ACC = 'var(--acc)', CUR = 'var(--res-cur)', LOCK = 'var(--warn)', FILL = 'var(--panel)';
 
 // Text is styled inline: the app's own rule for drawing text would override plain attributes.
 const Wire = ({ x, y1, y2 }: { x: number; y1: number; y2: number }) => <line x1={x} y1={y1} x2={x} y2={y2} stroke={INK} strokeWidth={1.6} />;
-const Breaker = ({ x, y }: { x: number; y: number }) => <rect x={x - 9} y={y - 9} width={18} height={18} fill={FILL} stroke={INK} strokeWidth={1.8} />;
+/** Half the breaker symbol's length: the lines on both sides stop there. */
+const CB = 16 * SYM_SCALE.switch;
+/** The bus section breaker, larger to stand out on the thick busbar. */
+const BUS_CB_SCALE = 1.25;
+const Breaker = ({ x, y, s = SYM_SCALE.switch }: { x: number; y: number; s?: number }) => <Sym id="cb" x={x} y={y} s={s} tint={INK} />;
+const Busbar = ({ x1, x2 }: { x1: number; x2: number }) => <line x1={x1} y1={R.bus} x2={x2} y2={R.bus} stroke={BUS} strokeWidth={5} strokeLinecap="round" />;
 const Dot = ({ x }: { x: number }) => <circle cx={x} cy={R.bus} r={4} fill={BUS} />;
 /** Two-winding transformer, its windings meeting at y + 9. */
 const Windings = ({ x, y, r = 14 }: { x: number; y: number; r?: number }) => (
@@ -30,18 +36,18 @@ function Incomer({ c }: { c: SyncColumn }) {
           <text x={x} y={R.gen + 6} textAnchor="middle" style={{ fill: INK, fontSize: 16, fontWeight: 700 }}>G</text>
           <text x={x + 32} y={R.gen - 6} style={{ fill: INK, fontSize: 13, fontWeight: 700 }}>{gen.label}</text>
           <text x={x + 32} y={R.gen + 11} style={{ fill: MUT, fontSize: 11.5 }}>{gen.rating}</text>
-          <Wire x={x} y1={R.gen + 22} y2={gen.ratio ? R.tx - 14 : R.upCb - 9} />
+          <Wire x={x} y1={R.gen + 22} y2={gen.ratio ? R.tx - 14 : R.upCb - CB} />
           {gen.ratio && (
             <>
               <Windings x={x} y={R.tx} />
               <text x={x + 24} y={R.tx + 13} style={{ fill: MUT, fontSize: 11 }}>{gen.ratio}</text>
-              <Wire x={x} y1={R.tx + 32} y2={R.upCb - 9} />
+              <Wire x={x} y1={R.tx + 32} y2={R.upCb - CB} />
             </>
           )}
         </g>
       ) : (
         <>
-          <line x1={x} y1={R.tx + 32} x2={x} y2={R.upCb - 9} stroke={MUT} strokeWidth={1.5} strokeDasharray="4 4" />
+          <line x1={x} y1={R.tx + 32} x2={x} y2={R.upCb - CB} stroke={MUT} strokeWidth={1.5} strokeDasharray="4 4" />
           <text x={x + 14} y={R.tx + 40} style={{ fill: MUT, fontSize: 12 }}>No set chosen</text>
         </>
       )}
@@ -51,7 +57,7 @@ function Incomer({ c }: { c: SyncColumn }) {
       <text x={x - 18} y={R.upCb + 14} textAnchor="end" style={{ fill: MUT, fontSize: 11 }}>{c.rating}</text>
       <text x={x + 18} y={R.upCb - 1} style={{ fill: INK, fontSize: 11.5 }}>{row.name}</text>
       <text x={x + 18} y={R.upCb + 14} style={{ fill: CUR, fontSize: 11 }}>{c.meter}</text>
-      <Wire x={x} y1={R.upCb + 9} y2={R.bus} />
+      <Wire x={x} y1={R.upCb + CB} y2={R.bus} />
     </g>
   );
 }
@@ -73,7 +79,7 @@ function Outgoing({ c }: { c: SyncColumn }) {
   const { x, to, interlock } = c;
   return (
     <g>
-      <Wire x={x} y1={R.bus} y2={R.downCb - 9} />
+      <Wire x={x} y1={R.bus} y2={R.downCb - CB} />
       <Breaker x={x} y={R.downCb} />
       <Tag no={c.row.no} name={c.row.name} x={x + 20} y={R.downCb - 1} />
       <text x={x + 20} y={R.downCb + 15} style={{ fill: MUT, fontSize: 11 }}>{c.rating}{c.rating && c.meter && ' · '}<tspan style={{ fill: CUR }}>{c.meter}</tspan></text>
@@ -89,7 +95,7 @@ function Outgoing({ c }: { c: SyncColumn }) {
       <text x={x + 16} y={R.downCb + 46} style={{ fill: MUT, fontSize: 11 }}>{c.cable}</text>
       {to?.transformer ? (
         <>
-          <Wire x={x} y1={R.downCb + 9} y2={R.downEnd - 38} />
+          <Wire x={x} y1={R.downCb + CB} y2={R.downEnd - 38} />
           <Windings x={x} y={R.downEnd - 24} />
           <Wire x={x} y1={R.downEnd + 8} y2={R.downEnd + 24} />
           <text x={x + 24} y={R.downEnd - 17} style={{ fill: INK, fontSize: 12.5, fontWeight: 600 }}>{to.text}</text>
@@ -97,7 +103,7 @@ function Outgoing({ c }: { c: SyncColumn }) {
         </>
       ) : (
         <>
-          <Wire x={x} y1={R.downCb + 9} y2={R.downEnd} />
+          <Wire x={x} y1={R.downCb + CB} y2={R.downEnd} />
           <polygon points={`${x},${R.downEnd + 9} ${x - 5},${R.downEnd - 2} ${x + 5},${R.downEnd - 2}`} fill={INK} />
           <text x={x} y={R.to} textAnchor="middle" style={{ fill: INK, fontSize: 12.5, fontWeight: 600 }}>{to?.text}</text>
           {to?.sub && <text x={x} y={R.to + 15} textAnchor="middle" style={{ fill: MUT, fontSize: 11 }}>{to.sub}</text>}
@@ -111,11 +117,11 @@ function Spare({ c }: { c: SyncColumn }) {
   const { x } = c;
   return (
     <g>
-      <Wire x={x} y1={R.bus} y2={R.downCb - 9} />
+      <Wire x={x} y1={R.bus} y2={R.downCb - CB} />
       <Breaker x={x} y={R.downCb} />
       <text x={x + 18} y={R.downCb - 1} style={{ fill: ACC, fontSize: 12.5, fontWeight: 700 }}>{c.row.no}</text>
       <text x={x + 18} y={R.downCb + 14} style={{ fill: MUT, fontSize: 11 }}>{c.rating}</text>
-      <line x1={x} y1={R.downCb + 9} x2={x} y2={R.downCb + 67} stroke={MUT} strokeWidth={1.5} strokeDasharray="4 4" />
+      <line x1={x} y1={R.downCb + CB} x2={x} y2={R.downCb + 67} stroke={MUT} strokeWidth={1.5} strokeDasharray="4 4" />
       <text x={x} y={R.downCb + 87} textAnchor="middle" style={{ fill: MUT, fontSize: 12 }}>{c.row.name}</text>
     </g>
   );
@@ -144,6 +150,12 @@ export default function SyncPanelDiagram({ project, result, shown }: {
     <rect data-shown="" x={x1 - 8} y={y1} width={x2 - x1 + 16} height={y2 - y1} rx={6} fill={ACC} fillOpacity={0.08} stroke={ACC} strokeWidth={1.4} />
   );
   const { breaker, riser } = g.coupler ?? {};
+  /** The outline of a cubicle between the sections; the picked one is framed like any other. */
+  const cubicle = (c: { row: { cubicle: { id: string } }; x: number; half: number }) => {
+    const w = c.half + SYNC_FRAME, y1 = R.name - 24, y2 = R.bus + 56;
+    return frame(c.row.cubicle.id, c.x - w + 8, c.x + w - 8, y1, y2)
+      || <rect x={c.x - w} y={y1} width={2 * w} height={y2 - y1} rx={5} fill="none" stroke={MUT} strokeWidth={1.2} strokeDasharray="5 4" />;
+  };
   const keyX = g.width - 420;
 
   return (
@@ -167,11 +179,16 @@ export default function SyncPanelDiagram({ project, result, shown }: {
 
         {g.coupler && (
           <g>
-            <line x1={g.coupler.x1} y1={R.bus} x2={g.coupler.x2} y2={R.bus} stroke={INK} strokeWidth={1.6} />
+            {breaker ? (
+              <>
+                <Busbar x1={g.coupler.x1} x2={breaker.x - 16 * BUS_CB_SCALE - 2} />
+                <Busbar x1={breaker.x + 16 * BUS_CB_SCALE + 2} x2={g.coupler.x2} />
+              </>
+            ) : <Busbar x1={g.coupler.x1} x2={g.coupler.x2} />}
             {breaker && (
               <g data-cubicle={breaker.row.cubicle.id}>
-                {frame(breaker.row.cubicle.id, breaker.x - breaker.half, breaker.x + breaker.half, R.name - 20, R.bus + 52)}
-                <Breaker x={breaker.x} y={R.bus} />
+                {cubicle(breaker)}
+                <g transform={`rotate(90 ${breaker.x} ${R.bus})`}><Breaker x={breaker.x} y={R.bus} s={BUS_CB_SCALE} /></g>
                 <Tag no={breaker.row.no} name={breaker.row.name} x={breaker.x} y={R.name} anchor="middle" />
                 <text x={breaker.x} y={R.bus + 28} textAnchor="middle" style={{ fill: MUT, fontSize: 11 }}>{breaker.rating}{breaker.rating && breaker.ct && ' · '}<tspan style={{ fill: CUR }}>{breaker.ct}</tspan></text>
                 <text x={breaker.x} y={R.bus + 43} textAnchor="middle" style={{ fill: result.normal === 'open' ? LOCK : INK, fontSize: 11 }}>{breaker.position}</text>
@@ -179,9 +196,7 @@ export default function SyncPanelDiagram({ project, result, shown }: {
             )}
             {riser && (
               <g data-cubicle={riser.row.cubicle.id}>
-                {frame(riser.row.cubicle.id, riser.x - riser.half, riser.x + riser.half, R.name - 20, R.bus + 12)}
-                <line x1={riser.x - 24} y1={R.bus} x2={riser.x + 24} y2={R.bus} stroke="var(--canvas-bg)" strokeWidth={3} />
-                <path d={`M${riser.x - 24} ${R.bus}V${R.bus - 8}H${riser.x + 24}V${R.bus}`} fill="none" stroke={INK} strokeWidth={1.6} />
+                {cubicle(riser)}
                 <Tag no={riser.row.no} name={riser.row.name} x={riser.x} y={R.name} anchor="middle" />
               </g>
             )}
@@ -190,7 +205,7 @@ export default function SyncPanelDiagram({ project, result, shown }: {
 
         {g.buses.map((b) => (
           <g key={b.section} data-bus={b.section}>
-            <line x1={b.x1} y1={R.bus} x2={b.x2} y2={R.bus} stroke={BUS} strokeWidth={5} strokeLinecap="round" />
+            <Busbar x1={b.x1} x2={b.x2} />
             <text x={b.labelX} y={b.labelY} textAnchor="middle" style={{ fill: BUS, fontSize: 12, fontWeight: 700 }}>{b.label}</text>
           </g>
         ))}
@@ -215,7 +230,7 @@ export default function SyncPanelDiagram({ project, result, shown }: {
           <text x={24} y={14} style={{ fill: MUT, fontSize: 11 }}>Generator</text>
           <Windings x={105} y={7} r={5.5} />
           <text x={117} y={14} style={{ fill: MUT, fontSize: 11 }}>Transformer</text>
-          <rect x={200} y={4} width={12} height={12} fill={FILL} stroke={INK} strokeWidth={1.4} />
+          <Sym id="cb" x={208} y={10} s={SYM_SCALE.legend} tint={INK} />
           <text x={219} y={14} style={{ fill: MUT, fontSize: 11 }}>Circuit breaker</text>
           <line x1={316} y1={10} x2={346} y2={10} stroke={LOCK} strokeWidth={1.5} strokeDasharray="5 3" />
           <text x={353} y={14} style={{ fill: MUT, fontSize: 11 }}>Interlock</text>
