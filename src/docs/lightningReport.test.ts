@@ -107,11 +107,12 @@ describe('lightning protection workbook', () => {
     expect(cell(calc, 'Earth pits').value).toMatchObject({ result: 14 });
   });
 
-  it('ESE roof conductor: live for one mast with corner down conductors', () => {
+  it('roof conductor for rods by angle, and ESE: live for one mast with corner down conductors', () => {
     const rows: [ExcelJS.CellValue, ExcelJS.CellValue][] = [];
     buildLightningWorkbook(project).getWorksheet('Calculation')!.eachRow((row) => rows.push([row.getCell(1).value, row.getCell(2).value]));
     const roofs = rows.filter(([a]) => a === 'Roof conductor').map(([, v]) => v);
-    expect(roofs[1]).toMatchObject({ result: 65, formula: expect.stringContaining('(Inputs!$B$5+Inputs!$B$6)/2') });
+    expect(roofs[1]).toMatchObject({ result: 620, formula: expect.stringContaining('ROUNDUP') });
+    expect(roofs[2]).toMatchObject({ result: 65, formula: expect.stringContaining('(Inputs!$B$5+Inputs!$B$6)/2') });
   });
 
   it('later formulas point at the right cells', () => {
