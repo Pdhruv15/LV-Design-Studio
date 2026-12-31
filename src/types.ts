@@ -610,6 +610,14 @@ export interface MvSyncPanel {
   stopSetPct?: number;
   /** Preferred start order as set keys ("<sourceId>#<n>"). */
   startOrder?: string[];
+  /** Control supply (schedule note; default shown "110 V DC"). */
+  controlSupply?: string;
+  /** Load sharing arrangement (schedule note; default shown "Equal % of kW and kvar"). */
+  sharing?: string;
+  /** Neutral earthing arrangement (schedule note; no default). */
+  neutralEarthing?: string;
+  /** Synchronising window (schedule note; default shown "Voltage 5 %, frequency 0.1 Hz, angle 10°"). */
+  syncWindow?: string;
   cubicles?: MvSyncCubicle[];
 }
 

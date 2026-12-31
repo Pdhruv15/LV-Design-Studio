@@ -21,6 +21,7 @@ export const TX_RULES = {
 export const GEN_RULES = {
   kva: { min: 0, minExclusive: true, unit: 'kVA' },
   units: { min: 1 },
+  ratedPf: { min: 0.1, max: 1 },
   xdPct: { min: 0, max: 100, minExclusive: true, unit: '%' },
   xr: { min: 0, minExclusive: true },
   zPct: { min: 0, max: 30, minExclusive: true, unit: '%' },
@@ -143,6 +144,7 @@ export interface GenDraft {
   kva: number;
   units: number;
   nPlusOne: boolean;
+  ratedPf?: number;
   xdPct?: number;
   xdTransientPct?: number;
   xr?: number;
@@ -153,7 +155,7 @@ export interface GenDraft {
 }
 
 export function genDraftOf(s: MvSource): GenDraft {
-  return { name: s.name, kva: s.kva, units: s.units ?? 1, nPlusOne: !!s.nPlusOne, xdPct: s.xdPct, xdTransientPct: s.xdTransientPct, xr: s.xr, section: s.section ?? 'A', off: !!s.off, ...(s.stepUp ? { stepUp: { ...s.stepUp } } : {}) };
+  return { name: s.name, kva: s.kva, units: s.units ?? 1, nPlusOne: !!s.nPlusOne, ratedPf: s.ratedPf, xdPct: s.xdPct, xdTransientPct: s.xdTransientPct, xr: s.xr, section: s.section ?? 'A', off: !!s.off, ...(s.stepUp ? { stepUp: { ...s.stepUp } } : {}) };
 }
 
 /** Every field of a generator (or other MV source) window in one project. */
@@ -164,6 +166,7 @@ export function applyGenDraft(project: Project, id: string, draft: GenDraft): Ed
   if (!draft.name.trim()) return bad('Enter a name');
   if (!within(draft.kva, GEN_RULES.kva) || !draft.kva) return bad('Rating must be more than 0 kVA');
   if (!within(draft.units, GEN_RULES.units) || !Number.isInteger(draft.units)) return bad('Sets must be a whole number, 1 or more');
+  if (!within(draft.ratedPf, GEN_RULES.ratedPf)) return bad('Rated power factor must be 0.1 to 1');
   if (!within(draft.xdPct, GEN_RULES.xdPct) || !within(draft.xdTransientPct, GEN_RULES.xdPct)) return bad('Reactance must be more than 0 and up to 100 %');
   if (!within(draft.xr, GEN_RULES.xr)) return bad('X/R must be more than 0');
   const su = draft.stepUp;
@@ -172,7 +175,7 @@ export function applyGenDraft(project: Project, id: string, draft: GenDraft): Ed
   const patch: Partial<MvSource> = {
     name: draft.name.trim(), kva: draft.kva, units: draft.units > 1 ? draft.units : undefined, section: draft.section === 'B' ? 'B' : undefined,
     off: draft.off || undefined, stepUp: su ? { kva: su.kva, zPct: su.zPct, ...(su.xr ? { xr: su.xr } : {}), lvKv: su.lvKv } : undefined,
-    ...(rotating ? { nPlusOne: draft.nPlusOne || undefined, xdPct: draft.xdPct, xdTransientPct: draft.xdTransientPct, xr: draft.xr } : {})
+    ...(rotating ? { nPlusOne: draft.nPlusOne || undefined, ratedPf: draft.ratedPf, xdPct: draft.xdPct, xdTransientPct: draft.xdTransientPct, xr: draft.xr } : {})
   };
   const p = updateMvSource(project, id, patch);
   return { project: p, message: `Updated ${patch.name} (undo with ⌘Z)` };
