@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SheetList } from './SheetWorkspace';
 import { sampleProject } from '../../data/sampleProject';
+import { panelScheduleBoards } from '../../docs/panelSchedule';
 import type { Project } from '../../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,6 +38,21 @@ describe('+ New sheet → headings', () => {
     const at = (t: string) => items.findIndex((x) => x.startsWith(t));
     expect(at('Split all panels')).toBeGreaterThan(at('# SLD'));
     expect(at('Split all panels')).toBeLessThan(at('# Earthing'));
+  });
+});
+
+describe('+ New sheet → Load schedule sheet', () => {
+  it('adds one for every main, sub-main and emergency board, and the missing ones only the next time', () => {
+    open(villa, 'schematic');
+    act(() => button('Load schedule sheet — every panel')!.click());
+    const next = onChange.mock.calls[0][0] as Project, sheets = next.drawingSet!.sheets;
+    expect(sheets.map((s) => s.boards[0])).toEqual(panelScheduleBoards(villa).map((b) => b.id));
+    expect(sheets[0]).toMatchObject({ kind: 'schedule', number: 'E-SCH-001', title: 'Load schedule — MDB-1' });
+    onChange.mockClear();
+    open(next, 'schematic');
+    act(() => button('Load schedule sheet — every panel')!.click());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onStatus).toHaveBeenLastCalledWith('Every load schedule is already in the set');
   });
 });
 

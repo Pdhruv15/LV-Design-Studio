@@ -12,12 +12,13 @@ import { boardsInSupplyOrder } from '../../calc/summary';
 import { subtree } from '../../calc/pfc';
 import { evaluateProject } from '../../calc/electrical';
 import {
-  addBoardSheets, addLegendSheet, addDbRiserSheets, PAPERS, addEarthingSheet, addEarthRiserSheet, addRiserSheet, toggleRiserBreak, addSheet, applyTemplate, drawable, isMvView, drawnArrangement, issueSheets, loadSheetTemplates, nextRev, renumber, replacedSldSheets, replaceSldSheets, saveSheetTemplates, setOf, SHEET_STATUSES, sheetChecks, sheetHash, sheetRev, sheetsByCount, statusColor, templateFromSheet,
+  addBoardSheets, addLegendSheet, addScheduleSheets, addDbRiserSheets, PAPERS, addEarthingSheet, addEarthRiserSheet, addRiserSheet, toggleRiserBreak, addSheet, applyTemplate, drawable, isMvView, drawnArrangement, issueSheets, loadSheetTemplates, nextRev, renumber, replacedSldSheets, replaceSldSheets, saveSheetTemplates, setOf, SHEET_STATUSES, sheetChecks, sheetHash, sheetRev, sheetsByCount, statusColor, templateFromSheet,
   type DrawingSet, type DrawingSheet, type SheetCheck, type SheetSize,
   sheetRefs, type SheetRef
 } from '../../model/drawingSet';
 import { currentRevision } from '../../model/revisions';
 import { changeText, cloudChanges, sheetChanges, sheetItems } from '../../model/sheetChanges';
+import { panelScheduleBoards } from '../../docs/panelSchedule';
 import { SHEET_MM } from '../../docs/sldSheet';
 import { addPlanSheets, PLAN_LABEL, PLAN_TYPES, planLevels } from '../../docs/planLayout';
 import { exportDrawingSet, exportEverythingZip, exportSheetsDwg, exportSheetsDxf, sheetHtml } from '../docs/sheetRender';
@@ -45,7 +46,7 @@ const VIEWS: [string, ResultLayers][] = [
   ['Submission', SHEET_LAYERS]
 ];
 
-const GROUP_OF: Record<DrawingSheet['kind'], string> = { legend: 'SLD', system: 'SLD', board: 'SLD', riser: 'Riser', earthing: 'Earthing', earthRiser: 'Earthing', earthFloor: 'Earthing', plan: 'Plans' };
+const GROUP_OF: Record<DrawingSheet['kind'], string> = { legend: 'SLD', system: 'SLD', board: 'SLD', schedule: 'SLD', riser: 'Riser', earthing: 'Earthing', earthRiser: 'Earthing', earthFloor: 'Earthing', plan: 'Plans' };
 
 /** Design CAD → Sheets, on the left: All sheets (the drawing register) and every sheet of the set grouped as SLD,
  * riser, earthing and plans. Click a sheet to open it; right-click for more. */
@@ -128,6 +129,17 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
               const r = addBoardSheets(set, dbs.map((b) => b.id), true);
               save(r.set); if (r.ids[0]) onActive(r.ids[0]); onStatus(`${r.ids.length} board sheet(s) with schedule added`);
             }}>Board sheet with schedule{selectedBoardId ? ` (${selectedBoardId})` : ' — every DB'}</button>
+            {(() => {
+              // The picked panel, else every main, sub-main, motor control and emergency board.
+              const all = panelScheduleBoards(project).map((b) => b.id), one = selectedBoardId && all.includes(selectedBoardId) ? selectedBoardId : undefined;
+              return <button title="A panel's load schedule on a sheet of its own: every way with its breaker, cable and loads, then the panel's maximum demand (the picked panel, else every main, sub-main and emergency board)" onClick={() => {
+                close();
+                if (!all.length) { onStatus('No main or sub-main board with ways yet'); return; }
+                const r = addScheduleSheets(set, one ? [one] : all);
+                if (r.added) save(r.set); if (r.ids[0]) onActive(r.ids[0]);
+                onStatus(r.added ? `${r.added} load schedule sheet(s) added` : 'Every load schedule is already in the set');
+              }}>Load schedule sheet{one ? ` (${one})` : ' — every panel'}</button>;
+            })()}
             <button onClick={async () => { close(); const n = Math.round(Number(await askText('Split all panels into sheets', { label: 'Panels per sheet', initial: '10', required: true, confirmLabel: 'Split' }))); if (!(n > 0)) return; const next = sheetsByCount(project, n, set.prefix); const k = replacedSldSheets(set, next).length; if (k && !(await ask(`Replace the ${k} SLD sheet(s)? Plan, riser and earthing sheets are kept.`))) return; save(replaceSldSheets(set, next)); }}>Split all panels into sheets…</button>
             {(project.building?.buildings ?? []).length > 0 && <div className="st-menu-h">Riser</div>}
             {(project.building?.buildings ?? []).map((b) => (

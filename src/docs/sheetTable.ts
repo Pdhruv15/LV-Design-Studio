@@ -6,6 +6,8 @@ export interface SheetTableMerge { row: number; col: number; rowSpan: number }
 export interface SheetTableInfoCell { label: string; value: string; bold?: boolean }
 /** A ruled label/value info block above a sheet table (replaces plain `lines`). */
 export interface SheetTableInfo { widths: number[]; rows: SheetTableInfoCell[][] }
+/** A heading over `span` columns from column `at`, whose own headings then stand under it. */
+export interface SheetTableGroup { at: number; span: number; label: string }
 /** A bold row printed directly under `head` (e.g. WATT / UNIT), repeated on continuation pages. */
 export interface SheetTableSubhead { label: string; labelSpan: number; cells: string[] }
 
@@ -18,14 +20,20 @@ export interface SheetTable {
   title: string;
   /** Lines above the table (incomer, location, watt per unit). */
   lines: string[];
+  /** The lines stand between the title and the info block, not under it. */
+  linesFirst?: boolean;
   /** Ruled label/value block above the table (replaces `lines` on the DB load schedule). */
   info?: SheetTableInfo;
   head: string[];
+  /** Headings over several columns (Breaker over Type, A, Poles, kA); not with vertical headings. */
+  groups?: SheetTableGroup[];
   /** Bold row printed immediately under `head` (WATT / UNIT), repeated on continuation pages. */
   subhead?: SheetTableSubhead;
   /** 0-based column indexes whose heading is rotated vertical (read bottom to top). */
   verticalHead?: number[];
   rows: string[][];
+  /** 0-based body rows printed bold. */
+  boldRows?: number[];
   /** Total rows, printed bold. */
   foot: string[][];
   /** Leading columns spanned and right-aligned in every `foot` row (label stored in column 0). */
@@ -110,7 +118,8 @@ export function tableHeadLines(t: SheetTable, widthMm?: number, textMm = 2.5): n
   for (let i = 0; i < t.head.length; i++) {
     if (vert.has(i)) continue;
     const colW = Math.max(textMm * 0.62, widthMm * ((t.widths[i] ?? 0) / total) - 1.6);
-    const lines = wrappedLineCount(t.head[i], colW, textMm, true);
+    // A column under a group heading has that heading's line above its own.
+    const lines = wrappedLineCount(t.head[i], colW, textMm, true) + (t.groups?.some((g) => i >= g.at && i < g.at + g.span) ? 1 : 0);
     if (lines > max) max = lines;
   }
   return Math.max(2, max);
