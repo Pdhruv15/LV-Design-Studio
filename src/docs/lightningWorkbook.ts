@@ -87,10 +87,15 @@ export function buildLightningWorkbook(project: Project): ExcelJS.Workbook {
     ok('ese') ? es!.radiusM! : dr, 'm', '√(2rh − h² + ΔL(2r + ΔL)), ΔL = ΔT × 1 m/µs; in proportion to h below 5 m; not below 2 m');
   const eseN = line('Terminals', guard(`IF(${rp}>=${half},1,ROUNDUP(${b('length')}/(${rp}*SQRT(2)),0)*ROUNDUP(${b('width')}/(${rp}*SQRT(2)),0))`), ok('ese') ? es!.terminals : dr, 'no.', 'one if Rp reaches the far corner, else one per bay no larger than Rp × √2');
 
+  // The runs from one mast to corner down conductors are live; other arrangements carry the app's own figure.
+  const eseEach = `ROUNDUP(${b('eseDown')},0)`;
+  line('Roof conductor', need(['length', 'width', 'eseDown'], `IF(AND(${eseN}=1,${eseEach}<=4),${eseEach}*(${b('length')}+${b('width')})/2,${ok('ese') ? es!.roofConductorM : 'NA()'})`), ok('ese') && es!.roofConductorM ? es!.roofConductorM : dr, 'm',
+    'foot of each mast to its down conductors, parallel to the roof edges; one mast with up to 4 is live, otherwise from the app and not recalculated here');
+
   head('Down conductors and earth pits (selected method)');
   const isEse = `${b('method')}="${AIR_METHODS.find((x) => x.id === 'ese')!.label}"`;
-  const downs = line('Down conductors', `IF(${isEse},${need(['eseDown'], `${eseN}*ROUNDUP(${b('eseDown')},0)`)},${need(['spacing'], `MAX(2,ROUNDUP(${per}/${b('spacing')},0))`)})`, r.downConductors || dr, 'no.',
-    'perimeter ÷ spacing, rounded up, at least 2; ESE: terminals × down conductors for each');
+  const downs = line('Down conductors', `IF(${isEse},${need(['eseDown'], `${eseN}*ROUNDUP(${b('eseDown')},0)`)},${need(['spacing'], `2*(ROUNDUP(${b('length')}/${b('spacing')},0)+ROUNDUP(${b('width')}/${b('spacing')},0))`)})`, r.downConductors || dr, 'no.',
+    'one at each corner, each side ÷ spacing rounded up; ESE: terminals × down conductors for each');
   line('Down conductor length', need(['height'], `${downs}*${b('height')}`), r.downConductors ? r.downConductorM : dr, 'm', 'down conductors × building height');
   line('Test joints', guard(`${downs}+0`), r.downConductors || dr, 'no.', 'one in each down conductor');
   line('Earth pits', guard(`IF(${b('pit')}="Yes",${downs}+0,0)`), r.downConductors ? r.earthPits : dr, 'no.', 'one at each down conductor when chosen');

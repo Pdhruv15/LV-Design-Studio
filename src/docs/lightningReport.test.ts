@@ -63,11 +63,19 @@ describe('lightning protection report', () => {
     expect(buildLightningReportHtml(project, ['inputs'])).not.toContain('<svg');
   });
 
-  it('roof layout drawing: 13 down conductors, 5 runs inside the edge', () => {
+  it('roof layout drawing: 14 down conductors, 5 runs inside the edge', () => {
     const svg = lightningLayoutSvg(lightning, lightningProtection(lightning));
-    expect(svg.match(/<circle /g)!.length).toBe(13 + 1); // + legend
+    expect(svg.match(/<circle /g)!.length).toBe(14 + 1); // + legend
     expect(svg.match(/<line /g)!.length).toBe(5 + 1);
     expect(lightningLayoutSvg({ ...lightning, widthM: 0 }, lightningProtection({ ...lightning, widthM: 0 }))).toBe('');
+  });
+
+  it('ESE: the roof conductor is in the quantities and one down conductor is flagged', () => {
+    const one = lightningReportBlocks(project, { ...lightning, method: 'ese', eseDownPerTerminal: 1 }, ['layout', 'down', 'quantities', 'checks']);
+    expect(one[0].notes![0]).toContain('1 down conductor at a corner. The roof conductors from the masts are measured but not drawn.');
+    expect(new Map(one[1].pairs).get('Down conductors')).toBe('1');
+    expect(one[2].table!.rows[0]).toEqual(['Roof conductor', '32.5', 'm']);
+    expect(one[3].table!.rows.some((r) => r[1].startsWith('Only one down conductor'))).toBe(true);
   });
 
   it('a project with no study still gives a sheet that says what is missing', () => {
@@ -95,8 +103,15 @@ describe('lightning protection workbook', () => {
     expect(cell(calc, 'Roof conductor').value).toMatchObject({ result: 285 });
     expect(cell(calc, 'Largest bay diagonal').value).toMatchObject({ result: 26.15 });
     expect(cell(calc, 'Protection radius Rp').value).toMatchObject({ result: 86.46 });
-    expect(cell(calc, 'Down conductors').value).toMatchObject({ result: 13 });
-    expect(cell(calc, 'Earth pits').value).toMatchObject({ result: 13 });
+    expect(cell(calc, 'Down conductors').value).toMatchObject({ result: 14 });
+    expect(cell(calc, 'Earth pits').value).toMatchObject({ result: 14 });
+  });
+
+  it('ESE roof conductor: live for one mast with corner down conductors', () => {
+    const rows: [ExcelJS.CellValue, ExcelJS.CellValue][] = [];
+    buildLightningWorkbook(project).getWorksheet('Calculation')!.eachRow((row) => rows.push([row.getCell(1).value, row.getCell(2).value]));
+    const roofs = rows.filter(([a]) => a === 'Roof conductor').map(([, v]) => v);
+    expect(roofs[1]).toMatchObject({ result: 65, formula: expect.stringContaining('(Inputs!$B$5+Inputs!$B$6)/2') });
   });
 
   it('later formulas point at the right cells', () => {

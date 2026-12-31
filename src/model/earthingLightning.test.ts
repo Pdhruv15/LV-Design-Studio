@@ -24,7 +24,7 @@ describe('earthing schematic — lightning protection earth', () => {
 
   it('adds one pit for each down conductor, after every other pit, in the first substation\'s group', () => {
     const base = earthingLayout(plain), L = earthingLayout(withLp());
-    expect(lpPits(withLp()).length).toBe(13);
+    expect(lpPits(withLp()).length).toBe(14);
     expect(L.pits.slice(0, base.pits.length).map((p) => p.id)).toEqual(base.pits.map((p) => p.id));
     const item = L.items.find((i) => i.key === LP_EARTH_KEY)!;
     expect(item.group).toBe(base.items[0].group);
@@ -35,7 +35,7 @@ describe('earthing schematic — lightning protection earth', () => {
     const a = withEarthPitIds(withLp());
     const ids = a.earthPitIds![LP_EARTH_KEY];
     const fewer = withEarthPitIds({ ...a, lightning: { ...study, downSpacingM: 30 } });
-    expect(earthingLayout(fewer).pits.filter((p) => p.kind === 'lp').map((p) => p.id)).toEqual(ids.slice(0, 5));
+    expect(earthingLayout(fewer).pits.filter((p) => p.kind === 'lp').map((p) => p.id)).toEqual(ids.slice(0, 6));
   });
 
   it('has no built-in limit: the engineer\'s entry, or DATA REQUIRED', () => {
@@ -53,7 +53,7 @@ describe('earthing schematic — lightning protection earth', () => {
     const measured = Object.fromEntries(ids.map((id) => [id, 60]));
     const at = (l: Partial<LpsInputs>) => earthingLayout({ ...withLp(l), earthPitIds: withEarthPitIds(withLp()).earthPitIds, earthingPlan: { ...plain.earthingPlan, measured } });
     const ok = at({ earthLimitOhm: 10 }).nets.find((n) => n.kind === 'lp')!;
-    expect(ok.effectiveOhm).toBeCloseTo(60 / 13, 6);
+    expect(ok.effectiveOhm).toBeCloseTo(60 / 14, 6);
     expect(ok.ok).toBe(true);
     expect(at({ earthLimitOhm: 2 }).nets.find((n) => n.kind === 'lp')!.ok).toBe(false);
     const none = at({});
@@ -71,19 +71,19 @@ describe('earthing schematic — lightning protection earth', () => {
     const s = svg(withLp({ earthLimitOhm: 10, bondedToMet: true }));
     expect(s).toContain('LIGHTNING PROTECTION SYSTEM');
     expect(s).toContain('EB-LP');
-    expect(s).toContain('13 pits on the ring earth conductor');
+    expect(s).toContain('14 pits on the ring earth conductor');
     expect(s).toContain('bonded to MET-MDB-1');
     expect(s).toContain('SHOWN AT CONCEPT STAGE');
     const ids = lpPits(withLp()).map((p) => p.id);
-    expect(ids.filter((id) => s.includes(`data-pit="${id}"`))).toEqual([ids[0], ids[12]]);
-    for (const n of ['EP-LP-01', 'EP-LP-07', 'EP-LP-13']) expect(s).toContain(n);
+    expect(ids.filter((id) => s.includes(`data-pit="${id}"`))).toEqual([ids[0], ids[13]]);
+    for (const n of ['EP-LP-01', 'EP-LP-07', 'EP-LP-14']) expect(s).toContain(n);
     expect(s).not.toMatch(/NaN|undefined/);
     expect(svg(withLp())).toContain('not bonded to the main earth bar');
     expect(svg(withLp())).toContain('Not entered');
   });
 
   it('drawing: three pits or fewer are all drawn and linked', () => {
-    const p = withLp({ lengthM: 6, widthM: 4 });
+    const p = withLp({ method: 'ese', eseMastM: 5, eseDeltaTUs: 60, sphereRadiusM: 30, eseDownPerTerminal: 2 });
     const ids = lpPits(p).map((x) => x.id), s = svg(p);
     expect(ids.length).toBe(2);
     expect(ids.every((id) => s.includes(`data-pit="${id}"`))).toBe(true);
@@ -93,6 +93,6 @@ describe('earthing schematic — lightning protection earth', () => {
   it('BOQ: the schematic\'s lightning pits are counted only through the study\'s own lines', () => {
     const pits = (p: Project) => buildBom(p).filter((x) => x.key.startsWith('earth-pit:')).map((x) => [x.key, x.qty]);
     expect(pits(withLp())).toEqual(pits(plain));
-    expect(buildBom(withLp({ inBoq: true })).find((x) => x.key === 'lps:pit')?.qty).toBe(13);
+    expect(buildBom(withLp({ inBoq: true })).find((x) => x.key === 'lps:pit')?.qty).toBe(14);
   });
 });
