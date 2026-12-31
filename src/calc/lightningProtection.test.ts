@@ -28,13 +28,38 @@ describe('lightning protection — concept (IEC 62305-3 methods; NFC 17-102 for 
   it('protection angle: radius h · tan α, one rod at the centre of each bay it covers', () => {
     const m = method(base, 'angle');
     expect(m.radiusM).toBe(3);
-    // A 3 m radius covers a 4.24 m square: 10 bays along 40 m, 6 across 25 m.
+    // Fewest bays with a diagonal of 6 m or less: 10 along 40 m by 6 across 25 m.
     expect(m.terminals).toBe(60);
     expect(m.gridM).toEqual([4, 4.17]);
     // The 130 m roof edge, 6 runs of 40 m and 10 runs of 25 m.
     expect(m.roofConductorM).toBe(130 + 240 + 250);
     expect(m.working).toContain('Roof conductor: roof edge 130 m + 6 runs of 40 m + 10 runs of 25 m');
     expect(lightningBoqLines({ ...base, method: 'angle' }).find((l) => l.key === 'lps:roof')?.qty).toBe(620);
+  });
+
+  it('rods by angle and ESE: the fewest equal bays whose corners are within the radius', () => {
+    // Rp 31.95 m on 150 × 60 m: bays of 50 × 30 m have a 29.15 m half diagonal, so 3 × 2, not 4 × 2 near-squares.
+    const hall = { ...base, lengthM: 150, widthM: 60, heightM: 15, method: 'ese' as const, eseMastM: 3, sphereRadiusM: 28, eseDeltaTUs: 30 };
+    expect(method(hall, 'ese')).toMatchObject({ terminals: 6, gridM: [50, 30] });
+    expect(lightningProtection(hall).downConductors).toBe(12);
+    expect(method({ ...base, lengthM: 30, widthM: 18, angleDeg: 62 }, 'angle')).toMatchObject({ terminals: 10, gridM: [6, 9], roofConductorM: 246 });
+    // One central rod: the corner is 5.1 m away, the radius 5.2 m.
+    expect(method({ ...base, lengthM: 10, widthM: 2, angleDeg: 60 }, 'angle')).toMatchObject({ terminals: 1, gridM: [10, 2] });
+    for (let n = 0; n < 400; n++) {
+      const lengthM = 5 + ((n * 37) % 146), widthM = 3 + ((n * 23) % 78), rodHeightM = 1 + ((n * 7) % 50) / 10, radius = rodHeightM * Math.tan(Math.PI / 4);
+      const m = method({ ...base, lengthM, widthM, rodHeightM, angleDeg: 45 }, 'angle');
+      expect(Math.hypot(lengthM / m.bays![0], widthM / m.bays![1]) / 2).toBeLessThanOrEqual(radius + 1e-6);
+      let least = Infinity;
+      for (let x = 1; x <= 250; x++) for (let y = 1; x * y < least && y <= 150; y++) if (Math.hypot(lengthM / x, widthM / y) / 2 <= radius * (1 + 1e-9)) least = x * y;
+      expect(m.terminals).toBe(least);
+    }
+  });
+
+  it('a building taller than the rolling sphere radius gives a side strike warning', () => {
+    const side = (l: Partial<LpsInputs>) => lightningProtection({ ...base, ...l }).checks.filter((c) => /strike its sides/.test(c.text)).map((c) => c.status);
+    expect(side({ heightM: 75 })).toEqual(['warn']);
+    expect(side({ heightM: 75, method: 'ese' })).toEqual(['warn']);
+    expect([side({ heightM: 30 }), side({ heightM: 75, sphereRadiusM: undefined }), side({ heightM: 75, meshM: undefined })]).toEqual([[], [], []]);
   });
 
   it('rolling sphere: the sphere resting on four rod tips must stay off the roof', () => {
@@ -66,9 +91,9 @@ describe('lightning protection — concept (IEC 62305-3 methods; NFC 17-102 for 
 
   it('ESE: a small radius needs several terminals', () => {
     const m = method({ ...base, lengthM: 200, widthM: 150, eseDeltaTUs: 10, sphereRadiusM: 20 }, 'ese');
-    // Rp = √(200 − 25 + 10 × 50) = 25.98 m → 36.74 m squares → 6 × 5.
+    // Rp = √(200 − 25 + 10 × 50) = 25.98 m → 33.33 × 37.5 m bays, 25.09 m to a corner → 6 × 4.
     expect(m.radiusM).toBe(25.98);
-    expect(m.terminals).toBe(30);
+    expect(m.terminals).toBe(24);
   });
 
   it('down conductors: one at each corner, each side divided by the spacing entered', () => {
@@ -103,10 +128,10 @@ describe('lightning protection — concept (IEC 62305-3 methods; NFC 17-102 for 
     const two = { lengthM: 60, widthM: 30, eseDeltaTUs: 10, sphereRadiusM: 20 };
     expect(method({ ...base, ...two }, 'ese').terminals).toBe(2);
     expect(roof(two)).toBe(4 * 30);
-    // Nine masts on 90 × 90 m with one each: the shortest total, checked outside the app.
-    const nine = { ...two, lengthM: 90, widthM: 90, eseDownPerTerminal: 1 };
+    // Nine masts on 96 × 96 m with one each: the shortest total, checked outside the app.
+    const nine = { ...two, lengthM: 96, widthM: 96, eseDownPerTerminal: 1 };
     expect(method({ ...base, ...nine }, 'ese').terminals).toBe(9);
-    expect(roof(nine)).toBe(255);
+    expect(roof(nine)).toBe(272);
     expect(roof({ eseDownPerTerminal: undefined })).toBe(0);
     expect(method(base, 'ese').working).toContain('Roof conductor 65 m: from the foot of each mast to its 2 down conductors');
   });
