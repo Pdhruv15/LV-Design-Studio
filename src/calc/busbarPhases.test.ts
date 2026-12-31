@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, Feeder, Phase, Project } from '../types';
 import { busbarTypeFrom, riserVd, sizeRiser, TYPICAL_BUSBAR_DATA, type BusRiser, type RiserFloor } from './busbar';
+import { buildDashboard } from './dashboard';
 import { evaluateProject, voltageDropPct } from './electrical';
 
 /** Busbar risers: loads per phase, missing data, and floors that are not a load of their own. */
@@ -104,6 +105,11 @@ describe('busbar riser: missing data and floors', () => {
     expect(size(typed([60])).invalid).toBeUndefined();
     expect(vd(typed([60])).status).toBe('ok');
     expect(size(typed([60], { feedM: 0, offsetFloors: 0 })).invalid).toBeUndefined();
+  });
+  it('is in the To do list as data to complete', () => {
+    const todo = (p: Project) => buildDashboard(p).todo.filter((t) => t.text.startsWith('BR:'));
+    expect(todo(typed([60], { feedM: NaN }))).toEqual([expect.objectContaining({ status: 'bad', text: 'BR: data missing or not valid' })]);
+    expect(todo(typed([60])).some((t) => t.text.includes('not valid'))).toBe(false);
   });
   it('the board on such a riser is not shown as fine', () => {
     const p = net([{ kw: 10 }], { feedM: NaN });
