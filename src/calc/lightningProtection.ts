@@ -90,7 +90,7 @@ export interface LpsResult {
   methods: AirResult[];
   selected: AirResult;
   downConductors: number;
-  /** Actual distance between down conductors round the perimeter (m). */
+  /** Widest distance between neighbouring down conductors round the perimeter (m); none with only one. */
   downSpacingM?: number;
   downConductorM: number;
   earthPits: number;
@@ -165,6 +165,63 @@ export function eseRadiusM(tipHeightM: number, sphereRadiusM: number, deltaTUs: 
   return tipHeightM >= 5 ? at(tipHeightM) : (tipHeightM * at(5)) / 5;
 }
 
+/** Where the down conductors stand, in order round the perimeter from one corner, and the widest gap between
+ * neighbours. One at every corner, the rest in equal steps along each side: the sides are divided by the spacing
+ * entered, or for ESE share out the number entered. Fewer than four take corners, the first two opposite. */
+function downPlaces(i: Pick<LpsInputs, 'lengthM' | 'widthM' | 'downSpacingM'>, method: AirMethod, count: number): { places: [number, number][]; gapM: number } {
+  const L = i.lengthM, W = i.widthM;
+  if (count < 4) return { places: ([[[0, 0]], [[0, 0], [L, W]], [[0, 0], [L, 0], [L, W]]] as [number, number][][])[count - 1] ?? [], gapM: L + W };
+  const sides = [L, W, L, W];
+  const parts = method === 'ese' ? [1, 1, 1, 1] : sides.map((s) => steps(s, i.downSpacingM!));
+  for (let n = 4; method === 'ese' && n < count; n++) {
+    let widest = 0;
+    for (let s = 1; s < 4; s++) if (sides[s] / parts[s] > sides[widest] / parts[widest] + 1e-9) widest = s;
+    parts[widest]++;
+  }
+  const places = parts.flatMap((n, s) => Array.from({ length: n }, (_, k): [number, number] => {
+    const d = (k * sides[s]) / n;
+    return s === 0 ? [r2(d), 0] : s === 1 ? [L, r2(d)] : s === 2 ? [r2(L - d), W] : [0, r2(W - d)];
+  }));
+  return { places, gapM: Math.max(...sides.map((s, k) => s / parts[k])) };
+}
+
+/** Centres of the bays, where the rods (protection angle) and the ESE terminals stand. */
+function bayCentres(lengthM: number, widthM: number, [nx, ny]: [number, number]): [number, number][] {
+  const out: [number, number][] = [];
+  for (let x = 0; x < nx; x++) for (let y = 0; y < ny; y++) out.push([r2(((x + 0.5) * lengthM) / nx), r2(((y + 0.5) * widthM) / ny)]);
+  return out;
+}
+
+/** Roof conductor of the ESE method (m): from the foot of each mast to its own down conductors, run parallel to
+ * the roof edges. The down conductors are shared out equally so that the total is the shortest possible. */
+function eseRoofConductorM(masts: [number, number][], downs: [number, number][]): number {
+  const run = (m: [number, number], d: [number, number]) => Math.abs(m[0] - d[0]) + Math.abs(m[1] - d[1]);
+  // One mast takes them all. Far more than a real roof has: each goes to its nearest mast, to keep the page quick.
+  if (masts.length === 1 || downs.length > 300) return r2(downs.reduce((sum, d) => sum + masts.reduce((least, m) => Math.min(least, run(m, d)), Infinity), 0));
+  // Assignment problem (Hungarian method): row p is a place on mast p mod masts, column q a down conductor; index 0 is spare.
+  const n = downs.length, rowAt = new Array<number>(n + 1).fill(0), u = new Array<number>(n + 1).fill(0), v = new Array<number>(n + 1).fill(0);
+  const cost = (p: number, q: number) => run(masts[(p - 1) % masts.length], downs[q - 1]);
+  for (let p = 1; p <= n; p++) {
+    const least = new Array<number>(n + 1).fill(Infinity), from = new Array<number>(n + 1).fill(0), done = new Array<boolean>(n + 1).fill(false);
+    let col = 0;
+    rowAt[0] = p;
+    do {
+      done[col] = true;
+      const row = rowAt[col];
+      let step = Infinity, next = 0;
+      for (let q = 1; q <= n; q++) if (!done[q]) {
+        const c = cost(row, q) - u[row] - v[q];
+        if (c < least[q]) { least[q] = c; from[q] = col; }
+        if (least[q] < step) { step = least[q]; next = q; }
+      }
+      for (let q = 0; q <= n; q++) if (done[q]) { u[rowAt[q]] += step; v[q] -= step; } else least[q] -= step;
+      col = next;
+    } while (rowAt[col]);
+    while (col) { rowAt[col] = rowAt[from[col]]; col = from[col]; }
+  }
+  return r2(downs.reduce((sum, _, k) => sum + cost(rowAt[k + 1], k + 1), 0));
+}
+
 function ese(i: LpsInputs, halfDiagonalM: number): AirResult {
   const missing = [!(pos(i.eseMastM) && i.eseMastM >= 2) && 'terminal height (2 m or more)', !pos(i.sphereRadiusM) && 'rolling sphere radius',
     !pos(i.eseDeltaTUs) && 'advance time ΔT'].filter((m): m is string => !!m);
@@ -173,10 +230,12 @@ function ese(i: LpsInputs, halfDiagonalM: number): AirResult {
   if (!(rp > 0)) return need('ese', ['terminal height below the rolling sphere radius']);
   const one = rp >= halfDiagonalM;
   const nx = one ? 1 : steps(i.lengthM, rp * Math.SQRT2), ny = one ? 1 : steps(i.widthM, rp * Math.SQRT2);
+  const each = pos(i.eseDownPerTerminal) ? Math.ceil(i.eseDownPerTerminal) : 0;
+  const roofM = each ? eseRoofConductorM(bayCentres(i.lengthM, i.widthM, [nx, ny]), downPlaces(i, 'ese', nx * ny * each).places) : 0;
   return {
     method: 'ese', status: 'warn', missing: [], terminals: nx * ny, radiusM: r2(rp), gridM: one ? undefined : [r2(i.lengthM / nx), r2(i.widthM / ny)], bays: [nx, ny],
-    roofConductorM: 0,
-    working: `Rp = √(2rh − h² + ΔL(2r + ΔL)) with r ${r2(i.sphereRadiusM!)} m, h ${r2(i.eseMastM!)} m, ΔL ${r2(i.eseDeltaTUs!)} m = ${r2(rp)} m; the roof's far corner is ${r2(halfDiagonalM)} m from its centre`,
+    roofConductorM: roofM,
+    working: `Rp = √(2rh − h² + ΔL(2r + ΔL)) with r ${r2(i.sphereRadiusM!)} m, h ${r2(i.eseMastM!)} m, ΔL ${r2(i.eseDeltaTUs!)} m = ${r2(rp)} m; the roof's far corner is ${r2(halfDiagonalM)} m from its centre${each ? `. Roof conductor ${roofM} m: from the foot of each mast to its ${each} down conductor${each === 1 ? '' : 's'}, run parallel to the roof edges` : ''}`,
     note: 'NFC 17-102 method, not an IEC 62305 method: confirm that the authority accepts it'
   };
 }
@@ -203,14 +262,16 @@ export function lightningProtection(i: LpsInputs): LpsResult {
     if (i.method === 'ese') {
       if (pos(i.eseDownPerTerminal)) downConductors = selected.terminals * Math.ceil(i.eseDownPerTerminal);
       else checks.push({ status: 'bad', text: 'Down conductors: DATA REQUIRED — down conductors for each ESE terminal' });
-    } else if (pos(i.downSpacingM)) downConductors = Math.max(2, steps(perimeterM, i.downSpacingM));
+    } else if (pos(i.downSpacingM)) downConductors = 2 * (steps(i.lengthM, i.downSpacingM) + steps(i.widthM, i.downSpacingM));
     else checks.push({ status: 'bad', text: 'Down conductors: DATA REQUIRED — down conductor spacing' });
   }
-  if (downConductors) checks.push({ status: 'ok', text: `${downConductors} down conductors, ${r2(perimeterM / downConductors)} m apart round the perimeter` });
+  const gapM = downConductors > 1 ? r2(downPlaces(i, i.method, downConductors).gapM) : undefined;
+  if (gapM) checks.push({ status: 'ok', text: `${downConductors} down conductors, up to ${gapM} m apart round the perimeter` });
+  else if (downConductors) checks.push({ status: 'warn', text: 'Only one down conductor for the whole building: if it is broken the terminal has no path to earth. Enter 2 or more for each ESE terminal, or confirm that one is accepted' });
 
   return {
     perimeterM: r2(perimeterM), roofAreaM2: r2(i.lengthM * i.widthM), halfDiagonalM: r2(halfDiagonalM), methods, selected,
-    downConductors, downSpacingM: downConductors ? r2(perimeterM / downConductors) : undefined, downConductorM: r2(downConductors * i.heightM),
+    downConductors, downSpacingM: gapM, downConductorM: r2(downConductors * i.heightM),
     earthPits: i.earthPitPerDown ? downConductors : 0, ringConductorM: downConductors ? r2(perimeterM) : 0, testJoints: downConductors, checks
   };
 }
@@ -225,9 +286,9 @@ export function airResultText(a: AirResult): string {
 }
 
 /** Where things sit on the roof plan (metres from one corner), for the concept layout: mesh lines inside the
- * roof edge, the rods or terminals, and the down conductors at equal steps round the perimeter. */
+ * roof edge, the rods or terminals, and the down conductors at the corners and in equal steps along each side. */
 export interface LpsLayout { meshX: number[]; meshY: number[]; terminals: [number, number][]; downs: [number, number][] }
-export function lpsLayout(i: Pick<LpsInputs, 'lengthM' | 'widthM'>, r: LpsResult): LpsLayout {
+export function lpsLayout(i: Pick<LpsInputs, 'lengthM' | 'widthM' | 'downSpacingM'>, r: LpsResult): LpsLayout {
   const out: LpsLayout = { meshX: [], meshY: [], terminals: [], downs: [] };
   const a = r.selected, L = i.lengthM, W = i.widthM;
   if (r.invalid) return out;
@@ -238,13 +299,9 @@ export function lpsLayout(i: Pick<LpsInputs, 'lengthM' | 'widthM'>, r: LpsResult
       for (let y = 1; y < ny; y++) out.meshY.push(r2((y * W) / ny));
     }
     if (a.method === 'sphere') for (let x = 0; x <= nx; x++) for (let y = 0; y <= ny; y++) out.terminals.push([r2((x * L) / nx), r2((y * W) / ny)]);
-    if (a.method === 'angle' || a.method === 'ese') for (let x = 0; x < nx; x++) for (let y = 0; y < ny; y++) out.terminals.push([r2(((x + 0.5) * L) / nx), r2(((y + 0.5) * W) / ny)]);
+    if (a.method === 'angle' || a.method === 'ese') out.terminals = bayCentres(L, W, a.bays);
   }
-  const per = 2 * (L + W);
-  for (let k = 0; k < r.downConductors; k++) {
-    const d = (k * per) / r.downConductors;
-    out.downs.push(d < L ? [r2(d), 0] : d < L + W ? [L, r2(d - L)] : d < 2 * L + W ? [r2(2 * L + W - d), W] : [0, r2(per - d)]);
-  }
+  if (r.downConductors) out.downs = downPlaces(i, a.method, r.downConductors).places;
   return out;
 }
 

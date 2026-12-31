@@ -17,9 +17,9 @@ describe('lightning protection roof layout block', () => {
     expect(def.items.filter((x) => x.kind === 'line').length).toBe(5);
     expect(def.items.find((x) => x.kind === 'line')!.pts).toEqual([[10000, 0], [10000, 25000]]);
     const downs = def.items.filter((x) => x.kind === 'circle');
-    expect(downs.length).toBe(13);
+    expect(downs.length).toBe(14);
     expect(downs[0]).toMatchObject({ pts: [[0, 0]], r: 250 });
-    expect(def.items.filter((x) => x.kind === 'text').map((x) => x.text)).toEqual(Array.from({ length: 13 }, (_, k) => `DC${k + 1}`));
+    expect(def.items.filter((x) => x.kind === 'text').map((x) => x.text)).toEqual(Array.from({ length: 14 }, (_, k) => `DC${k + 1}`));
   });
 
   it('follows the drawing\'s units', () => {
@@ -48,7 +48,7 @@ describe('lightning protection roof layout block', () => {
     const b = withLightningBlock({ ...a.project, lightning: { ...study, downSpacingM: 30 } }, 'ROOF.dwg')!;
     const defs = blockDefsOf(b.project, 'ROOF.dwg');
     expect(defs.length).toBe(1);
-    expect(defs[0].items.filter((x) => x.kind === 'circle').length).toBe(5);
+    expect(defs[0].items.filter((x) => x.kind === 'circle').length).toBe(6);
     expect(withLightningBlock(sampleProject, 'ROOF.dwg')).toBeUndefined();
     expect(withLightningBlock({ ...sampleProject, lightning: study }, 'other.dwg')).toMatchObject({ unit: 'mm', assumed: true });
   });

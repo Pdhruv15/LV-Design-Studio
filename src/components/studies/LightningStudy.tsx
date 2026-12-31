@@ -148,7 +148,7 @@ export default function LightningStudy({ project, onChange, onStatus }: { projec
         <ResultCard label="Air termination" value={r.invalid || r.selected.status === 'data' ? 'Data required' : methodLabel(i.method)} status={r.invalid || r.selected.status === 'data' ? 'bad' : undefined}
           sub={r.invalid ? 'Building size not set' : r.selected.status === 'data' ? r.selected.missing.join(', ') : resultText(r.selected)} />
         <ResultCard label="Down conductors" value={r.downConductors ? String(r.downConductors) : '—'}
-          sub={r.downConductors ? `${n2(r.perimeterM)} m perimeter · ${n2(r.downSpacingM!)} m apart · ${r.earthPits} earth pit${r.earthPits === 1 ? '' : 's'}` : 'Not worked out yet'} />
+          sub={r.downConductors ? `${n2(r.perimeterM)} m perimeter · ${r.downSpacingM ? `up to ${n2(r.downSpacingM)} m apart · ` : ''}${r.earthPits} earth pit${r.earthPits === 1 ? '' : 's'}` : 'Not worked out yet'} />
         <ResultCard label="Checks" value={`${checks.length}`} sub={<StatusCounts statuses={checks.map((c) => c.status)} />} />
       </ResultCards>
 
