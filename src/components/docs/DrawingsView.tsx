@@ -7,7 +7,7 @@ import type { CalcRun } from '../../calc/runs';
 import { LAYER_LABELS, SHEET_LAYERS } from '../../diagram/annotations';
 import { boardsInSupplyOrder } from '../../calc/summary';
 import {
-  addEarthingSheet, addEarthRiserSheet, addRiserSheet, autoSheets, drawable, isMvView, PAPERS, filterSheets, sheetHash, drawnArrangement, issueSheets, moveSheet, nextRev, renumber, replacedSldSheets, replaceSldSheets, setOf, SHEET_STATUSES, sheetNumber, sheetRev, sheetsByCount, statusColor,
+  addEarthingSheet, addMissingSchedules, isSubstationSheet, addEarthRiserSheet, addRiserSheet, autoSheets, drawable, isMvView, PAPERS, filterSheets, sheetHash, drawnArrangement, issueSheets, moveSheet, nextRev, renumber, replacedSldSheets, replaceSldSheets, setOf, SHEET_STATUSES, sheetNumber, sheetRev, sheetsByCount, statusColor,
   type DrawingIssue, type DrawingSet, type DrawingSheet, type SheetFilter, type SheetSize, type SheetSort
 } from '../../model/drawingSet';
 import { currentRevision } from '../../model/revisions';
@@ -112,7 +112,7 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', scop
   const replaceSet = async (next: DrawingSet) => {
     const k = replacedSldSheets(set, next).length;
     if (k && !(await ask(`Replace the ${k} SLD sheet(s) with a new automatic set? Their status, revisions and issues are dropped; plan, riser and earthing sheets are kept.`))) return;
-    save(replaceSldSheets(set, next));
+    save(addMissingSchedules(project, replaceSldSheets(set, next)).set);
     setTab('sheets');
   };
   const add = (kind: DrawingSheet['kind'], boardId?: string) => {
@@ -141,11 +141,12 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', scop
   const creation = useMemo(() => {
     if (set.sheets.length) return [];
     const withDb = (x: DrawingSet) => (dbSheets ? autoSheets(project, 'perMdb', true, set.prefix).sheets.filter((s) => s.kind === 'board') : []).reduce((acc, s) => ({ ...acc, sheets: [...acc.sheets, s] }), x);
+    const full = (x: DrawingSet) => addMissingSchedules(project, x).set;
     return [
-      { key: 'split', title: 'Split by panels', about: 'Fills each sheet with up to the number of panels below, in supply order, keeping a branch together where it fits. Best for authority submissions.', set: withEarthing(renumber(withDb(sheetsByCount(project, perSheet, set.prefix))), project) },
-      { key: 'mdb', title: 'One sheet per MDB', about: 'Each main board with everything it feeds; an overview sheet when there are several MDBs.', set: autoSheets(project, 'perMdb', dbSheets, set.prefix) },
-      { key: 'smdb', title: 'Overview + one per SMDB', about: 'An overview of the main boards and sub-mains, then a sheet per SMDB / MCC with its DBs.', set: autoSheets(project, 'perSmdb', dbSheets, set.prefix) },
-      ...(mvRingOn(project) ? [{ key: 'ss', title: 'One sheet per substation', about: 'An MV overview (ring, substations, RMUs, transformers, with their schedules), then each substation with its main boards and everything they feed. A bus coupler between two main boards stays on their sheet.', set: autoSheets(project, 'perSubstation', dbSheets, set.prefix) }] : [])
+      { key: 'split', title: 'Split by panels', about: 'Fills each sheet with up to the number of panels below, in supply order, keeping a branch together where it fits. Best for authority submissions.', set: full(withEarthing(renumber(withDb(sheetsByCount(project, perSheet, set.prefix))), project)) },
+      { key: 'mdb', title: 'One sheet per MDB', about: 'Each main board with everything it feeds; an overview sheet when there are several MDBs.', set: full(autoSheets(project, 'perMdb', dbSheets, set.prefix)) },
+      { key: 'smdb', title: 'Overview + one per SMDB', about: 'An overview of the main boards and sub-mains, then a sheet per SMDB / MCC with its DBs.', set: full(autoSheets(project, 'perSmdb', dbSheets, set.prefix)) },
+      ...(mvRingOn(project) ? [{ key: 'ss', title: 'One sheet per substation', about: 'An MV overview (ring, substations, RMUs, transformers, with their schedules), then each substation with its main boards and everything they feed. A bus coupler between two main boards stays on their sheet.', set: full(autoSheets(project, 'perSubstation', dbSheets, set.prefix)) }] : [])
     ];
   }, [set.sheets.length, project, perSheet, dbSheets, set.prefix]);
 
@@ -276,7 +277,7 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', scop
                         <td><b>{s.number}</b></td>
                         <td>
                           {txt(s.title, (v) => v && setSheet(s.id, { title: v }), '', 260)}
-                          <div className="m dr-panels">{s.kind === 'legend' ? 'Legend, abbreviations and notes of the set' : s.kind === 'schedule' ? `${s.boards[0]} load schedule` : s.kind === 'earthing' ? 'Earthing schematic (from Design → Earth pits)' : s.kind === 'plan' ? `${PLAN_LABEL[s.plan ?? 'lighting']} — ${project.building?.buildings.find((b) => b.id === s.buildingId)?.name ?? '?'} (from Design CAD)` : s.kind === 'riser' ? `${s.riserStyle === 'byLevel' ? 'DB riser by level' : s.riserStyle ? 'Riser schematic' : 'Riser diagram'} — ${project.building?.buildings.find((b) => b.id === s.buildingId)?.name ?? '?'}` : s.kind === 'earthRiser' || s.kind === 'earthFloor' ? `${s.kind === 'earthRiser' ? 'Earthing riser' : 'Floor earthing'} — ${project.building?.buildings.find((b) => b.id === s.buildingId)?.name ?? '?'}${s.part ? ` · part ${s.part + 1}` : ''}` : s.kind === 'board' ? `${s.boards[0]} circuit diagram` : isMvView(s) ? 'MV overview: the ring, substations, RMUs and transformers, with their schedules' : s.boards.length ? s.boards.join(', ') : <span className="warn">no panels — Edit to tick them</span>}</div>
+                          <div className="m dr-panels">{s.kind === 'legend' ? 'Legend, abbreviations and notes of the set' : isSubstationSheet(s) ? 'Transformers and main boards of the project' : s.kind === 'schedule' ? `${s.boards[0]} load schedule` : s.kind === 'earthing' ? 'Earthing schematic (from Design → Earth pits)' : s.kind === 'plan' ? `${PLAN_LABEL[s.plan ?? 'lighting']} — ${project.building?.buildings.find((b) => b.id === s.buildingId)?.name ?? '?'} (from Design CAD)` : s.kind === 'riser' ? `${s.riserStyle === 'byLevel' ? 'DB riser by level' : s.riserStyle ? 'Riser schematic' : 'Riser diagram'} — ${project.building?.buildings.find((b) => b.id === s.buildingId)?.name ?? '?'}` : s.kind === 'earthRiser' || s.kind === 'earthFloor' ? `${s.kind === 'earthRiser' ? 'Earthing riser' : 'Floor earthing'} — ${project.building?.buildings.find((b) => b.id === s.buildingId)?.name ?? '?'}${s.part ? ` · part ${s.part + 1}` : ''}` : s.kind === 'board' ? `${s.boards[0]} circuit diagram` : isMvView(s) ? 'MV overview: the ring, substations, RMUs and transformers, with their schedules' : s.boards.length ? s.boards.join(', ') : <span className="warn">no panels — Edit to tick them</span>}</div>
                         </td>
                         <td><select className="bi-sel" value={s.size} onChange={(e) => setSheet(s.id, { size: e.target.value as DrawingSheet['size'] })}><option value="auto">Auto</option>{PAPERS.map((z) => <option key={z.size} value={z.size}>{z.label}</option>)}</select></td>
                         <td><span className="dr-dot" style={{ background: statusColor(st) }} />{st || <span className="m">—</span>}</td>
@@ -551,7 +552,7 @@ function SheetPanel({ sheet: s, set, project, boards, rev, onPatch, onClose, onR
           <p className="m">Blank fields use the project's value (shown in grey).</p>
 
           <h4>Panels on this sheet</h4>
-          {s.kind === 'board' ? <p>{s.boards[0]} <span className="m">— circuit diagram of this DB{s.schedule ? ' with its load schedule' : ''}</span></p> : s.kind === 'schedule' ? <p>{s.boards[0]} <span className="m">— load schedule of this panel</span></p> : s.kind === 'legend' ? <p className="m">The set's legend, abbreviations and notes</p> : isMvView(s) ? <p className="m">The MV overview holds no panels: it draws the ring, substations, RMUs and transformers, each main board as its name with the sheet it is drawn on, and the RMU and transformer schedules under them.</p> : (<>
+          {s.kind === 'board' ? <p>{s.boards[0]} <span className="m">— circuit diagram of this DB{s.schedule ? ' with its load schedule' : ''}</span></p> : isSubstationSheet(s) ? <p className="m">Every transformer and main board of the project</p> : s.kind === 'schedule' ? <p>{s.boards[0]} <span className="m">— load schedule of this panel</span></p> : s.kind === 'legend' ? <p className="m">The set's legend, abbreviations and notes</p> : isMvView(s) ? <p className="m">The MV overview holds no panels: it draws the ring, substations, RMUs and transformers, each main board as its name with the sheet it is drawn on, and the RMU and transformer schedules under them.</p> : (<>
             <p className="m">Panels not ticked are drawn on their own sheet; feeders to them end in “to … — sheet N”.</p>
             <div className="ds-pick">
               {boards.map((b) => {

@@ -39,6 +39,6 @@ describe('Design CAD → Sheets: One sheet per substation', () => {
     draw(ringed, 'sheets');
     expect(titles()).toContain('One sheet per substation');
     const card = [...host.querySelectorAll('.dw-option')].find((o) => o.querySelector('b')?.textContent === 'One sheet per substation')!;
-    expect(card.querySelector('.dw-preview')?.textContent).toMatch(/^Creates 3 sheets · MV supply — ring, substations and transformers · SS-1 \(TX-1\) · Earthing schematic/);
+    expect(card.querySelector('.dw-preview')?.textContent).toMatch(/^Creates 9 sheets · MV supply — ring, substations and transformers · SS-1 \(TX-1\) · DB-GF1 — circuit diagram and load schedule …/);
   });
 });

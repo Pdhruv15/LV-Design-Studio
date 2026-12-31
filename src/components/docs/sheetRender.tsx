@@ -1,7 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { registerHtml, registerRows } from '../../docs/drawingRegister';
-import { panelSchedule } from '../../docs/panelSchedule';
 import { fillParams } from '../../model/params';
+import { scheduleInfo, scheduleOfSheet } from '../../docs/scheduleInfo';
+import { sharedNote, sharedSchedules } from '../../model/scheduleSet';
 import { typicalSheet } from '../../docs/typicalSheet';
 import { typicalColMm } from '../../docs/typicalLayout';
 import { flushSync } from 'react-dom';
@@ -10,7 +11,7 @@ import type { CalcRun } from '../../calc/runs';
 import { evaluateProject } from '../../calc/electrical';
 import { buildAnnotations, SHEET_LAYERS } from '../../diagram/annotations';
 import { printableSvg } from '../../diagram/exportSvg';
-import { autoSize, drawable, atIncomerSetting, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize, sheetOfBoard } from '../../model/drawingSet';
+import { autoSize, drawable, atIncomerSetting, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize } from '../../model/drawingSet';
 import { borderOf } from '../../model/titleBlock';
 import { boardSymbolOf } from '../../diagram/panelBox';
 import { drawnFeederIds } from '../../diagram/dbGroups';
@@ -221,13 +222,11 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
     return { html: buildSldSheetHtml(project, '', size, info), size, fits: true, columnFits: true, refs: false, svg: '', legendSvg, info };
   }
   if (s.kind === 'schedule') {
-    // A panel's load schedule: no drawing; A3 unless chosen, and a long one goes on over more sheets.
-    const schedule = panelSchedule(project, s.boards[0], sheetOfBoard(set).get(s.boards[0])?.number);
+    // The substation's or a panel's load schedule: no drawing; A3 unless chosen, and a long one goes on over more sheets.
+    const schedule = scheduleOfSheet(project, set, s);
     if (!schedule) return undefined;
     const size: SheetSize = s.size === 'auto' ? 'A3' : s.size;
-    const info = fullSheetInfo(project, set, s, false, '', withMarkups);
-    info.schedule = { ...schedule, notes: [...schedule.notes, ...(info.notes ?? []).map((n) => fillParams(n, project))] };
-    info.notes = []; info.notesOff = true; info.abbreviations = [];
+    const info = scheduleInfo(fullSheetInfo(project, set, s, false, '', withMarkups), schedule);
     return { html: buildSldSheetHtml(project, '', size, info), size, fits: true, columnFits: true, refs: false, svg: '', legendSvg: '', info };
   }
   // One board drawn for all the boards equal to it: its schedule and the list of the boards on the same sheet.
@@ -313,6 +312,9 @@ export function fullSheetInfo(project: Project, set: DrawingSet, s: DrawingSheet
   if (Object.keys(fz).length) info.furniture = fz;
   if (s.kind === 'riser' && s.riserStyle === 'byLevel' && s.buildingId) { const L = dbRiserLayout({ ...project, drawingSet: set }, s.buildingId); info.sideMm = RISER_SIDE_MM; if (!L.empty) info.summary = dbRiserSummary(L); }
   else if (s.kind === 'riser' && s.riserStyle !== 'byLevel') info.sideMm = RISER_DIAG_SIDE_MM;
+  // A DB's schedule that stands for the DBs equal to it names them.
+  const same = s.kind === 'board' && s.schedule ? sharedSchedules(project, set).get(s.id) : undefined;
+  if (same) info.notes = [sharedNote(same), ...(info.notes ?? [])];
   const riserUp = s.kind === 'system' ? drawnProject(project, set, s).riserUp : undefined;
   if (riserUp) info.summary = riserSheetSummary(project, riserUp);
   if (s.kind === 'plan') { info.notes = [...planNotes(project, s), ...(info.notes ?? [])]; info.scale = `1:${planScale(s.scale)}`; }

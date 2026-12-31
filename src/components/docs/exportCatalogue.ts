@@ -14,6 +14,7 @@ import { vdCandidates, vdRows, worstFinalCircuits } from '../../calc/voltageDrop
 import { isScheduleCircuit } from '../../calc/loadSchedule';
 import { priceBom } from '../../model/priceList';
 import { numberBom } from '../../model/boqRevisions';
+import { addMissingSchedules, isSubstationSheet, setOf } from '../../model/drawingSet';
 import { currentRevision } from '../../model/revisions';
 import { buildReportHtml } from '../../docs/calcReport';
 import { buildSection, buildStudyReportHtml, defaultTitle, scopeOf, setupOf, type CalcData } from '../../docs/studyReport';
@@ -27,6 +28,9 @@ import { buildLightningReportHtml } from '../../docs/lightningReport';
 import { buildSpecHtml, specPdfPage } from '../../docs/specReport';
 import { lightningProtection } from '../../calc/lightningProtection';
 import { buildTrayReportHtml } from '../../docs/trayReport';
+import { panelScheduleBoards } from '../../docs/panelSchedule';
+import { scheduleInfo, scheduleOfSheet } from '../../docs/scheduleInfo';
+import { buildSldSheetHtml, type SheetInfo } from '../../docs/sldSheet';
 import { buildLoadScheduleHtml } from '../../docs/loadScheduleDoc';
 import { scheduleHtml, workbookHtml } from '../../docs/sheetPdf';
 import { buildFormWorkbook } from '../../docs/formWorkbook';
@@ -73,6 +77,20 @@ export interface CatalogueEntry {
   /** Why the document cannot be made from this project (nothing to export), else undefined. */
   missing?: (c: ExportContext) => string | undefined;
   build: (c: ExportContext) => ExportPart[];
+}
+
+/** The substation and panel schedules as their sheets (A3), numbered as in the drawing set or as they would be in it. */
+function scheduleParts(project: Project): ExportPart[] {
+  // On sheets of their own whatever the SLD sheets draw: a schedule standing on a typical board's sheet is not in this report.
+  const own = setOf(project), set = addMissingSchedules(project, { ...own, sheets: own.sheets.filter((s) => s.kind === 'schedule') }).set;
+  // A board with final circuits only has the load distribution schedule that follows.
+  const feeds = new Set(project.feeders.filter((f) => !isScheduleCircuit(f)).map((f) => f.boardId));
+  const sheets = set.sheets.filter((s) => s.kind === 'schedule' && (isSubstationSheet(s) || feeds.has(s.boards[0])));
+  return sheets.flatMap((s, i) => {
+    const t = scheduleOfSheet(project, set, s);
+    const info: SheetInfo = { no: s.number, title: s.title, count: sheets.length, index: i + 1, kind: 'schedule', status: s.status || set.status || undefined, rev: s.rev || undefined, date: s.date || undefined, drawnBy: s.drawnBy || undefined, checkedBy: s.checkedBy || undefined, approvedBy: s.approvedBy || undefined, history: s.history?.map((h) => ({ id: h.rev, date: h.date, description: h.description })) };
+    return t ? [{ title: s.title, file: safeFileName(isSubstationSheet(s) ? 'substation-load-schedule' : `${s.boards[0]}-panel-schedule`), html: buildSldSheetHtml(project, '', 'A3', scheduleInfo(info, t)), page: { pageSize: 'A3', landscape: true, cssPages: true, selfNumbered: true } satisfies PdfPage }] : [];
+  });
 }
 
 const A4 = (landscape = false, extra: PdfPage = {}): PdfPage => ({ pageSize: 'A4', landscape, ...extra });
@@ -138,11 +156,11 @@ export const CATALOGUE: CatalogueEntry[] = [
     build: (c) => one('Containment calculation', name(c, 'containment'), containmentReportHtml(c.project, c.project.containmentCalc!, calcContainment(c.project.containmentCalc!)), A4(false, SELF)) },
 
   // 3. Electrical schedules
-  { key: 'load-schedules', category: 'Electrical schedules', title: 'DB load distribution schedules',
-    description: 'The DEWA load distribution schedule of every board with schedule circuits, one PDF each.',
-    missing: (c) => (c.project.feeders.some(isScheduleCircuit) ? undefined : 'No board has schedule circuits'),
-    build: (c) => c.project.boards.filter((b) => c.project.feeders.some((f) => f.boardId === b.id && isScheduleCircuit(f)))
-      .map((b) => ({ title: `Load schedule — ${b.id}`, file: safeFileName(`${b.id}-load-schedule`), html: buildLoadScheduleHtml(c.project, b.id), page: A4(true, { cssPages: true }) })) },
+  { key: 'load-schedules', category: 'Electrical schedules', title: 'Load schedules',
+    description: 'The substation load schedule, the schedule of every main, sub-main and emergency board (equal boards share one), then the load distribution schedule of every board with schedule circuits, one PDF each.',
+    missing: (c) => (c.project.feeders.some(isScheduleCircuit) || panelScheduleBoards(c.project).length ? undefined : 'No board has circuits'),
+    build: (c) => [...scheduleParts(c.project), ...c.project.boards.filter((b) => c.project.feeders.some((f) => f.boardId === b.id && isScheduleCircuit(f)))
+      .map((b) => ({ title: `Load schedule — ${b.id}`, file: safeFileName(`${b.id}-load-schedule`), html: buildLoadScheduleHtml(c.project, b.id), page: A4(true, { cssPages: true }) }))] },
   { key: 'cable-schedule', category: 'Electrical schedules', title: 'Cable schedule', needsRun: true,
     description: 'Every cable in the installation.',
     build: (c) => one('Cable schedule', name(c, 'cable schedule'), scheduleHtml(calc(c), cableSchedule(calc(c)), 'Cable schedule'), A4(true, SELF)) },
