@@ -68,6 +68,17 @@ describe('cadTable', () => {
     expect(afterTexts).not.toContain(p.boards[0].name);
   });
 
+  it('leaves a table typed by hand as it is on refresh, beside a project-data table', () => {
+    let p: Project = structuredClone(sampleProject);
+    const cell = { kind: 'text' as const, layer: 'LV-ANNO', pts: [[0, 0] as [number, number]], text: 'typed', h: 0.25, dtable: { id: 'DT1', kind: 'blank' as const, at: [0, 0] as [number, number], h: 0.25 } };
+    p = addSketch(p, FILE, cell).project;
+    expect(refreshDataTables(p, FILE).tables).toBe(0);
+    for (const it of dataTableItems(p, 'boards', [10, 20], 0.25, 'LV-ANNO', { id: nextDataTableId(sketchOf(p, FILE)) }).items) p = addSketch(p, FILE, it).project;
+    const r = refreshDataTables(p, FILE);
+    expect(r.tables).toBe(1);
+    expect(sketchOf(r.project, FILE).filter((it) => it.text === 'typed')).toHaveLength(1);
+  });
+
   it('parses DTABLE command-line category names', () => {
     expect(parseDataTableKind('')).toBe('luminaires');
     expect(parseDataTableKind('B')).toBe('boards');
