@@ -32,6 +32,7 @@ import { earthSheetTitles } from './earthRiser';
 import { dbRiserTitles } from './dbRiser';
 import { pushLibrary } from '../database/librarySync';
 import { standbysOn } from './standbyTx';
+import { boardsByTypical, equalBoards, phasesOfWays, typicalLevels, typicalSheets } from './typicalBoards';
 
 /** The SLD as a set of sheets. Each sheet shows the panels ticked for it
  * (DBs as a box with their circuit count and kW — their final circuits are
@@ -410,9 +411,10 @@ export function autoSheets(p: Project, mode: 'perMdb' | 'perSmdb' | 'perSubstati
   } else {
     const subs = order.filter((b) => b.upstreamId && mains.some((m) => m.id === b.upstreamId) && !isDb(b));
     sheets.push({ id: id(), title: 'SLD — main boards and sub-mains', kind: 'system', boards: [...mains, ...subs].map((b) => b.id), size: 'auto' });
-    for (const s of subs) {
-      const below = order.filter((b) => subtree(p, s.id).has(b.id));
-      if (below.length > 1) sheets.push({ id: id(), title: `SLD — ${s.id}`, kind: 'system', boards: below.map((b) => b.id), size: 'auto' });
+    // Equal sub-mains share the sheet of the first one, which lists them all.
+    for (const [s, ...same] of equalBoards(p, subs.map((b) => b.id))) {
+      const below = order.filter((b) => subtree(p, s).has(b.id));
+      if (below.length > 1) sheets.push({ id: id(), title: same.length ? `SLD — typical board ${s} (${same.length + 1} boards)` : `SLD — ${s}`, kind: 'system', boards: below.map((b) => b.id), size: 'auto' });
     }
   }
   if (dbSheets) for (const b of order.filter((x) => isDb(x) && p.feeders.some((f) => f.boardId === x.id))) sheets.push({ id: id(), title: `${b.id} — circuit diagram`, kind: 'board', boards: [b.id], size: 'auto' });
@@ -475,6 +477,11 @@ export function sheetOfBoard(set: DrawingSet): Map<string, DrawingSheet> {
   return m;
 }
 
+/** As `sheetOfBoard`, and for a board that no sheet draws the sheet of the equal board that stands for it. */
+export function sheetForBoard(p: Project, set: DrawingSet): Map<string, DrawingSheet> {
+  return new Map([...boardsByTypical(p, set), ...sheetOfBoard(set)]);
+}
+
 /** The sheet each main board is drawn on, as the MV overview names it under the board's name. */
 export function mainSheetNos(p: Project, set: DrawingSet): Record<string, string> {
   const where = sheetOfBoard(set), out: Record<string, string> = {};
@@ -494,6 +501,9 @@ export function drawnProject(whole: Project, set: DrawingSet, s: DrawingSheet): 
   if (isMvView(s)) return partProject(p, { kind: 'mv' });
   const base = sheetProject(p, set, s);
   if (s.kind !== 'system') return base;
+  // A board drawn for all the boards equal to it names the levels of all of them.
+  const same = typicalSheets(p, set).get(s.id)?.ids, levels = same && typicalLevels(p, same);
+  if (levels) base.boards = base.boards.map((b) => (b.id === same[0] ? { ...b, level: undefined, location: `${levels} (typical)` } : b));
   const each: DrawnProject = { ...base, feeders: fireRatedWays(p, base.feeders), fedFrom: fromSheetLabels(p, set, s), oneWayDbs: oneWayDbs(base) };
   const d = groupEqualDbs(each, p, () => failingFeeders(whole));
   const riserUp = riserBoardOf(p, set, s, d);
@@ -533,7 +543,7 @@ export interface SheetRef { boardId: string; feederId?: string; sheet?: DrawingS
 export function sheetRefs(p: Project, set: DrawingSet, sheet: DrawingSheet): { outgoing: SheetRef[]; incoming: SheetRef[] } {
   if (sheet.kind !== 'system') return { outgoing: [], incoming: [] };
   const ids = new Set(sheet.boards);
-  const where = sheetOfBoard(set);
+  const where = sheetForBoard(p, set);
   const outgoing = p.feeders.filter((f) => ids.has(f.boardId) && f.feedsBoardId && !ids.has(f.feedsBoardId))
     .map((f) => ({ boardId: f.feedsBoardId!, feederId: f.id, sheet: where.get(f.feedsBoardId!) }));
   const incoming = p.boards.filter((b) => ids.has(b.id) && b.upstreamId && !ids.has(b.upstreamId))
@@ -554,7 +564,7 @@ export function fromSheetLabels(p: Project, set: DrawingSet, sheet: DrawingSheet
  * panel drawn elsewhere becomes an outgoing way "to X — sheet N". */
 export function sheetProject(p: Project, set: DrawingSet, sheet: DrawingSheet): Project {
   const ids = new Set(sheet.boards);
-  const where = sheetOfBoard(set);
+  const where = sheetForBoard(p, set);
   const feeders: Feeder[] = p.feeders.filter((f) => ids.has(f.boardId)).map((f) => {
     if (!f.feedsBoardId || ids.has(f.feedsBoardId)) return f;
     const other = where.get(f.feedsBoardId);
@@ -813,7 +823,10 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   // DBs drawn one by one that would be one symbol (only such sheets: the others keep their hash).
   const openKeys = new Set(s.kind === 'system' && !mv ? p.drawing?.openDbs : undefined);
   const openDbs = openKeys.size ? [...new Set((d as Project).boards.filter((b) => b.typical).map(dbGroupKey))].filter((k) => openKeys.has(k)) : [];
-  const txt = JSON.stringify([d.boards, d.feeders, ...(openDbs.length ? [{ openDbs }] : []), ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  // The boards it stands for, with what the list says of each (only such sheets: the others keep their hash).
+  const same = s.kind === 'system' && !mv ? typicalSheets(p, set).get(s.id)?.ids.flatMap((id) => p.boards.filter((b) => b.id === id)) : undefined;
+  const typical = same?.map((b) => { const sm = boardSummary(p, b); return [b.id, b.level, b.upstreamId, phasesOfWays(p, b.id), p.feeders.find((f) => f.feedsBoardId === b.id)?.lengthM, +sm.faultKA.toFixed(1), +sm.voltagePct.toFixed(1)]; });
+  const txt = JSON.stringify([d.boards, d.feeders, ...(typical ? [{ typical }] : []), ...(openDbs.length ? [{ openDbs }] : []), ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);
@@ -827,7 +840,7 @@ export interface SheetCheck { level: 'bad' | 'warn'; text: string; sheetId?: str
 export function sheetChecks(p: Project, set: DrawingSet, failing: { feederId: string; boardId: string; status: string }[] = []): SheetCheck[] {
   const out: SheetCheck[] = [];
   if (!set.sheets.length) return [{ level: 'bad', text: 'No sheets yet — add one with + or Split by panels.' }];
-  const drawn = new Set(set.sheets.filter((s) => s.kind === 'system').flatMap((s) => s.boards));
+  const drawn = new Set([...set.sheets.filter((s) => s.kind === 'system').flatMap((s) => s.boards), ...boardsByTypical(p, set).keys()]);
   for (const b of p.boards) if (!drawn.has(b.id)) {
     const db = (b.kind ?? (b.upstreamId ? 'DB' : 'MDB')) === 'DB';
     out.push({ level: db ? 'warn' : 'bad', text: db ? `${b.id} is on no sheet (shown only as an outgoing way “To ${b.id}”)` : `${b.id} is on no sheet`, boardId: b.id });

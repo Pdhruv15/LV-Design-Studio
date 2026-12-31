@@ -67,10 +67,10 @@ describe('lightning protection — concept (IEC 62305-3 methods; NFC 17-102 for 
     expect(m.terminals).toBe(30);
   });
 
-  it('down conductors: the perimeter over the spacing entered, rounded up, at least two', () => {
+  it('down conductors: one at each corner, each side divided by the spacing entered', () => {
     const r = lightningProtection(base);
-    expect(r).toMatchObject({ downConductors: 13, downSpacingM: 10, downConductorM: 234, earthPits: 13, testJoints: 13, ringConductorM: 130 });
-    expect(lightningProtection({ ...base, lengthM: 3, widthM: 2 }).downConductors).toBe(2);
+    expect(r).toMatchObject({ downConductors: 14, downSpacingM: 10, downConductorM: 252, earthPits: 14, testJoints: 14, ringConductorM: 130 });
+    expect(lightningProtection({ ...base, lengthM: 3, widthM: 2 })).toMatchObject({ downConductors: 4, downSpacingM: 3 });
     expect(lightningProtection({ ...base, earthPitPerDown: false }).earthPits).toBe(0);
   });
 
@@ -79,6 +79,47 @@ describe('lightning protection — concept (IEC 62305-3 methods; NFC 17-102 for 
     const r = lightningProtection({ ...base, method: 'ese', eseDownPerTerminal: undefined });
     expect(r.downConductors).toBe(0);
     expect(r.checks.some((c) => c.status === 'bad' && /DATA REQUIRED/.test(c.text))).toBe(true);
+  });
+
+  it('ESE: a single down conductor for the whole building gives a warning, two do not', () => {
+    const one = lightningProtection({ ...base, method: 'ese', eseDownPerTerminal: 1 });
+    expect(one.downConductors).toBe(1);
+    expect(one.downSpacingM).toBeUndefined();
+    expect(one.checks.filter((c) => /Only one down conductor/.test(c.text)).map((c) => c.status)).toEqual(['warn']);
+    expect(lightningProtection({ ...base, method: 'ese' }).checks.some((c) => /Only one down conductor/.test(c.text))).toBe(false);
+  });
+
+  it('ESE: roof conductor from each mast to its down conductors, parallel to the roof edges', () => {
+    const roof = (l: Partial<LpsInputs>) => method({ ...base, ...l }, 'ese').roofConductorM;
+    // One mast at the centre, 20 + 12.5 m from any corner.
+    expect([1, 2, 4].map((n) => roof({ eseDownPerTerminal: n }))).toEqual([32.5, 65, 130]);
+    // Six: the corners and the middle of each 40 m side, 12.5 m from the mast.
+    expect(roof({ eseDownPerTerminal: 6 })).toBe(130 + 2 * 12.5);
+    // Rp 25.98 m on 60 × 30 m: masts at (15, 15) and (45, 15), each to its own two corners.
+    const two = { lengthM: 60, widthM: 30, eseDeltaTUs: 10, sphereRadiusM: 20 };
+    expect(method({ ...base, ...two }, 'ese').terminals).toBe(2);
+    expect(roof(two)).toBe(4 * 30);
+    // Nine masts on 90 × 90 m with one each: the shortest total, checked outside the app.
+    const nine = { ...two, lengthM: 90, widthM: 90, eseDownPerTerminal: 1 };
+    expect(method({ ...base, ...nine }, 'ese').terminals).toBe(9);
+    expect(roof(nine)).toBe(255);
+    expect(roof({ eseDownPerTerminal: undefined })).toBe(0);
+    expect(method(base, 'ese').working).toContain('Roof conductor 65 m: from the foot of each mast to its 2 down conductors');
+  });
+
+  it('down conductors stand at every corner and never further apart than the spacing entered', () => {
+    for (const [lengthM, widthM, downSpacingM] of [[40, 25, 10], [60, 40, 15], [20, 15, 20], [100, 7, 12], [33, 33, 10]]) {
+      const i = { ...base, lengthM, widthM, downSpacingM }, r = lightningProtection(i), { downs } = lpsLayout(i, r);
+      expect(downs.length).toBe(r.downConductors);
+      for (const c of [[0, 0], [lengthM, 0], [lengthM, widthM], [0, widthM]]) expect(downs).toContainEqual(c);
+      const gaps = downs.map(([x, y], k) => { const [a, b] = downs[(k + 1) % downs.length]; return Math.abs(a - x) + Math.abs(b - y); });
+      expect(Math.max(...gaps)).toBeLessThanOrEqual(downSpacingM + 0.01);
+      expect(Math.max(...gaps)).toBeCloseTo(r.downSpacingM!, 1);
+    }
+    const e = (n: number) => { const i = { ...base, method: 'ese' as const, eseDownPerTerminal: n }; return lpsLayout(i, lightningProtection(i)).downs; };
+    expect(e(2)).toEqual([[0, 0], [40, 25]]);
+    expect(e(4)).toEqual([[0, 0], [40, 0], [40, 25], [0, 25]]);
+    expect(e(5)).toEqual([[0, 0], [20, 0], [40, 0], [40, 25], [0, 25]]);
   });
 
   it('nothing is assumed: a missing value gives DATA REQUIRED for the method that needs it only', () => {
@@ -104,9 +145,9 @@ describe('lightning protection — concept (IEC 62305-3 methods; NFC 17-102 for 
   it('roof plan layout: mesh lines, rods and down conductors', () => {
     const m = lpsLayout(base, lightningProtection(base));
     expect([m.meshX, m.meshY, m.terminals]).toEqual([[10, 20, 30], [8.33, 16.67], []]);
-    expect(m.downs.length).toBe(13);
-    expect(m.downs.slice(0, 6)).toEqual([[0, 0], [10, 0], [20, 0], [30, 0], [40, 0], [40, 10]]);
-    expect(m.downs[12]).toEqual([0, 10]);
+    expect(m.downs.length).toBe(14);
+    expect(m.downs.slice(0, 6)).toEqual([[0, 0], [10, 0], [20, 0], [30, 0], [40, 0], [40, 8.33]]);
+    expect(m.downs[13]).toEqual([0, 8.33]);
     const s = lpsLayout(base, lightningProtection({ ...base, method: 'sphere' }));
     expect(s.terminals.length).toBe(12);
     expect(s.terminals[0]).toEqual([0, 0]);
@@ -117,10 +158,10 @@ describe('lightning protection — concept (IEC 62305-3 methods; NFC 17-102 for 
 
   it('BOQ lines: the chosen method only, nothing with a zero quantity, nothing while data is missing', () => {
     const mesh = lightningBoqLines(base);
-    expect(mesh.map((l) => [l.key, l.qty, l.unit])).toEqual([['lps:roof', 285, 'm'], ['lps:down', 234, 'm'], ['lps:joint', 13, 'no'], ['lps:pit', 13, 'no'], ['lps:ring', 130, 'm']]);
+    expect(mesh.map((l) => [l.key, l.qty, l.unit])).toEqual([['lps:roof', 285, 'm'], ['lps:down', 252, 'm'], ['lps:joint', 14, 'no'], ['lps:pit', 14, 'no'], ['lps:ring', 130, 'm']]);
     const ese = lightningBoqLines({ ...base, method: 'ese', earthPitPerDown: false });
-    expect(ese.map((l) => [l.key, l.qty])).toEqual([['lps:ese:5:60', 1], ['lps:down', 36], ['lps:joint', 2], ['lps:ring', 130]]);
-    expect(ese[0].description).toBe('Lightning protection — ESE air terminal, ΔT 60 µs, on a 5 m mast');
+    expect(ese.map((l) => [l.key, l.qty])).toEqual([['lps:roof', 65], ['lps:ese:5:60', 1], ['lps:down', 36], ['lps:joint', 2], ['lps:ring', 130]]);
+    expect(ese[1].description).toBe('Lightning protection — ESE air terminal, ΔT 60 µs, on a 5 m mast');
     expect(lightningBoqLines({ ...base, method: 'sphere' }).find((l) => l.key === 'lps:rod:3')?.qty).toBe(12);
     expect(lightningBoqLines({ ...base, meshM: undefined })).toEqual([]);
     expect(lightningBoqLines({ ...base, lengthM: 0 })).toEqual([]);

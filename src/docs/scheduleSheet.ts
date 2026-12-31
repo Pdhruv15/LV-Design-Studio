@@ -15,7 +15,8 @@ export const underTableMm = (widthMm: number) => Math.min(UNDER_TABLE_MM, (width
 /** Notes as printed, numbered. */
 export const scheduleNotes = (notes: string[]) => notes.map((n, i) => `${i + 1}. ${n}`);
 
-const notesHeightMm = (notes: string[], textMm: number, widthMm: number) =>
+/** Height of a NOTES block in a column of this width (mm at scale 1). */
+export const notesHeightMm = (notes: string[], textMm: number, widthMm: number) =>
   (TABLE_TITLE_MM + scheduleNotes(notes).reduce((n, t) => n + wrappedLineCount(t, widthMm, textMm), 0) * TABLE_LINE_MM) * (textMm / 2.5);
 
 /** The pages of a schedule sheet in a body of w × h mm (scale 1): the table continues over sheets, and the small table

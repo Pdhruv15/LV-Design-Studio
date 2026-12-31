@@ -38,7 +38,7 @@ describe('Lightning protection study', () => {
     enter(field('Down conductor spacing'), '10');
     expect(last.lightning).toMatchObject({ lengthM: 40, widthM: 25, heightM: 18, meshM: 10, downSpacingM: 10, method: 'mesh' });
     expect(text()).toContain('5 runs · 285 m of roof conductor');
-    expect(document.querySelectorAll('svg circle[stroke]').length).toBe(13);
+    expect(document.querySelectorAll('svg circle[stroke]').length).toBe(14);
   });
 
   it('compares the four methods and selects one from its row', () => {

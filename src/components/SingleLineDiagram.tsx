@@ -9,6 +9,7 @@ import { FeederSwitchSym, loadSymbolOf, rcdInSwitch, SwitchSym, type SwitchKind 
 import { boardSymbolOf } from '../diagram/panelBox';
 import { BOARD_HALF_H, Sym, SYM_SCALE } from '../diagram/symbolLibrary';
 import { isMotor } from '../calc/motor';
+import { isSinglePhaseBoard, nominalU0 } from '../calc/boardPhases';
 import { boardVoltageV } from '../calc/boardVoltage';
 import { panelSummary } from '../docs/mdSheet';
 import { loadTypeOf } from '../calc/summary';
@@ -318,7 +319,7 @@ export default function SingleLineDiagram({
         </g>
       )}
       <text className="b" x={cx - 16} y="106" textAnchor="end" style={{ fill: 'var(--bus)' }} data-menu="bus">
-        {board.id} · {boardV} V{board.ratedCurrentA ? ` · ${board.ratedCurrentA} A` : ''} busbar
+        {board.id} · {project && isSinglePhaseBoard(project, board.id) ? nominalU0(boardV) : boardV} V{board.ratedCurrentA ? ` · ${board.ratedCurrentA} A` : ''} busbar
       </text>
       {onDropItem && hover === busKey && <line className="bus-glow" x1={busX1} y1="118" x2={busX2} y2="118" />}
       <line data-dxf-layer="BUSBAR" data-menu="bus" x1={busX1} y1="118" x2={busX2} y2="118" style={{ stroke: 'var(--bus)', strokeWidth: 4, strokeLinecap: 'round' }} />

@@ -1,0 +1,4 @@
+{
+  "title": "CAD export: no cable through the incomer switch",
+  "text": "In the single line diagram saved for CAD, the incoming cable now stops at the incomer device and starts again below it."
+}

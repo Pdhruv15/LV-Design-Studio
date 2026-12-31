@@ -2,6 +2,7 @@ import { boardDiversity, boardOf, feedersOn, memoized } from './network';
 import { recordedPQ } from '../model/existing';
 import { switchedOnBoard } from './capSwitching';
 import { firePhasePQ, normalKw, runningKw } from './circuitDuty';
+import { supplyPhaseOf } from './boardPhases';
 import { hasRules, resolveRule, type RuleContext } from '../model/designRules';
 import { DEFAULT_POINT_WATTS, LIGHTING_POINTS, POINT_TYPES, pointTemplateOf, settingsOf, type Board, type BoardElcb, type CircuitLoadItem, type Feeder, type LoadType, type Phase, type PointType, type Project, type RcdType } from '../types';
 
@@ -172,6 +173,20 @@ export function dominantLoadType(f: Feeder, board: Board | undefined): LoadType 
   }
 }
 
+/** What the board above an incomer sees on its phases: a single-phase (2-core) incomer puts everything on its one phase
+ * (supplyPhaseOf), or, when that is not known, evenly on the three, as a single-phase circuit with no phase. */
+const onIncomer = (project: Project, incomer: Feeder, sub: PhasePQ): PhasePQ => {
+  if (incomer.cores !== 2) return sub;
+  const p = sub.R.p + sub.Y.p + sub.B.p, q = sub.R.q + sub.Y.q + sub.B.q, on = supplyPhaseOf(project, incomer);
+  const at = (ph: 'R' | 'Y' | 'B') => (on ? { p: ph === on ? p : 0, q: ph === on ? q : 0 } : { p: p / 3, q: q / 3 });
+  return { R: at('R'), Y: at('Y'), B: at('B') };
+};
+/** Demand kW per phase of a feeder to a board, as the board above sees it. */
+export const incomerPhaseKw = (project: Project, incomer: Feeder, sub: PhaseKw): PhaseKw => {
+  const x = onIncomer(project, incomer, { R: { p: sub.R, q: 0 }, Y: { p: sub.Y, q: 0 }, B: { p: sub.B, q: 0 } });
+  return { R: x.R.p, Y: x.Y.p, B: x.B.p };
+};
+
 /** Demand real and reactive power (kW, kvar) on each phase of a board, including everything
  * downstream (ENG-005). Each load's demand factor is applied once and its kvar comes from its own
  * PF; capacitor banks give negative kvar; incomers add the board they feed (their own loadKw / PF
@@ -207,7 +222,7 @@ function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, co
   const caps: Feeder[] = [];
   for (const f of feedersOn(project, boardId)) {
     if (f.feedsBoardId) {
-      const sub = normalPhasePQ(project, f.feedsBoardId, seen, cov, loadsOnly);
+      const sub = onIncomer(project, f, normalPhasePQ(project, f.feedsBoardId, seen, cov, loadsOnly));
       for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p += sub[ph].p; out[ph].q += sub[ph].q; }
       continue;
     }
@@ -253,7 +268,7 @@ function normalPhaseKw(project: Project, boardId: string, seen: Set<string>, cov
     if (cov && f.existing && !f.feedsBoardId) continue;
     if (f.generation && !f.feedsBoardId) continue;
     if (f.feedsBoardId) {
-      const sub = normalPhaseKw(project, f.feedsBoardId, seen, cov);
+      const sub = incomerPhaseKw(project, f, normalPhaseKw(project, f.feedsBoardId, seen, cov));
       out.R += sub.R;
       out.Y += sub.Y;
       out.B += sub.B;

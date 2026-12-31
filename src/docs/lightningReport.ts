@@ -158,10 +158,10 @@ export function lightningReportBlocks(project: Project, i: LpsInputs, keys: LpsS
         `${a.working}${a.note ? ` — ${a.note}` : ''}`, a.status === 'data' ? REPORT_STATUS_TEXT.data : REPORT_STATUS_TEXT[a.status]])
     } },
     { key: 'layout', title: 'Roof layout — concept', layout: true,
-      notes: [r.invalid ? 'Building size not set.' : `${sel.label}: ${plan.terminals.length} air terminal${plan.terminals.length === 1 ? '' : 's'}, ${plan.meshX.length + plan.meshY.length} conductor runs inside the roof edge, ${plan.downs.length} down conductors at equal steps round the perimeter. Not to scale.`] },
+      notes: [r.invalid ? 'Building size not set.' : `${sel.label}: ${plan.terminals.length} air terminal${plan.terminals.length === 1 ? '' : 's'}, ${plan.meshX.length + plan.meshY.length} conductor runs inside the roof edge, ${plan.downs.length} down conductor${plan.downs.length === 1 ? '' : 's'}${plan.downs.length > 3 ? ', one at each corner and the rest in equal steps along each side' : plan.downs.length ? (plan.downs.length === 1 ? ' at a corner' : ' at the corners') : ''}.${i.method === 'ese' && r.selected.roofConductorM ? ' The roof conductors from the masts are measured but not drawn.' : ''} Not to scale.`] },
     { key: 'down', title: 'Down conductors and earth pits', pairs: [
       ['Building perimeter', `${n2(r.perimeterM)} m`],
-      ['Down conductors', r.downConductors ? `${r.downConductors}, ${n2(r.downSpacingM!)} m apart round the perimeter` : REPORT_STATUS_TEXT.data],
+      ['Down conductors', r.downConductors ? `${r.downConductors}${r.downSpacingM ? `, up to ${n2(r.downSpacingM)} m apart round the perimeter` : ''}` : REPORT_STATUS_TEXT.data],
       ['Down conductor length', `${n2(r.downConductorM)} m (building height each)`],
       ['Test joints', `${r.testJoints} (one in each down conductor)`],
       ['Earth pits', `${r.earthPits}`],

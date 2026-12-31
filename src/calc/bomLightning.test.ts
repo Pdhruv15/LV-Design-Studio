@@ -14,7 +14,7 @@ describe('BOQ — lightning protection quantities', () => {
 
   it('go with the earthing items, marked as from the study', () => {
     const items = lps({ ...sampleProject, lightning: { ...lightning, inBoq: true } });
-    expect(items.map((x) => [x.key, x.qty, x.unit])).toEqual(expect.arrayContaining([['lps:roof', 285, 'm'], ['lps:down', 234, 'm'], ['lps:joint', 13, 'no'], ['lps:pit', 13, 'no'], ['lps:ring', 130, 'm']]));
+    expect(items.map((x) => [x.key, x.qty, x.unit])).toEqual(expect.arrayContaining([['lps:roof', 285, 'm'], ['lps:down', 252, 'm'], ['lps:joint', 14, 'no'], ['lps:pit', 14, 'no'], ['lps:ring', 130, 'm']]));
     expect(items.length).toBe(5);
     expect(items.every((x) => x.section === 'I' && x.quantitySource === 'Lightning protection study')).toBe(true);
   });

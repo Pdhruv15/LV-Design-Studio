@@ -5,6 +5,7 @@ import type { Board, Project } from '../types';
 import { gridSourceOf, izText, type FeederResult } from '../calc/electrical';
 import { boardTapOffInfo } from '../calc/busway';
 import { boardRatedA, boardSummary } from '../calc/summary';
+import { isSinglePhaseBoard, nominalU0 } from '../calc/boardPhases';
 import { boardVoltageV } from '../calc/boardVoltage';
 import BoardFields from './BoardFields';
 import SupplyFields from './SupplyFields';
@@ -139,7 +140,7 @@ export default function BoardPanel({
           <>
             <dl className="kv">
               <dt>System voltage</dt>
-              <dd>{boardVoltageV(project, board.id)} V, 3-phase</dd>
+              <dd>{isSinglePhaseBoard(project, board.id) ? `${nominalU0(boardVoltageV(project, board.id))} V, 1-phase` : `${boardVoltageV(project, board.id)} V, 3-phase`}</dd>
               <dt>Busbar voltage</dt>
               <dd>{txt.volts(s.voltageV)} V ({txt.pct(s.voltagePct)}%)</dd>
               <dt>Fault level Ik″</dt>

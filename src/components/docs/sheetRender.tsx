@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client';
 import { registerHtml, registerRows } from '../../docs/drawingRegister';
 import { panelSchedule } from '../../docs/panelSchedule';
 import { fillParams } from '../../model/params';
+import { typicalSheet } from '../../docs/typicalSheet';
+import { typicalColMm } from '../../docs/typicalLayout';
 import { flushSync } from 'react-dom';
 import type { Project } from '../../types';
 import type { CalcRun } from '../../calc/runs';
@@ -13,7 +15,7 @@ import { borderOf } from '../../model/titleBlock';
 import { boardSymbolOf } from '../../diagram/panelBox';
 import { drawnFeederIds } from '../../diagram/dbGroups';
 import type { DrawnProject } from '../../diagram/separateBoards';
-import { buildSldSheetHtml, legendColsFor, legendColumnFits, SIDE_MM, sideInnerMm, stripInnerMm, type SheetInfo } from '../../docs/sldSheet';
+import { buildSldSheetHtml, legendColsFor, legendColumnFits, typicalPaper, SIDE_MM, sideInnerMm, stripInnerMm, type SheetInfo } from '../../docs/sldSheet';
 import { legendHeightMm, stringLegendSvg, stripColumns, type LegendItem } from '../../diagram/legendLayout';
 import { legendEntries } from '../../diagram/IecSymbols';
 import { RISER_LEGEND } from '../../diagram/RiserDiagram';
@@ -227,6 +229,24 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
     info.schedule = { ...schedule, notes: [...schedule.notes, ...(info.notes ?? []).map((n) => fillParams(n, project))] };
     info.notes = []; info.notesOff = true; info.abbreviations = [];
     return { html: buildSldSheetHtml(project, '', size, info), size, fits: true, columnFits: true, refs: false, svg: '', legendSvg: '', info };
+  }
+  // One board drawn for all the boards equal to it: its schedule and the list of the boards on the same sheet.
+  const typical = typicalSheet(project, set, s);
+  if (typical) {
+    const r = await renderSheet(project, set, s, run, false);
+    if (!r) return undefined;
+    const legendSheet = set.sheets.find((x) => x.kind === 'legend'), text = tm ?? 2.5;
+    const labels = legendSheet ? [] : legendLabels(project, set, s), colMm = typicalColMm(SHEET_MM.A3.w - 36);
+    const legendSvg = labels.length ? await legendOf(drawnProject(project, set, s), colMm, tm) : '';
+    const abbr = legendSheet || project.drawing?.abbreviations === false ? [] : abbreviationsIn(r.svg);
+    if (abbr.length) typical.abbreviations = { title: 'ABBREVIATIONS', lines: [], head: ['', 'Meaning'], rows: abbr, foot: [], widths: [24, 108], left: [0, 1], wrap: true };
+    const info = fullSheetInfo(project, set, s, false, legendSvg, withMarkups);
+    info.abbreviations = [];
+    info.notes = [...(legendSheet ? [`LEGEND AND ABBREVIATIONS: SEE ${legendSheet.number}`] : []), ...typical.notes, ...(info.notes ?? [])];
+    info.typical = typical;
+    const notes = [...(project.drawing?.notes ?? []), ...info.notes].filter((n) => n.trim()).map((n) => fillParams(n, project));
+    const { size, fits } = typicalPaper(project, typical, r, notes, labels.length ? legendHeightMm(labels, colMm, tm, 1) : 0, text, min, s.size === 'auto' ? undefined : s.size);
+    return { html: buildSldSheetHtml(project, r.svg, size, info), size, fits, columnFits: true, refs: false, svg: r.svg, legendSvg, info };
   }
   const mode = s.cableLabels ?? project.drawing?.cableLabels ?? 'auto';
   // A busbar too wide for its paper is a crowded sheet: cable numbers.

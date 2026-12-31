@@ -1,5 +1,5 @@
 import type { Board, Feeder, Project } from '../types';
-import type { PhaseKw } from './loadSchedule';
+import { incomerPhaseKw, type PhaseKw } from './loadSchedule';
 import { aggregateFactorOf, boardOf, feedersOn } from './network';
 import { isLaDb, isLaPanel } from './laTags';
 import { recordedPQ } from '../model/existing';
@@ -40,7 +40,7 @@ function phaseWalk(project: Project, boardId: string, keep: (f: Feeder) => boole
   const recorded: PhaseKw = rec ? { R: rec.p / 3, Y: rec.p / 3, B: rec.p / 3 } : ZERO;
   return feedersOn(project, boardId)
     .filter((f) => !(cov && f.existing && !f.feedsBoardId) && keep(f))
-    .reduce((acc, f) => add(acc, f.feedsBoardId ? phaseWalk(project, f.feedsBoardId, keep, seen, cov) : feederConnected(f)), recorded);
+    .reduce((acc, f) => add(acc, f.feedsBoardId ? incomerPhaseKw(project, f, phaseWalk(project, f.feedsBoardId, keep, seen, cov)) : feederConnected(f)), recorded);
 }
 
 /** The panel's own diversity factor: typed on the panel, else its own loads'

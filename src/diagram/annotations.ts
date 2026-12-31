@@ -1,7 +1,7 @@
 import type { FeederResult, Status } from '../calc/electrical';
 import { puFaultAt } from '../calc/perUnit';
 import { boardSummary } from '../calc/summary';
-import { boardVoltageV } from '../calc/boardVoltage';
+import { boardWorkingV } from '../calc/boardPhases';
 import { scBoardFault, scNeedsSolver } from '../calc/scFromSld';
 import type { StudyResults } from '../engines/types';
 import type { Project } from '../types';
@@ -93,7 +93,7 @@ export function buildAnnotations(project: Project, results: FeederResult[], engi
     const voltagePct = e?.voltagePct ?? s.voltagePct;
     boards[b.id] = {
       voltagePct,
-      voltageV: (boardVoltageV(project, b.id) * voltagePct) / 100,
+      voltageV: (boardWorkingV(project, b.id) * voltagePct) / 100,
       voltageStatus: vdStatus(100 - voltagePct, limit),
       faultKA: e?.faultKA ?? sc?.ikMaxKa ?? s.faultKA,
       ...(project.purpose === 'shortCircuit' ? { ipKA: sc ? sc.ipKa : e?.faultKA !== undefined ? peakKa(project, b, e.faultKA) : puFaultAt(project, b).ipKa } : {}),
