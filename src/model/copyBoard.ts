@@ -90,6 +90,7 @@ export function pasteBoard(project: Project, sourceId: string, targetBusId: stri
         delete copy.sourcePkKw;
         delete copy.sourcePrimaryKv;
         delete copy.sourceTapPct;
+        delete copy.sourceLink;
       } else copy.upstreamId = plan.boards.get(b.upstreamId!) ?? b.upstreamId;
       if (copy.location === undefined) delete copy.location;
       return copy;

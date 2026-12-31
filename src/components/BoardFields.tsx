@@ -184,7 +184,7 @@ export default function BoardFields({ board, onChange, section, building, groups
           <label>Standby generator (kVA)
             <input inputMode="decimal" value={board.standby?.kva ?? ''} placeholder="none"
               title="Leave blank for no generator. Everything on and below this board then counts as essential load."
-              onChange={(e) => set('standby', e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : { kva: +e.target.value })} />
+              onChange={(e) => set('standby', e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : { ...board.standby, kva: +e.target.value })} />
           </label>
           {board.standby && !shortCircuit && (
             <label>Changeover

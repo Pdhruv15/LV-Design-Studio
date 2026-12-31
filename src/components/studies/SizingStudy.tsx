@@ -13,7 +13,9 @@ import { buildSection, buildStudyReportHtml, scopeOf, setupOf } from '../../docs
 import { buildStudyWorkbook } from '../../docs/studyWorkbook';
 import { workbookBytes } from '../../docs/formWorkbook';
 import { safeFileName, saveBinary, savePdf } from '../../util/files';
+import { generatorBoards, setGenerator } from '../../model/generatorSets';
 import { NumberSetting, Page } from '../ui';
+import { SourcesTable } from './SourcesTable';
 import { ExistingChecksCard } from './ExistingChecks';
 import { GeneratorConceptTable, SupplyConceptTable } from '../docs/SupplyConcept';
 import { txt } from '../../util/format';
@@ -38,7 +40,7 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
   const [open, setOpen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const depth = (id: string) => { let d = 0, b = project.boards.find((x) => x.id === id); while (b?.upstreamId && d < 20) { d++; b = project.boards.find((x) => x.id === b!.upstreamId); } return d; };
-  const standbyBoards = project.boards.filter((b) => b.standby);
+  const sets = generatorBoards(project);
 
   const txDefault = defaultTxBoards(project).map((b) => b.id);
   const txTicked = (id: string) => (plan.txBoards.length ? plan.txBoards : txDefault).includes(id);
@@ -58,9 +60,9 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
     onStatus?.(`${r.board.id}: transformer set to ${r.recommendedKva} kVA, ${r.checks!.impedancePct} % — run the calculations (F5) for the new fault levels`);
   }
   function applyGen() {
-    if (standbyBoards.length !== 1 || !gen.recommendedKva) return;
-    const b = standbyBoards[0];
-    onChange({ ...project, boards: project.boards.map((x) => (x.id === b.id ? { ...x, standby: { kva: gen.recommendedKva! } } : x)) });
+    if (sets.length !== 1 || !gen.recommendedKva) return;
+    const b = sets[0];
+    onChange(setGenerator(project, b.id, { kva: gen.recommendedKva }));
     onStatus?.(`${b.id}: standby generator set to ${gen.recommendedKva} kVA`);
   }
 
@@ -260,7 +262,7 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
             <dd className={gen.installedOk === false ? 'bad' : ''}>
               {gen.installedKva ? `${gen.installedKva} kVA / ${txt.plain(gen.installedKva * 0.8)} kW${gen.installedOk === false ? ' — too small' : ''}` : 'None on the SLD'}
               {!gen.installedKva && gen.recommendedKva && onOpen && <button className="chip" style={{ marginLeft: 8 }} onClick={() => onOpen('panels', gen.recommendedKva)}>Add emergency boards with a {gen.recommendedKva} kVA set…</button>}
-              {standbyBoards.length === 1 && gen.recommendedKva && gen.installedKva !== gen.recommendedKva && <button className="chip" style={{ marginLeft: 8 }} onClick={applyGen}>Set {gen.recommendedKva} kVA on {standbyBoards[0].id}</button>}
+              {sets.length === 1 && gen.recommendedKva && gen.installedKva !== gen.recommendedKva && <button className="chip" style={{ marginLeft: 8 }} onClick={applyGen}>Set {gen.recommendedKva} kVA on {sets[0].id}</button>}
             </dd>
           </dl>
         </div>
@@ -281,6 +283,7 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
         </details>
         {counted.length === 0 && gen.circuits.length === 0 && <p className="m">No boards or circuits on the generator yet.</p>}
       </section>
+      <SourcesTable project={project} onChange={onChange} onStatus={onStatus} />
     </Page>
   );
 }

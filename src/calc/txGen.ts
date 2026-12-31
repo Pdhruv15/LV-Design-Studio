@@ -1,4 +1,5 @@
 import { dutyOf, fireLoad, normalKw } from './circuitDuty';
+import { generatorBoards } from '../model/generatorSets';
 import type { Board, Feeder, Project } from '../types';
 import { lvSupplied, settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals } from './summary';
@@ -279,7 +280,7 @@ export function sizeGeneratorByBoards(project: Project, plan: TxGenPlan = txGenP
   const choice = chooseGenerator(p, demandKva, loading, startDesignKva);
   const recommendedKva = any ? choice.kva : undefined;
   const baseKva = m ? Math.max(0, demandKva - m.runningKva) : 0;
-  const installed = project.boards.filter((b) => b.standby).reduce((a, b) => a + b.standby!.kva, 0) || undefined;
+  const installed = generatorBoards(project).reduce((a, b) => a + b.standby!.kva, 0) || undefined;
   const flcA = recommendedKva ? (recommendedKva * 1000) / (SQRT3 * project.voltageV) : undefined;
   return {
     picks, circuits, demandKw: p, demandKvar: q, demandKva, runningDesignKva, startDesignKva,

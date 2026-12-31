@@ -1,10 +1,12 @@
 import type { Board, Feeder, Project, SpareWay } from '../types';
+import { generatorNotes } from '../calc/sourceLinks';
+import { sharedGeneratorOf } from '../model/generatorSets';
 import { incomerDeviceOf } from '../types';
 import { cableTypeOf, needsFireRated } from '../model/cableTypes';
 import { cpcOf } from '../calc/cableTable';
 
 import { faultWithUnits, impedanceToBoard, runsOf, sourceAssumed } from '../calc/electrical';
-import { atsLines, atsOf, isInterlocked } from '../model/changeover';
+import { atsLines, atsOf, CO_GEN_REACH, isInterlocked } from '../model/changeover';
 import { deviceKind, devicePoles } from './deviceText';
 import { elcbUnitOf, rcdInSwitch, sldDevices } from './sldDevices';
 import { supplyPoint } from './supplyPoint';
@@ -141,7 +143,16 @@ export const ATS_GEN_DX = 108, ATS_GEN_GAP = 36, ATS_GEN_TEXT = 25;
 
 /** The generator's name beside one drawn level with a feed flag, and how far right of the flag's text it all reaches. */
 export const GEN_NAME = 'STANDBY GENERATOR';
-export const flagGenReach = (kva: number) => ATS_GEN_GAP + ATS_GEN_TEXT + Math.max(textWidth(GEN_NAME, 11, true), textWidth(`${kva} kVA`, 11));
+/** The text beside a generator: its rating, then its breaker and cable when they are given. A board on the set of another
+ * board has that written instead: the generator is drawn once. */
+export function genTexts(project: Project, b: Board): { title: string; lines: string[]; shared: boolean } {
+  const from = sharedGeneratorOf(project, b), kva = `${b.standby!.kva} kVA`;
+  return from ? { title: 'FROM GENERATOR', lines: [`AT ${from}, ${kva}`], shared: true } : { title: GEN_NAME, lines: [kva, ...generatorNotes(project, b)], shared: false };
+}
+const genTextWidth = (project: Project, b: Board) => { const t = genTexts(project, b); return Math.max(t.shared ? textWidth(t.title, 11, true) : 0, ...t.lines.map((s) => textWidth(s, 11))); };
+/** How far right of the generator incomer of a mains / generator changeover its instruments and texts reach. */
+export const coGenReach = (project: Project, b: Board) => (b.standby ? Math.max(CO_GEN_REACH, ATS_GEN_TEXT + genTextWidth(project, b) + 5) : CO_GEN_REACH);
+export const flagGenReach = (project: Project, b: Board) => ATS_GEN_GAP + ATS_GEN_TEXT + Math.max(textWidth(GEN_NAME, 11, true), genTextWidth(project, b));
 
 /** How far right of the incomer line its labels reach: the device and its breaking capacity, or an ATS and its
  * generator (a mains / generator changeover draws its own incomers, kept clear by its slots). */
@@ -149,7 +160,7 @@ export function incomerReach(project: Project, b: Board): number {
   const t = incomerTexts(project, b);
   const own = t ? 10 + Math.max(textWidth(t.device, 11, true), t.icu ? textWidth(t.icu, 10) : 0) : 0;
   const ats = b.standby && !isInterlocked(b) ? atsOf(project, b) : undefined;
-  const sb = ats ? Math.max(...atsLines(ats).map((s, i) => 35 + textWidth(s, i ? 10 : 11, !i)), ATS_GEN_DX + ATS_GEN_TEXT + textWidth(`${b.standby!.kva} kVA`, 11)) : 0;
+  const sb = ats ? Math.max(...atsLines(ats).map((s, i) => 35 + textWidth(s, i ? 10 : 11, !i)), ATS_GEN_DX + ATS_GEN_TEXT + genTextWidth(project, b)) : 0;
   return Math.max(own, sb);
 }
 
