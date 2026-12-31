@@ -7,7 +7,7 @@ import { textWidth } from './panelLabels';
 /** Rows of the sync panel single line (px): incomers and bus VTs above the busbar, outgoing feeders and spares below. */
 export const SYNC_ROWS = { gen: 64, tx: 136, upCb: 235, name: 294, bus: 316, downCb: 381, downEnd: 486, to: 518, key: 538, height: 574 } as const;
 
-/** Room between a bus section or riser cubicle's texts and its outline. */
+/** Room between the bus section cubicle's texts and its outline. */
 export const SYNC_FRAME = 10;
 const GAP = 26;
 const BETWEEN = 10;
@@ -41,7 +41,6 @@ export interface SyncBus {
 
 export interface SyncCoupler {
   breaker?: { row: SyncCubicleRow; x: number; rating: string; ct: string; position: string; half: number };
-  riser?: { row: SyncCubicleRow; x: number; half: number };
   x1: number;
   x2: number;
 }
@@ -62,7 +61,8 @@ const cableOf = (r: SyncCubicleRow) => (r.cableMm2 === undefined ? '' : join(
   r.cubicle.lengthM !== undefined && `${fmtUpTo(r.cubicle.lengthM, 1)} m`
 ));
 
-/** Where every cubicle of a sync panel stands on its single line, worked out from the rows of the schedule. */
+/** Where every cubicle of a sync panel stands on its single line, worked out from the rows of the schedule.
+ * The bus riser is left out: it has no device to show, and the busbar runs through it. */
 export function syncPanelGeom(project: Pick<Project, 'gridSources' | 'mvSources'>, result: SyncPanelResult): SyncPanelGeom {
   const kv = result.kv !== undefined ? fmtUpTo(result.kv, 2) : undefined;
   const vtText = `VT ${kv ?? '11'}/0.11`;
@@ -178,7 +178,6 @@ export function syncPanelGeom(project: Pick<Project, 'gridSources' | 'mvSources'
   let coupler: SyncCoupler | undefined;
   if (result.sectionsCount === 2) {
     const cb = result.rows.find((r) => r.cubicle.type === 'bus-section');
-    const riser = result.rows.find((r) => r.cubicle.type === 'bus-riser');
     const x1 = end;
     let at = x1;
     coupler = { x1, x2: x1 };
@@ -187,11 +186,6 @@ export function syncPanelGeom(project: Pick<Project, 'gridSources' | 'mvSources'
       const position = result.normal === 'open' ? 'Normally open' : 'Normally closed';
       const half = Math.max(50, textWidth(`${cb.no} · ${cb.name}`, 12.5, true) / 2, textWidth(join(rating, ct), 11) / 2, textWidth(position, 11) / 2);
       coupler.breaker = { row: cb, x: at + BETWEEN + SYNC_FRAME + half, rating, ct, position, half };
-      at += BETWEEN + 2 * (SYNC_FRAME + half);
-    }
-    if (riser) {
-      const half = Math.max(40, textWidth(`${riser.no} · ${riser.name}`, 12.5, true) / 2);
-      coupler.riser = { row: riser, x: at + BETWEEN + SYNC_FRAME + half, half };
       at += BETWEEN + 2 * (SYNC_FRAME + half);
     }
     coupler.x2 = at + BETWEEN;

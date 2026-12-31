@@ -263,15 +263,20 @@ describe('MV side → Sync panel view', () => {
   it('draws the single line under the tables, and Show on diagram frames the row on it', () => {
     draw();
     const svg = host.querySelector('svg[aria-label="Single line of MV-SYNC-1"]')!;
-    expect(svg.querySelectorAll('[data-cubicle]')).toHaveLength(10);
+    // Every row but the bus riser, which has no device to draw.
+    expect(svg.querySelectorAll('[data-cubicle]')).toHaveLength(9);
+    expect(svg.textContent).not.toContain('Bus riser');
     expect(svg.querySelector('[data-shown]')).toBeNull();
     // The library's breaker symbol: 3 incomers, 2 feeders, spare and bus section, and one in the key.
     expect(svg.querySelectorAll('[data-sym="cb"]')).toHaveLength(8);
-    expect(svg.querySelectorAll('[data-cubicle="section"] [data-sym="cb"], [data-cubicle="riser"] rect')).toHaveLength(2);
+    expect(svg.querySelectorAll('[data-cubicle="section"] [data-sym="cb"]')).toHaveLength(1);
     right(cell(0, 12, 1));
     act(() => item('Show on diagram').click());
     expect(svg.querySelectorAll('[data-shown]')).toHaveLength(1);
     expect(svg.querySelector('[data-cubicle="out:B"] [data-shown]')).not.toBeNull();
     expect(changes).not.toHaveBeenCalled();
+    const riserY = [...wrap(0).querySelectorAll('tbody tr')].findIndex((tr) => tr.textContent!.includes('Section B busbar'));
+    right(cell(0, riserY, 1));
+    expect(item('Show on diagram').disabled).toBe(true);
   });
 });
