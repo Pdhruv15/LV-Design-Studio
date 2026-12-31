@@ -61,8 +61,7 @@ const cableOf = (r: SyncCubicleRow) => (r.cableMm2 === undefined ? '' : join(
   r.cubicle.lengthM !== undefined && `${fmtUpTo(r.cubicle.lengthM, 1)} m`
 ));
 
-/** Where every cubicle of a sync panel stands on its single line, worked out from the rows of the schedule.
- * The bus riser is left out: it has no device to show, and the busbar runs through it. */
+/** Where every cubicle of a sync panel stands on its single line, worked out from the rows of the schedule. */
 export function syncPanelGeom(project: Pick<Project, 'gridSources' | 'mvSources'>, result: SyncPanelResult): SyncPanelGeom {
   const kv = result.kv !== undefined ? fmtUpTo(result.kv, 2) : undefined;
   const vtText = `VT ${kv ?? '11'}/0.11`;
@@ -136,7 +135,7 @@ export function syncPanelGeom(project: Pick<Project, 'gridSources' | 'mvSources'
   const buses: SyncBus[] = [];
   const lay = (section: 'A' | 'B', x1: number): number => {
     const mine = result.rows
-      .filter((r) => r.cubicle.type !== 'bus-section' && r.cubicle.type !== 'bus-riser' && (result.sectionsCount === 1 || r.cubicle.section === section))
+      .filter((r) => r.cubicle.type !== 'bus-section' && (result.sectionsCount === 1 || r.cubicle.section === section))
       .map(measure);
     let end = x1;
     const run = (list: SyncColumn[], avoid: SyncColumn[]) => {

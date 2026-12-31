@@ -548,7 +548,7 @@ export interface MvSource {
 }
 
 /** Cubicle types in an MV generator synchronising switchboard. */
-export type MvSyncCubicleType = 'generator' | 'outgoing' | 'bus-vt' | 'bus-section' | 'bus-riser' | 'spare';
+export type MvSyncCubicleType = 'generator' | 'outgoing' | 'bus-vt' | 'bus-section' | 'spare';
 
 /** One cubicle (panel) of an MV synchronising switchboard; an absent rating uses the app's suggested value. */
 export interface MvSyncCubicle {

@@ -33,7 +33,6 @@ export const SYNC_TYPE_LABELS: Record<MvSyncCubicleType, string> = {
   outgoing: 'Outgoing',
   'bus-vt': 'Bus VT',
   'bus-section': 'Bus section',
-  'bus-riser': 'Bus riser',
   spare: 'Spare'
 };
 
@@ -53,7 +52,7 @@ export const OUTGOING_TARGETS = [
   'Other load'
 ] as const;
 
-const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section', 'bus-riser']);
+const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section']);
 const COLS = 18;
 const COL_TITLES = [
   'NO.', 'NAME', 'TYPE',
@@ -230,7 +229,6 @@ export function buildMvSyncSheet(project: Project, result: SyncPanelResult, opts
 
   const pushCubicle = (r: SyncCubicleRow) => {
     const c = r.cubicle;
-    const isRiser = c.type === 'bus-riser';
     const isVt = c.type === 'bus-vt';
     const isFixed = FIXED_TYPES.has(c.type);
     const hasBreaker = c.type === 'generator' || c.type === 'outgoing' || c.type === 'bus-section' || c.type === 'spare';
@@ -249,12 +247,12 @@ export function buildMvSyncSheet(project: Project, result: SyncPanelResult, opts
     l[7] = hasBreaker && r.breakerA !== undefined ? String(r.breakerA) : '—';
     l[8] = hasBreaker && r.breakerKa !== undefined ? fmtUpTo(r.breakerKa, 1) : '—';
     l[9] = hasCt && r.ctPrimaryA !== undefined && r.ctSecondaryA !== undefined ? `${r.ctPrimaryA}/${r.ctSecondaryA}` : '—';
-    l[10] = isRiser ? '—' : r.vt ? vtRatio : '—';
+    l[10] = r.vt ? vtRatio : '—';
     l[11] = hasCable && r.cableMm2 !== undefined && r.cableMetal ? `3C × ${r.cableMm2} mm² ${r.cableMetal === 'al' ? 'Al' : 'Cu'}` : '—';
     l[12] = hasCable ? (c.lengthM !== undefined ? fmtUpTo(c.lengthM, 1) : '') : '—';
-    l[13] = isRiser ? '—' : r.relays.length ? r.relays.join(', ') : '—';
-    l[14] = isRiser ? '—' : isVt ? 'Bus reference' : SYNC_CHECK_LABELS[r.syncCheck];
-    l[15] = isRiser ? '—' : (c.interlock ?? '');
+    l[13] = r.relays.length ? r.relays.join(', ') : '—';
+    l[14] = isVt ? 'Bus reference' : SYNC_CHECK_LABELS[r.syncCheck];
+    l[15] = (c.interlock ?? '');
     l[16] = st.text;
     l[17] = c.remarks ?? '';
 
@@ -269,11 +267,9 @@ export function buildMvSyncSheet(project: Project, result: SyncPanelResult, opts
     }
     if (!hasCt) setStyle(9, y, STYLE.calc);
     else if (r.suggested.has('ctPrimaryA') && r.suggested.has('ctSecondaryA')) setStyle(9, y, STYLE.muted);
-    if (isRiser) setStyle(10, y, STYLE.calc);
     if (!hasCable) { setStyle(11, y, STYLE.calc); setStyle(12, y, STYLE.calc); }
     else if (r.suggested.has('cableMm2') && r.suggested.has('cableMetal')) setStyle(11, y, STYLE.muted);
-    if (isRiser) { setStyle(13, y, STYLE.calc); setStyle(14, y, STYLE.calc); setStyle(15, y, STYLE.calc); }
-    else if (isVt) setStyle(14, y, STYLE.calc);
+    if (isVt) setStyle(14, y, STYLE.calc);
 
     rows.push({ type: 'cubicle', row: r, severity: st.severity });
     data.push(l);
@@ -357,7 +353,6 @@ export function buildMvSyncSheet(project: Project, result: SyncPanelResult, opts
     if (!r || r.type === 'label' || r.type === 'subtotal' || r.type === 'total') return false;
     if (r.type === 'blank') return x === 1;
     const t = r.row.cubicle.type;
-    if (t === 'bus-riser') return x === 1 || x === 17;
     if (x === 1 || x === 10 || x === 13 || x === 15 || x === 17) return true;
     if (x === 2) return !FIXED_TYPES.has(t);
     if (x === 3 || x === 11 || x === 12) return t === 'generator' || t === 'outgoing';

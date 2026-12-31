@@ -35,7 +35,7 @@ import MvMenu, { type MvMenuItem } from './MvMenu';
 import MvSyncDialog from './MvSyncDialog';
 import { useMvRibbon, type MvRibbonTools } from './mvRibbon';
 
-const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section', 'bus-riser']);
+const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section']);
 const RATED_KVS = [12, 24, 36] as const;
 const OPERATIONS: readonly { value: NonNullable<MvSyncPanel['operation']>; label: string }[] = [
   { value: 'island', label: 'Island' },
@@ -299,12 +299,7 @@ function MvSyncPanelView({
       { label: 'Paste', shortcut: '⌘V', onClick: () => void pasteClipboard() },
       { label: 'Fill down', shortcut: '⌘D', onClick: () => mainGrid.current?.cmds.fillDown() },
       'separator',
-      {
-        label: 'Show on diagram',
-        disabled: r.cubicle.type === 'bus-riser',
-        title: r.cubicle.type === 'bus-riser' ? 'The bus riser is not drawn on the single line' : 'Frames this panel on the single line below',
-        onClick: () => setShown({ id: r.cubicle.id })
-      },
+      { label: 'Show on diagram', title: 'Frames this panel on the single line below', onClick: () => setShown({ id: r.cubicle.id }) },
       'separator',
       {
         label: 'Remove panel',

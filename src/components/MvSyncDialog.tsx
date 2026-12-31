@@ -26,7 +26,7 @@ import { Modal, type NumRule } from './ui';
 /** Edit window for one cubicle of an MV synchronising panel. Suggested values appear as placeholders or
  * "(suggested)" options, never as typed values, so saving without changes returns the exact same Project object. */
 
-const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section', 'bus-riser']);
+const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section']);
 
 const RULES: Record<string, NumRule> = {
   kva: { min: 0, minExclusive: true, unit: 'kVA' },
@@ -92,15 +92,11 @@ export default function MvSyncDialog({
   const type = d.type;
   // Suggestions are worked out for the saved type.
   const same = type === c.type;
-  const isRiser = type === 'bus-riser';
   const isFixed = FIXED_TYPES.has(type);
   const hasBreaker = type === 'generator' || type === 'outgoing' || type === 'bus-section' || type === 'spare';
   const hasCt = type === 'generator' || type === 'outgoing' || type === 'bus-section';
   const hasCable = type === 'generator' || type === 'outgoing';
-  const hasVt = !isRiser;
-  const hasRelays = !isRiser;
-  const hasSyncCheck = !isRiser && type !== 'bus-vt';
-  const hasInterlock = !isRiser;
+  const hasSyncCheck = type !== 'bus-vt';
   const [problems, setProblems] = useState<string[]>([]);
   const form = useSaveShortcut();
   const set = (patch: Partial<typeof d>) => { setD((prev) => ({ ...prev, ...patch })); setProblems([]); };
@@ -166,9 +162,7 @@ export default function MvSyncDialog({
       put('ctSecondaryA', d.ctSecondaryA === '1' ? 1 : d.ctSecondaryA === '5' ? 5 : undefined);
     }
 
-    if (hasVt) {
-      put('vt', d.vt === '' ? undefined : d.vt === 'yes');
-    }
+    put('vt', d.vt === '' ? undefined : d.vt === 'yes');
 
     if (hasCable) {
       put('cableMm2', d.cableMm2 ? Number(d.cableMm2) : undefined);
@@ -177,16 +171,14 @@ export default function MvSyncDialog({
       put('lengthM', lengthM.value);
     }
 
-    if (hasRelays) put('relays', d.relays);
+    put('relays', d.relays);
 
     if (hasSyncCheck) {
       put('syncCheck', d.syncCheck ? (d.syncCheck as NonNullable<MvSyncCubicle['syncCheck']>) : undefined);
     }
 
-    if (hasInterlock) {
-      const trimmed = d.interlock.trim();
-      put('interlock', !trimmed || trimmed === '—' ? undefined : trimmed);
-    }
+    const interlock = d.interlock.trim();
+    put('interlock', !interlock || interlock === '—' ? undefined : interlock);
 
     put('remarks', d.remarks.trim() || undefined);
 
@@ -326,40 +318,34 @@ export default function MvSyncDialog({
           </>
         )}
 
-        {(hasCt || hasVt) && (
+        {!hasBreaker && <h4 className="kv-head">Instruments</h4>}
+        {hasCt && (
           <>
-            {!hasBreaker && <h4 className="kv-head">Instruments</h4>}
-            {hasCt && (
-              <>
-                <label>
-                  CT primary
-                  <select value={d.ctPrimaryA} onChange={(e) => set({ ctPrimaryA: e.target.value })}>
-                    <option value="">{same && d.ctPrimaryA === '' && row.ctPrimaryA !== undefined ? `${row.ctPrimaryA} A (suggested)` : 'Suggested'}</option>
-                    {ctPrimaryOpts.map((a) => <option key={a} value={String(a)}>{a} A</option>)}
-                  </select>
-                </label>
-                <label>
-                  CT secondary
-                  <select value={d.ctSecondaryA} onChange={(e) => set({ ctSecondaryA: e.target.value })}>
-                    <option value="">{same && d.ctSecondaryA === '' && row.ctSecondaryA !== undefined ? `${row.ctSecondaryA} A (suggested)` : 'Suggested'}</option>
-                    <option value="1">1 A</option>
-                    <option value="5">5 A</option>
-                  </select>
-                </label>
-              </>
-            )}
-            {hasVt && (
-              <label>
-                VT
-                <select value={d.vt} onChange={(e) => set({ vt: e.target.value })}>
-                  <option value="">{same && d.vt === '' ? `${row.vt ? vtRatio : '—'} (suggested)` : 'Suggested'}</option>
-                  <option value="yes">{vtRatio}</option>
-                  <option value="no">—</option>
-                </select>
-              </label>
-            )}
+            <label>
+              CT primary
+              <select value={d.ctPrimaryA} onChange={(e) => set({ ctPrimaryA: e.target.value })}>
+                <option value="">{same && d.ctPrimaryA === '' && row.ctPrimaryA !== undefined ? `${row.ctPrimaryA} A (suggested)` : 'Suggested'}</option>
+                {ctPrimaryOpts.map((a) => <option key={a} value={String(a)}>{a} A</option>)}
+              </select>
+            </label>
+            <label>
+              CT secondary
+              <select value={d.ctSecondaryA} onChange={(e) => set({ ctSecondaryA: e.target.value })}>
+                <option value="">{same && d.ctSecondaryA === '' && row.ctSecondaryA !== undefined ? `${row.ctSecondaryA} A (suggested)` : 'Suggested'}</option>
+                <option value="1">1 A</option>
+                <option value="5">5 A</option>
+              </select>
+            </label>
           </>
         )}
+        <label>
+          VT
+          <select value={d.vt} onChange={(e) => set({ vt: e.target.value })}>
+            <option value="">{same && d.vt === '' ? `${row.vt ? vtRatio : '—'} (suggested)` : 'Suggested'}</option>
+            <option value="yes">{vtRatio}</option>
+            <option value="no">—</option>
+          </select>
+        </label>
 
         {hasCable && (
           <>
@@ -389,41 +375,33 @@ export default function MvSyncDialog({
           </>
         )}
 
-        {(hasRelays || hasSyncCheck || hasInterlock) && (
-          <>
-            <h4 className="kv-head">Protection and control</h4>
-            {hasRelays && (
-              <div className="ce-wide" role="group" aria-label="Relay functions" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', alignItems: 'center' }}>
-                <span className="m">Relay functions{d.relays === undefined ? ' (suggested)' : ''}</span>
-                {relayOptions.map(([code, text]) => (
-                  <label key={code} className="row">
-                    <input type="checkbox" checked={ticked.includes(code)} onChange={() => toggleRelay(code)} />
-                    <span><b>{code}</b> {text}</span>
-                  </label>
-                ))}
-                {d.relays !== undefined && <button type="button" className="chip" onClick={() => set({ relays: undefined })}>Suggested</button>}
-              </div>
-            )}
-            {hasSyncCheck && (
-              <label>
-                Sync check
-                <select value={d.syncCheck} onChange={(e) => set({ syncCheck: e.target.value })}>
-                  <option value="">{same && d.syncCheck === '' ? `${SYNC_CHECK_LABELS[row.syncCheck]} (suggested)` : 'Suggested'}</option>
-                  <option value="auto-dead-or-step">{SYNC_CHECK_LABELS['auto-dead-or-step']}</option>
-                  <option value="auto-in-step">{SYNC_CHECK_LABELS['auto-in-step']}</option>
-                  <option value="manual">{SYNC_CHECK_LABELS.manual}</option>
-                  <option value="none">—</option>
-                </select>
-              </label>
-            )}
-            {hasInterlock && (
-              <label>
-                Interlock
-                <input value={d.interlock} placeholder="—" onChange={(e) => set({ interlock: e.target.value })} />
-              </label>
-            )}
-          </>
+        <h4 className="kv-head">Protection and control</h4>
+        <div className="ce-wide" role="group" aria-label="Relay functions" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', alignItems: 'center' }}>
+          <span className="m">Relay functions{d.relays === undefined ? ' (suggested)' : ''}</span>
+          {relayOptions.map(([code, text]) => (
+            <label key={code} className="row">
+              <input type="checkbox" checked={ticked.includes(code)} onChange={() => toggleRelay(code)} />
+              <span><b>{code}</b> {text}</span>
+            </label>
+          ))}
+          {d.relays !== undefined && <button type="button" className="chip" onClick={() => set({ relays: undefined })}>Suggested</button>}
+        </div>
+        {hasSyncCheck && (
+          <label>
+            Sync check
+            <select value={d.syncCheck} onChange={(e) => set({ syncCheck: e.target.value })}>
+              <option value="">{same && d.syncCheck === '' ? `${SYNC_CHECK_LABELS[row.syncCheck]} (suggested)` : 'Suggested'}</option>
+              <option value="auto-dead-or-step">{SYNC_CHECK_LABELS['auto-dead-or-step']}</option>
+              <option value="auto-in-step">{SYNC_CHECK_LABELS['auto-in-step']}</option>
+              <option value="manual">{SYNC_CHECK_LABELS.manual}</option>
+              <option value="none">—</option>
+            </select>
+          </label>
         )}
+        <label>
+          Interlock
+          <input value={d.interlock} placeholder="—" onChange={(e) => set({ interlock: e.target.value })} />
+        </label>
       </div>
 
       {same && row.checks.length > 0 && (

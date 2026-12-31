@@ -49,7 +49,7 @@ describe('mvSyncEdit', () => {
     expect(p.mvSyncPanels).toBeUndefined(); // input never mutated
     expect(p2.mvSyncPanels).toHaveLength(1);
     expect(p2.mvSyncPanels![0].id).toBe(PANEL_ID);
-    expect(p2.mvSyncPanels![0].cubicles).toHaveLength(10); // 2 gen A, vt A, out A, sec, riser, 1 gen B, vt B, out B, spare B
+    expect(p2.mvSyncPanels![0].cubicles).toHaveLength(9); // 2 gen A, vt A, out A, sec, 1 gen B, vt B, out B, spare B
     expect(checkReferences(p2)).toEqual([]);
   });
 
@@ -72,11 +72,11 @@ describe('mvSyncEdit', () => {
   it('changing the number of sections of a written-down panel moves the cubicles, and back', () => {
     const p = patchCubicle(makeProject(), PANEL_ID, 'gen:DG-1#3', { remarks: 'Standby set' });
     const one = patchSyncPanel(p, PANEL_ID, { sections: 1 }).mvSyncPanels![0].cubicles!;
-    expect(one).toHaveLength(8); // 10 less the bus section and riser
+    expect(one).toHaveLength(8); // 9 less the bus section
     expect(one.every((c) => c.section === 'A')).toBe(true);
     expect(one.find((c) => c.id === 'gen:DG-1#3')!.remarks).toBe('Standby set');
     const two = patchSyncPanel(patchSyncPanel(p, PANEL_ID, { sections: 1 }), PANEL_ID, { sections: 2 }).mvSyncPanels![0].cubicles!;
-    expect(two.filter((c) => c.type === 'bus-section' || c.type === 'bus-riser')).toHaveLength(2);
+    expect(two.filter((c) => c.type === 'bus-section')).toHaveLength(1);
     expect(two.some((c) => c.type === 'bus-vt' && c.section === 'B')).toBe(true);
   });
 
@@ -115,15 +115,14 @@ describe('mvSyncEdit', () => {
     expect(c2[secIdx - 1].section).toBe('A');
   });
 
-  it('duplicateCubicle strips sourceId/setNo on generators and blocks bus-section and bus-riser', () => {
+  it('duplicateCubicle strips sourceId/setNo on generators and blocks the bus section', () => {
     const p = makeProject();
     expect(duplicateCubicle(p, PANEL_ID, 'section')).toBe(p);
-    expect(duplicateCubicle(p, PANEL_ID, 'riser')).toBe(p);
     expect(duplicateCubicle(p, PANEL_ID, 'NO-ID')).toBe(p);
 
     const pGen = duplicateCubicle(p, PANEL_ID, 'gen:DG-1#1');
     const cubicles = pGen.mvSyncPanels![0].cubicles!;
-    expect(cubicles).toHaveLength(11);
+    expect(cubicles).toHaveLength(10);
     const copy = cubicles[1];
     expect(copy.type).toBe('generator');
     expect(copy.section).toBe('A');
@@ -144,17 +143,16 @@ describe('mvSyncEdit', () => {
 
     const p1 = removeCubicle(p, PANEL_ID, 'spare:B');
     expect(p1.mvSyncPanels![0].cubicles!.some((c) => c.id === 'spare:B')).toBe(false);
-    expect(p1.mvSyncPanels![0].cubicles).toHaveLength(9);
+    expect(p1.mvSyncPanels![0].cubicles).toHaveLength(8);
   });
 
-  it('moveCubicle stays within its section and does not cross bus-section or bus-riser', () => {
+  it('moveCubicle stays within its section and does not cross the bus section', () => {
     const p = makeProject();
     expect(moveCubicle(p, PANEL_ID, 'NO-ID', 'left')).toBe(p);
     expect(moveCubicle(p, PANEL_ID, 'gen:DG-1#1', 'left')).toBe(p); // already leftmost in A
     expect(moveCubicle(p, PANEL_ID, 'out:A', 'right')).toBe(p);     // rightmost before bus-section
-    expect(moveCubicle(p, PANEL_ID, 'gen:DG-1#3', 'left')).toBe(p); // leftmost after bus-riser
+    expect(moveCubicle(p, PANEL_ID, 'gen:DG-1#3', 'left')).toBe(p); // leftmost in B
     expect(moveCubicle(p, PANEL_ID, 'section', 'left')).toBe(p);
-    expect(moveCubicle(p, PANEL_ID, 'riser', 'right')).toBe(p);
 
     const p1 = moveCubicle(p, PANEL_ID, 'gen:DG-1#1', 'right');
     const ids = p1.mvSyncPanels![0].cubicles!.map((c) => c.id);
@@ -164,10 +162,9 @@ describe('mvSyncEdit', () => {
     expect(p2.mvSyncPanels![0].cubicles!.map((c) => c.id).slice(0, 2)).toEqual(['gen:DG-1#1', 'gen:DG-1#2']);
   });
 
-  it('moveToSection moves cubicles between A and B and blocks bus-section and bus-riser', () => {
+  it('moveToSection moves cubicles between A and B and blocks the bus section', () => {
     const p = makeProject();
     expect(moveToSection(p, PANEL_ID, 'section', 'B')).toBe(p);
-    expect(moveToSection(p, PANEL_ID, 'riser', 'A')).toBe(p);
     expect(moveToSection(p, PANEL_ID, 'gen:DG-1#1', 'A')).toBe(p); // already in A
     expect(moveToSection(p, PANEL_ID, 'NO-ID', 'B')).toBe(p);
 
@@ -175,8 +172,8 @@ describe('mvSyncEdit', () => {
     const cubicles = p1.mvSyncPanels![0].cubicles!;
     const moved = cubicles.find((c) => c.id === 'gen:DG-1#2')!;
     expect(moved.section).toBe('B');
-    // Moved generator sits after bus-riser in section B.
-    expect(cubicles.indexOf(moved)).toBeGreaterThan(cubicles.findIndex((c) => c.type === 'bus-riser'));
+    // Moved generator sits after the bus section.
+    expect(cubicles.indexOf(moved)).toBeGreaterThan(cubicles.findIndex((c) => c.type === 'bus-section'));
   });
 
   it('suggestPanels merges new generator sets into an already written-down panel without removing edits', () => {
