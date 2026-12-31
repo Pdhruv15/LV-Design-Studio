@@ -55,11 +55,11 @@ export function fitScale(ext: [number, number, number, number], w: number, h: nu
 }
 
 /** A new layout: a paper (A3 landscape unless given) with one viewport filling it inside a margin, the whole drawing in it at a standard scale. */
-export function newDrawingLayout(name: string, ext: [number, number, number, number], mmPerUnit: number, paper: [number, number] = DEFAULT_PAPER): DrawingLayout {
+export function newDrawingLayout(name: string, ext: [number, number, number, number], mmPerUnit: number, paper: [number, number] = DEFAULT_PAPER, frozen?: string[]): DrawingLayout {
   const [pw, ph] = paper, m = VIEWPORT_INSET_MM, w = pw - 2 * m, h = ph - 2 * m;
   const n = fitScale(ext, w, h, mmPerUnit), mpu = mmPerUnit > 0 ? mmPerUnit : 1;
   const ok = Number.isFinite(ext[0]) && ext[2] >= ext[0];
-  return { name, paper: [pw, ph], viewports: [{ x: m, y: m, w, h, cx: ok ? (ext[0] + ext[2]) / 2 : 0, cy: ok ? (ext[1] + ext[3]) / 2 : 0, vh: (h * n) / mpu }] };
+  return { name, paper: [pw, ph], viewports: [{ x: m, y: m, w, h, cx: ok ? (ext[0] + ext[2]) / 2 : 0, cy: ok ? (ext[1] + ext[3]) / 2 : 0, vh: (h * n) / mpu, ...(frozen?.length ? { frozen: [...frozen] } : {}) }] };
 }
 
 /** A drawing layout in the shape of the file's own, for CadFilePaper and the status bar: paper mm, nothing on the paper. */
@@ -176,9 +176,9 @@ export function clipDrawingViewport(l: DrawingLayout, i: number, picked: [number
 /** The outline taken off: the viewport is its frame's rectangle again. */
 export const unclipDrawingViewport = (l: DrawingLayout, i: number): DrawingLayout => change(l, i, (v) => { const { clip: _c, ...rest } = v; return rest; });
 /** A new viewport in a frame picked on the paper (MV): the whole drawing in it, centred, at the standard scale it fits. It goes last. */
-export function addDrawingViewport(l: DrawingLayout, [x, y, w, h]: Box, ext: [number, number, number, number], mmPerUnit: number): DrawingLayout {
+export function addDrawingViewport(l: DrawingLayout, [x, y, w, h]: Box, ext: [number, number, number, number], mmPerUnit: number, frozen?: string[]): DrawingLayout {
   const mpu = mmPerUnit > 0 ? mmPerUnit : 1, ok = Number.isFinite(ext[0]) && ext[2] >= ext[0], b = { x: r1(x), y: r1(y), w: r1(w), h: r1(h) };
-  return { ...l, viewports: [...l.viewports, { ...b, cx: ok ? (ext[0] + ext[2]) / 2 : 0, cy: ok ? (ext[1] + ext[3]) / 2 : 0, vh: (b.h * fitScale(ext, b.w, b.h, mmPerUnit)) / mpu }] };
+  return { ...l, viewports: [...l.viewports, { ...b, cx: ok ? (ext[0] + ext[2]) / 2 : 0, cy: ok ? (ext[1] + ext[3]) / 2 : 0, vh: (b.h * fitScale(ext, b.w, b.h, mmPerUnit)) / mpu, ...(frozen?.length ? { frozen: [...frozen] } : {}) }] };
 }
 export const removeDrawingViewport = (l: DrawingLayout, i: number): DrawingLayout => ({ ...l, viewports: l.viewports.filter((_, k) => k !== i) });
 /** A copy of a viewport, 10 mm right and down, kept on the paper. It goes last. */

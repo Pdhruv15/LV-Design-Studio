@@ -328,30 +328,6 @@ export function RefLayers({ r, x, viewport }: { r: CadRef; x: CadRefsState; view
   );
 }
 
-/** The Layers panel's references: each reference's layers as NAME|LAYER, a click turns one on or off. */
-export function RefLayersList({ x }: { x: CadRefsState }) {
-  return (
-    <>
-      {x.placed.map(({ ref, g }) => {
-        const used = new Set(g.segLayers);
-        return (
-          <div key={ref.name} role="group" aria-label={`Layers of ${ref.name}`}>
-            <div className="m">{ref.name} <span className="m">reference</span></div>
-            {g.layers.map((l, i) => used.has(i) ? (() => {
-              const st = refLayerStyle(ref, l.name);
-              return (
-                <button key={l.name} className={`cad-lyr${st.hidden ? ' off' : ''}`} aria-pressed={!st.hidden} onClick={() => x.actions.layer(ref, l.name, { hidden: !st.hidden })}>
-                  <i style={{ background: colourCss(st.color) || (l.rgb === 0xff000007 ? 'var(--cad-ink)' : `#${l.rgb.toString(16).padStart(6, '0').slice(-6)}`), opacity: 1 - ref.fade / 100 }} />{ref.name}|{l.name}<span className="m">{st.hidden ? 'off' : 'on'}</span>
-                </button>
-              );
-            })() : null)}
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
 /** Attach (XA): how the reference sits on the plan before it is attached. "Pick on plan" closes the dialog for a click
  * and comes back with the point. */
 export function AttachDialog({ draft, level, units, onPick, onCancel, onAttach }: {

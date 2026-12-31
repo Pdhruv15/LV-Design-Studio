@@ -39,7 +39,7 @@ describe('Layer palette', () => {
     expect([btn('LV-SKETCH prints').getAttribute('aria-pressed'), btn('LV-ANNO prints').getAttribute('aria-pressed')]).toEqual(['true', 'false']);
     expect(btn('LV-ANNO frozen').getAttribute('aria-pressed')).toBe('true');
     expect(btn('A-DOOR on').getAttribute('aria-pressed')).toBe('false');
-    expect(document.querySelector('[aria-label="A-WALL prints"]')).toBeNull(); // the architect's: On, Freeze, Lock, colour
+    expect(btn('A-WALL prints').getAttribute('aria-pressed')).toBe('true');
     expect(q('th[title^="Untick Print to keep a layer on screen but off the plan sheets."]').textContent).toBe('Pr');
     expect(q('[aria-label="LV-SKETCH is current"]')).not.toBeNull();
     expect(status()).toBe('Current layer: LV-SKETCH · 5 layers');
@@ -104,9 +104,9 @@ describe('Layer palette', () => {
     expect(names()).toEqual(['A-WALL', 'A-DOOR']);
     expect(status()).toBe('Current layer: LV-SKETCH · 6 layers · 2 shown by filter');
     type(filter, '');
-    act(() => { [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Layer filters"] button')].find((b) => b.textContent === 'In use')!.click(); });
+    act(() => { [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Layer filters"] button')].find((b) => b.textContent?.startsWith('In use'))!.click(); });
     expect(names()).toEqual(['LV-SKETCH', 'A-WALL', 'A-DOOR']);
-    act(() => { [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Layer filters"] button')].find((b) => b.textContent === 'All')!.click(); });
+    act(() => { [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Layer filters"] button')].find((b) => b.textContent?.startsWith('All'))!.click(); });
     act(() => { name('E-LIGHT').previousElementSibling!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
     expect(p.onCurrent).toHaveBeenCalledWith('E-LIGHT');
     click(name('A-WALL'));
@@ -116,18 +116,71 @@ describe('Layer palette', () => {
     expect(p.onNew).toHaveBeenCalled();
   });
 
-  it('layer states: restore one, save under a name', () => {
-    const p = render(rowsOf(), { states: [{ name: 'Lighting check', layers: {} }] });
-    const open = () => act(() => { [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Layer states ▾')!.click(); });
-    open();
-    act(() => { [...document.querySelectorAll<HTMLButtonElement>('.cad-lp-state button')].find((b) => b.textContent === 'Lighting check')!.click(); });
-    expect(p.onRestoreState).toHaveBeenCalledWith('Lighting check');
-    open();
-    const input = q('[aria-label="New layer state name"]') as HTMLInputElement;
-    type(input, 'Tray only');
-    act(() => { input.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    expect(p.onSaveState).toHaveBeenCalledWith('Tray only');
-    expect(status()).toContain('Layer state Tray only saved.');
+  it('layer states manager dialog: restore with mask, save new state, update and rename', () => {
+    const onUpdateState = vi.fn(), onRenameState = vi.fn();
+    const p = render(rowsOf(), { states: [{ name: 'Lighting check', description: 'Check', layers: {} }], onUpdateState, onRenameState });
+    const openBtn = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Layer states'))!;
+    act(() => { openBtn.click(); });
+    const dlg = document.querySelector('[aria-label="Layer states manager"]') as HTMLElement;
+    expect(dlg).not.toBeNull();
+    // Click Update
+    act(() => { [...dlg.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Update')!.click(); });
+    expect(onUpdateState).toHaveBeenCalledWith('Lighting check');
+    // Click New… and save a new state
+    act(() => { [...dlg.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'New…')!.click(); });
+    type(q('[aria-label="Layer state name"]') as HTMLInputElement, 'Tray only');
+    act(() => { [...dlg.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Save')!.click(); });
+    expect(p.onSaveState).toHaveBeenCalledWith('Tray only', undefined);
+    // Click Restore
+    act(() => { [...dlg.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Restore')!.click(); });
+    expect(p.onRestoreState).toHaveBeenCalledWith('Lighting check', expect.objectContaining({ on: true, color: true }));
+  });
+
+  it('supports invert filter, transparency/linetype/lineweight/settings dialogs, and layout VP overrides', () => {
+    const setOverride = vi.fn(), resetOverrides = vi.fn(), onLayerSettings = vi.fn();
+    const p = render(rowsOf({ 'LV-SKETCH': { transparency: 30, description: 'Main sketch', newVpFreeze: true } }), {
+      onLayerSettings,
+      viewport: {
+        name: 'Viewport 1',
+        scaleLabel: '1:100',
+        frozen: (l) => l === 'LV-ANNO',
+        toggle: vi.fn(),
+        overrideOf: (l) => (l === 'A-WALL' ? { color: 'idx:8', transparency: 60 } : {}),
+        setOverride,
+        resetOverrides,
+        overrideCount: 2
+      }
+    });
+    // Invert filter toggles the filtered set
+    const filter = q('[aria-label="Filter layers"]') as HTMLInputElement;
+    type(filter, 'A-*');
+    expect(names()).toEqual(['A-WALL', 'A-DOOR']);
+    act(() => { (q('[aria-label="Invert filter"]') as HTMLInputElement).click(); });
+    expect(names()).toEqual(['LV-SKETCH', 'LV-ANNO', 'LV-HATCH']);
+    act(() => { (q('[aria-label="Invert filter"]') as HTMLInputElement).click(); });
+    type(filter, '');
+
+    // Tinted VP override cells & Reset VP overrides button
+    expect(document.querySelectorAll('td.vp-ov').length).toBeGreaterThanOrEqual(3);
+    const resetBtn = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Reset VP overrides'))!;
+    act(() => { resetBtn.click(); });
+    expect(resetOverrides).toHaveBeenCalled();
+
+    // Transparency dialog opens as a movable pop-up and applies VP transparency
+    act(() => { btn('A-WALL VP transparency').click(); });
+    const tDlg = document.querySelector('[aria-label="VP transparency"]') as HTMLElement;
+    expect(tDlg).not.toBeNull();
+    act(() => { [...tDlg.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === '40%')!.click(); });
+    act(() => { [...tDlg.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'OK')!.click(); });
+    expect(setOverride).toHaveBeenCalledWith(['A-WALL'], { transparency: 40 });
+
+    // Layer settings dialog opens and saves
+    act(() => { btn('Layer settings').click(); });
+    const sDlg = document.querySelector('[role="dialog"][aria-label="Layer settings"]') as HTMLElement;
+    expect(sDlg).not.toBeNull();
+    act(() => { [...sDlg.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'OK')!.click(); });
+    expect(onLayerSettings).toHaveBeenCalled();
+    expect(p.onApply).not.toHaveBeenCalled();
   });
 
   it('shows detach, dock and resize grip controls when callbacks are provided', () => {

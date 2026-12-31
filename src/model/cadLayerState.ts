@@ -1,7 +1,7 @@
 import type { Project, SketchItem } from '../types';
 import type { AttDisp } from './cadBlocks';
-import { clampTransparency, styleOf, withLayerStyle, layerStylesOf, type LayerStyle, type LinetypeId, type ObjectProps } from './cadLayerStyle';
-import { withRefLayer } from './cadRefs';
+import { clampTransparency, styleOf, withLayerStyle, layerStylesOf, type LayerStyle, type LinetypeId, type ObjectProps, type VpLayerOverride } from './cadLayerStyle';
+import { refsOf, withRefLayer } from './cadRefs';
 import { sketchOf, withSketchItems } from './cadSketch';
 import { planOfLevel } from './cadPlans';
 
@@ -13,15 +13,22 @@ import { planOfLevel } from './cadPlans';
  * LV-SKETCH current, no states, the architect's layers as the drawing has them. The architect's layers are never
  * renamed or deleted. */
 
-export interface LayerSnap { on: boolean; freeze?: boolean; lock?: boolean; color?: string; transparency?: number }
-export interface LayerStateSet { name: string; layers: Record<string, LayerSnap> }
+export interface LayerSnap { on: boolean; freeze?: boolean; lock?: boolean; print?: boolean; color?: string; lt?: LinetypeId; lw?: number; transparency?: number; description?: string; newVpFreeze?: boolean }
+export interface LayerStateSet { name: string; description?: string; layers: Record<string, LayerSnap>; vpFrozen?: string[]; vpOverrides?: Record<string, VpLayerOverride> }
+/** Which layer properties to restore when applying a saved layer state. */
+export interface LayerRestoreMask { on: boolean; freeze: boolean; lock: boolean; print: boolean; color: boolean; lt: boolean; lw: boolean; transparency: boolean; vpOverrides: boolean }
+export const ALL_RESTORE_MASK: LayerRestoreMask = { on: true, freeze: true, lock: true, print: true, color: true, lt: true, lw: true, transparency: true, vpOverrides: false };
+/** Custom property or group filter saved per drawing file in the Layer Manager. */
+export type LayerFilterDef =
+  | { id: string; kind: 'property'; name: string; namePattern?: string; group?: LayerGroup; on?: boolean; freeze?: boolean; lock?: boolean; print?: boolean; hasTransparency?: boolean; hasVpOverride?: boolean }
+  | { id: string; kind: 'group'; name: string; layers: string[] };
 /** `props`: the colour, linetype and lineweight new objects take (absent = ByLayer). `dimLayer`: the layer new
  * dimensions go on (DIMLAYER; '.' the current layer; absent = LV-ANNO, src/model/cadDimTools.ts); `mlLayer` the same for
  * new multileaders (MLEADERLAYER, src/model/cadMleader.ts). `ordDatum`: the datum point ordinate dimensions measure from,
  * in drawing units (absent = 0,0). `ltScale`: positive linetype scale factor for drawn objects on this file (absent = 1).
  * `base`: drawing insertion base point (BASE / $INSBASE) in drawing units (absent = file's $INSBASE or 0,0).
  * `attDisp`: block attribute visibility setting for this drawing view (ATTDISP; absent = 'normal'). */
-export interface CadLayerFile { current?: string; layers?: string[]; states?: LayerStateSet[]; iso?: string[]; archOn?: Record<string, boolean>; props?: ObjectProps; dimLayer?: string; mlLayer?: string; ordDatum?: [number, number]; ltScale?: number; base?: [number, number]; attDisp?: AttDisp }
+export interface CadLayerFile { current?: string; layers?: string[]; states?: LayerStateSet[]; iso?: string[]; isoMode?: 'off' | 'lockFade'; archOn?: Record<string, boolean>; filters?: LayerFilterDef[]; props?: ObjectProps; dimLayer?: string; mlLayer?: string; ordDatum?: [number, number]; ltScale?: number; base?: [number, number]; attDisp?: AttDisp }
 
 /** Where a row of the palette comes from: a drawn layer, one of the architect's, or a reference's (NAME|LAYER). */
 export type LayerGroup = 'drawn' | 'arch' | 'ref';
@@ -131,6 +138,41 @@ export function matchesFilter(name: string, pattern: string): boolean {
   return re.test(name);
 }
 
+/** Whether a layer row matches a custom property or group filter. */
+export function matchesLayerFilter(r: LayerRef & LayerSnap, filter: LayerFilterDef, hasVpOverride = false): boolean {
+  if (filter.kind === 'group') return filter.layers.some((l) => same(l, r.name));
+  if (filter.namePattern && !matchesFilter(r.name, filter.namePattern)) return false;
+  if (filter.group !== undefined && r.group !== filter.group) return false;
+  if (filter.on !== undefined && r.on !== filter.on) return false;
+  if (filter.freeze !== undefined && !!r.freeze !== filter.freeze) return false;
+  if (filter.lock !== undefined && !!r.lock !== filter.lock) return false;
+  if (filter.print !== undefined && (r.print ?? true) !== filter.print) return false;
+  if (filter.hasTransparency !== undefined && ((r.transparency ?? 0) > 0) !== filter.hasTransparency) return false;
+  if (filter.hasVpOverride !== undefined && hasVpOverride !== filter.hasVpOverride) return false;
+  return true;
+}
+
+/** Adds or replaces a custom filter on the drawing file. */
+export function withLayerFilter(p: Project, file: string, filter: LayerFilterDef): Project {
+  const list = (layerFileOf(p, file).filters ?? []).filter((f) => f.id !== filter.id);
+  return withLayerFile(p, file, { filters: [...list, filter] });
+}
+/** Removes a custom filter from the drawing file. */
+export function withoutLayerFilter(p: Project, file: string, id: string): Project {
+  return withLayerFile(p, file, { filters: (layerFileOf(p, file).filters ?? []).filter((f) => f.id !== id) });
+}
+
+/** Layer names configured with `newVpFreeze: true` on this drawing file (drawn, architect, and reference layers). */
+export function newVpFrozenLayers(p: Project, file: string | undefined): string[] {
+  if (!file) return [];
+  const out: string[] = [];
+  for (const [name, st] of Object.entries(layerStylesOf(p, file))) if (st.newVpFreeze) out.push(name);
+  for (const r of refsOf(p, file)) {
+    for (const [layer, st] of Object.entries(r.layers ?? {})) if (st.newVpFreeze) out.push(`${r.name}|${layer}`);
+  }
+  return out;
+}
+
 /** The first free name Layer1, Layer2 … */
 export function newLayerName(taken: string[]): string {
   for (let i = 1; ; i++) if (!taken.some((t) => same(t, `Layer${i}`))) return `Layer${i}`;
@@ -174,8 +216,9 @@ export function renameLayer(p: Project, file: string, from: string, to: string, 
   q = withLayerFile(q, file, {
     current: f.current && ren(f.current),
     layers: f.layers?.map(ren),
-    states: f.states?.map((s) => ({ ...s, layers: keys(s.layers)! })),
-    iso: Array.isArray(f.iso) ? f.iso.map(ren) : undefined
+    states: f.states?.map((s) => ({ ...s, layers: keys(s.layers)!, ...(s.vpFrozen ? { vpFrozen: s.vpFrozen.map(ren) } : {}), ...(s.vpOverrides ? { vpOverrides: keys(s.vpOverrides) } : {}) })),
+    iso: Array.isArray(f.iso) ? f.iso.map(ren) : undefined,
+    filters: f.filters?.map((fl) => (fl.kind === 'group' ? { ...fl, layers: fl.layers.map(ren) } : fl))
   });
   // The layouts of this plan: a layer frozen or overridden in one of their viewports follows the rename.
   const hasVpRef = (v: { frozen?: string[]; layerOverrides?: Record<string, unknown> }) =>
@@ -249,49 +292,162 @@ export function applyLayerPatch(p: Project, file: string, rows: LayerRef[], patc
   return q;
 }
 
-/** What a layer state keeps of each row: On, Freeze, Lock, colour and transparency. */
+/** What a layer state keeps of each row: On, Freeze, Lock, Plot, colour, linetype, lineweight, transparency, description, newVpFreeze. */
 export const snapshotOf = (rows: (LayerRef & LayerSnap)[]): Record<string, LayerSnap> =>
-  Object.fromEntries(rows.map((r) => [r.name, { on: r.on, ...(r.freeze ? { freeze: true } : {}), ...(r.lock ? { lock: true } : {}), ...(r.color ? { color: r.color } : {}), ...(r.transparency ? { transparency: r.transparency } : {}) }]));
-/** The rows put back as the snapshot has them (rows it does not name stay as they are). The current layer is never
- * frozen: it stays thawed, so new objects do not go on a layer that cannot be seen (`kept` names it). */
-export function restoreSnapshot(p: Project, file: string, rows: LayerRef[], snap: Record<string, LayerSnap>): { project: Project; kept?: string } {
+  Object.fromEntries(rows.map((r) => [r.name, {
+    on: r.on,
+    ...(r.freeze ? { freeze: true } : {}),
+    ...(r.lock ? { lock: true } : {}),
+    ...(r.print === false ? { print: false } : {}),
+    ...(r.color ? { color: r.color } : {}),
+    ...(r.lt ? { lt: r.lt } : {}),
+    ...(r.lw ? { lw: r.lw } : {}),
+    ...(r.transparency ? { transparency: r.transparency } : {}),
+    ...(r.description ? { description: r.description } : {}),
+    ...(r.newVpFreeze ? { newVpFreeze: true } : {})
+  }]));
+/** The rows put back as the snapshot has them (rows it does not name stay as they are). Only properties enabled in
+ * `mask` (default: all) are restored. The current layer is never frozen (`kept` names it). */
+export function restoreSnapshot(p: Project, file: string, rows: LayerRef[], snap: Record<string, LayerSnap>, mask?: Partial<LayerRestoreMask>): { project: Project; kept?: string } {
   let q = p, kept: string | undefined;
   const current = currentLayerOf(p, file);
+  const m: LayerRestoreMask = { ...ALL_RESTORE_MASK, ...mask };
+  const hasFull = Object.values(snap).some((s) => 'print' in s || 'lt' in s || 'lw' in s);
   for (const r of rows) {
     const s = snap[r.name] ?? Object.entries(snap).find(([k]) => same(k, r.name))?.[1];
     if (!s) continue;
-    const freeze = s.freeze && !(r.group === 'drawn' && same(r.name, current));
-    if (s.freeze && !freeze) kept = r.name;
-    q = applyLayerPatch(q, file, [r], { on: s.on, freeze, lock: s.lock, color: s.color, transparency: s.transparency });
+    const patch: LayerPatch = {};
+    if (m.on) patch.on = s.on;
+    if (m.freeze) {
+      const freeze = s.freeze && !(r.group === 'drawn' && same(r.name, current));
+      if (s.freeze && !freeze) kept = r.name;
+      patch.freeze = freeze;
+    }
+    if (m.lock) patch.lock = s.lock;
+    if (m.color) patch.color = s.color;
+    if (m.transparency) patch.transparency = s.transparency;
+    if (m.print && (hasFull || 'print' in s)) patch.print = s.print !== false;
+    if (m.lt && (hasFull || 'lt' in s)) patch.lt = s.lt;
+    if (m.lw && (hasFull || 'lw' in s)) patch.lw = s.lw;
+    if (Object.keys(patch).length) q = applyLayerPatch(q, file, [r], patch);
   }
   return { project: q, kept };
 }
 
-/** Layer states: saved under a name (the same name replaces it), restored, deleted. */
-export function withSavedState(p: Project, file: string, name: string, rows: (LayerRef & LayerSnap)[]): Project {
+/** Layer states: saved under a name (the same name replaces it), updated, renamed, restored, deleted, imported/exported. */
+export function withSavedState(p: Project, file: string, name: string, rows: (LayerRef & LayerSnap)[], opts?: { description?: string; vpFrozen?: string[]; vpOverrides?: Record<string, VpLayerOverride> }): Project {
+  const existing = (layerFileOf(p, file).states ?? []).find((s) => same(s.name, name));
   const list = (layerFileOf(p, file).states ?? []).filter((s) => !same(s.name, name));
-  return withLayerFile(p, file, { states: [...list, { name: name.trim(), layers: snapshotOf(rows) }] });
+  const desc = opts?.description !== undefined ? opts.description.trim() || undefined : existing?.description;
+  const next: LayerStateSet = {
+    name: name.trim(),
+    ...(desc ? { description: desc } : {}),
+    layers: snapshotOf(rows),
+    ...(opts?.vpFrozen?.length ? { vpFrozen: [...opts.vpFrozen] } : {}),
+    ...(opts?.vpOverrides && Object.keys(opts.vpOverrides).length ? { vpOverrides: opts.vpOverrides } : {})
+  };
+  return withLayerFile(p, file, { states: [...list, next] });
 }
-export function restoreState(p: Project, file: string, name: string, rows: LayerRef[]): { project: Project; kept?: string } | undefined {
+export function updateState(p: Project, file: string, name: string, rows: (LayerRef & LayerSnap)[], opts?: { vpFrozen?: string[]; vpOverrides?: Record<string, VpLayerOverride> }): Project {
+  const existing = (layerFileOf(p, file).states ?? []).find((s) => same(s.name, name));
+  if (!existing) return p;
+  return withLayerFile(p, file, {
+    states: (layerFileOf(p, file).states ?? []).map((s) => {
+      if (!same(s.name, name)) return s;
+      const { vpFrozen: _f, vpOverrides: _o, ...rest } = s;
+      return {
+        ...rest,
+        layers: snapshotOf(rows),
+        ...(opts?.vpFrozen?.length ? { vpFrozen: [...opts.vpFrozen] } : {}),
+        ...(opts?.vpOverrides && Object.keys(opts.vpOverrides).length ? { vpOverrides: opts.vpOverrides } : {})
+      };
+    })
+  });
+}
+export function renameState(p: Project, file: string, from: string, to: string, description?: string): Project {
+  const trimmed = to.trim();
+  if (!trimmed) return p;
+  const states = layerFileOf(p, file).states ?? [];
+  if (states.some((s) => !same(s.name, from) && same(s.name, trimmed))) return p;
+  return withLayerFile(p, file, {
+    states: states.map((s) => {
+      if (!same(s.name, from)) return s;
+      const desc = description !== undefined ? description.trim() || undefined : s.description;
+      const { description: _d, ...rest } = s;
+      return { ...rest, name: trimmed, ...(desc ? { description: desc } : {}) };
+    })
+  });
+}
+export function restoreState(p: Project, file: string, name: string, rows: LayerRef[], mask?: Partial<LayerRestoreMask>): { project: Project; kept?: string; vpFrozen?: string[]; vpOverrides?: Record<string, VpLayerOverride> } | undefined {
   const s = layerFileOf(p, file).states?.find((x) => same(x.name, name));
-  return s ? restoreSnapshot(p, file, rows, s.layers) : undefined;
+  if (!s) return undefined;
+  const r = restoreSnapshot(p, file, rows, s.layers, mask);
+  return { ...r, ...(mask?.vpOverrides ? { vpFrozen: s.vpFrozen ?? [], vpOverrides: s.vpOverrides ?? {} } : {}) };
 }
 export const withoutState = (p: Project, file: string, name: string) => withLayerFile(p, file, { states: layerFileOf(p, file).states?.filter((s) => !same(s.name, name)) });
 
-/** Isolate: every layer but those kept turns off; the layers it turned off are kept for Unisolate. */
-export function isolate(p: Project, file: string, rows: (LayerRef & LayerSnap)[], keep: string[]) {
-  const others = rows.filter((r) => !keep.some((k) => same(k, r.name)) && r.on);
-  const before = isoOf(p, file);
-  const q = applyLayerPatch(p, file, others, { on: false });
-  return { project: withLayerFile(q, file, { iso: [...before, ...others.map((r) => r.name).filter((n) => !before.some((b) => same(b, n)))] }), off: others.length };
+/** Exports a layer state as JSON text. */
+export function exportLayerStateJson(state: LayerStateSet): string {
+  return JSON.stringify({ format: 'lvds-layer-state', version: 1, state }, null, 2);
 }
-/** Unisolate: the layers Isolate turned off back on — only those, and only their On (undefined when nothing was
- * isolated). What changed since (a colour, a lock, a layer turned off by hand) stays as it is. */
+/** Parses an imported layer state JSON file. */
+export function parseLayerStateJson(text: string): { state: LayerStateSet } | { error: string } {
+  try {
+    const raw = JSON.parse(text) as unknown;
+    const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+    const s = obj && obj.state && typeof obj.state === 'object' ? (obj.state as Record<string, unknown>) : obj;
+    if (!s || typeof s.name !== 'string' || !s.name.trim() || !s.layers || typeof s.layers !== 'object' || Array.isArray(s.layers)) {
+      return { error: 'Not a valid layer state file.' };
+    }
+    const layers: Record<string, LayerSnap> = {};
+    for (const [k, v] of Object.entries(s.layers as Record<string, unknown>)) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+      const o = v as Record<string, unknown>;
+      layers[k] = {
+        on: o.on !== false,
+        ...(o.freeze === true ? { freeze: true } : {}),
+        ...(o.lock === true ? { lock: true } : {}),
+        ...(o.print === false ? { print: false } : {}),
+        ...(typeof o.color === 'string' && o.color ? { color: o.color } : {}),
+        ...(typeof o.lt === 'string' && o.lt ? { lt: o.lt as LinetypeId } : {}),
+        ...(typeof o.lw === 'number' && Number.isFinite(o.lw) && o.lw > 0 ? { lw: o.lw } : {}),
+        ...(typeof o.transparency === 'number' && Number.isFinite(o.transparency) && o.transparency > 0 ? { transparency: clampTransparency(o.transparency) } : {})
+      };
+    }
+    return {
+      state: {
+        name: s.name.trim(),
+        ...(typeof s.description === 'string' && s.description.trim() ? { description: s.description.trim() } : {}),
+        layers
+      }
+    };
+  } catch {
+    return { error: 'Could not read layer state JSON.' };
+  }
+}
+
+/** Isolate: every layer but those kept turns off (or locks in 'lockFade' mode); the layers changed are kept for Unisolate. */
+export function isolate(p: Project, file: string, rows: (LayerRef & LayerSnap)[], keep: string[], mode: 'off' | 'lockFade' = 'off') {
+  const others = mode === 'lockFade'
+    ? rows.filter((r) => !keep.some((k) => same(k, r.name)) && r.group !== 'ref' && !r.lock)
+    : rows.filter((r) => !keep.some((k) => same(k, r.name)) && r.on);
+  const before = isoOf(p, file);
+  const q = applyLayerPatch(p, file, others, mode === 'lockFade' ? { lock: true } : { on: false });
+  return {
+    project: withLayerFile(q, file, {
+      iso: [...before, ...others.map((r) => r.name).filter((n) => !before.some((b) => same(b, n)))],
+      isoMode: mode === 'lockFade' ? 'lockFade' : undefined
+    }),
+    off: others.length
+  };
+}
+/** Unisolate: the layers Isolate turned off (or locked) back as they were (undefined when nothing was isolated). */
 export function unisolate(p: Project, file: string, rows: LayerRef[]): Project | undefined {
   const iso = isoOf(p, file);
   if (!iso.length) return undefined;
+  const mode = layerFileOf(p, file).isoMode === 'lockFade' ? 'lockFade' : 'off';
   const back = rows.filter((r) => iso.some((n) => same(n, r.name)));
-  return withLayerFile(applyLayerPatch(p, file, back, { on: true }), file, { iso: undefined });
+  return withLayerFile(applyLayerPatch(p, file, back, mode === 'lockFade' ? { lock: false } : { on: true }), file, { iso: undefined, isoMode: undefined });
 }
 /** The layers Isolate turned off (an older record that is not a list counts as none). */
 const isoOf = (p: Project, file: string): string[] => { const v = layerFileOf(p, file).iso; return Array.isArray(v) ? v : []; };

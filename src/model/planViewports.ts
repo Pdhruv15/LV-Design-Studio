@@ -101,10 +101,11 @@ export function patchViewport(list: PlanViewport[], id: string, patch: Partial<P
   });
 }
 /** A layer frozen in the viewport, or thawed (case ignored). */
-export function toggleFrozen(v: PlanViewport, layer: string): Partial<PlanViewport> {
-  const has = (v.frozen ?? []).some((l) => l.toLowerCase() === layer.toLowerCase());
+export function toggleFrozen(v: Pick<PlanViewport, 'frozen' | 'layerOverrides'>, layer: string): Pick<PlanViewport, 'frozen' | 'layerOverrides'> {
+  const has = isFrozen(v, layer);
   const frozen = has ? (v.frozen ?? []).filter((l) => l.toLowerCase() !== layer.toLowerCase()) : [...(v.frozen ?? []), layer];
-  return { frozen: frozen.length ? frozen : undefined };
+  const ov = has && vpLayerOverrideOf(v, layer).freeze ? withVpLayerOverride(v, layer, { freeze: undefined }) : {};
+  return { frozen: frozen.length ? frozen : undefined, ...ov };
 }
 export const isFrozen = (v: Pick<PlanViewport, 'frozen' | 'layerOverrides'>, layer: string) =>
   (v.frozen ?? []).some((l) => l.toLowerCase() === layer.toLowerCase()) || !!vpLayerOverrideOf(v, layer).freeze;
@@ -113,6 +114,21 @@ export const isFrozen = (v: Pick<PlanViewport, 'frozen' | 'layerOverrides'>, lay
 export function vpLayerOverrideOf(v: Pick<PlanViewport, 'layerOverrides'>, layer: string): VpLayerOverride {
   const map = v.layerOverrides ?? {};
   return map[layer] ?? Object.entries(map).find(([k]) => k.toLowerCase() === layer.toLowerCase())?.[1] ?? {};
+}
+/** Whether `layer` has any viewport override (freeze, colour, linetype, lineweight, transparency) in `v`. */
+export function hasVpOverride(v: Pick<PlanViewport, 'frozen' | 'layerOverrides'>, layer: string): boolean {
+  if (isFrozen(v, layer)) return true;
+  const ov = vpLayerOverrideOf(v, layer);
+  return !!(ov.color || ov.lt || ov.lw !== undefined || ov.transparency);
+}
+/** Count of distinct layers with any VP freeze or VP property override in `v`. */
+export function vpOverrideCount(v: Pick<PlanViewport, 'frozen' | 'layerOverrides'>): number {
+  const names = new Set<string>();
+  for (const l of v.frozen ?? []) names.add(l.toLowerCase());
+  for (const [l, ov] of Object.entries(v.layerOverrides ?? {})) {
+    if (ov && (ov.freeze || ov.color || ov.lt || ov.lw !== undefined || ov.transparency)) names.add(l.toLowerCase());
+  }
+  return names.size;
 }
 /** Patch for `layerOverrides` on a viewport (blank/false/0-transparency fields drop out; empty record clears). */
 export function withVpLayerOverride(v: Pick<PlanViewport, 'layerOverrides'>, layer: string, patch: VpLayerOverride): Pick<PlanViewport, 'layerOverrides'> {
@@ -126,6 +142,14 @@ export function withVpLayerOverride(v: Pick<PlanViewport, 'layerOverrides'>, lay
   for (const k of Object.keys(map)) if (k.toLowerCase() === layer.toLowerCase()) delete map[k];
   if (Object.keys(merged).length) map[layer] = merged;
   return { layerOverrides: Object.keys(map).length ? map : undefined };
+}
+/** Resets VP overrides (freeze + colour/linetype/lineweight/transparency) for `layers`, or for all layers when omitted. */
+export function resetVpOverrides(v: Pick<PlanViewport, 'frozen' | 'layerOverrides'>, layers?: string[]): Pick<PlanViewport, 'frozen' | 'layerOverrides'> {
+  if (!layers?.length) return { frozen: undefined, layerOverrides: undefined };
+  const drop = new Set(layers.map((l) => l.toLowerCase()));
+  const frozen = (v.frozen ?? []).filter((l) => !drop.has(l.toLowerCase()));
+  const map = Object.fromEntries(Object.entries(v.layerOverrides ?? {}).filter(([k]) => !drop.has(k.toLowerCase())));
+  return { frozen: frozen.length ? frozen : undefined, layerOverrides: Object.keys(map).length ? map : undefined };
 }
 
 /** Viewport arrangements (VPORTS): frames as fractions of the region (left, top, width, height), the main one first. */

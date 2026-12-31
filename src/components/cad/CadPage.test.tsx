@@ -89,6 +89,8 @@ const button = (text: string) => [...document.querySelectorAll('button')].find((
 /** A status bar switch, by its name (an icon, no text). */
 const tg = (label: string) => document.querySelector<HTMLButtonElement>(`.cad-status button[aria-label="${label}"]`)!;
 const result = () => document.querySelector('.cad-res')?.textContent ?? '';
+/** A layer's On switch in the layer palette. */
+const layerOn = (name: string) => document.querySelector<HTMLButtonElement>(`[aria-label="${name} on"]`)!;
 /** The Properties palette: its text, and a row's value by the row's label (a list or field: its value). */
 const palette = () => document.querySelector('[aria-label="Properties palette"]')?.textContent ?? '';
 const prop = (label: string) => {
@@ -145,16 +147,20 @@ describe('CAD view', () => {
     expect(state.view?.file).toBe('sample-villa-gf.dxf');
     expect(document.body.textContent).toContain('Sample plan for testing');
     expect(document.body.textContent).toMatch(/sample-villa-gf\.dxf · DXF · mm · 1 : 1/);
-    expect(button('A-WALLon')).toBeDefined();
+    await command('LM');
+    await until(() => !!layerOn('A-WALL'));
+    expect(layerOn('A-WALL').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('turns layers off and on, and toggles snaps from the status bar, the command line and the function keys', async () => {
     act(() => root.render(<Host />));
     await flush();
     const wall = state.view!.info.layers.findIndex((l) => l.name === 'A-WALL');
-    act(() => button('A-WALLon').click());
+    await command('LM');
+    await until(() => !!layerOn('A-WALL'));
+    act(() => layerOn('A-WALL').click());
     expect(shown(wall)).toBe(0);
-    act(() => button('All on').click());
+    act(() => layerOn('A-WALL').click());
     expect(shown(wall)).toBe(1);
     act(() => tg('OSNAP').click());
     expect(state.toggles.osnap).toBe(false);
@@ -1246,6 +1252,21 @@ describe('CAD view', () => {
     expect(place().disabled).toBe(true); // all placed: nothing marked any more
   });
 
+  it('shows and hides the devices placed in the app from the drawing sidebar', async () => {
+    const start = placeLvPoint(villa, { building: 'V', level: 'GF' }, 'ltg', 'DB-GF1-B2', 3, 9).project;
+    act(() => root.render(<Host start={start} />));
+    await flush();
+    const sw = () => [...document.querySelectorAll<HTMLButtonElement>('.cad-info button')].find((b) => b.textContent!.startsWith('Devices placed in the app'))!;
+    await until(() => !!sw());
+    expect(sw().getAttribute('aria-pressed')).toBe('true');
+    act(() => sw().click());
+    expect(state.showDevices).toBe(false);
+    expect(sw().textContent).toBe('Devices placed in the appoff');
+    act(() => sw().click());
+    expect(state.showDevices).toBe(true);
+    expect(sw().textContent).toBe('Devices placed in the appon');
+  });
+
   it('picks devices with a window and Shift-click; the toolbar beside them aligns them, moves them to a circuit and deletes them', async () => {
     const gf = { building: 'V', level: 'GF' };
     let start = villa;
@@ -1255,7 +1276,10 @@ describe('CAD view', () => {
     await flush();
     act(() => state.toggle('osnap'));
     // The drawing's own layers off: windows pick devices only (a window picks the drawing's objects too).
-    for (const l of state.view!.info.layers) { const b = button(`${l.name}on`); if (b) act(() => b.click()); }
+    await command('LM');
+    await until(() => !!document.querySelector('[aria-label="Layer palette"]'));
+    for (const l of state.view!.info.layers) { const b = layerOn(l.name); if (b?.getAttribute('aria-pressed') === 'true') act(() => b.click()); }
+    await command('LM');
     const bar = () => document.querySelector('[aria-label="Edit devices"]') as HTMLElement | null;
     const barButton = (t: string) => [...bar()!.querySelectorAll('button')].find((b) => b.textContent === t)!;
     await dragWindow([2000, 10000], [10000, 8000]); // left to right: the three lights, not the socket
@@ -1441,11 +1465,12 @@ describe('CAD view', () => {
     await command('LM');
     // The layer palette docks beside the drawing: one table, drawn layers first.
     await until(() => !!document.querySelector('[aria-label="Layer palette"]'));
-    expect(document.querySelector('[aria-label="Layers"]')!.textContent).toMatch(/^NameOnFrLkColourLinetypeWeightPr#Drawn in the appLV-SKETCH/);
+    expect(document.querySelector('[aria-label="Layers"]')!.textContent).toMatch(/^NameOnFrLkPrColourLinetypeWeightTransp\.New VPDescription#Drawn in the appLV-SKETCH/);
     expect(document.querySelector('[aria-label="Layer palette"] [role="status"]')!.textContent).toMatch(/^Current layer: LV-SKETCH · \d+ layers$/);
     act(() => { (document.querySelector('[aria-label="LV-ANNO locked"]') as HTMLButtonElement).click(); });
     act(() => { (document.querySelector('[aria-label="LV-SKETCH linetype"]') as HTMLButtonElement).click(); });
-    act(() => { [...document.querySelectorAll<HTMLButtonElement>('[aria-label="LV-SKETCH linetype list"] [role="option"]')].find((b) => b.textContent === 'Dashed')!.click(); });
+    act(() => { [...document.querySelectorAll<HTMLElement>('table[aria-label="Linetypes"] tbody tr')].find((tr) => tr.firstElementChild!.textContent === 'Dashed')!.click(); });
+    act(() => { [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Select linetype"] button')].find((b) => b.textContent === 'OK')!.click(); });
     expect(project.cadLayerStyle).toEqual({ 'sample-villa-gf.dxf': { 'LV-ANNO': { lock: true }, 'LV-SKETCH': { lt: 'dashed' } } });
     // Index colour by number: open the colour cell, type 8, Enter.
     act(() => { (document.querySelector('[aria-label="LV-SKETCH colour"]') as HTMLButtonElement).click(); });
@@ -1600,15 +1625,20 @@ describe('CAD view', () => {
     expect(project.cadLayerFile).toEqual({ [F]: { layers: ['Layer1'] } });
     act(() => { (document.querySelector('[aria-label="A-WALL on"]') as HTMLButtonElement).click(); });
     expect(shown(wall)).toBe(0);
-    act(() => { [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Layer states ▾')!.click(); });
-    const sn = document.querySelector('[aria-label="New layer state name"]') as HTMLInputElement;
+    const states = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Layer states manager"]')!;
+    const stateButton = (t: string) => [...states().querySelectorAll('button')].find((x) => x.textContent === t)!;
+    const openStates = () => act(() => { [...document.querySelectorAll<HTMLButtonElement>('.cad-lp-btn')].find((x) => x.textContent?.trim() === 'Layer states')!.click(); });
+    openStates();
+    act(() => { stateButton('New…').click(); });
+    const sn = document.querySelector('[aria-label="Layer state name"]') as HTMLInputElement;
     act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(sn, 'No walls'); sn.dispatchEvent(new Event('input', { bubbles: true })); });
-    act(() => { sn.form!.requestSubmit(); });
+    act(() => { stateButton('Save').click(); });
     expect(project.cadLayerFile![F].states).toEqual([{ name: 'No walls', layers: expect.objectContaining({ 'A-WALL': { on: false } }) }]);
+    act(() => { stateButton('Close').click(); });
     act(() => { (document.querySelector('[aria-label="A-WALL on"]') as HTMLButtonElement).click(); });
     expect(shown(wall)).toBe(1);
-    act(() => { [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Layer states ▾')!.click(); });
-    act(() => { [...document.querySelectorAll<HTMLButtonElement>('.cad-lp-state button')].find((b) => b.textContent === 'No walls')!.click(); });
+    openStates();
+    act(() => { stateButton('Restore').click(); });
     expect(shown(wall)).toBe(0);
   });
 
@@ -2097,10 +2127,11 @@ describe('file tabs', () => {
     expect(refs()[0].at[0]).toBeCloseTo(1000, -1);
     expect(last()).toMatch(/^XATTACH {2}STR-GF \(STR-GF\.dxf\) on sample-villa-gf\.dxf — overlay at [\d.]+, [\d.]+, ×1, 0°, [\d,]+ lines, faded 50 % · ⌘Z to undo$/);
     // Its layers show in the Layers panel as NAME|LAYER, and in the manager with their status.
-    const wall = [...document.querySelectorAll('button')].find((b) => b.textContent?.startsWith('STR-GF|A-WALL'))!;
-    expect(wall).toBeDefined();
-    act(() => wall.click());
+    await command('LM');
+    await until(() => !!layerOn('STR-GF|A-WALL'));
+    act(() => layerOn('STR-GF|A-WALL').click());
     expect(refs()[0].layers).toEqual({ 'A-WALL': { hidden: true } });
+    await command('LM');
     await command('XR');
     expect(document.querySelector('[aria-label="References"]')!.textContent).toMatch(/STR-GFLoadedSTR-GF\.dxf/);
     act(() => button('Unload').click());
@@ -2304,7 +2335,7 @@ describe('file tabs', () => {
     // The Layer manager in a layout: This viewport freezes a drawn layer in the viewport picked only.
     act(() => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Layers in this viewport…')!.click());
     expect(document.querySelector('.cad-lp-head')!.textContent).toContain('Viewport 2');
-    expect([...document.querySelectorAll('[aria-label="Layers"] th')].map((t) => t.textContent)).toContain('VP');
+    expect([...document.querySelectorAll('[aria-label="Layers"] th')].map((t) => t.textContent)).toContain('VP Frz');
     act(() => (document.querySelector('[aria-label="Close the layer palette"]') as HTMLButtonElement).click());
     // A paper markup from the command line: the Sheets line tool, on the paper.
     await command('L');
@@ -4360,7 +4391,7 @@ describe('Design CAD properties dock', () => {
     expect(head()).toContain('No selection');
     expect(document.querySelector('.cad-work')!.lastElementChild).toBe(info()); // the drawing in its own column
     expect(info().textContent).toContain('sample-villa-gf.dxf');
-    expect(info().textContent).toContain('Layers');
+    expect([...info().querySelectorAll('h4')].map((h) => h.textContent)).not.toContain('Layers'); // layers are in the layer palette only
     expect(dock().textContent).not.toContain('sample-villa-gf.dxf'); // not mixed into the properties
     expect(dock().textContent).not.toContain('All on');
     expect(dock().querySelector('[aria-label="Properties palette"]')).not.toBeNull(); // defaults for new objects
