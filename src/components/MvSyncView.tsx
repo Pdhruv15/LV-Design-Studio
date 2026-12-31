@@ -28,6 +28,7 @@ import {
   SYNC_STATUS
 } from '../docs/mvSyncSheet';
 import { fmtFixed as fmt, fmtUpTo } from '../util/format';
+import SyncPanelDiagram from '../diagram/SyncPanelDiagram';
 import ClassicGrid, { type ClassicGridHandle } from './grid/ClassicGrid';
 import MvFormHead from './MvFormHead';
 import MvMenu, { type MvMenuItem } from './MvMenu';
@@ -58,7 +59,7 @@ const ADD_LABEL: Record<'generator' | 'outgoing' | 'bus-vt' | 'spare', string> =
 };
 
 /** MV side → Sync panel tab: one panel at a time (chips when there are several), section chips when the panel has two
- * bus sections, panel settings bar, the cubicle schedule, totals and notes, then load sharing, bus sections and settings. */
+ * bus sections, panel settings bar, the cubicle schedule, totals and notes, load sharing, bus sections and settings, then the single line drawn from the same rows. */
 export default function MvSyncView({
   project,
   onChange,
@@ -125,6 +126,7 @@ function MvSyncPanelView({
   const [active, setActive] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<string>();
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
+  const [shown, setShown] = useState<{ id: string }>();
   const mainGrid = useRef<ClassicGridHandle | null>(null);
 
   const result = useMemo(() => syncPanel(project, panel), [project, panel]);
@@ -296,6 +298,8 @@ function MvSyncPanelView({
       { label: 'Copy', shortcut: '⌘C', onClick: () => { if (!mainGrid.current?.cmds.copy()) onStatus('Copy: select cells first'); } },
       { label: 'Paste', shortcut: '⌘V', onClick: () => void pasteClipboard() },
       { label: 'Fill down', shortcut: '⌘D', onClick: () => mainGrid.current?.cmds.fillDown() },
+      'separator',
+      { label: 'Show on diagram', title: 'Frames this panel on the single line below', onClick: () => setShown({ id: r.cubicle.id }) },
       'separator',
       {
         label: 'Remove panel',
@@ -612,6 +616,11 @@ function MvSyncPanelView({
         />
       </div>
 
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <p style={{ margin: '0 0 6px', fontWeight: 700 }}>Single line of the panel</p>
+        <SyncPanelDiagram project={project} result={result} shown={shown} />
       </div>
 
       {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}

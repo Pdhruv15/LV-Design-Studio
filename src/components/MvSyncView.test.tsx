@@ -162,7 +162,7 @@ describe('MV side → Sync panel view', () => {
     draw();
     // Row 1 is P1 (first in section A): Move left disabled.
     right(cell(0, 1, 1));
-    expect(labels()).toEqual(['Edit panel…', 'Insert panel below', 'Duplicate', 'Move left', 'Move right', 'Move to section B', 'Copy', 'Paste', 'Fill down', 'Remove panel']);
+    expect(labels()).toEqual(['Edit panel…', 'Insert panel below', 'Duplicate', 'Move left', 'Move right', 'Move to section B', 'Copy', 'Paste', 'Fill down', 'Show on diagram', 'Remove panel']);
     expect(item('Move left').disabled).toBe(true);
     expect(item('Move left').title).toContain('first');
     expect(item('Move right').disabled).toBe(false);
@@ -258,5 +258,17 @@ describe('MV side → Sync panel view', () => {
     const c = last.mvSyncPanels![0].cubicles!.find((x) => x.id === 'out:B')!;
     expect(c.type).toBe('spare');
     expect([c.toSection, c.lengthM, c.cableMm2]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('draws the single line under the tables, and Show on diagram frames the row on it', () => {
+    draw();
+    const svg = host.querySelector('svg[aria-label="Single line of MV-SYNC-1"]')!;
+    expect(svg.querySelectorAll('[data-cubicle]')).toHaveLength(10);
+    expect(svg.querySelector('[data-shown]')).toBeNull();
+    right(cell(0, 12, 1));
+    act(() => item('Show on diagram').click());
+    expect(svg.querySelectorAll('[data-shown]')).toHaveLength(1);
+    expect(svg.querySelector('[data-cubicle="out:B"] [data-shown]')).not.toBeNull();
+    expect(changes).not.toHaveBeenCalled();
   });
 });
