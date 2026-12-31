@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { BookOpen, File, FileText, ImagePlus, Plus, Rows3, SlidersHorizontal, Trash2, Type } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import type { Project } from '../../types';
 import {
   addDetail, fieldUses, removeDetail, specFields, specRevisionRows, specSetup, withContents, withCover, withDetail, withInfo, withSetup, withTitle,
@@ -8,19 +8,20 @@ import {
 } from '../../model/specDoc';
 import { fontsHere, loadOfficeStyle, sameStyle, saveOfficeStyle, setStyle, specStyle, withStyle, STYLE_STANDARD } from '../../model/specStyle';
 import { addParam, fieldClauses, paramNameError, removeParam, withParam, PARAM_NAMES, PROJECT_PARAMS } from '../../model/specParams';
+import { Modal } from '../ui';
 import { Entry } from './SpecEntry';
 import { SpecPreview } from './SpecPreview';
 import { insertInSlot, SpecSlot } from './SpecSlot';
 
 export type SpecTopic = 'document' | 'cover' | 'page' | 'header' | 'styles' | 'params';
 
-const TOPICS: { id: SpecTopic; name: string; panelLabel: string; icon: typeof FileText }[] = [
-  { id: 'document', name: 'Document', panelLabel: 'Document', icon: FileText },
-  { id: 'cover', name: 'Cover and contents', panelLabel: 'Cover and contents', icon: BookOpen },
-  { id: 'page', name: 'Page', panelLabel: 'Page', icon: File },
-  { id: 'header', name: 'Header and footer', panelLabel: 'Header and footer', icon: Rows3 },
-  { id: 'styles', name: 'Styles', panelLabel: 'Document styles', icon: Type },
-  { id: 'params', name: 'Design parameters', panelLabel: 'Design parameters', icon: SlidersHorizontal }
+const TOPICS: { id: SpecTopic; name: string; panelLabel: string }[] = [
+  { id: 'document', name: 'Document details', panelLabel: 'Document' },
+  { id: 'cover', name: 'Cover and contents', panelLabel: 'Cover and contents' },
+  { id: 'page', name: 'Page setup', panelLabel: 'Page' },
+  { id: 'header', name: 'Header and footer', panelLabel: 'Header and footer' },
+  { id: 'styles', name: 'Styles', panelLabel: 'Document styles' },
+  { id: 'params', name: 'Design parameters', panelLabel: 'Design parameters' }
 ];
 
 const LOGO_PLACES: [SpecLogoPlace, string][] = [['none', 'Not shown'], ['header-left', 'Header, left'], ['header-right', 'Header, right'], ['footer-left', 'Footer, left'], ['footer-right', 'Footer, right']];
@@ -34,34 +35,28 @@ const numOptions = (list: readonly number[], cur: number | undefined): number[] 
   cur === undefined || list.includes(cur) ? [...list] : [...list, cur].sort((a, b) => a - b);
 
 const SET_CSS = `
+.modal.spx-dlg { max-width: 480px; padding: 0; gap: 0; overflow: hidden; }
+.modal.spx-dlg-mid { max-width: 700px; }
+.modal.spx-dlg-wide { max-width: 1160px; }
+.spx-dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.spx-dlg .spx-set label { flex-direction: row; }
+.spx-dlg .spx-set-title { display: none; } /* the window has the title */
 .spx-set.spx-setup {
   display: grid;
-  grid-template-columns: 214px minmax(540px, 600px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  overflow-y: auto;
+  min-height: 0;
   gap: 0;
   align-items: stretch;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 9px);
   background: var(--panel);
   color: var(--tx);
   min-width: 0;
-  overflow: hidden;
   font-size: 12.5px;
 }
-.spx-set.spx-setup.spx-set-wide { grid-template-columns: 214px minmax(0, 1fr); }
+.spx-set.spx-setup.spx-set-wide { grid-template-columns: minmax(0, 1fr); }
 .spx-set.spx-setup.spx-set-wide .spx-set-main { border-right: 0; }
 .spx-set *, .spx-set *::before, .spx-set *::after { box-sizing: border-box; }
 
-.spx-set-nav { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; border-right: 1px solid var(--line); background: var(--panel); min-width: 0; }
-.spx-set-tab { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 9px 10px; border: 0; border-radius: var(--radius-sm, 6px); background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; position: relative; }
-.spx-set-tab:hover { background: var(--p2); }
-.spx-set-tab[aria-selected="true"] { background: var(--p2); box-shadow: inset 3px 0 0 var(--acc); }
-.spx-set-tab:focus-visible, .spx-set .spx-set-btn:focus-visible, .spx-set-rm:focus-visible, .spx-set-field input:focus-visible, .spx-set-field select:focus-visible, .spx-set-sw:focus-visible, .spx-set-chip-x:focus-visible, .spx-set .spx-tick input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-.spx-set-tab-ic { width: 15px; height: 15px; margin-top: 2px; flex: none; color: var(--mut); }
-.spx-set-tab[aria-selected="true"] .spx-set-tab-ic { color: var(--acc); }
-.spx-set-tab-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.spx-set-tab-name { font-size: 12.5px; line-height: 1.25; color: var(--tx); }
-.spx-set-tab[aria-selected="true"] .spx-set-tab-name { font-weight: 600; }
-.spx-set-tab-sum { font-size: 11px; line-height: 1.3; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .spx-set-main { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border-right: 1px solid var(--line); min-width: 0; }
 .spx-set-head { display: flex; flex-direction: column; gap: 3px; }
@@ -242,22 +237,17 @@ const SET_CSS = `
 .spx-set-prev-foot { font-size: 11px; color: var(--mut); text-align: center; }
 
 @media (max-width: 1400px) {
-  .spx-set.spx-setup { grid-template-columns: 196px minmax(480px, 560px) minmax(0, 1fr); }
-  .spx-set.spx-setup.spx-set-wide { grid-template-columns: 196px minmax(0, 1fr); }
   .spx-set-main { padding: 14px 16px; }
   .spx-set-prev { padding: 14px 14px; }
   .spx-set-sheet-sub { display: none; }
   .spx-set-sheet-wrap { flex: 0 1 316px; max-width: 316px; }
 }
 @media (max-width: 1020px) {
-  .spx-set.spx-setup, .spx-set.spx-setup.spx-set-wide { grid-template-columns: 1fr; }
-  .spx-set-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; }
-  .spx-set-tab[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--acc); }
+  .spx-set.spx-setup { grid-template-columns: 1fr; }
   .spx-set-main { border-right: 0; border-bottom: 1px solid var(--line); }
   .spx-set-sheet-wrap { flex: 0 1 310px; max-width: 310px; }
 }
 @media (max-width: 640px) {
-  .spx-set-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .spx-set-grid, .spx-set-hf-grid, .spx-set-ticks { grid-template-columns: 1fr; }
   .spx-set-group-body { padding-left: 0; }
   .spx-set-margins { grid-template-columns: 96px 116px 96px; gap: 8px; }
@@ -266,7 +256,7 @@ const SET_CSS = `
 
 export interface SpecSettingsProps {
   topic: SpecTopic;
-  onTopic: (t: SpecTopic) => void;
+  onClose: () => void;
   doc: SpecDoc;
   project: Project;
   view: SpecView;
@@ -276,7 +266,7 @@ export interface SpecSettingsProps {
 }
 
 /** One-panel settings for the Specification tab: topic list, active topic form, and live two-page preview. */
-export function SpecSettings({ topic, onTopic, doc, project, view, save, onStatus, onChooseLogo }: SpecSettingsProps) {
+export function SpecSettings({ topic, onClose, doc, project, view, save, onStatus, onChooseLogo }: SpecSettingsProps) {
   const setup = useMemo(() => specSetup(doc, project), [doc, project]);
   const docStyle = useMemo(() => specStyle(doc), [doc]);
   const fields = useMemo(() => specFields(project, doc), [project, doc]);
@@ -287,7 +277,6 @@ export function SpecSettings({ topic, onTopic, doc, project, view, save, onStatu
 
   // Remember which header/footer slot and character offset Insert field targets across blur.
   const [slotTarget, setSlotTarget] = useState<{ edge: 'header' | 'footer'; index: number; offset: number | null }>({ edge: 'header', index: 0, offset: null });
-  const navRef = useRef<HTMLDivElement>(null);
   const paramsPanel = useRef<HTMLElement>(null);
   const focusParamId = useRef<string | null>(null);
 
@@ -343,29 +332,6 @@ export function SpecSettings({ topic, onTopic, doc, project, view, save, onStatu
 
   const isStandard = sameStyle(docStyle, {});
   const styleChoice = isStandard ? 'standard' : officeStyle !== undefined && sameStyle(docStyle, officeStyle) ? 'office' : 'custom';
-  const paramCount = (doc.params ?? []).length;
-
-  const summaries: Record<SpecTopic, string> = {
-    document: info.number?.trim() || doc.title,
-    cover: setup.cover.on && setup.contents.on ? 'Cover, contents' : setup.cover.on ? 'Cover only' : setup.contents.on ? 'Contents only' : 'None',
-    page: `${setup.paper} ${setup.landscape ? 'landscape' : 'portrait'}`,
-    header: `${setup.logo && setup.logoPlace !== 'none' ? 'Logo' : 'Text only'}${setup.watermark ? `, watermark ${setup.watermark}` : ''}`,
-    styles: isStandard ? 'Standard' : styleChoice === 'office' ? 'My office style' : `${docStyle.font ?? STYLE_STANDARD.font} ${docStyle.textPt ?? STYLE_STANDARD.textPt} pt`,
-    params: paramCount === 0 ? 'None yet' : `${paramCount} set`
-  };
-
-  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    let nextIdx: number | null = null;
-    if (e.key === 'ArrowDown') nextIdx = (idx + 1) % TOPICS.length;
-    else if (e.key === 'ArrowUp') nextIdx = (idx + TOPICS.length - 1) % TOPICS.length;
-    else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = TOPICS.length - 1;
-    if (nextIdx === null) return;
-    e.preventDefault();
-    const next = TOPICS[nextIdx].id;
-    onTopic(next);
-    navRef.current?.querySelector<HTMLButtonElement>(`#spx-tab-${next}`)?.focus();
-  };
 
   const activeTopic = TOPICS.find((t) => t.id === topic)!;
   const [rawW, rawH] = SPEC_PAPER_MM[setup.paper];
@@ -373,40 +339,18 @@ export function SpecSettings({ topic, onTopic, doc, project, view, save, onStatu
   const hMm = setup.landscape ? rawW : rawH;
   const targetLabel = `${slotTarget.edge === 'header' ? 'Header' : 'Footer'} ${SIDES[slotTarget.index]}`;
 
+  const preview = topic !== 'params' && topic !== 'document';
   return (
-    <div className={`spx-set spx-setup${topic === 'params' ? ' spx-set-wide' : ''}`}>
+    <Modal onClose={onClose} label={activeTopic.name} className={`modal spx-dlg${preview ? ' spx-dlg-wide' : topic === 'params' ? ' spx-dlg-mid' : ''}`}>
       <style>{SET_CSS}</style>
-      <div ref={navRef} className="spx-set-nav" role="tablist" aria-label="Specification setup" aria-orientation="vertical">
-        {TOPICS.map((t, i) => {
-          const Icon = t.icon;
-          const selected = topic === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              className="spx-set-tab"
-              role="tab"
-              id={`spx-tab-${t.id}`}
-              aria-selected={selected}
-              aria-controls={`spx-panel-${t.id}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onTopic(t.id)}
-              onKeyDown={(e) => onTabKey(e, i)}
-            >
-              <Icon className="spx-set-tab-ic" size={15} aria-hidden />
-              <span className="spx-set-tab-tx">
-                <span className="spx-set-tab-name">{t.name}</span>
-                <span className="spx-set-tab-sum">{summaries[t.id]}</span>
-              </span>
-            </button>
-          );
-        })}
+      <div className="spx-dlg-head">
+        <h3>{activeTopic.name}</h3>
+        <button type="button" className="spx-set-rm" aria-label={`Close ${activeTopic.name}`} onClick={onClose}><X size={15} aria-hidden /></button>
       </div>
-
+      <div className={`spx-set spx-setup${preview ? '' : ' spx-set-wide'}`}>
       <section
         ref={topic === 'params' ? paramsPanel : undefined}
         className="spx-set-main"
-        role="tabpanel"
         id={`spx-panel-${topic}`}
         aria-label={activeTopic.panelLabel}
       >
@@ -815,7 +759,8 @@ export function SpecSettings({ topic, onTopic, doc, project, view, save, onStatu
         })()}
       </section>
 
-      {topic !== 'params' && <SpecPreview topic={topic} doc={doc} project={project} view={view} setup={setup} style={docStyle} />}
-    </div>
+      {preview && <SpecPreview topic={topic} doc={doc} project={project} view={view} setup={setup} style={docStyle} />}
+      </div>
+    </Modal>
   );
 }
