@@ -1,4 +1,5 @@
 import { faultWithUnits, impedanceToBoard, sourceAssumed, supplySourceLevel, upstreamVoltageDropPct, type Status } from './electrical';
+import { boardCurrentA, boardWorkingV } from './boardPhases';
 import { boardVoltageV } from './boardVoltage';
 import { lvSupplied, settingsOf, type Board, type Feeder, type LoadType, type Project } from '../types';
 import { switchedOnBoard } from './capSwitching';
@@ -89,7 +90,7 @@ export interface BoardSummary extends PowerTotals {
    * figures: 100 % at the main board (transformer regulation not included)
    * minus the drops on the incomer cables above this board. */
   voltagePct: number;
-  voltageV: number;
+  voltageV: number; // line voltage, or phase to neutral on a single-phase supply
   faultKA: number; // 3-phase prospective fault at the busbar
   faultAssumed?: boolean; // the source has no data: faultKA rests on the placeholder
   /** Load the supply can give (A) and the demand current as % of it: only on a first board on an LV supply that is given one. */
@@ -132,7 +133,7 @@ export function boardSummary(project: Project, board: Board): BoardSummary {
   const totals = boardTotals(project, board.id);
   const demandKva = Math.hypot(totals.demandKw, totals.demandKvar);
   const boardV = boardVoltageV(project, board.id);
-  const currentA = (demandKva * 1000) / (SQRT3 * boardV);
+  const currentA = boardCurrentA(project, board.id, demandKva);
   const ratedA = boardRatedA(board);
   const loadingPct = ratedA ? (currentA / ratedA) * 100 : undefined;
   const voltagePct = 100 - upstreamVoltageDropPct(project, board.id);
@@ -147,7 +148,7 @@ export function boardSummary(project: Project, board: Board): BoardSummary {
     loadingPct,
     loadingStatus: loadingPct === undefined ? undefined : loadingStatus(loadingPct),
     voltagePct,
-    voltageV: (boardV * voltagePct) / 100,
+    voltageV: (boardWorkingV(project, board.id) * voltagePct) / 100,
     faultKA: faultWithUnits(project, board.id, impedanceToBoard(project, board.id), boardV).ikKa,
     ...(sourceAssumed(project, board.id) && { faultAssumed: true }),
     ...(allowedA !== undefined && { allowedA, allowedLoadingPct: (currentA / allowedA) * 100 }),

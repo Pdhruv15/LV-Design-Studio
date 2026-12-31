@@ -37,6 +37,15 @@ describe('BoardPanel: supply of a first board', () => {
     });
   }
 
+  it('names a single-phase supply by its phase voltage', () => {
+    const inc = (cores: 2 | 4) => ({ ...sampleProject.feeders[0], id: 'INC', boardId: 'MDB-A', feedsBoardId: 'DB-A1', cores });
+    const p = projectOf(first({ sourceKva: 800 }));
+    panel({ ...p, feeders: [inc(2)] }, sub, 'electrical');
+    expect(dd('System voltage')).toBe('240 V, 1-phase');
+    panel({ ...p, feeders: [inc(4)] }, sub, 'electrical');
+    expect(dd('System voltage')).toBe('415 V, 3-phase');
+  });
+
   it('a downstream board shows the board above', () => {
     const b = first({ sourceKva: 800 });
     panel(projectOf(b), sub, 'electrical', b);

@@ -14,6 +14,7 @@ import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr,
 import { changeoverSources } from './mvAlternate';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardPhasePQ, type PhasePQ } from './loadSchedule';
+import { supplyPhaseOf } from './boardPhases';
 import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
 import { checkLimits, type LimitCheck } from './authorityLimits';
@@ -151,10 +152,16 @@ export interface PhaseBasis { phase: 'R' | 'Y' | 'B'; a: number; pf: number; sin
 export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.cableCsaMm2, runs = runsOf(feeder)): { phases: PhasePQ; current: PhaseBasis; vd: PhaseBasis & { pct: number }; totalP: number; totalQ: number } {
   const u0 = validVoltageV(feederVoltageV(project, feeder)) / SQRT3;
   const view = cableView(project);
-  const phases = boardPhasePQ(view, feeder.feedsBoardId!);
+  // A single-phase incomer carries everything below it on its one phase, whatever the circuits are labelled.
+  const onOne = (pq: PhasePQ): PhasePQ => {
+    if (feeder.cores !== 2) return pq;
+    const none = { p: 0, q: 0 };
+    return { R: none, Y: none, B: none, [supplyPhaseOf(project, feeder) ?? 'R']: { p: pq.R.p + pq.Y.p + pq.B.p, q: pq.R.q + pq.Y.q + pq.B.q } };
+  };
+  const phases = onOne(boardPhasePQ(view, feeder.feedsBoardId!));
   // The drop is worked at full load with generation off (PV at night, battery idle): a generation circuit is not a load, and its
   // export only lowers the drop. The current keeps generation counted, as cable sizing always has.
-  const loads = boardPhasePQ(view, feeder.feedsBoardId!, new Set(), false, true);
+  const loads = onOne(boardPhasePQ(view, feeder.feedsBoardId!, new Set(), false, true));
   const basisOf = (pq: PhasePQ) => (ph: 'R' | 'Y' | 'B'): PhaseBasis => {
     const { p, q } = pq[ph];
     const s = Math.hypot(p, q);

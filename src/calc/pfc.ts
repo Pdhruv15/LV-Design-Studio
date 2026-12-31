@@ -1,5 +1,6 @@
 import { dutyOf, normalKw } from './circuitDuty';
 import type { Feeder, Project } from '../types';
+import { isSinglePhaseBoard } from './boardPhases';
 import { boardVoltageV } from './boardVoltage';
 import { settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals, loadTypeOf } from './summary';
@@ -186,7 +187,7 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
 
   const rows: PfcRow[] = [];
   const voltageOf = (boardId: string) => nn(boardVoltageV(project, boardId)) || 400;
-  const i = (kva: number, boardId: string) => (kva * 1000) / (SQRT3 * voltageOf(boardId));
+  const i = (kva: number, boardId: string) => (kva * 1000) / (isSinglePhaseBoard(project, boardId) ? voltageOf(boardId) / SQRT3 : SQRT3 * voltageOf(boardId));
   const existingIn = (boards: Set<string>) => project.feeders.filter((f) => boards.has(f.boardId) && isCap(f)).reduce((s, f) => s + (f.kvar ?? 0), 0);
   const demandOf = (id: string, inProject = project) => {
     const t = boardTotals(inProject, id);
