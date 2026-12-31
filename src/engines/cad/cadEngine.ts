@@ -1,4 +1,5 @@
 import type { CadBlock } from '../../model/cadLoads';
+import type { VpLayerOverride } from '../../model/cadLayerStyle';
 import type { EngineAnswer, EngineOps } from './cadOps';
 import type { RefGeometry } from '../../model/cadRefs';
 import type { CadPiece } from '../../model/cadCrop';
@@ -73,7 +74,7 @@ const NO_OBJECTS = { objects: [] as CadObject[], truncated: false };
 const parseObjects = (j: string): { objects: CadObject[]; truncated: boolean } => { try { return j ? (JSON.parse(j) as { objects: CadObject[]; truncated: boolean }) : NO_OBJECTS; } catch { return NO_OBJECTS; } };
 /** A viewport on a file's layout: its frame in paper-space units (lower left, size), and the model it shows: the view's
  * centre and height (drawing units). */
-export interface FileViewport { x: number; y: number; w: number; h: number; cx: number; cy: number; vh: number; locked: boolean; on: boolean; /** Its outline when it is not its frame's rectangle: corners in fractions of the frame, across from its left and down from its top (a layout made here; src/model/viewportClip.ts). */ clip?: [number, number][] }
+export interface FileViewport { x: number; y: number; w: number; h: number; cx: number; cy: number; vh: number; locked: boolean; on: boolean; /** Its outline when it is not its frame's rectangle: corners in fractions of the frame, across from its left and down from its top (a layout made here; src/model/viewportClip.ts). */ clip?: [number, number][]; frozen?: string[]; layerOverrides?: Record<string, VpLayerOverride> }
 /** A paper-space layout of the drawing file (Layout1, A1 Lighting…), with what is drawn on its paper. */
 export interface FileLayout {
   name: string;
@@ -355,8 +356,24 @@ export async function fileStamp(path: string | undefined): Promise<string | null
   return s === undefined ? undefined : s ? `${s.mtimeMs}:${s.size}` : null;
 }
 
-/** A device written into the saved drawing: position (drawing units), radius, the letters inside and its label. */
-export interface DeviceOut { layer: string; x: number; y: number; r: number; text: string; label: string }
+/** A device written into the saved drawing as BLOCK + INSERT + ATTRIB (TAG, CCT, WATTS, MOUNT_H, SYSTEM). */
+export interface DeviceOut {
+  layer: string;
+  x: number;
+  y: number;
+  r: number;
+  text: string;
+  label: string;
+  block?: string;
+  rot?: number;
+  sc?: number;
+  tag?: string;
+  cct?: string;
+  watts?: string;
+  mount_h?: string;
+  system?: string;
+  items?: unknown[];
+}
 
 /** The drawing saved as DXF with the devices and what was drawn in the app added on their own layers (the architect's
  * entities kept as read). */

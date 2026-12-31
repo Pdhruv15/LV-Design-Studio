@@ -21,7 +21,7 @@ import { Modal, checkNumber, type NumRule } from './ui';
  * as one undo step, Cancel (Esc) changes nothing. */
 
 /** Ctrl or ⌘ + Enter saves, from any field. */
-function useSaveShortcut() {
+export function useSaveShortcut() {
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -34,7 +34,7 @@ function useSaveShortcut() {
 }
 
 /** A number typed as text; blank is allowed unless `required`. */
-function numberOf(text: string, rule: NumRule, label: string, required = false): { value?: number; error?: string } {
+export function numberOf(text: string, rule: NumRule, label: string, required = false): { value?: number; error?: string } {
   if (!text.trim()) return required ? { error: `${label}: enter a number` } : {};
   const r = checkNumber(text, rule);
   return r.error ? { error: `${label}: ${r.error.charAt(0).toLowerCase()}${r.error.slice(1)}` } : { value: r.value };
@@ -150,7 +150,7 @@ export function EditGeneratorDialog({ project, source, onSave, onClose }: { proj
   const was = genDraftOf(source);
   const rotating = source.kind === 'generator';
   const [g, setG] = useState({
-    name: was.name, kva: show(was.kva), units: show(was.units), nPlusOne: was.nPlusOne, xd: show(was.xdPct), xdT: show(was.xdTransientPct), xr: show(was.xr),
+    name: was.name, kva: show(was.kva), units: show(was.units), nPlusOne: was.nPlusOne, ratedPf: show(was.ratedPf), xd: show(was.xdPct), xdT: show(was.xdTransientPct), xr: show(was.xr),
     section: was.section, off: was.off, step: !!was.stepUp, suKva: show(was.stepUp?.kva), suZ: show(was.stepUp?.zPct), suXr: show(was.stepUp?.xr), suKv: show(was.stepUp?.lvKv)
   });
   const [problems, setProblems] = useState<string[]>([]);
@@ -159,12 +159,13 @@ export function EditGeneratorDialog({ project, source, onSave, onClose }: { proj
   function submit(e: FormEvent) {
     e.preventDefault();
     const kva = numberOf(g.kva, GEN_RULES.kva, 'Rating', true), units = numberOf(g.units, GEN_RULES.units, 'Sets', true);
+    const ratedPf = rotating ? numberOf(g.ratedPf, GEN_RULES.ratedPf, 'Rated power factor') : {};
     const xd = rotating ? numberOf(g.xd, GEN_RULES.xdPct, 'X″d') : {}, xdT = rotating ? numberOf(g.xdT, GEN_RULES.xdPct, 'X′d') : {}, xr = rotating ? numberOf(g.xr, GEN_RULES.xr, 'X/R') : {};
     const su = g.step ? [numberOf(g.suKva, GEN_RULES.kva, 'Step-up kVA', true), numberOf(g.suZ, GEN_RULES.zPct, 'Step-up Z', true), numberOf(g.suXr, GEN_RULES.xr, 'Step-up X/R'), numberOf(g.suKv, GEN_RULES.lvKv, 'Step-up LV kV', true)] : [];
-    const errors = [kva, units, xd, xdT, xr, ...su].flatMap((r) => (r.error ? [r.error] : []));
+    const errors = [kva, units, ratedPf, xd, xdT, xr, ...su].flatMap((r) => (r.error ? [r.error] : []));
     if (errors.length) { setProblems(errors); return; }
     const p = onSave({
-      name: g.name, kva: kva.value!, units: units.value!, nPlusOne: g.nPlusOne, xdPct: xd.value, xdTransientPct: xdT.value, xr: xr.value, section: g.section, off: g.off,
+      name: g.name, kva: kva.value!, units: units.value!, nPlusOne: g.nPlusOne, ratedPf: ratedPf.value, xdPct: xd.value, xdTransientPct: xdT.value, xr: xr.value, section: g.section, off: g.off,
       ...(g.step ? { stepUp: { kva: su[0].value!, zPct: su[1].value!, ...(su[2].value ? { xr: su[2].value } : {}), lvKv: su[3].value! } } : {})
     });
     setProblems(p ? [p] : []);
@@ -183,6 +184,7 @@ export function EditGeneratorDialog({ project, source, onSave, onClose }: { proj
         <label>kVA per set<input inputMode="decimal" value={g.kva} onChange={(e) => set({ kva: e.target.value })} /></label>
         <label>Sets<input inputMode="numeric" value={g.units} onChange={(e) => set({ units: e.target.value })} /></label>
         {rotating && <label>N+1 standby<input type="checkbox" checked={g.nPlusOne} onChange={(e) => set({ nPlusOne: e.target.checked })} /></label>}
+        {rotating && <label>Rated power factor<input inputMode="decimal" value={g.ratedPf} placeholder="0.8" onChange={(e) => set({ ratedPf: e.target.value })} /></label>}
         <label>Bus section<select value={g.section} onChange={(e) => set({ section: e.target.value === 'B' ? 'B' : 'A' })}><option value="A">A</option><option value="B">B</option></select></label>
         <label>Out of service<input type="checkbox" checked={g.off} onChange={(e) => set({ off: e.target.checked })} /></label>
         {rotating && <>

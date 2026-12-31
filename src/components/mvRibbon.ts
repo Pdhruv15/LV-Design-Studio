@@ -12,7 +12,7 @@ export interface MvRibbonTools {
   onFillDown: () => void; onEditRow: () => void; onDeleteRow: () => void;
   onCopy: () => void; onPaste: () => void;
 }
-export type MvRibbonTab = 'subs' | 'tx' | 'rmus' | 'grid';
+export type MvRibbonTab = 'subs' | 'tx' | 'rmus' | 'grid' | 'sync';
 /** The MV side page's tools: the tab on screen with its view's tools. */
 export type MvSideRibbon = MvRibbonTools & { tab: MvRibbonTab };
 

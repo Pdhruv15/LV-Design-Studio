@@ -1,0 +1,4 @@
+{
+  "title": "Load schedule sheets for main, sub-main and emergency boards",
+  "text": "Sheets → New sheet → Load schedule sheet adds a drawing sheet for a board's load schedule: how it is fed, every way with its breaker, cable, connected load and maximum demand, then the board's demand, incomer loading and transformer loading. The panel form now also prints fire-rated cable types and the main board's own incomer."
+}

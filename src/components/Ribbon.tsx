@@ -239,7 +239,7 @@ export interface RibbonActions {
     /** File → New: a blank drawing (NEW). */
     onNew?: () => void; onSave: () => void; onSaveDwg: () => void; onClose: () => void;
     /** File: Save As, Close all but this one, Export, Publish, Purge; and the Drafting settings (DS). */
-    onSaveAs?: () => void; onCloseOthers?: () => void; onExport?: (kind: CadExport) => void; onPublish?: () => void; onPurge?: () => void; onSettings?: () => void; onDelete: () => void; hasSelection: boolean; onLayers: () => void; onLayerManager?: () => void; onRefs?: () => void; layersOn: boolean; hasDrawing: boolean;
+    onSaveAs?: () => void; onCloseOthers?: () => void; onExport?: (kind: CadExport) => void; onPublish?: () => void; onPurge?: () => void; onSettings?: () => void; onDelete: () => void; hasSelection: boolean; onLayers: () => void; onLayerManager?: () => void; onRefs?: () => void; hasDrawing: boolean;
     /** A layout tab showing (paper space): Page setup has its viewports; its tools run these commands (LAYOUT, MV, VPSCALE n, VPLOCK, PAGESETUP, PLOT). */
     inLayout?: boolean; vpLocked?: boolean; onLayoutCmd?: (cmd: string) => void;
     /** On a layout's paper (not working in the model through a viewport): Annotate's markup tools draw on it. */
@@ -1153,7 +1153,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
         sm(cadCmd('Make current', CircleCheck, 'LAYMCUR', 'Make current (LAYMCUR): pick an object first; its layer becomes the current one')),
         { label: 'Layer roles', icon: Layers3, title: 'Layer roles: what each layer is — wall, room outline, room name, tray, route… (used to find rooms and walls)', onClick: () => a.cad?.onRoles(), active: a.cad?.rolesOn, disabled: !a.cad?.hasDrawing, more: true },
         { ...cadCmd('New layer', Plus, 'LAYER N', 'New layer (LAYER N): a new drawn layer in the layer palette, to rename'), more: true },
-        { label: 'Layers panel', icon: Layers, cmd: 'LAYERS', title: 'Layers panel (LAYERS): show or hide the list of the architect\'s layers', onClick: () => a.cad?.onLayers(), active: a.cad?.layersOn, more: true }
+        { label: 'Layers panel', icon: Layers, cmd: 'LAYERS', title: 'Layers panel (LAYERS): show or hide the layer palette', onClick: () => a.cad?.onLayers(), more: true }
       ],
       // Properties: Match, with the colour, linetype and lineweight lists beside it (PANEL); ↘ shows the palette.
       [cadTool('matchprop', 'Match properties', PaintRoller, 'Match properties (MP): click the drawn object to copy from, then each to change: layer, colour, linetype, lineweight')],

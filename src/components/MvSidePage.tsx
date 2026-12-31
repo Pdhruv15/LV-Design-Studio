@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { mvSourceChecks } from '../calc/mvChecks';
+import { suggestCubicles, syncPanelsOf } from '../calc/mvSyncPanel';
 import type { Project } from '../types';
 import { Page } from './ui';
 import { substationSchedule } from '../calc/substationSchedule';
@@ -9,15 +10,17 @@ import HvSupplyCard from './HvSupplyCard';
 import MvGridView from './MvGridView';
 import MvRmusView from './MvRmusView';
 import MvSubstationsView from './MvSubstationsView';
+import MvSyncView from './MvSyncView';
 import SubstationsCard from './SubstationsCard';
 import TransformersTab from './TransformersTab';
 import { focusSubstation, mvTree } from '../model/mvTree';
 import type { MvRibbonTools, MvSideRibbon } from './mvRibbon';
 
-/** MV side: everything above the LV main boards on one page, next to the SLD, in four tabs: the Substations grid (one
- * row per transformer), the transformers, the RMUs (one table, like the load schedule) and the grid supply with the
- * generators (two tables: the MV sources and the MV loops). The LV side stays on the SLD and the load schedules. */
-type Tab = 'subs' | 'tx' | 'rmus' | 'grid';
+/** MV side: everything above the LV main boards on one page, next to the SLD, in five tabs: the Substations grid (one
+ * row per transformer), the transformers, the RMUs (one table, like the load schedule), the grid supply with the
+ * generators (two tables: the MV sources and the MV loops), and the synchronising panel schedule. The LV side stays on
+ * the SLD and the load schedules. */
+type Tab = 'subs' | 'tx' | 'rmus' | 'grid' | 'sync';
 
 export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu, onRmu, onOpenSchedule, onShowOnSld, focus, onFocus, onSettings, onRibbon }: {
   project: Project;
@@ -49,7 +52,11 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
   const units = s.total.transformers;
   const rmus = new Set([...(project.rmus ?? []).map((r) => r.name), ...project.boards.map((b) => b.rmu?.trim()).filter(Boolean)]).size;
   const named = s.rows.filter((r) => r.named).length;
-  const tabs: [Tab, string, number?][] = [['subs', 'Substations', named], ['tx', 'Transformers', units], ['rmus', 'RMUs', rmus], ['grid', 'Grid & generators']];
+  const syncCount = useMemo(
+    () => syncPanelsOf(project).reduce((n, p) => n + (p.cubicles ?? suggestCubicles(project, p)).length, 0),
+    [project]
+  );
+  const tabs: [Tab, string, number?][] = [['subs', 'Substations', named], ['tx', 'Transformers', units], ['rmus', 'RMUs', rmus], ['grid', 'Grid & generators'], ['sync', 'Sync panel', syncCount]];
   // Loop buttons of the Substations tab: how many substations each loop holds, and the ones on no loop.
   const loops = project.mvLoops ?? [];
   const grid = useMemo(() => substationGrid(project), [project]);
@@ -86,6 +93,7 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
           {((project.mvSources?.length ?? 0) > 0 || (!!project.mvLinks?.length && mvSourceChecks(project).length > 0)) && <HvSupplyCard part="source-details" project={project} onChange={onChange} onStatus={onStatus} />}
           <SubstationsCard project={project} onChange={onChange} onStatus={onStatus} />
         </>}
+        {tab === 'sync' && <MvSyncView project={project} onChange={onChange} onStatus={onStatus} onSettings={onSettings} onRibbon={publish} />}
       </div>
     </Page>
   );

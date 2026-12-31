@@ -27,7 +27,7 @@ import { SHEET_MM } from './sldSheet';
 export function resolvedSheetSize(project: Project, set: DrawingSet, s: DrawingSheet): SheetSize {
   if (s.size !== 'auto') return s.size;
   if (s.kind === 'plan') return layoutPaper(project, s)?.size ?? 'A3';
-  if (s.kind === 'legend') return 'A3';
+  if (s.kind === 'legend' || s.kind === 'schedule') return 'A3';
   const fz = furnitureOf(set, s), min = minMmPerPx(fz), tm = fz.textMm;
   const area = (size: SheetSize) => borderOf(project, size)?.border.area;
   const furniture = fz.riserFurniture === 'column' ? 'column' as const : undefined;

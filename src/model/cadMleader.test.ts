@@ -281,8 +281,8 @@ describe('Multileader: the Properties palette', () => {
   it('lists Contents, Style, Text height, Arrowhead, Arrow size, Landing, Frame and Leaders', () => {
     expect(geomKind(ml3)).toBe('mleader');
     expect(kindLabel(ml3)).toBe('Multileader');
-    expect(textRows('mleader').map((d: PropDef) => d.label)).toEqual(['Contents', 'Style', 'Text height', 'Arrowhead', 'Arrow size', 'Landing', 'Frame', 'Leaders']);
-    expect(textRows('mleader').filter((d) => d.ro).map((d) => d.label)).toEqual(['Style', 'Leaders']);
+    expect(textRows('mleader').map((d: PropDef) => d.label)).toEqual(['Contents', 'Style', 'Text height', 'Text width', 'Arrowhead', 'Arrow size', 'Landing', 'Frame', 'Leaders']);
+    expect(textRows('mleader').filter((d) => d.ro).map((d) => d.label)).toEqual(['Leaders']);
     const v = (key: PropDef['key']) => propValue(ml3, key, k);
     expect([v('text'), v('mlstyle'), v('h'), v('mlarrow'), v('mlsize'), v('mlland'), v('mlframe'), v('mlcount')]).toEqual(['L1-03', 'Standard', 0.25, 'filled', 0.3, 0.25, 'No', '2']);
   });

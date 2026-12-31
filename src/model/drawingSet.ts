@@ -15,6 +15,7 @@ import { txTags } from './transformers';
 import { boardEarth } from './boardEarth';
 import { sizeRiser } from '../calc/busbar';
 import { subtree } from '../calc/pfc';
+import { connectedPhaseKw, panelSummary } from '../calc/panelDemand';
 import { SHEET_MM } from '../docs/sldSheet';
 import { boardsWithoutLevel } from './levels';
 import { circuitCategory } from '../calc/loadSchedule';
@@ -43,7 +44,7 @@ export interface DrawingSheet {
   id: string;
   number: string; // e.g. E-SLD-002
   title: string; // e.g. SLD — MDB-1
-  kind: 'system' | 'board' | 'riser' | 'earthing' | 'earthRiser' | 'earthFloor' | 'plan' | 'legend'; // board = one DB's circuit diagram; legend = the set's legend, abbreviations and general notes on a sheet of their own (numbered before the SLDs); riser = a building's riser diagram; earthing = earthing schematic; earthRiser = a building's earthing riser diagram; earthFloor = DB earthing of one floor (or typical floors); plan = a level's lighting, power, ELV or containment layout (src/docs/planLayout.ts)
+  kind: 'system' | 'board' | 'riser' | 'earthing' | 'earthRiser' | 'earthFloor' | 'plan' | 'legend' | 'schedule'; // board = one DB's circuit diagram; schedule = the load schedule of one main, sub-main, motor control or emergency board on a sheet of its own (src/docs/panelSchedule.ts); legend = the set's legend, abbreviations and general notes on a sheet of their own (numbered before the SLDs); riser = a building's riser diagram; earthing = earthing schematic; earthRiser = a building's earthing riser diagram; earthFloor = DB earthing of one floor (or typical floors); plan = a level's lighting, power, ELV or containment layout (src/docs/planLayout.ts)
   view?: 'mv'; // system sheets: the MV overview (One sheet per substation) — the ring, substations, RMUs and transformers, each main board as its name with the sheet it is drawn on, and the RMU and transformer schedules; it holds no panels
   buildingId?: string; // riser, earth riser, floor earthing and plan sheets
   levelId?: string; // plan sheets
@@ -132,6 +133,7 @@ export interface DrawingSet {
   riserPrefix?: string; // riser diagram sheets have their own sequence (default E-RSR-)
   earthPrefix?: string; // earthing schematic sheets (default E-ERT-)
   dbPrefix?: string; // board sheets (Design ▸ Board ▸ Export sheets), one per board (default E-DB-)
+  schedulePrefix?: string; // load schedule sheets of the panels (default E-SCH-)
   status?: string; // default status of every sheet
   issues?: DrawingIssue[]; // transmittals, oldest first
   furniture?: SheetFurniture; // what prints around the drawing on every sheet (a sheet can override any value)
@@ -150,6 +152,7 @@ export const setOf = (p: Project): DrawingSet => p.drawingSet ?? { prefix: 'E-SL
 export const RISER_PREFIX = 'E-RSR-';
 export const EARTH_PREFIX = 'E-ERT-';
 export const DB_PREFIX = 'E-DB-';
+export const SCHEDULE_PREFIX = 'E-SCH-';
 export type PlanType = 'lighting' | 'power' | 'elv' | 'containment';
 /** Plan sheets count in their own sequence per layout: E-LTG-001, E-PWR-001, E-ELV-001, E-CNT-001 … */
 export const PLAN_PREFIX: Record<PlanType, string> = { lighting: 'E-LTG-', power: 'E-PWR-', elv: 'E-ELV-', containment: 'E-CNT-' };
@@ -157,12 +160,12 @@ export const sheetNumber = (set: DrawingSet, i: number, prefix = set.prefix) => 
 /** Numbers in order (prefix, start, digits, suffix); riser sheets count in
  * their own sequence (E-RSR-001 …). With manual numbers only blanks are filled. */
 export const renumber = (set: DrawingSet, force = false): DrawingSet => {
-  let sld = 0, rsr = 0, ert = 0;
+  let sld = 0, rsr = 0, ert = 0, sch = 0;
   const plans: Record<PlanType, number> = { lighting: 0, power: 0, elv: 0, containment: 0 };
   return {
     ...set,
     sheets: set.sheets.map((s) => {
-      const n = s.kind === 'legend' ? sheetNumber(set, -1) : s.kind === 'plan' ? sheetNumber(set, plans[s.plan ?? 'lighting']++, PLAN_PREFIX[s.plan ?? 'lighting']) : s.kind === 'riser' ? sheetNumber(set, rsr++, set.riserPrefix ?? RISER_PREFIX) : s.kind === 'earthing' || s.kind === 'earthRiser' || s.kind === 'earthFloor' ? sheetNumber(set, ert++, set.earthPrefix ?? EARTH_PREFIX) : sheetNumber(set, sld++);
+      const n = s.kind === 'legend' ? sheetNumber(set, -1) : s.kind === 'schedule' ? sheetNumber(set, sch++, set.schedulePrefix ?? SCHEDULE_PREFIX) : s.kind === 'plan' ? sheetNumber(set, plans[s.plan ?? 'lighting']++, PLAN_PREFIX[s.plan ?? 'lighting']) : s.kind === 'riser' ? sheetNumber(set, rsr++, set.riserPrefix ?? RISER_PREFIX) : s.kind === 'earthing' || s.kind === 'earthRiser' || s.kind === 'earthFloor' ? sheetNumber(set, ert++, set.earthPrefix ?? EARTH_PREFIX) : sheetNumber(set, sld++);
       return { ...s, number: set.manualNumbers && !force && s.number ? s.number : n };
     })
   };
@@ -186,6 +189,24 @@ export function addBoardSheets(set: DrawingSet, boardIds: string[], schedule = f
     sheets = [...sheets, { id, number: '', title: `${boardId} — circuit diagram${schedule ? ' and load schedule' : ''}`, kind: 'board', boards: [boardId], ...(schedule ? { schedule: true } : {}), size: 'auto', status: startStatus(set) }];
   });
   return { ids, set: renumber({ ...set, sheets }) };
+}
+/** Load schedule sheets for the given panels (one each, in their order), after the SLD and board sheets; a panel that has
+ * one keeps it. */
+export function addScheduleSheets(set: DrawingSet, boardIds: string[]): { set: DrawingSet; ids: string[]; added: number } {
+  const have = new Map(set.sheets.filter((x) => x.kind === 'schedule').map((x) => [x.boards[0], x.id]));
+  const stamp = Date.now().toString(36), ids: string[] = [], fresh: DrawingSheet[] = [];
+  boardIds.forEach((boardId, i) => {
+    const old = have.get(boardId);
+    if (old) { ids.push(old); return; }
+    const id = `sh-${stamp}l${i}`;
+    ids.push(id);
+    have.set(boardId, id);
+    fresh.push({ id, number: '', title: `Load schedule — ${boardId}`, kind: 'schedule', boards: [boardId], size: 'auto', status: startStatus(set) });
+  });
+  if (!fresh.length) return { set, ids, added: 0 };
+  let at = 0;
+  set.sheets.forEach((x, i) => { if (x.kind === 'schedule' || x.kind === 'system' || x.kind === 'board' || x.kind === 'legend') at = i + 1; });
+  return { ids, added: fresh.length, set: renumber({ ...set, sheets: [...set.sheets.slice(0, at), ...fresh, ...set.sheets.slice(at)] }) };
 }
 /** The legend sheet (one per set): the set's symbol legend, abbreviations and general notes, numbered before the SLDs. */
 export function addLegendSheet(set: DrawingSet): { set: DrawingSet; id: string } {
@@ -575,7 +596,7 @@ export const RISER_SIDE_MM = 62;
 export const RISER_DIAG_SIDE_MM = 68;
 /** Side-column width reserved during auto paper selection for a sheet of the set. */
 export function sheetReserveMm(set: DrawingSet, s: DrawingSheet): number {
-  if (s.kind === 'board') return 0;
+  if (s.kind === 'board' || s.kind === 'schedule') return 0;
   if (s.kind === 'earthing' || s.kind === 'earthRiser' || s.kind === 'earthFloor') {
     const fz = furnitureOf(set, s);
     return fz.riserFurniture === 'column' || fz.notesPlace === 'column' ? LEGEND_RESERVE_MM : 0;
@@ -743,6 +764,20 @@ function shownValues(p: Project, s: DrawingSheet): unknown {
   return undefined;
 }
 
+/** What a load schedule sheet prints: the panel, its ways and couplers, and the loads and demands from the boards below. */
+function scheduleKey(p: Project, set: DrawingSet, s: DrawingSheet): { boards: unknown[]; feeders: unknown[] } {
+  const r = (v: number, d: number) => (Number.isFinite(v) ? +v.toFixed(d) : null);
+  const b = p.boards.find((x) => x.id === s.boards[0]);
+  if (!b) return { boards: [], feeders: [] };
+  const ways = p.feeders.filter((f) => f.boardId === b.id), sm = boardSummary(p, b);
+  const load = (x: Board) => { const t = panelSummary(p, x), c = connectedPhaseKw(p, x.id); return [x.id, x.name, r(c.R, 2), r(c.Y, 2), r(c.B, 2), r(t.mdlKw, 2), r(t.aggregateKw ?? 0, 2)]; };
+  return {
+    boards: [b, load(b), r(sm.demandKva, 0), r(sm.currentA, 0), r(sm.faultKA, 1), r(sm.voltagePct, 2), sheetOfBoard(set).get(b.id)?.number, ...ways.flatMap((f) => { const to = p.boards.find((x) => x.id === f.feedsBoardId); return to ? [load(to)] : []; })],
+    feeders: [p.feeders.filter((f) => f.feedsBoardId === b.id), ways, (p.ties ?? []).filter((t) => t.a === b.id || t.b === b.id),
+      (p.busRisers ?? []).filter((x) => x.sourceBoardId === b.id).map((x) => { const z = sizeRiser(p, x); return [x.id, x.name, z.type?.ratingA, z.feederBreakerA, r(z.designA, 0), r(z.demandKw, 2), r(z.lengthM, 1), z.diversity]; })]
+  };
+}
+
 /** What a system sheet prints from the whole project (fingerprint version 5). */
 function wholeValues(p: Project, d: Project): unknown {
   const r = (v: number, dp: number) => (Number.isFinite(v) ? +v.toFixed(dp) : null);
@@ -760,6 +795,7 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   const mv = isMvView(s), mains = mv ? p.boards.filter((b) => !b.upstreamId) : [];
   const d = mv ? { boards: mains.map((b) => [b.id, b.sourceKva, b.sourceImpedancePct, b.vectorGroup, b.rmu, b.substation, !!b.supply]), feeders: [mainSheetNos(p, set), p.voltageV] }
     : s.kind === 'board' ? { boards: p.boards.filter((b) => b.id === s.boards[0]), feeders: p.feeders.filter((f) => f.boardId === s.boards[0]) }
+    : s.kind === 'schedule' ? scheduleKey(p, set, s)
     : s.kind === 'legend' ? { boards: p.boards.map((b) => [b.id, b.kind, b.sourceKva, b.standby, b.pmu, b.spd, b.protection, b.instruments, b.existing, ...(b.incomerShows ? [b.incomerShows] : [])]), feeders: [p.feeders.map((f) => [f.id, f.device, f.loadType, f.starter, f.rcdMa, f.kwhMeter, f.localIsolator, f.cableType, f.existing]), p.drawing?.notes, p.drawing?.abbreviations] }
     : s.kind === 'earthing' ? { boards: p.boards.filter((b) => !b.upstreamId).map((b) => [b.id, b.sourceKva, b.rmu, b.vectorGroup]), feeders: [p.earthingPlan] }
     : s.kind === 'earthRiser' || s.kind === 'earthFloor' ? { boards: p.boards.map((b) => [b.id, b.upstreamId, b.level, b.kind, b.ratedCurrentA, ...(b.earthRiser ? [b.earthRiser] : [])]), feeders: [p.feeders.filter((f) => f.feedsBoardId).map((f) => [f.feedsBoardId, f.cores, f.cableCsaMm2, f.lengthM, f.cpcMm2]), p.earthingPlan, p.earthPitIds, p.building] }

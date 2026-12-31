@@ -82,6 +82,25 @@ export interface DraftSettings {
   layoutPaper: string;
   layoutPortrait: boolean;
   layoutSetupOpen: boolean;
+  /** Layer Manager preferences (LAYSETTINGS), kept on this computer. */
+  layerSettings?: LayerSettings;
+}
+
+/** Layer Manager settings (LAYSETTINGS), kept per computer in DraftSettings. */
+export interface LayerSettings {
+  isoMode: 'off' | 'lockFade';
+  lockFadePct: number;
+  vpOverrideTint: boolean;
+}
+
+export const LAYER_SETTINGS_DEFAULT: LayerSettings = {
+  isoMode: 'off',
+  lockFadePct: 45,
+  vpOverrideTint: true
+};
+
+export function layerSettingsOf(d?: Pick<DraftSettings, 'layerSettings'>): LayerSettings {
+  return { ...LAYER_SETTINGS_DEFAULT, ...(d?.layerSettings ?? {}) };
 }
 
 /** What a right-click in the drawing does. */
@@ -129,7 +148,17 @@ export function draftSettings(v: unknown): DraftSettings {
     pickLook: PICK_LOOKS.some((c) => c.k === o.pickLook) ? o.pickLook as PickLook : d.pickLook, selColor: SEL_COLORS.some((c) => c.k === o.selColor) ? o.selColor as SelColor : d.selColor, gripMax: Math.round(num(o.gripMax, 1, 1000, d.gripMax)),
     saveFormat: o.saveFormat === 'own' || o.saveFormat === 'dwg' || o.saveFormat === 'dxf' ? o.saveFormat : d.saveFormat, keepBak: bool(o.keepBak, d.keepBak),
     rightClick: RIGHT_CLICKS.some((c) => c.k === o.rightClick) ? o.rightClick as RightClick : d.rightClick, wheelPct: Math.round(num(o.wheelPct, 5, 50, d.wheelPct)), wheelReverse: bool(o.wheelReverse, d.wheelReverse),
-    layoutPaper: LAYOUT_PAPERS.some((p) => p.id === o.layoutPaper) ? o.layoutPaper as string : d.layoutPaper, layoutPortrait: bool(o.layoutPortrait, d.layoutPortrait), layoutSetupOpen: bool(o.layoutSetupOpen, d.layoutSetupOpen)
+    layoutPaper: LAYOUT_PAPERS.some((p) => p.id === o.layoutPaper) ? o.layoutPaper as string : d.layoutPaper, layoutPortrait: bool(o.layoutPortrait, d.layoutPortrait), layoutSetupOpen: bool(o.layoutSetupOpen, d.layoutSetupOpen),
+    ...(o.layerSettings && typeof o.layerSettings === 'object' ? {
+      layerSettings: (() => {
+        const ls = o.layerSettings as Record<string, unknown>, ld = LAYER_SETTINGS_DEFAULT;
+        return {
+          isoMode: ls.isoMode === 'lockFade' ? 'lockFade' as const : 'off' as const,
+          lockFadePct: Math.round(num(ls.lockFadePct, 0, 90, ld.lockFadePct)),
+          vpOverrideTint: bool(ls.vpOverrideTint, ld.vpOverrideTint)
+        };
+      })()
+    } : {})
   };
 }
 

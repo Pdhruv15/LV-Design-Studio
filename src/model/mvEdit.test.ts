@@ -66,11 +66,12 @@ describe('substation window', () => {
 
 describe('generator window', () => {
   it('saves every field, with a step-up transformer', () => {
-    const d = { ...genDraftOf(base.mvSources![0]), name: 'Genset A', kva: 2500, units: 3, nPlusOne: true, xdPct: 14, xdTransientPct: 22, xr: 20, section: 'B' as const, off: true, stepUp: { kva: 2500, zPct: 6, lvKv: 0.4 } };
+    const d = { ...genDraftOf(base.mvSources![0]), name: 'Genset A', kva: 2500, units: 3, nPlusOne: true, ratedPf: 0.85, xdPct: 14, xdTransientPct: 22, xr: 20, section: 'B' as const, off: true, stepUp: { kva: 2500, zPct: 6, lvKv: 0.4 } };
     const r = applyGenDraft(base, 'MVS-1', d);
     expect(r.problem).toBeUndefined();
-    expect(r.project.mvSources![0]).toMatchObject({ name: 'Genset A', kva: 2500, units: 3, nPlusOne: true, xdPct: 14, xdTransientPct: 22, xr: 20, section: 'B', off: true, stepUp: { kva: 2500, zPct: 6, lvKv: 0.4 } });
-    const back = applyGenDraft(r.project, 'MVS-1', { ...d, off: false, section: 'A', stepUp: undefined, units: 1 });
+    expect(r.project.mvSources![0]).toMatchObject({ name: 'Genset A', kva: 2500, units: 3, nPlusOne: true, ratedPf: 0.85, xdPct: 14, xdTransientPct: 22, xr: 20, section: 'B', off: true, stepUp: { kva: 2500, zPct: 6, lvKv: 0.4 } });
+    const back = applyGenDraft(r.project, 'MVS-1', { ...d, ratedPf: undefined, off: false, section: 'A', stepUp: undefined, units: 1 });
+    expect(back.project.mvSources![0].ratedPf).toBeUndefined();
     expect(back.project.mvSources![0].stepUp).toBeUndefined();
     expect(back.project.mvSources![0].off).toBeUndefined();
     expect(back.project.mvSources![0].units).toBeUndefined();
@@ -78,9 +79,12 @@ describe('generator window', () => {
   it('refuses bad numbers and leaves non-rotating sources without generator fields', () => {
     expect(applyGenDraft(base, 'MVS-1', { ...genDraftOf(base.mvSources![0]), kva: -5 }).problem).toBeTruthy();
     expect(applyGenDraft(base, 'MVS-1', { ...genDraftOf(base.mvSources![0]), units: 1.5 }).problem).toBeTruthy();
+    expect(applyGenDraft(base, 'MVS-1', { ...genDraftOf(base.mvSources![0]), ratedPf: 0.05 }).problem).toBeTruthy();
+    expect(applyGenDraft(base, 'MVS-1', { ...genDraftOf(base.mvSources![0]), ratedPf: 1.1 }).problem).toBeTruthy();
     expect(applyGenDraft(base, 'MVS-1', { ...genDraftOf(base.mvSources![0]), stepUp: { kva: 100, zPct: 0, lvKv: 0.4 } }).problem).toBeTruthy();
-    const pv = applyGenDraft(base, 'MVS-2', { ...genDraftOf(base.mvSources![1]), nPlusOne: true, xdPct: 9 });
+    const pv = applyGenDraft(base, 'MVS-2', { ...genDraftOf(base.mvSources![1]), nPlusOne: true, ratedPf: 0.9, xdPct: 9 });
     expect(pv.project.mvSources![1].nPlusOne).toBeUndefined();
+    expect(pv.project.mvSources![1].ratedPf).toBeUndefined();
     expect(pv.project.mvSources![1].xdPct).toBeUndefined();
   });
   it('duplicates with a new id and toggles service', () => {

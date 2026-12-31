@@ -1,7 +1,7 @@
 import { supplyAuthorityOf } from '../model/designReference';
 import { boardLocation } from '../model/levels';
 import type { Project } from '../types';
-import { buildMdSheet, type MdColKey } from './mdSheet';
+import { buildMdSheet, ownTransformer, type MdColKey } from './mdSheet';
 import { projectFields, type Fields, type Value } from './scheduleFields';
 
 /** The values of a panel's "connected load, maximum demand & kWh metering" form, by field key: the fields of a linked panel sheet
@@ -21,7 +21,7 @@ export function panelData(project: Project, boardId: string, at = new Date()): {
   const dev = held(0, DEVICES);
   const fields: Fields = {
     ...projectFields(project, at),
-    'board.id': board.id, 'board.name': board.name, 'board.location': boardLocation(project, board), 'board.fedFrom': upstream ?? board.supply?.fedFrom ?? supplyAuthorityOf(project),
+    'board.id': board.id, 'board.name': board.name, 'board.location': boardLocation(project, board), 'board.fedFrom': upstream ?? board.supply?.fedFrom ?? ownTransformer(project, board) ?? supplyAuthorityOf(project),
     'incomer.poles': cell(0, 'sptp'), 'incomer.device': dev ?? '', 'incomer.rating': dev ? cell(0, dev) : '', 'incomer.fault': cell(0, 'fault'), 'incomer.cores': cell(0, 'cores'),
     'incomer.cableType': cell(0, 'type'), 'incomer.size': cell(0, 'size'), 'incomer.ecc': cell(0, 'ecc'), 'incomer.length': cell(0, 'length'),
     'total.R': total('R'), 'total.Y': total('Y'), 'total.B': total('B'), 'panel.tcl': total('tcl'), 'panel.df': t.form.demandFactor, 'panel.mdl': total('mdl'),

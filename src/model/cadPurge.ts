@@ -137,6 +137,11 @@ function unusedOnce(p: Project, file: string, opts: PurgeOptions = {}): PurgeSet
   for (const it of allItems) if (it.lt) usedLt.add(low(it.lt));
   for (const rec of Object.values(p.cadLayerStyle ?? {})) for (const st of Object.values(rec)) if (st.lt) usedLt.add(low(st.lt));
   for (const lf of Object.values(p.cadLayerFile ?? {})) if (lf.props?.lt) usedLt.add(low(lf.props.lt));
+  const lts = (rec: Record<string, { lt?: string }> | undefined) => { for (const st of Object.values(rec ?? {})) if (st.lt) usedLt.add(low(st.lt)); };
+  for (const refs of Object.values(p.cadRefs ?? {})) for (const r of refs) lts(r.layers);
+  for (const lf of Object.values(p.cadLayerFile ?? {})) for (const s of lf.states ?? []) { lts(s.layers); lts(s.vpOverrides); }
+  for (const s of p.drawingSet?.sheets ?? []) if (s.kind === 'plan') for (const v of s.viewports ?? []) lts(v.layerOverrides);
+  for (const list of Object.values(p.cadLayouts ?? {})) for (const l of list) for (const v of l.viewports) lts(v.layerOverrides);
   const linetypes = (p.cadLinetypes ?? []).filter((lt) => !usedLt.has(low(lt.name))).map((lt) => lt.name);
   return { blocks, layers, textStyles, dimStyles, mleaderStyles, linetypes };
 }

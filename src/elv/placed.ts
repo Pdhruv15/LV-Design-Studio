@@ -18,6 +18,9 @@ export interface ElvDevice {
   y: number;
   rotationDeg?: number; // cameras, speakers: the direction they face (0 = +x, anticlockwise)
   roomId?: string; // absent: outside every room outline
+  tag?: string; // device tag / address (e.g. CAM-L2-04)
+  circuitRef?: string; // loop / zone / switch port reference
+  mountingHeightM?: number; // recorded mounting height (m); metadata only, no effect on cable lengths
 }
 
 const coord = z.number().finite().min(-1e6).max(1e6);

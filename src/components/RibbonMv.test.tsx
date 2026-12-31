@@ -12,7 +12,8 @@ const ADD: Record<Mv['tab'], Mv['add']> = {
   subs: { label: 'Add substation', title: 'Add a substation', menu: [{ label: 'Substation', title: 's', kind: 'substation' }, { label: 'Transformer', title: 't', kind: 'transformer' }, { label: 'RMU', title: 'r', kind: 'rmu' }, { label: 'Loop', title: 'l', kind: 'loop' }] },
   tx: { label: 'Add transformer', title: 'Add a transformer' },
   rmus: { label: 'Add RMU', title: 'Add an RMU' },
-  grid: { label: 'Add source', title: 'Add a source', menu: [{ label: 'Grid source', title: 'g', kind: 'grid' }, { label: 'Genset', title: 'g', kind: 'generator' }, { label: 'Loop', title: 'l', kind: 'loop' }] }
+  grid: { label: 'Add source', title: 'Add a source', menu: [{ label: 'Grid source', title: 'g', kind: 'grid' }, { label: 'Genset', title: 'g', kind: 'generator' }, { label: 'Loop', title: 'l', kind: 'loop' }] },
+  sync: { label: 'Add panel', title: 'Add a cubicle', menu: [{ label: 'Generator panel', title: 'g', kind: 'generator' }, { label: 'Outgoing panel', title: 'o', kind: 'outgoing' }, { label: 'Bus VT panel', title: 'v', kind: 'bus-vt' }, { label: 'Spare', title: 's', kind: 'spare' }] }
 };
 const mvActions = (over: Partial<Mv> = {}): Mv => ({
   tab: 'subs', add: ADD[over.tab ?? 'subs'], row: undefined, onAdd: vi.fn(), onFillDown: vi.fn(), onEditRow: vi.fn(), onDeleteRow: vi.fn(), onCopy: vi.fn(), onPaste: vi.fn(), ...over
@@ -66,7 +67,7 @@ describe('the MV side tab', () => {
   });
 
   it('names the Add button for each tab, with its list', () => {
-    for (const tab of ['subs', 'tx', 'rmus', 'grid'] as const) {
+    for (const tab of ['subs', 'tx', 'rmus', 'grid', 'sync'] as const) {
       show({ tab });
       expect(names('Rows')[0], tab).toBe(ADD[tab].label);
       expect(tool(ADD[tab].label).title, tab).toBe(ADD[tab].title);

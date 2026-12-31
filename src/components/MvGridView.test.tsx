@@ -157,12 +157,22 @@ describe('MV side → Grid & generators grids', () => {
     expect(last.rmus![0].loopId).toBeUndefined();
   });
 
-  it('double-click on a source row opens Edit generator…; saving changes the project once', () => {
+  it('double-click on a source row opens Edit generator…; saving changes the project once and edits rated power factor', () => {
     draw();
     dbl(cell(0, 3, 0));
     expect(dialog()!.textContent).toContain('Edit generator: Genset 1');
+    const pfInput = [...dialog()!.querySelectorAll('label')].find((l) => l.firstChild?.textContent?.trim() === 'Rated power factor')!.querySelector('input')!;
+    expect(pfInput.placeholder).toBe('0.8');
+    type(pfInput, '0.85');
     act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click());
     expect(dialog()).toBeNull();
+    expect(last.mvSources![0].ratedPf).toBe(0.85);
+    expect(changes).toHaveBeenCalledTimes(1);
+    dbl(cell(0, 3, 0));
+    const pfAgain = [...dialog()!.querySelectorAll('label')].find((l) => l.firstChild?.textContent?.trim() === 'Rated power factor')!.querySelector('input')!;
+    type(pfAgain, '');
+    act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click());
+    expect(last.mvSources![0].ratedPf).toBeUndefined();
   });
 
   it('the bin on a source row asks before deleting; on a loop and a grid row it removes in one change', () => {

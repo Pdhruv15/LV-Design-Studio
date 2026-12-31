@@ -1737,7 +1737,28 @@ fn layouts_of(doc: &CadDocument, format: &'static str) -> (Vec<LayoutInfo>, Vec<
 
 /// A device placed in the app, written into the drawing (drawing units).
 #[derive(serde::Deserialize)]
-struct DeviceOut { layer: String, x: f64, y: f64, r: f64, text: String, label: String }
+struct DeviceOut {
+    layer: String,
+    x: f64,
+    y: f64,
+    r: f64,
+    text: String,
+    label: String,
+    /// Block name for this device symbol (derived from `text` when omitted).
+    #[serde(default)] block: String,
+    /// Rotation in radians (anticlockwise).
+    #[serde(default)] rot: f64,
+    /// Uniform scale (> 0; default 1.0).
+    #[serde(default)] sc: f64,
+    /// Device attributes written as ATTDEF (in BLOCK) + ATTRIB (on INSERT).
+    #[serde(default)] tag: String,
+    #[serde(default)] cct: String,
+    #[serde(default)] watts: String,
+    #[serde(default)] mount_h: String,
+    #[serde(default)] system: String,
+    /// Optional local symbol geometry in block coordinates around (0, 0).
+    #[serde(default)] items: Vec<ShapeOut>,
+}
 
 /// Something drawn in the app: line / polyline (pts, and the bulge of the segment after each point), circle (centre, r),
 /// arc (centre, r, a0 → a1 radians), ellipse (centre, its major axis from the centre, the minor axis as a fraction of
@@ -2316,9 +2337,110 @@ fn add_group(doc: &mut CadDocument, sh: &ShapeOut, by_id: &std::collections::Has
     }
 }
 
+/// Adds an entity to a block record, allocating its handle and setting its owner.
+fn add_block_entity(doc: &mut CadDocument, rec: &mut acadrust::tables::BlockRecord, mut e: EntityType) {
+    use std::sync::Arc;
+    let h = doc.allocate_handle();
+    e.as_entity_mut().set_handle(h);
+    e.common_mut().owner_handle = rec.handle;
+    rec.entity_handles.push(h);
+    doc.restore_entity_arc(Arc::new(e));
+}
+
+/// Writes a placed device as a reusable `BLOCK` definition (geometry + 5 `ATTDEF`s: TAG, CCT, WATTS, MOUNT_H, SYSTEM)
+/// plus a model-space `INSERT` carrying matching `ATTRIB` entities.
+fn add_device_block(doc: &mut CadDocument, d: &DeviceOut, existing_lt: &std::collections::HashSet<String>) -> Result<(), String> {
+    use acadrust::entities::{AttributeDefinition, AttributeEntity, Circle, Insert, Text};
+    use acadrust::tables::{BlockRecord, Layer};
+    use acadrust::types::Vector3;
+    let err = |e: acadrust::DxfError| e.to_string();
+    if !doc.layers.contains(&d.layer) { doc.layers.add(Layer::new(d.layer.clone())).map_err(err)?; }
+    let blk_name = if !d.block.trim().is_empty() {
+        d.block.trim().to_string()
+    } else {
+        let slug: String = d.text.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect();
+        if slug.is_empty() { "LVDS-DEV".to_string() } else { format!("LVDS-DEV-{}", slug.to_uppercase()) }
+    };
+    let has_items = !d.items.is_empty();
+    let r = if d.r > 0.0 { d.r } else { 1.0 };
+    let user_sc = if d.sc > 0.0 { d.sc } else { 1.0 };
+    let ins_sc = if has_items { user_sc } else { r * user_sc };
+    let att_unit = if has_items { r } else { 1.0 };
+    let att_specs: [(&str, &str, f64, f64, bool); 5] = [
+        ("TAG", "Device tag", 0.35, 0.6, false),
+        ("CCT", "Circuit reference", -0.35, 0.6, false),
+        ("WATTS", "Load (W)", -1.05, 0.5, true),
+        ("MOUNT_H", "Mounting height (m)", -1.75, 0.5, true),
+        ("SYSTEM", "System", -2.45, 0.5, true),
+    ];
+    if !doc.block_records.contains(&blk_name) {
+        let mut rec = BlockRecord::new(blk_name.clone());
+        rec.handle = doc.allocate_handle();
+        rec.block_entity_handle = doc.allocate_handle();
+        rec.block_end_handle = doc.allocate_handle();
+        rec.explodable = true;
+        if has_items {
+            for sub in &d.items {
+                if let Some(mut e) = entity_of(sub) {
+                    style_of(doc, e.common_mut(), sub, existing_lt);
+                    add_block_entity(doc, &mut rec, e);
+                }
+            }
+        } else {
+            let mut c = Circle::new();
+            c.center = Vector3::new(0.0, 0.0, 0.0);
+            c.radius = 1.0;
+            c.common.layer = "0".to_string();
+            add_block_entity(doc, &mut rec, EntityType::Circle(c));
+            if !d.text.is_empty() {
+                let mut t = Text::new();
+                t.value = d.text.clone();
+                t.insertion_point = Vector3::new(-0.35 * d.text.chars().count() as f64, -0.35, 0.0);
+                t.height = 0.7;
+                t.common.layer = "0".to_string();
+                add_block_entity(doc, &mut rec, EntityType::Text(t));
+            }
+        }
+        for &(tag, prompt, dy, h, inv) in &att_specs {
+            let mut ad = AttributeDefinition::new(tag.to_string(), prompt.to_string(), String::new());
+            ad.insertion_point = Vector3::new(1.3 * att_unit, dy * att_unit, 0.0);
+            ad.height = h * att_unit;
+            ad.common.layer = "0".to_string();
+            ad.flags.invisible = inv;
+            add_block_entity(doc, &mut rec, EntityType::AttributeDefinition(ad));
+        }
+        doc.block_records.add(rec).map_err(err)?;
+    }
+    let mut ins = Insert::new(blk_name, Vector3::new(d.x, d.y, 0.0))
+        .with_uniform_scale(ins_sc)
+        .with_rotation(d.rot);
+    ins.common.layer = d.layer.clone();
+    // Without a tag the label stands in, unless it is the circuit reference CCT already shows.
+    let tag_val = if !d.tag.is_empty() { d.tag.as_str() } else if d.label != d.cct { d.label.as_str() } else { "" };
+    let att_vals: [(&str, &str, f64, f64, bool); 5] = [
+        ("TAG", tag_val, 0.35, 0.6, tag_val.is_empty()),
+        ("CCT", d.cct.as_str(), -0.35, 0.6, d.cct.is_empty()),
+        ("WATTS", d.watts.as_str(), -1.05, 0.5, true),
+        ("MOUNT_H", d.mount_h.as_str(), -1.75, 0.5, true),
+        ("SYSTEM", d.system.as_str(), -2.45, 0.5, true),
+    ];
+    let w_unit = att_unit * ins_sc;
+    for &(tag, val, dy, h, inv) in &att_vals {
+        let mut at = AttributeEntity::new(tag.to_string(), val.to_string());
+        at.insertion_point = Vector3::new(d.x + 1.3 * w_unit, d.y + dy * w_unit, 0.0);
+        at.height = h * w_unit;
+        at.rotation = d.rot;
+        at.common.layer = d.layer.clone();
+        at.flags.invisible = inv;
+        ins.attributes.push(at);
+    }
+    doc.add_entity(EntityType::Insert(ins)).map_err(err)?;
+    Ok(())
+}
+
 /// kept as read.
 fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_json: &str) -> Result<CadDocument, String> {
-    use acadrust::entities::{Circle, Insert, Text};
+    use acadrust::entities::Insert;
     use acadrust::tables::Layer;
     use acadrust::types::Vector3;
     let (mut doc, _) = read(bytes)?;
@@ -2396,21 +2518,7 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
         add_group(&mut doc, sh, &by_id);
     }
     for d in &devices {
-        if !doc.layers.contains(&d.layer) { doc.layers.add(Layer::new(d.layer.clone())).map_err(|e| e.to_string())?; }
-        let mut c = Circle::new();
-        c.center = Vector3::new(d.x, d.y, 0.0);
-        c.radius = d.r;
-        c.common.layer = d.layer.clone();
-        doc.add_entity(EntityType::Circle(c)).map_err(|e| e.to_string())?;
-        for (s, h, dx, dy) in [(&d.text, d.r * 0.7, -d.r * 0.35 * d.text.chars().count() as f64, -d.r * 0.35), (&d.label, d.r * 0.6, d.r * 1.3, -d.r * 0.3)] {
-            if s.is_empty() { continue; }
-            let mut t = Text::new();
-            t.value = s.clone();
-            t.insertion_point = Vector3::new(d.x + dx, d.y + dy, 0.0);
-            t.height = h;
-            t.common.layer = d.layer.clone();
-            doc.add_entity(EntityType::Text(t)).map_err(|e| e.to_string())?;
-        }
+        add_device_block(&mut doc, d, &existing_lt)?;
     }
     for sh in layers {
         apply_layer(&mut doc, sh)?;
@@ -3936,6 +4044,67 @@ mod tests {
             let ts: Vec<_> = view.texts.iter().filter(|t| t.s == "1.00").collect();
             assert_eq!(ts.len(), 1, "{label}: dimension text inside insert drawn once");
             assert!((ts[0].x - 2500.0).abs() < 1e-4 && (ts[0].y - 1450.0).abs() < 1e-4, "{label}: translated by insert");
+        }
+    }
+
+    #[test]
+    fn placed_devices_saved_as_attributed_blocks_dxf_and_dwg() {
+        let devices = serde_json::json!([
+            {
+                "layer": "E-LV-POINTS", "x": 2000.0, "y": 3000.0, "r": 180.0,
+                "text": "L", "label": "DB1/R1", "block": "LVDS-LV-LTG",
+                "rot": std::f64::consts::FRAC_PI_4, "sc": 1.0,
+                "tag": "L1-204-03", "cct": "DB1/R1", "watts": "36", "mount_h": "2.80", "system": "LV"
+            },
+            {
+                "layer": "E-ELV-DEVICES", "x": 5000.0, "y": 1000.0, "r": 180.0,
+                "text": "C", "label": "CAM-01", "block": "LVDS-ELV-CAMERA",
+                "rot": 0.0, "sc": 1.0,
+                "tag": "CAM-L2-04", "cct": "SW-L2-01/P04", "watts": "12.95", "mount_h": "2.90", "system": "CCTV"
+            }
+        ]).to_string();
+
+        let base = drawing();
+        let dxf = {
+            let doc = with_additions(base.clone(), &devices, "[]", "[]").unwrap();
+            acadrust::DxfWriter::new(&doc).write_to_vec().unwrap()
+        };
+        let dwg = dwg_bytes(base, &devices, "[]", "[]", "").unwrap();
+
+        for (label, bytes) in [("DXF", dxf), ("DWG", dwg)] {
+            let (doc, _) = read(bytes.clone()).unwrap();
+            assert!(doc.block_records.contains("LVDS-LV-LTG"), "{label}: LV block defined");
+            assert!(doc.block_records.contains("LVDS-ELV-CAMERA"), "{label}: ELV block defined");
+            let lv_attdefs: Vec<_> = doc.entities_in_block("LVDS-LV-LTG")
+                .filter_map(|e| if let EntityType::AttributeDefinition(a) = e { Some(a.tag.as_str()) } else { None })
+                .collect();
+            for expected in ["TAG", "CCT", "WATTS", "MOUNT_H", "SYSTEM"] {
+                assert!(lv_attdefs.contains(&expected), "{label}: block missing ATTDEF {expected}");
+            }
+
+            // No loose circles or text on device layers in model space — only INSERT entities.
+            let lv_ents: Vec<_> = doc.model_space_entities().filter(|e| e.common().layer.eq_ignore_ascii_case("E-LV-POINTS")).collect();
+            let elv_ents: Vec<_> = doc.model_space_entities().filter(|e| e.common().layer.eq_ignore_ascii_case("E-ELV-DEVICES")).collect();
+            assert_eq!(lv_ents.len(), 1, "{label}: 1 INSERT on E-LV-POINTS, no loose circles/text");
+            assert_eq!(elv_ents.len(), 1, "{label}: 1 INSERT on E-ELV-DEVICES, no loose circles/text");
+            let EntityType::Insert(lv_ins) = lv_ents[0] else { panic!("{label}: expected Insert on E-LV-POINTS"); };
+            assert!((lv_ins.insert_point.x - 2000.0).abs() < 1e-4 && (lv_ins.insert_point.y - 3000.0).abs() < 1e-4, "{label}: LV insert pos");
+            assert!((lv_ins.rotation - std::f64::consts::FRAC_PI_4).abs() < 1e-6, "{label}: LV insert rotation");
+
+            let view = CadDoc::new(bytes).unwrap();
+            let lv_obj = view.objects.iter().find(|o| o.block.as_deref() == Some("LVDS-LV-LTG")).expect("LV insert in view");
+            assert_eq!(lv_obj.attrs.get("TAG").map(String::as_str), Some("L1-204-03"), "{label}: LV TAG");
+            assert_eq!(lv_obj.attrs.get("CCT").map(String::as_str), Some("DB1/R1"), "{label}: LV CCT");
+            assert_eq!(lv_obj.attrs.get("WATTS").map(String::as_str), Some("36"), "{label}: LV WATTS");
+            assert_eq!(lv_obj.attrs.get("MOUNT_H").map(String::as_str), Some("2.80"), "{label}: LV MOUNT_H");
+            assert_eq!(lv_obj.attrs.get("SYSTEM").map(String::as_str), Some("LV"), "{label}: LV SYSTEM");
+
+            let elv_obj = view.objects.iter().find(|o| o.block.as_deref() == Some("LVDS-ELV-CAMERA")).expect("ELV insert in view");
+            assert_eq!(elv_obj.attrs.get("TAG").map(String::as_str), Some("CAM-L2-04"), "{label}: ELV TAG");
+            assert_eq!(elv_obj.attrs.get("CCT").map(String::as_str), Some("SW-L2-01/P04"), "{label}: ELV CCT");
+            assert_eq!(elv_obj.attrs.get("WATTS").map(String::as_str), Some("12.95"), "{label}: ELV WATTS");
+            assert_eq!(elv_obj.attrs.get("MOUNT_H").map(String::as_str), Some("2.90"), "{label}: ELV MOUNT_H");
+            assert_eq!(elv_obj.attrs.get("SYSTEM").map(String::as_str), Some("CCTV"), "{label}: ELV SYSTEM");
         }
     }
 

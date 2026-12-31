@@ -1,12 +1,14 @@
 import { createRoot } from 'react-dom/client';
 import { registerHtml, registerRows } from '../../docs/drawingRegister';
+import { panelSchedule } from '../../docs/panelSchedule';
+import { fillParams } from '../../model/params';
 import { flushSync } from 'react-dom';
 import type { Project } from '../../types';
 import type { CalcRun } from '../../calc/runs';
 import { evaluateProject } from '../../calc/electrical';
 import { buildAnnotations, SHEET_LAYERS } from '../../diagram/annotations';
 import { printableSvg } from '../../diagram/exportSvg';
-import { autoSize, drawable, atIncomerSetting, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize } from '../../model/drawingSet';
+import { autoSize, drawable, atIncomerSetting, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize, sheetOfBoard } from '../../model/drawingSet';
 import { borderOf } from '../../model/titleBlock';
 import { boardSymbolOf } from '../../diagram/panelBox';
 import { drawnFeederIds } from '../../diagram/dbGroups';
@@ -215,6 +217,16 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
     const info = fullSheetInfo(project, set, s, false, legendSvg, withMarkups);
     info.legendSheet = true; info.abbreviations = abbr;
     return { html: buildSldSheetHtml(project, '', size, info), size, fits: true, columnFits: true, refs: false, svg: '', legendSvg, info };
+  }
+  if (s.kind === 'schedule') {
+    // A panel's load schedule: no drawing; A3 unless chosen, and a long one goes on over more sheets.
+    const schedule = panelSchedule(project, s.boards[0], sheetOfBoard(set).get(s.boards[0])?.number);
+    if (!schedule) return undefined;
+    const size: SheetSize = s.size === 'auto' ? 'A3' : s.size;
+    const info = fullSheetInfo(project, set, s, false, '', withMarkups);
+    info.schedule = { ...schedule, notes: [...schedule.notes, ...(info.notes ?? []).map((n) => fillParams(n, project))] };
+    info.notes = []; info.notesOff = true; info.abbreviations = [];
+    return { html: buildSldSheetHtml(project, '', size, info), size, fits: true, columnFits: true, refs: false, svg: '', legendSvg: '', info };
   }
   const mode = s.cableLabels ?? project.drawing?.cableLabels ?? 'auto';
   // A busbar too wide for its paper is a crowded sheet: cable numbers.

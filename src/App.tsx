@@ -1976,20 +1976,20 @@ export default function App() {
           onSaveAs: () => saveAs(),
           onExportJson: () => { void exportJson(); },
           onAnonymizedSample: () => setShowAnonymized(true),
-          cad: { tool: cs.tool, onTool: (t) => { cs.setTool(cs.tool === t ? 'none' : t); goCad(cs); }, onOpen: () => void openCad(cs), onNew: () => cadDo((x) => x.newDrawing(), cs), onSave: () => cadDo((x) => x.save(), cs), onSaveDwg: () => cadDo((x) => x.saveDwg(), cs), onClose: () => cadDo((x) => x.close(), cs), onSaveAs: () => cadDo((x) => x.saveAs(), cs), onCloseOthers: () => cadDo((x) => x.closeOthers(), cs), onExport: (k) => cadDo((x) => x.exportAs(k), cs), onPublish: () => cadDo((x) => x.publish(), cs), onPurge: () => cadDo((x) => x.purge(), cs), onSettings: () => cadDo((x) => x.settings(), cs), onDelete: () => cadDo((x) => x.remove(), cs), hasSelection: !!cs.selected, onLayers: () => { cs.setShowLayers(!cs.showLayers); goCad(cs); }, onLayerManager: () => cadDo((x) => x.layerManager(), cs), onRefs: () => cadDo((x) => x.refs(), cs), inLayout: !!cs.layout && (view === 'cad' || cs.slot !== 'a'), onLayoutCmd: (c) => cadDo((x) => x.layoutCmd(c), cs),
+          cad: { tool: cs.tool, onTool: (t) => { cs.setTool(cs.tool === t ? 'none' : t); goCad(cs); }, onOpen: () => void openCad(cs), onNew: () => cadDo((x) => x.newDrawing(), cs), onSave: () => cadDo((x) => x.save(), cs), onSaveDwg: () => cadDo((x) => x.saveDwg(), cs), onClose: () => cadDo((x) => x.close(), cs), onSaveAs: () => cadDo((x) => x.saveAs(), cs), onCloseOthers: () => cadDo((x) => x.closeOthers(), cs), onExport: (k) => cadDo((x) => x.exportAs(k), cs), onPublish: () => cadDo((x) => x.publish(), cs), onPurge: () => cadDo((x) => x.purge(), cs), onSettings: () => cadDo((x) => x.settings(), cs), onDelete: () => cadDo((x) => x.remove(), cs), hasSelection: !!cs.selected, onLayers: () => cadDo((x) => x.layerManager(), cs), onLayerManager: () => cadDo((x) => x.layerManager(), cs), onRefs: () => cadDo((x) => x.refs(), cs), inLayout: !!cs.layout && (view === 'cad' || cs.slot !== 'a'), onLayoutCmd: (c) => cadDo((x) => x.layoutCmd(c), cs),
             onPaper: !!cs.layout && (view === 'cad' || cs.slot !== 'a') && !cs.msVp, onCommand: (c) => cadDo((x) => x.command(c), cs),
             reopen: cadReopen,
             propsOn: cs.showProps, onProps: () => { cs.setShowProps(!cs.showProps); goCad(cs); }, blocksOn: cs.showBlocks,
             info: cs.ribbonInfo, onSetProps: (p) => cadDo((x) => x.setProps(p), cs),
             labels: !!prefs.app.cadLabels, onLabels: (on) => { const p = { ...prefs, app: { ...prefs.app, cadLabels: on || undefined } }; setPrefs(p); savePrefs(p); },
             panelOrder: prefs.app.cadRibbonOrder, onPanelOrder: (order) => { const p = { ...prefs, app: { ...prefs.app, cadRibbonOrder: order.length ? order : undefined } }; setPrefs(p); savePrefs(p); },
-            layersOn: cs.showLayers, hasDrawing: !!cs.view,
+            hasDrawing: !!cs.view,
             file: (() => {
               const f = cadFileMenu(project, cs, (next, message) => { setProject(next, { step: true }); setStatus(message); }, setStatus);
               const show = (m: { label: string; title: string; onClick: () => void; sep?: boolean }[]) => m.map((x) => ({ ...x, onClick: () => { goCad(cs); x.onClick(); } }));
               return { ...f, plans: show(f.plans), levels: show(f.levels), units: show(f.units) };
             })(),
-            onRoles: () => { cs.setShowRoles(!cs.showRoles); cs.setShowLayers(true); goCad(cs); }, rolesOn: cs.showRoles && cs.showLayers, onAddFound: () => cadDo((x) => x.addFound(), cs),
+            onRoles: () => { cs.setShowRoles(!cs.showRoles); goCad(cs); }, rolesOn: cs.showRoles, onAddFound: () => cadDo((x) => x.addFound(), cs),
             onSchedules: () => cadDo((x) => x.schedules(), cs),
             onPlaceBoard: () => { cs.setDevice('db'); cs.setTool('dev'); goCad(cs); }, placingBoard: cs.tool === 'dev' && cs.device === 'db',
             onCoverage: () => { cs.setCoverage(!cs.coverage); goCad(cs); }, coverageOn: cs.coverage,

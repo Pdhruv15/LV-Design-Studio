@@ -2,6 +2,7 @@ import { currentRevision } from '../model/revisions';
 import { cableDataNotice } from '../calc/cableTable';
 import type { DrawingInfo, Project } from '../types';
 import { RISER_DIAG_SIDE_MM, type SheetFurniture } from '../model/drawingSet';
+import { schedulePages, scheduleNotes, underTableMm, UNDER_GAP_MM, UNDER_TOP_MM, type SchedulePage, type ScheduleSheet } from './scheduleSheet';
 import { mergedText, splitSheetTable, tableHeadMm, tableHeightMm, wrappedLineCount, type SheetTable } from './sheetTable';
 import { esc } from './report';
 import { borderOf, drawnTitleBlockHtml, MAX_REV_ROWS, PAPER_MM, revRowsIn, revRowValues, templateKindOf, templateOf, templateSize, titleBlockHtml, type Border, type Paper, type TitleTemplate } from '../model/titleBlock';
@@ -114,6 +115,8 @@ export interface SheetInfo { no: string; title: string; count: number; index: nu
   table?: SheetTable;
   /** A second table beside the first (the MV overview sheet's transformer schedule beside its RMU schedule). */
   table2?: SheetTable;
+  /** A schedule sheet: no drawing; the schedule from the top of the sheet, a small table and the notes under it. */
+  schedule?: ScheduleSheet;
   /** Legend and notes tables placed on a plan sheet's layout (src/model/sheetTables.ts), drawn: where each goes (mm,
    * drawing area, from its top left corner), its width and height, and its SVG. */
   tables?: { id: string; kind: 'legend' | 'notes'; x: number; y: number; w: number; h: number; svg: string }[];
@@ -531,7 +534,13 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     }
   }
 
-  const totalCont = tableConts.length + flowContPages.length;
+  // A schedule sheet: its pages, always with room for the continuation notice.
+  const schPages = one?.schedule ? schedulePages(one.schedule, tm, contBodyW1, contBodyH1) : [];
+  const schHtml = (p: SchedulePage) => {
+    const uw = underTableMm(contBodyW1);
+    return `${p.table ? renderTbl(p.table, false, contBodyW1) : ''}${p.under ? `<div class="schu"><div style="width:${mm(uw)}">${renderTbl(p.under.table, false, uw)}</div><div class="tbl schn"><h5>NOTES</h5>${scheduleNotes(p.under.notes).map((n) => `<p>${esc(n)}</p>`).join('')}</div></div>` : ''}`;
+  };
+  const totalCont = tableConts.length + flowContPages.length + Math.max(0, schPages.length - 1);
   const noticeH = totalCont > 0 ? CONT_NOTICE_MM : 0;
   const baseNo = t.number.trim();
   const contNo = (c: number) => (baseNo ? `${baseNo}-C${c}` : `CONT-${c}`);
@@ -555,7 +564,8 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
       : flowBlockHtml(p1FloatAbbr)
     : '';
 
-  const p1BodyHtml = `${legendSheet ? `
+  const p1BodyHtml = schPages.length ? `
+    <div class="sch">${schHtml(schPages[0])}</div>${revBoxHtml}${contNoticeHtml}` : `${legendSheet ? `
     <div class="lgsheet">${p1LegendHtml}${p1LgBlocks.map((b) => flowBlockHtml(b)).join('')}${revBoxHtml}</div>` : `
     ${notesOutside && p1FloatNotes ? `<div class="main"><div class="drawing">${svg}</div>${flowBlockHtml(p1FloatNotes, p1FloatNotesStyle)}</div>` : `<div class="drawing">${svg}</div>`}${p1TableHtml}${(one?.tables ?? []).map((pt) => `<div class="ptab" data-id="${esc(pt.id)}" style="left:${num(3 + pt.x)}mm;top:${num(3 + pt.y)}mm;width:${num(pt.w)}mm">${pt.svg}</div>`).join('')}`}
     ${strip ? `<div class="strip"><div class="lg">${legendSvg}</div></div>` : ''}
@@ -586,6 +596,11 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     const inner = `${hdr}<div class="cont-body">${renderTbl(ct, false, contBodyW1)}</div>${revBoxHtml}`;
     contHtmls.push(`<div class="sheet">${renderChrome(inner, contNo(contIdx), false)}</div>`);
   }
+  for (const p of schPages.slice(1)) {
+    contIdx++;
+    const hdr = `<div class="cont-h">${esc(baseNo || t.title)} — CONTINUATION ${contIdx} OF ${totalCont}</div>`;
+    contHtmls.push(`<div class="sheet">${renderChrome(`${hdr}<div class="cont-body sch">${schHtml(p)}</div>${revBoxHtml}`, contNo(contIdx), false)}</div>`);
+  }
   for (const cols of flowContPages) {
     contIdx++;
     const hdr = `<div class="cont-h">${esc(baseNo || t.title)} — CONTINUATION ${contIdx} OF ${totalCont}</div>`;
@@ -610,6 +625,9 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .cont-col .sum { margin-top: 0; }
     .cont-note { position: absolute; left: 3mm; bottom: ${strip ? mm(stripH + 1) : '3mm'}; font-size: ${mm(tm * 0.85)}; line-height: ${mm(3.8)}; font-style: italic; }` : '';
 
+  const schCss = schPages.length ? `
+    .sch { position: absolute; inset: 3mm; } .sch .tbl { position: static; height: auto; overflow: visible; }
+    .schu { display: flex; gap: ${mm(UNDER_GAP_MM)}; margin-top: ${mm(UNDER_TOP_MM)}; } .schn { flex: 1; min-width: 0; }` : '';
   const pagesMarkup = totalCont > 0
     ? `<div class="sheet">${renderChrome(p1BodyHtml)}</div>${contHtmls.join('')}`
     : renderChrome(p1BodyHtml);
@@ -681,7 +699,7 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .zl { top: 10mm; bottom: 10mm; left: ${FRAME_W - 15}mm; width: 5mm; flex-direction: column; border-left: 0.35mm solid #000; } .zr { top: 10mm; bottom: 10mm; right: 5mm; width: 5mm; flex-direction: column; border-right: 0.35mm solid #000; }
     .zn span { flex: 1; display: flex; align-items: center; justify-content: center; border-left: 0.35mm solid #000; } .zn span:first-child { border-left: 0; }
     .zl span, .zr span { border-left: 0; border-top: 0.35mm solid #000; } .zl span:first-child, .zr span:first-child { border-top: 0; }
-    .cm { position: absolute; background: #000; }${legendCapCss}${contCss}
+    .cm { position: absolute; background: #000; }${legendCapCss}${schCss}${contCss}
   </style></head><body>${pagesMarkup}
   </body></html>`;
 }
@@ -702,6 +720,7 @@ function tableHtml(t: SheetTable, grow = false, headH?: string): string {
   }
   const vert = new Set(t.verticalHead ?? []);
   const cell = (v: string, i: number, tag = 'td') => `<${tag}${t.left.includes(i) ? ' class="l"' : ''}>${esc(v)}</${tag}>`;
+  const groupAt = (i: number) => t.groups?.find((g) => i >= g.at && i < g.at + g.span);
   const headCell = (h: string, i: number) => (vert.has(i) ? `<th class="v"><span>${esc(h)}</span></th>` : cell(h, i, 'th'));
   const bodyCell = (v: string, r: number, c: number) => {
     const key = `${r}:${c}`;
@@ -709,10 +728,15 @@ function tableHtml(t: SheetTable, grow = false, headH?: string): string {
     const span = spanAt.get(key);
     return span ? `<td class="m" rowspan="${span}">${esc(mergedText(v))}</td>` : cell(v, c);
   };
+  // Two heading rows with group headings: a column without one stands over both.
+  const headHtml = t.groups?.length
+    ? `${t.head.map((h, i) => { const g = groupAt(i); return !g ? cell(h, i, `th rowspan="2"`).replace('</th rowspan="2">', '</th>') : i === g.at ? `<th colspan="${g.span}">${esc(g.label)}</th>` : ''; }).join('')}</tr><tr>${t.head.map((h, i) => (groupAt(i) ? cell(h, i, 'th') : '')).join('')}</tr>`
+    : `${t.head.map((h, i) => headCell(h, i)).join('')}</tr>`;
   const infoTotal = t.info ? t.info.widths.reduce((a, b) => a + b, 0) : 0;
   const infoHtml = t.info && infoTotal > 0
     ? `<div class="tbl-info" style="grid-template-columns:${t.info.widths.map((w) => `${+((w / infoTotal) * 100).toFixed(2)}%`).join(' ')}">${t.info.rows.flatMap((row) => row.map((c) => `<div class="ik">${esc(c.label)}</div><div class="iv${c.bold ? ' b' : ''}">${esc(c.value)}</div>`)).join('')}</div>`
     : '';
+  const linesHtml = t.lines.map((l) => `<p>${esc(l)}</p>`).join('');
   const subHtml = t.subhead
     ? `<tr class="sub"><td colspan="${t.subhead.labelSpan}" class="r">${esc(t.subhead.label)}</td>${t.subhead.cells.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`
     : '';
@@ -722,7 +746,7 @@ function tableHtml(t: SheetTable, grow = false, headH?: string): string {
     const label = r.slice(0, footSpan).find((s) => s.trim()) ?? '';
     return `<tr class="f"><td colspan="${footSpan}" class="r">${esc(label)}</td>${r.slice(footSpan).map((v, i) => cell(v, footSpan + i)).join('')}</tr>`;
   };
-  return `<div class="tbl"${t.wrap ? ' data-wrap="1"' : ''}${grow ? ` style="flex-grow:${num(total)}"` : ''}><h5>${esc(t.title)}</h5>${infoHtml}${t.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<table><colgroup>${t.widths.map((w) => `<col style="width:${+((w / total) * 100).toFixed(2)}%">`).join('')}</colgroup><thead><tr${headH ? ` style="height:${headH}"` : ''}>${t.head.map((h, i) => headCell(h, i)).join('')}</tr>${subHtml}</thead><tbody>${t.rows.map((r, ri) => `<tr>${r.map((v, ci) => bodyCell(v, ri, ci)).join('')}</tr>`).join('')}${t.foot.map(footRow).join('')}</tbody></table></div>`;
+  return `<div class="tbl"${t.wrap ? ' data-wrap="1"' : ''}${grow ? ` style="flex-grow:${num(total)}"` : ''}><h5>${esc(t.title)}</h5>${t.linesFirst ? linesHtml + infoHtml : infoHtml + linesHtml}<table><colgroup>${t.widths.map((w) => `<col style="width:${+((w / total) * 100).toFixed(2)}%">`).join('')}</colgroup><thead><tr${headH ? ` style="height:${headH}"` : ''}>${headHtml}${subHtml}</thead><tbody>${t.rows.map((r, ri) => `<tr${t.boldRows?.includes(ri) ? ' class="f"' : ''}>${r.map((v, ci) => bodyCell(v, ri, ci)).join('')}</tr>`).join('')}${t.foot.map(footRow).join('')}</tbody></table></div>`;
 }
 
 /** Zone references (ISO 5457): fields of about 50 mm along the frame, numbered along the top and bottom, lettered down

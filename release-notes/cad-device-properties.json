@@ -1,0 +1,6 @@
+{
+  "title": "Electrical and ELV devices in the Properties palette",
+  "text": "Edit placed fixtures, sockets, distribution boards and ELV devices directly in Properties (including wattage synced to circuit loads, any rotation angle, tags and mounting height), and save devices to DXF/DWG as attributed blocks.",
+  "action": "cad",
+  "actionLabel": "Open Design CAD"
+}

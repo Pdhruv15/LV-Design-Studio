@@ -94,8 +94,8 @@ tr.sel{background:color-mix(in srgb,var(--acc) 12%,transparent);box-shadow:inset
 .kv dd{margin:0;text-align:right}
 .pn h4{margin:var(--space-3) 0 var(--space-1);font-size:var(--fs-xs);font-weight:600;letter-spacing:.03em;color:var(--mut)}
 /* Properties panel: a heading across both columns of a field group; labels in one column width so fields line up across tabs. */
-.form-kv .kv-head{grid-column:1/-1;margin:var(--space-2) 0 0;padding-top:var(--space-2);border-top:1px solid var(--line);font-size:var(--fs-xs);font-weight:600;letter-spacing:.03em;color:var(--mut)}
-.form-kv .kv-head:first-child{margin-top:0;padding-top:0;border-top:0}
+.form-kv .kv-head,.ce-grid .kv-head{grid-column:1/-1;margin:var(--space-2) 0 0;padding-top:var(--space-2);border-top:1px solid var(--line);font-size:var(--fs-xs);font-weight:600;letter-spacing:.03em;color:var(--mut)}
+.form-kv .kv-head:first-child,.ce-grid .kv-head:first-child{margin-top:0;padding-top:0;border-top:0}
 .side .form-kv{grid-template-columns:minmax(96px,40%) minmax(0,1fr)}
 .supply-chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 var(--space-2);font-size:12px}
 .supply-chain span{display:inline-flex;align-items:center;gap:4px}
@@ -733,6 +733,11 @@ td.ec .ec-err{position:absolute;left:4px;top:100%;z-index:2;background:var(--bad
 .gx td.gx-in input,.gx td.gx-in select{width:100%;min-width:60px;height:32px;border:0;background:transparent;color:var(--tx);font:inherit;padding:0 6px;text-align:inherit;outline:none}
 .gx td.gx-in.l input{text-align:left}
 .gx td.gx-in select{cursor:pointer}
+/* MV side → Sync panel: 18 narrow columns, so its lists have a small arrow and no wide minimum */
+.gx-sync .gx{font-size:11.5px}
+.gx-sync .gx th{padding:5px 4px}
+.gx-sync .gx td.gx-in input,.gx-sync .gx td.gx-in select{min-width:0;padding:0 5px}
+.gx-sync .gx td.gx-in select{appearance:none;padding-right:15px;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(-45deg,transparent 50%,var(--mut) 50%);background-position:right 8px center,right 4px center;background-size:4px 4px;background-repeat:no-repeat}
 .gx td.gx-in input:focus,.gx td.gx-in select:focus,.gx td[data-cell]:focus{box-shadow:inset 0 0 0 2px var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .gx td[data-cell]{outline:none}
 .gx tbody tr:hover td{background:color-mix(in srgb,var(--p2) 55%,transparent)}

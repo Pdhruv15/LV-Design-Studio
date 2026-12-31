@@ -10,6 +10,7 @@ import { FIRE_NOTE } from '../model/cableRefs';
 import { MAX_REV_ROWS, revRowsIn, revRowValues, templateSize } from '../model/titleBlock';
 import { drawnTitleBlockDxf, templateTitleBlockDxf, type TitleDetail } from './titleBlockDxf';
 import { CAP_EM, LINE_EM, textInBox, textWidth, wrapDxfText, type DxfBox } from './dxfLayout';
+import { schedulePages, scheduleNotes, underTableMm, UNDER_GAP_MM, UNDER_TOP_MM } from './scheduleSheet';
 import { MARKUP_LAYERS, markupDxf } from '../model/sheetMarkup';
 
 /** Paper-sized, editable R12 drawings. Overflow is placed on additional
@@ -266,6 +267,28 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
     }
     writeColumn(first, colX, top, bodyBottom);
   }
+  if (one?.schedule) {
+    // A schedule sheet, page for page as the PDF: the table from the top, then the small table beside the notes.
+    const bw = (frame.w - 6) / k, notice = Math.max(5, 4 * k), avail = (bodyH - notice) / k;
+    const parts = schedulePages(one.schedule, tm, bw, avail), uw = underTableMm(bw) * k;
+    parts.forEach((p, i) => {
+      const page = i ? base() : first;
+      if (i) pages.push(page);
+      let top = bodyTop;
+      if (i) { page.push(...textInBox('E-NOTES', { x: frame.x + 3, y: top - notice, w: frame.w - 6, h: notice }, `${t.number || 'SCHEDULE'} - CONTINUATION ${i} OF ${parts.length - 1}`, headingCap)); top -= notice; }
+      if (p.table) { const h1 = tableHeightMm(p.table, tm, bw) * k; page.push(...tableDxf(p.table, { x: frame.x + 3, y: top - h1, w: frame.w - 6, h: h1 }, tm * k, k)); top -= h1; }
+      if (p.under) {
+        top -= UNDER_TOP_MM * k;
+        const h2 = tableHeightMm(p.under.table, tm, uw / k) * k, nx = frame.x + 3 + uw + UNDER_GAP_MM * k, nw = frame.x + frame.w - 3 - nx;
+        page.push(...tableDxf(p.under.table, { x: frame.x + 3, y: top - h2, w: uw, h: h2 }, tm * k, k));
+        let ny = top - 2 * k;
+        for (const line of ['NOTES', ...scheduleNotes(p.under.notes).flatMap((n) => wrapDxfText(n, nw, cap))]) { page.push(...textInBox('E-NOTES', { x: nx, y: ny - step, w: nw, h: step }, line, cap)); ny -= step; }
+      }
+    });
+    if (parts.length > 1) first.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyBottom, w: frame.w - 6, h: notice }, `Additional information: ${parts.length - 1} continuation sheet${parts.length > 2 ? 's' : ''}`, Math.max(1.5, 1.9 * k)));
+    first.push(...markupDxf(one.markups ?? [], h));
+    return { items: pages, warnings };
+  }
   if (legendSheet) {
     // The legend across the sheet, then the abbreviations and notes in columns under it; nothing else is drawn.
     const legendH = legend ? Number(legend.match(/data-h="([\d.]+)"/)?.[1] ?? 0) / (LEGEND_LABEL_PX / tm) * k : 0;
@@ -424,6 +447,14 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
   const titleH = TABLE_TITLE_MM * scale * k;
   out.push(...textInBox(layer, { x: box.x, y: y - titleH, w: box.w, h: titleH }, t.title, cap, 'left', pitch));
   y -= titleH;
+  const linesHere = () => {
+    for (const l of t.lines) {
+      const lh = TABLE_LINE_MM * scale * k;
+      out.push(...textInBox(layer, { x: box.x, y: y - lh, w: box.w, h: lh }, l, cap, 'left', pitch));
+      y -= lh;
+    }
+  };
+  if (t.linesFirst) linesHere();
   // Ruled label/value info block above the main table (DB load schedule).
   if (t.info?.rows.length) {
     const icw = tableColWidths(t.info.widths, box.w);
@@ -450,11 +481,7 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
     for (const x of [...icolX, box.x + box.w]) out.push({ type: 'line', layer, x1: x, y1: infoTop, x2: x, y2: y });
     y -= TABLE_INFO_GAP_MM * scale * k;
   }
-  for (const l of t.lines) {
-    const lh = TABLE_LINE_MM * scale * k;
-    out.push(...textInBox(layer, { x: box.x, y: y - lh, w: box.w, h: lh }, l, cap, 'left', pitch));
-    y -= lh;
-  }
+  if (!t.linesFirst) linesHere();
   const rh = TABLE_ROW_MM * scale * k, top = y;
   const vert = new Set(t.verticalHead ?? []);
   const headWrap = t.head.some((v, i) => {
@@ -462,10 +489,16 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
     const cw = widths[i] - 1.2 * k;
     return !!v && cw > 0 && wrapDxfText(v, cw, cap).length > 1;
   });
-  const headH = vert.size ? tableHeadMm(t, tm, box.w / k) * k : headWrap ? 2 * rh : rh;
+  const headH = vert.size || t.groups?.length ? tableHeadMm(t, tm, box.w / k) * k : headWrap ? 2 * rh : rh;
+  const groupAt = (i: number) => t.groups?.find((g) => i >= g.at && i < g.at + g.span);
   // Heading row (horizontal or rotated 90 deg CCW bottom-to-top for point columns).
+  for (const g of t.groups ?? []) {
+    const gx = colX[g.at], gw = widths.slice(g.at, g.at + g.span).reduce((a, b) => a + b, 0);
+    out.push(...textInBox(layer, { x: gx + 0.6 * k, y: y - rh + 0.4 * k, w: gw - 1.2 * k, h: rh - 0.8 * k }, g.label, cap, 'center', wrapPitch, 'middle'), { type: 'line', layer, x1: gx, y1: y - rh, x2: gx + gw, y2: y - rh });
+  }
   t.head.forEach((v, i) => {
     if (!v) return;
+    const under = groupAt(i) ? rh : 0;
     if (vert.has(i)) {
       const avail = Math.max(cap, headH - 1.6 * k);
       const fitW = Math.min(avail, textWidth(v, cap));
@@ -473,7 +506,7 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
       const ty = y - headH + 0.8 * k;
       out.push({ type: 'text', layer, x: tx, y: ty, height: cap, text: v, align: 'left', rotation: 90, width: fitW });
     } else {
-      out.push(...textInBox(layer, { x: colX[i] + 0.6 * k, y: y - headH + 0.4 * k, w: widths[i] - 1.2 * k, h: headH - 0.8 * k }, v, cap, t.left.includes(i) ? 'left' : 'center', wrapPitch, vert.size ? 'middle' : 'top'));
+      out.push(...textInBox(layer, { x: colX[i] + 0.6 * k, y: y - headH + 0.4 * k, w: widths[i] - 1.2 * k, h: headH - under - 0.8 * k }, v, cap, t.left.includes(i) ? 'left' : 'center', wrapPitch, vert.size || t.groups?.length ? 'middle' : 'top'));
     }
   });
   y -= headH;
@@ -579,7 +612,8 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
   out.push({ type: 'line', layer, x1: box.x + box.w, y1: top, x2: box.x + box.w, y2: tableBottom });
   for (let i = 1; i < widths.length; i++) {
     const x = colX[i];
-    const segs: [number, number][] = [[headBottom, top]];
+    const g = groupAt(i);
+    const segs: [number, number][] = [[headBottom, g && i > g.at ? top - rh : top]];
     if (subBottom < headBottom && (!subSpan || i >= subSpan)) segs.push([subBottom, headBottom]);
     if (bodyBottom < subBottom) segs.push([bodyBottom, subBottom]);
     if (tableBottom < bodyBottom && (!fSpan || i >= fSpan)) segs.push([tableBottom, bodyBottom]);
