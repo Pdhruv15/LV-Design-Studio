@@ -1,4 +1,5 @@
 import type { Board, Feeder, Project } from '../types';
+import { interlockOfTie, tiePoles } from '../model/interlocks';
 import { DEFAULT_CABLE_TYPE, incomerDeviceOf } from '../types';
 import { boardSupplyText } from '../calc/boardPhases';
 import { boardVoltageV } from '../calc/boardVoltage';
@@ -60,6 +61,9 @@ function normalSupply(project: Project, b: Board): string {
   if (b.sourceKva) return `${txTags(project).get(b.id) ?? 'Transformer'}, ${b.sourceKva} kVA, ${txRatio(project, b)}`;
   return supplyPoint(project, b, false)?.title ?? NONE;
 }
+
+/** " Interlock A with the incomers: 2 of 3 closed." */
+const lockNote = (p: Project, tieId: string): string => { const g = interlockOfTie(p, tieId); return g ? ` Interlock ${g.id} with the incomers: ${g.closed} of ${g.of} closed.` : ''; };
 
 function incomerText(project: Project, b: Board, incomer: Feeder | undefined): string {
   const ats = b.standby ? atsOf(project, b) : undefined;
@@ -203,7 +207,7 @@ function scheduleOf(p: Project, boardId: string, sldNo?: string): PanelSchedule 
       const each = [...new Set(g.tapOffs.map((t) => kw(panelSummary(p, t.board).aggregateKw ?? panelSummary(p, t.board).mdlKw)))];
       return `Maximum demand of ${g.riser.name}: ${g.tapOffCount} board${g.tapOffCount === 1 ? '' : 's'}${each.length === 1 ? ` of ${each[0]} kW each` : ''}${g.result.diversity < 1 - 1e-9 ? `, with a riser diversity of ${g.result.diversity.toFixed(2)}` : ''}.`;
     }),
-    ...(p.ties ?? []).filter((t) => t.a === boardId || t.b === boardId).map((t) => `Coupler ${t.id} to ${t.a === boardId ? t.b : t.a}, ${t.ratingA} A, is normally ${t.closed ? 'closed' : 'open'}.`),
+    ...(p.ties ?? []).filter((t) => t.a === boardId || t.b === boardId).map((t) => `Coupler ${t.id} to ${t.a === boardId ? t.b : t.a}, ${t.ratingA} A ${tiePoles(t)}, is normally ${t.closed ? 'closed' : 'open'}.${lockNote(p, t.id)}`),
     ...(standby ? ['Standby plant is in the connected load and not in the maximum demand.'] : []),
     ...(fireOnly ? ['Loads marked "Fire only" are in the connected load and not in the normal maximum demand.'] : []),
     ...(onlyFire ? ['The loads of this board run only in a fire. Its maximum demand is their full load.'] : []),

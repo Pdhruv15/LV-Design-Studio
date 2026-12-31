@@ -122,7 +122,7 @@ import { syncTypical } from './model/typicalDbs';
 import { autoRunDelayMs, runCalculations, staleStudies, STUDY_LABEL, type CalcRun } from './calc/runs';
 import { StaleBanner } from './components/ui';
 import { generatorScenario, transformerOutage, type SupplyMode } from './calc/scenario';
-import { removeTie, TIE_OPERATION, tieRatings, updateTie } from './model/sldEdit';
+import { removeTie, TIE_NO_INTERLOCK, TIE_OPERATION, TIE_POLES, tieInterlockText, tieRatings, updateTie, type TiePatch } from './model/sldEdit';
 import { typicalImpedancePct } from './calc/txGen';
 import { removeStandby, standbyBreakerA, standbyFor, standbyRatings, updateStandby } from './model/standbyTx';
 import type { ColorBy } from './diagram/heatmap';
@@ -1591,13 +1591,13 @@ export default function App() {
     setProject({ ...project, feeders: project.feeders.map((f) => (f.feedsBoardId === id ? { ...f, lengthToCheck: undefined } : f)) }, { step: true });
   }
   /** A bus coupler's operation or rating (its dialog and the SLD menu). */
-  function applyTie(id: string, patch: { closed?: boolean; ratingA?: number }) {
+  function applyTie(id: string, patch: TiePatch) {
     const t = project.ties?.find((x) => x.id === id);
     if (!t) return;
-    const closed = patch.closed ?? !!t.closed, ratingA = patch.ratingA ?? t.ratingA;
-    if (closed === !!t.closed && ratingA === t.ratingA) return;
-    setProject((p) => updateTie(p, id, { closed, ratingA }), { step: true });
-    setStatus(`${id}: ${ratingA} A, ${closed ? 'normally closed — transformers in parallel' : 'normally open'} (undo with ⌘Z)`);
+    const closed = patch.closed ?? !!t.closed, ratingA = patch.ratingA ?? t.ratingA, poles = patch.poles ?? t.poles ?? 4, interlock = patch.interlock ?? t.interlock !== false;
+    if (closed === !!t.closed && ratingA === t.ratingA && poles === (t.poles ?? 4) && interlock === (t.interlock !== false)) return;
+    setProject((p) => updateTie(p, id, { closed, ratingA, poles, interlock }), { step: true });
+    setStatus(`${id}: ${ratingA} A ${poles === 3 ? 'TP' : '4P'}, ${closed ? 'normally closed — transformers in parallel' : 'normally open'} (undo with ⌘Z)`);
   }
   async function confirmRemoveTie(id: string) {
     if (!(await askUser({ title: `Remove bus coupler ${id}?`, confirmLabel: 'Remove', danger: true }))) return;
@@ -2167,12 +2167,16 @@ export default function App() {
             fields: [
               { key: 'op', label: 'Operation', required: true, options: Object.values(TIE_OPERATION), initial: t.closed ? TIE_OPERATION.closed : TIE_OPERATION.open,
                 hint: 'Normally closed: the busbar fault is from both transformers and they share the load (checked in Transformer & generator)' },
-              { key: 'rating', label: 'Rating', required: true, options: tieRatings(t.ratingA), initial: `${t.ratingA} A` }
+              { key: 'rating', label: 'Rating', required: true, options: tieRatings(t.ratingA), initial: `${t.ratingA} A` },
+              { key: 'poles', label: 'Poles', required: true, options: Object.values(TIE_POLES), initial: t.poles === 3 ? TIE_POLES.three : TIE_POLES.four,
+                hint: 'The transformer incomers it works with have the same poles' },
+              { key: 'interlock', label: 'Interlock', required: true, options: [tieInterlockText(project, id), TIE_NO_INTERLOCK], initial: t.interlock === false ? TIE_NO_INTERLOCK : tieInterlockText(project, id),
+                hint: 'For a normally open coupler. The positions it allows are checked in Transformer & generator' }
             ]
           });
           if (!r) return;
           if (r.op === TIE_OPERATION.remove) { await confirmRemoveTie(id); return; }
-          applyTie(id, { closed: r.op === TIE_OPERATION.closed, ratingA: parseInt(r.rating, 10) || t.ratingA });
+          applyTie(id, { closed: r.op === TIE_OPERATION.closed, ratingA: parseInt(r.rating, 10) || t.ratingA, poles: r.poles === TIE_POLES.three ? 3 : 4, interlock: r.interlock !== TIE_NO_INTERLOCK });
         }}
         onEditStandby={async (id) => {
           const s = project.standbyTxs?.find((x) => x.id === id);

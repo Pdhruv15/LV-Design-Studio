@@ -16,6 +16,7 @@ import { safeFileName, saveBinary, savePdf } from '../../util/files';
 import { generatorBoards, setGenerator } from '../../model/generatorSets';
 import { NumberSetting, Page } from '../ui';
 import { SourcesTable } from './SourcesTable';
+import { CouplerPositionsTable } from './CouplerPositionsTable';
 import { ExistingChecksCard } from './ExistingChecks';
 import { GeneratorConceptTable, SupplyConceptTable } from '../docs/SupplyConcept';
 import { txt } from '../../util/format';
@@ -284,6 +285,7 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
         {counted.length === 0 && gen.circuits.length === 0 && <p className="m">No boards or circuits on the generator yet.</p>}
       </section>
       <SourcesTable project={project} onChange={onChange} onStatus={onStatus} />
+      <CouplerPositionsTable project={project} />
     </Page>
   );
 }

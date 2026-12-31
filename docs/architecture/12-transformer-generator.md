@@ -22,6 +22,8 @@
 | `src/calc/transformerVoltage.ts` | calc | `MV_VOLTAGES_KV`, `LV_VOLTAGES_V`, `TAP_STEPS_PCT`, `VECTOR_GROUPS`, `transformerPrimaryKv`, `tapBoostPct`, `transformerKind` | Transformer primary voltage (own, else grid source, else 11 kV), tap boost on the secondary (counted in the upstream voltage drop at the main board) and the pick-list values |
 | `src/calc/txGen.ts` | calc | `TxGenPlan`, `TXGEN_DEFAULTS`, `txGenPlanOf`, `DEWA_TRANSFORMER_KVA`, `sizesOf`, `typicalImpedancePct`, `transformerChecks`, `sizeTransformers`, `applyTransformer`, `sizeGeneratorByBoards` | Main sizing engine for transformers per MDB and the generator from boards |
 | `src/calc/sizing.ts` | calc | `STANDARD_TRANSFORMER_KVA`, `STANDARD_GENERATOR_KVA`, `chooseGenerator`, `generatorRatedKw`, `generatorForBoard`, `generatorChoiceForBoard`, `isEssential`, `standbyBoards`, `essentialFeeders`, legacy `sizeTransformer`, `sizeGenerator` | Standard size lists, generator selection rule (kVA, kW, motor start), and older whole-project sizing (used only by tests) |
+| `src/model/interlocks.ts` | model | `interlockGroups`, `interlockOfTie`, `couplerLines`, `mainIncomerPoles` | Interlock of incomers and bus couplers, their poles, and the coupler mark on separate sheets |
+| `src/calc/couplerPositions.ts` | calc | `couplerPositions` | Loading, coupler current and fault level in each position the interlock allows |
 | `src/calc/parallelTx.ts` | calc | `parallelOperation` | Load sharing, coupler current and parallel-operation conditions (IEC 60076-8) |
 | `src/model/standbyTx.ts` | model | `addStandby`, `standbySections`, `standbyFor`, `withStandbyUnits` | Standby transformer: where it can go, its default size and breakers, and its place on the MV side |
 | `src/calc/motor.ts` | calc | `STARTERS`, `runningKva`, `startingKva`, `GENERATOR_XD_TRANSIENT_PCT` (25), `MOTOR_START_DIP_LIMIT_PCT` (15), `motorStartDipPct` | Motor starting kVA by starter type and the dip on a generator |
@@ -102,6 +104,11 @@
 **TCL summary form (in `LoadScheduleView`)**
 1. `buildTxSummary` builds the rows. Typing in a cell writes to `board.supply.*`, `summaryLoad`, `summaryMeters` or `mdDemandFactor`. Double-clicking a row opens `TxRowEditDialog`, whose `onSave` sends a patch.
 2. "+ Transformer" → `addTransformerRow`; "+ Substation" → `nextSubstationName`.
+
+**Incomers and couplers (`CouplerPositionsTable`)**
+1. `interlockGroups` groups the main boards joined by normally open couplers. As many breakers may be closed as there are transformers: 2 of 3 for two transformers and a coupler. A coupler set to None (`BusTie.interlock: false`) or normally closed is not in a group.
+2. `couplerPositions` works out normal running and each transformer out, with every coupler or standby transformer that can take its load. A coupler without an interlock is also checked closed with all transformers in. The highest loading and fault level govern.
+3. The coupler dialog on the SLD sets poles and interlock (`updateTie`). The drawings, schedules and BOQ read them from `src/model/interlocks.ts`.
 
 **Sources and their connections (`SourcesTable`)**
 1. `sourceItems` (`src/calc/sourceLinks.ts`) lists each generator and transformer with its rated current, breaker, link (busbar trunking, cable or fire-rated cable), size and length. A size is calculated until one is typed or picked.

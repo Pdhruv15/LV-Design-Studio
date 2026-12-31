@@ -7,7 +7,7 @@ import { switchgearTodos, type SwitchgearTodo } from '../model/turnIntoFull';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import { STATUS_TEXT } from '../calc/statusText';
 import { componentLabel } from '../model/components';
-import type { DrawingInfo, GridSource, Project } from '../types';
+import type { BusTie, DrawingInfo, GridSource, Project } from '../types';
 import { autoCableTypeOf, cableTypeOf, CABLE_TYPE_DEFS } from '../model/cableTypes';
 import { cableRefOf } from '../model/cableRefs';
 import { dbSpares, isDbBoard, spareBreaker } from '../model/spareWays';
@@ -38,7 +38,8 @@ import { upsLoadingPct } from '../calc/sizing';
 import { isMotor, starterInfo, starterOf } from '../calc/motor';
 import { sldDevices } from '../diagram/sldDevices';
 import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, flagReach, placeLines, wayPlace, type FeedFlag } from '../diagram/feedFlag';
-import { elsewhereOf, type DrawnProject } from '../diagram/separateBoards';
+import { couplerLines, interlockOfTie, interlockText, tiePoles } from '../model/interlocks';
+import { elsewhereOf, tiesToOf, type DrawnProject } from '../diagram/separateBoards';
 import { drawnFor, groupEqualDbs } from '../diagram/dbGroups';
 import { ATS_GEN_DX, ATS_GEN_GAP, breakerText, coGenReach, genTexts, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, busbarReach, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, aggregateLines, aggregateText, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
@@ -262,7 +263,7 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
   }
   // Show (a part of the network): a bus coupler to a main board not drawn is a stub beside the busbar, on the side
   // that board stands on in the whole network, with room for its label.
-  const tieStubs = withTieStubs ? outsideTies(project, whole, plan.order) : [];
+  const tieStubs = withTieStubs || tiesToOf(project) ? outsideTies(project, whole, plan.order, tiesToOf(project)) : [];
   for (const t of tieStubs) {
     const r = base.roots.find((x) => x.board.id === t.boardId)!, room = TIE_STUB + Math.max(...t.text.map((x) => textWidth(x, 10)));
     if (t.dir < 0) rootLead.set(t.boardId, (rootLead.get(t.boardId) ?? 0) + room);
@@ -344,12 +345,14 @@ export interface TieStub { tie: NonNullable<Project['ties']>[number]; boardId: s
 const TIE_STUB = 64;
 /** Room added between two main boards for the bus coupler joining them, its symbol and label. */
 const TIE_ROOM = 32;
-const tieLabel = (t: { id: string; ratingA: number }) => `${t.id} · ${t.ratingA} A`;
+const tieLabel = (t: BusTie) => `${t.id} · ${t.ratingA} A ${tiePoles(t)}`;
+/** Under a normally open coupler: its interlock on two lines, so the coupler's section keeps to the width of its label. */
+const tieLock = (whole: Project, t: BusTie) => interlockOfTie(whole, t.id) && interlockText(interlockOfTie(whole, t.id)!).split(/(?<=:) /);
 /** Room for a coupler's texts inside a joined panel: its label, or its load when closed by an outage. */
-const tieWidth = (t: { id: string; ratingA: number }) => Math.ceil(Math.max(textWidth(tieLabel(t), 12, true), textWidth(`CLOSED · ${t.ratingA} A (100%)`, 11, true)) + 16);
+const tieWidth = (t: BusTie) => Math.ceil(Math.max(textWidth('INTERLOCK A:', 10), textWidth(tieLabel(t), 12, true), textWidth(`CLOSED · ${t.ratingA} A (100%)`, 11, true)) + 16);
 /** A joined panel's section takes in its board's instruments that stand left of the busbar. */
 const jointShift = (n: Parameters<typeof instrumentsOutside>[0]) => (instrumentsOutside(n) ? INSTRUMENTS_OUT : 0);
-export function outsideTies(project: Project, whole: Project, order: string[]): TieStub[] {
+export function outsideTies(project: Project, whole: Project, order: string[], sheetOf?: Record<string, string>): TieStub[] {
   const drawn = new Set(project.boards.filter((b) => !b.upstreamId).map((b) => b.id));
   const at = new Map(order.map((id, i) => [id, i]));
   const out: TieStub[] = [];
@@ -357,7 +360,7 @@ export function outsideTies(project: Project, whole: Project, order: string[]): 
     const [here, other] = drawn.has(tie.a) && !drawn.has(tie.b) ? [tie.a, tie.b] : drawn.has(tie.b) && !drawn.has(tie.a) ? [tie.b, tie.a] : [];
     if (!here || !other || !whole.boards.some((b) => b.id === other)) continue;
     const tag = txName(whole, other);
-    out.push({ tie, boardId: here, dir: (at.get(other) ?? Infinity) < (at.get(here) ?? 0) ? -1 : 1, text: [`${tie.id} to ${other}`, ...(tag ? [`(${tag})`] : [])] });
+    out.push({ tie, boardId: here, dir: (at.get(other) ?? Infinity) < (at.get(here) ?? 0) ? -1 : 1, text: sheetOf ? couplerLines(whole, tie, other, sheetOf[other]) : [`${tie.id} to ${other}`, ...(tag ? [`(${tag})`] : [])] });
   }
   return out;
 }
@@ -2172,9 +2175,10 @@ export default function SystemDiagram({
               <rect x={mx - 9} y={y - 9} width="18" height="18" rx="2" className="sym" />
               {shut ? <line x1={mx - 9} y1={y} x2={mx + 9} y2={y} className="ln" /> : <line x1={mx - 6} y1={y + 6} x2={mx + 6} y2={y - 6} className="ln" />}
               <text x={mx} y={y - 16} textAnchor="middle" className="b">{sc ? t.id : tieLabel(t)}</text>
-              <text x={mx} y={y + 24} textAnchor="middle" className={run ? `res ${run.loadingPct > 100 ? 'bad' : run.loadingPct > 85 ? 'warn' : 'ok'}` : 'm'}>
+              <text x={mx} y={y + (!sc && tieLock(whole, t) ? 21 : 24)} textAnchor="middle" className={run ? `res ${run.loadingPct > 100 ? 'bad' : run.loadingPct > 85 ? 'warn' : 'ok'}` : 'm'}>
                 {run ? `CLOSED · ${fmtFixed(run.currentA, 0)} A (${fmtFixed(run.loadingPct, 0)}%)` : t.closed ? 'N/C' : 'N/O'}
               </text>
+              {!sc && tieLock(whole, t)?.map((l, i) => <text key={l} x={mx} y={y + 31 + i * 10} textAnchor="middle" className="m tie-lock" style={{ fontSize: 10 }}>{l}</text>)}
             </g>
           );
         })}
@@ -2235,7 +2239,7 @@ export default function SystemDiagram({
               <line x1={cx + d * 9} y1={y} x2={end} y2={y} className="tie-ln" data-dxf-layer="BUSBAR" />
               <circle cx={end + d * 2.2} cy={y} r="2.2" className="sym" />
               <text className="m" x={end + d * 8} y={y - 3} textAnchor={d < 0 ? 'end' : 'start'} style={{ fontSize: 10 }}>{t.text[0]}</text>
-              {t.text[1] && <text className="m" x={end + d * 8} y={y + 10} textAnchor={d < 0 ? 'end' : 'start'} style={{ fontSize: 10 }}>{t.text[1]}</text>}
+              {t.text.slice(1).map((l, i) => <text key={l} className="m" x={end + d * 8} y={y + 10 + i * 12} textAnchor={d < 0 ? 'end' : 'start'} style={{ fontSize: 10 }}>{l}</text>)}
             </g>
           );
         })}
@@ -2848,6 +2852,7 @@ export default function SystemDiagram({
                           <text x={n.x + 10} y={sy + 9} className="dev">{t.device}</text>
                           {/* Red when the breaker can't break the board's prospective fault current. */}
                           {t.icu && <text x={n.x + 10} y={sy + 21} className="dev-k" style={t.low ? { fill: 'var(--bad)' } : undefined}>{t.icu}</text>}
+                          {t.lock && <text x={n.x + 10} y={sy + 21} className="dev-k">{t.lock}</text>}
                         </>
                       );
                     })()}

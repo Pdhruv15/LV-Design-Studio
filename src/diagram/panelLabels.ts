@@ -2,6 +2,7 @@ import type { Board, Feeder, Project, SpareWay } from '../types';
 import { generatorNotes } from '../calc/sourceLinks';
 import { sharedGeneratorOf } from '../model/generatorSets';
 import { incomerDeviceOf } from '../types';
+import { incomerInterlock, mainIncomerPoles } from '../model/interlocks';
 import { cableTypeOf, needsFireRated } from '../model/cableTypes';
 import { cpcOf } from '../calc/cableTable';
 
@@ -106,15 +107,16 @@ export const spareReach = (w: SpareWay) => (w.kind === 'space'
 
 /** The incomer's switching device and its breaking capacity: "500 A TP MCCB", "Icu 36 kA" (with "< Isc …" when it can't
  * break the board's prospective fault current, unless that fault level is only assumed). An isolator or a non-automatic
- * breaker has no trip and breaks no fault, so it prints no Icu. */
-export function incomerTexts(project: Project, b: Board): { device: string; icu?: string; low: boolean } | undefined {
+ * breaker has no trip and breaks no fault, so it prints no Icu. A main board's incomer names its interlock with the couplers. */
+export function incomerTexts(project: Project, b: Board): { device: string; icu?: string; low: boolean; lock?: string } | undefined {
   const dev = incomerDeviceOf(b);
   if (!dev || b.standby) return undefined;
   const inc = project.feeders.find((f) => f.feedsBoardId === b.id && f.boardId === b.upstreamId);
   const rating = inc?.breakerRatingA ?? b.ratedCurrentA;
-  const poles = inc ? (inc.cores >= 3 ? 'TP' : 'SP') : 'TP';
+  const poles = inc ? (inc.cores >= 3 ? 'TP' : 'SP') : !b.upstreamId && b.sourceKva ? mainIncomerPoles(project, b.id) : 'TP';
+  const lock = b.upstreamId ? undefined : incomerInterlock(project, b.id);
   const device = `${rating ? `${rating} A ` : ''}${poles} ${dev === 'MCCB-NA' ? 'MCCB (NA)' : dev === 'ISOL' ? 'ISOLATOR' : dev}`;
-  if (!inc?.breakerIcuKa || dev === 'ISOL' || dev === 'MCCB-NA') return { device, low: false };
+  if (!inc?.breakerIcuKa || dev === 'ISOL' || dev === 'MCCB-NA') return { device, low: false, ...(lock ? { lock } : {}) };
   const isc = faultWithUnits(project, b.id, impedanceToBoard(project, b.id)).ikKa;
   // An assumed source (placeholder fault level) is no ground for calling the Icu too low.
   const low = Number.isFinite(isc) && inc.breakerIcuKa < isc - 1e-6 && !sourceAssumed(project, b.id);
@@ -158,7 +160,7 @@ export const flagGenReach = (project: Project, b: Board) => ATS_GEN_GAP + ATS_GE
  * generator (a mains / generator changeover draws its own incomers, kept clear by its slots). */
 export function incomerReach(project: Project, b: Board): number {
   const t = incomerTexts(project, b);
-  const own = t ? 10 + Math.max(textWidth(t.device, 11, true), t.icu ? textWidth(t.icu, 10) : 0) : 0;
+  const own = t ? 10 + Math.max(textWidth(t.device, 11, true), t.icu ? textWidth(t.icu, 10) : 0, t.lock ? textWidth(t.lock, 10) : 0) : 0;
   const ats = b.standby && !isInterlocked(b) ? atsOf(project, b) : undefined;
   const sb = ats ? Math.max(...atsLines(ats).map((s, i) => 35 + textWidth(s, i ? 10 : 11, !i)), ATS_GEN_DX + ATS_GEN_TEXT + genTextWidth(project, b)) : 0;
   return Math.max(own, sb);

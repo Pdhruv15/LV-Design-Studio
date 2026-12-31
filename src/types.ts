@@ -1692,6 +1692,9 @@ export interface BusTie {
   b: string;
   ratingA: number;
   closed?: boolean; // normally closed: transformers in parallel (default normally open)
+  poles?: 3; // default 4: the neutral is switched
+  /** false: no interlock with the incomers, so it can be closed with both transformers in (src/model/interlocks.ts). */
+  interlock?: false;
 }
 
 /** Standby transformer on a main LV panel: no board of its own, and no load in normal running. It has a normally open

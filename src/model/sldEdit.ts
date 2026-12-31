@@ -1,6 +1,7 @@
 import { selectCable } from '../calc/electrical';
 import { applyRecommendation, generatorForBoard, generatorChoiceForBoard, recommend, sizePfc, STANDARD_BREAKER_A } from '../calc/sizing';
 import type { LibraryLoad } from '../database/database';
+import { interlockOfTie } from './interlocks';
 import { BOARD_KINDS, settingsOf, type Board, type BoardKind, type Feeder, type LoadType, type MvSource, type MvSourceKind, type Project, type StarterType } from '../types';
 import { isMotor, STARTERS } from '../calc/motor';
 import { applyPreset, canDropPreset, type FeederPreset } from './presets';
@@ -621,17 +622,26 @@ export const TIE_OPERATION = {
   closed: 'Normally closed — transformers in parallel',
   remove: 'Remove this coupler'
 } as const;
+export const TIE_POLES = { four: '4P', three: 'TP (3 poles)' } as const;
+/** What a coupler's Interlock choice says: how many of its group may be closed at once, or none. */
+export const TIE_NO_INTERLOCK = 'None: it can close with both transformers in';
+export function tieInterlockText(project: Project, id: string): string {
+  const g = interlockOfTie(updateTie(project, id, { closed: false, interlock: true }), id);
+  return g ? `${g.id}: ${g.closed} of ${g.of} closed, with the incomers` : 'With the incomers';
+}
 export const tieRatings = (ratingA: number): string[] =>
   [...new Set([...STANDARD_BREAKER_A.filter((a) => a >= 400), ratingA])].sort((x, y) => x - y).map((a) => `${a} A`);
 
-/** Sets a coupler's rating or operation: `closed` = normally closed (transformers in parallel); open drops the flag. */
-export const updateTie = (project: Project, id: string, patch: { ratingA?: number; closed?: boolean }): Project => ({
+export interface TiePatch { ratingA?: number; closed?: boolean; poles?: 3 | 4; interlock?: boolean }
+/** Sets a coupler's rating, operation, poles or interlock: `closed` = normally closed (transformers in parallel). The
+ * usual values (open, 4 poles, interlocked) drop their flag. */
+export const updateTie = (project: Project, id: string, patch: TiePatch): Project => ({
   ...project,
   ties: (project.ties ?? []).map((t) => {
     if (t.id !== id) return t;
-    const { closed: _closed, ...rest } = t;
-    const closed = patch.closed ?? t.closed;
-    return { ...rest, ratingA: patch.ratingA ?? t.ratingA, ...(closed ? { closed: true } : {}) };
+    const { closed: _closed, poles: _poles, interlock: _interlock, ...rest } = t;
+    const closed = patch.closed ?? t.closed, poles = patch.poles ?? t.poles, interlock = patch.interlock ?? t.interlock;
+    return { ...rest, ratingA: patch.ratingA ?? t.ratingA, ...(closed ? { closed: true } : {}), ...(poles === 3 ? { poles } : {}), ...(interlock === false ? { interlock } : {}) };
   })
 });
 
