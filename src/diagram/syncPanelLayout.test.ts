@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { syncPanel, syncPanelsOf } from '../calc/mvSyncPanel';
 import { patchCubicle, patchSyncPanel, addCubicle } from '../model/mvSyncEdit';
 import { newProject, type MvSource, type Project } from '../types';
-import { syncPanelGeom } from './syncPanelLayout';
+import { SYNC_FRAME, syncPanelGeom } from './syncPanelLayout';
 
 const DG: MvSource = { id: 'DG-1', name: 'Gensets', kind: 'generator', kva: 2000, units: 3, nPlusOne: true, xdPct: 15, stepUp: { kva: 6000, zPct: 6, lvKv: 0.415 } };
 const project = (over: Partial<MvSource> = {}): Project => ({
@@ -37,7 +37,10 @@ describe('MV sync panel single line', () => {
     expect(g.coupler!.breaker!.position).toBe('Normally closed');
     expect(g.coupler!.x1).toBe(g.buses[0].x2);
     expect(g.coupler!.x2).toBe(g.buses[1].x1);
-    expect(g.coupler!.breaker!.x).toBeLessThan(g.coupler!.riser!.x);
+    const { breaker, riser, x1, x2 } = g.coupler!;
+    expect(breaker!.x - breaker!.half - SYNC_FRAME).toBeGreaterThan(x1);
+    expect(riser!.x - riser!.half - SYNC_FRAME).toBeGreaterThan(breaker!.x + breaker!.half + SYNC_FRAME);
+    expect(riser!.x + riser!.half + SYNC_FRAME).toBeLessThan(x2);
     expectClear(g);
   });
 

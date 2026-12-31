@@ -135,6 +135,8 @@ describe('panel schedule sheet', () => {
     expect(pages.length).toBeGreaterThan(1);
     expect(pages.flatMap((p) => p.table?.rows ?? [])).toHaveLength(71);
     expect(pages.filter((p) => p.under)).toEqual([pages[pages.length - 1]]);
+    // The notes on the left, the maximum demand on the right.
+    expect(pages[pages.length - 1].under!.columns.map((c) => !!c.table)).toEqual([false, true]);
     expect(pages[0].table!.foot).toEqual([]);
     const html = buildSldSheetHtml(long, '', 'A3', infoFor('EB', s));
     expect(html).toContain('E-SCH-001 — CONTINUATION 1 OF');

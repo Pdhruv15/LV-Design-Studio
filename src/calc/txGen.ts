@@ -1,3 +1,4 @@
+import { riserShare } from './riserShare';
 import { dutyOf, fireLoad, normalKw } from './circuitDuty';
 import { generatorBoards } from '../model/generatorSets';
 import type { Board, Feeder, Project } from '../types';
@@ -162,7 +163,7 @@ export function sizeTransformers(project: Project, plan: TxGenPlan = txGenPlanOf
     for (const f of project.feeders.filter((x) => x.boardId === b.id)) {
       if (f.feedsBoardId) {
         const t = boardTotals(project, f.feedsBoardId);
-        breakdown.push({ id: f.feedsBoardId, label: project.boards.find((x) => x.id === f.feedsBoardId)?.name ?? f.feedsBoardId, kva: Math.hypot(t.demandKw, t.demandKvar) });
+        breakdown.push({ id: f.feedsBoardId, label: project.boards.find((x) => x.id === f.feedsBoardId)?.name ?? f.feedsBoardId, kva: Math.hypot(t.demandKw, t.demandKvar) * riserShare(project, f) });
       } else if (!f.generation) {
         const kw = normalKw(f);
         ownP += kw;

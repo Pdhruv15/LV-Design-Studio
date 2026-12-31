@@ -1,0 +1,4 @@
+{
+  "title": "Substation load schedule, and every load schedule in the drawing set",
+  "text": "A new sheet adds up the transformers and main boards: connected load, maximum demand, power factor and loading before and with the capacitor banks, the load with one transformer out, and the standby generator. A new SLD set now includes this sheet and the load schedules of the boards. For a set you already have, use New sheet, Missing load schedules. Equal boards share one schedule that names them all. The Load schedules report starts with the same schedules, and the check before issue tells you which boards have none."
+}

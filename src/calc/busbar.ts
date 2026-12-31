@@ -8,6 +8,9 @@ import { faultWithUnits, impedanceToBoard, sourceAssumed, upstreamVoltageDropPct
 import { STANDARD_BREAKER_A } from './sizing';
 import { fig } from '../util/format';
 import { findFloor, floorList, levelKey } from '../model/levels';
+import { riserDiversityOf, riserShare } from './riserShare';
+
+export { iecDiversity, riserDiversityOf } from './riserShare';
 
 /** Busbar trunking risers (busway) for high-rise buildings, instead of
  * cables: a riser from a main board up the building with a tap-off unit on
@@ -97,6 +100,8 @@ export interface BusRiser {
    * maximum demand on its MD form), 'iec' = IEC 61439-6 by the number of tap-offs. Absent = 'forms'
    * when every floor is an existing board, else 'iec'. */
   diversityRule?: 'forms' | 'iec';
+  /** The source board counts its floors after this diversity too (riserShare). Absent = it counts them in full. */
+  diversityInSource?: boolean;
   ambientC?: number; // default: the project's
   /** Where the tap-off heights come from: 'levels' = each floor's own elevation in Building information (above or below the
    * source board's level), 'one' = floorHeightM and offsetFloors. Absent = 'levels' when every floor has a level, else 'one'. */
@@ -113,9 +118,6 @@ export const newRiser = (id: string, sourceBoardId?: string): BusRiser => ({
   id, name: `Busbar riser ${id}`, sourceBoardId, material: 'cu', feedM: 10, floorHeightM: 3.6, offsetFloors: 1, elementM: 3, elbows: 2,
   floors: Array.from({ length: 6 }, (_, i) => ({ id: `F${i + 1}`, name: `Level ${i + 1}`, kw: 60, pf: 0.9 }))
 });
-
-/** Rated diversity factor for a number of circuits (IEC 61439-6 / 61439-1 Table 101). */
-export const iecDiversity = (circuits: number) => (circuits <= 1 ? 1 : circuits <= 3 ? 0.9 : circuits <= 5 ? 0.8 : circuits <= 9 ? 0.7 : 0.6);
 
 /** Ambient derating, 40 °C reference (typical busway: ≈ 1 % per °C above 40 °C). */
 export const ambientFactor = (ambientC: number) => Math.min(1.1, Math.max(0.6, 1 - Math.max(-10, ambientC - 40) * 0.01));
@@ -192,15 +194,6 @@ export interface RiserResult {
 }
 
 const pfOf = (pf?: number) => Math.min(Math.max(pf ?? 0.9, 0.3), 1);
-
-/** The riser's diversity and the rule it came from: typed, else the chosen rule, else 'forms' (1.0) when
- * every floor is a board and IEC 61439-6 by tap-offs otherwise. */
-export function riserDiversityOf(project: Project, r: BusRiser, tapOffs: number): { value: number; rule: 'typed' | 'forms' | 'iec'; allBoards: boolean } {
-  const allBoards = r.floors.length > 0 && r.floors.every((f) => !!f.boardId && project.boards.some((b) => b.id === f.boardId));
-  if (r.diversity !== undefined) return { value: r.diversity, rule: 'typed', allBoards };
-  const rule = r.diversityRule ?? (allBoards ? 'forms' : 'iec');
-  return { value: rule === 'forms' ? 1 : iecDiversity(tapOffs), rule, allBoards };
-}
 
 /** The voltage of a riser, V: its source board's, else the project's. */
 export const riserVoltageV = (project: Project, r: BusRiser): number => (r.sourceBoardId ? boardVoltageV(project, r.sourceBoardId) : project.voltageV);
@@ -328,6 +321,7 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   else if (diversityRule === 'forms') notes.push('Diversity 1.0: each tap-off at its maximum demand on its MD form (TCL × DF)');
   else if (allBoards) notes.push(`Riser diversity ${diversity} (IEC 61439, ${tapOffs} tap-offs) on top of the boards' maximum demand on their MD forms`);
   else notes.push(`Diversity ${diversity} for ${tapOffs} tap-offs (IEC 61439-6)`);
+  if (r.floors.some((f) => riserShare(project, { boardId: r.sourceBoardId ?? '', feedsBoardId: f.boardId }) < 1)) notes.push(`This diversity also counts in the maximum demand of ${r.sourceBoardId}`);
   if (derate < 1) notes.push(`Ambient ${ambientC} °C: rating × ${derate.toFixed(2)}`);
   return {
     riser: r, tapOffs, connectedKw: P, diversity, diversityRule, allBoards, demandKw, demandKva, pf, designA, ambientC, derate, requiredA,

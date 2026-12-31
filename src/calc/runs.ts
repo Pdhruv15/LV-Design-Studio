@@ -63,8 +63,15 @@ export function fingerprint(project: Project, key: StudyKey): string {
     ...(key === 'sizing' && project.standbyTxs?.length ? [project.standbyTxs] : []),
     // Cable trays set the grouping factor of the cables on them.
     key === 'checks' ? [project.trays ?? null, project.feeders.map((f) => f.trayRoute ?? null)] : null,
+    ...countedRisers(project, key),
     ...mvInputs(project, key)
   ]);
+}
+
+/** Busbar risers whose diversity counts at their source board set the demand above them. Added only when ticked, so older results stay current. */
+function countedRisers(project: Project, key: StudyKey): unknown[] {
+  const on = key === 'checks' ? (project.busRisers ?? []).filter((r) => r.diversityInSource) : [];
+  return on.length ? [on] : [];
 }
 
 /** The MV side behind the LV boards: the grid fault level and the MV sources (gensets, PV, BESS, wind) set every
@@ -119,6 +126,7 @@ function sameInputs(a: Project, b: Project, key: StudyKey): boolean {
     && (!(key === 'sizing' || key === 'checks' || key === 'fault' || key === 'protection') || sameJson(a.ties, b.ties))
     && (key !== 'sizing' || sameJson(a.standbyTxs, b.standbyTxs))
     && (key !== 'checks' || (sameJson(a.trays, b.trays) && sameList(a.feeders, b.feeders, ['trayRoute'])))
+    && sameJson(countedRisers(a, key), countedRisers(b, key))
     && sameJson(mvInputs(a, key), mvInputs(b, key));
 }
 

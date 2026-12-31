@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   AlignJustify, AlignLeft, ArrowDown, ArrowUp, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileSpreadsheet, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, Paintbrush, RemoveFormatting,
-  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link, Link2, Cloud, Highlighter as MarkIcon, ListChecks, SlidersHorizontal, Stamp, Strikethrough, Triangle, Type, Undo as WithdrawIcon, LibraryBig, Save, Image as ImageIcon, RectangleHorizontal, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
-} from 'lucide-react';
+  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link, Link2, Cloud, Highlighter as MarkIcon, ListChecks, SlidersHorizontal, Stamp, Strikethrough, Triangle, Type, Undo as WithdrawIcon, LibraryBig, Save, Image as ImageIcon, RectangleHorizontal, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap, FileCog } from 'lucide-react';
 import type { Project } from '../../types';
 import {
-  addClause, addDetail, addSection, indentClause, lineText, maxLevel, missingText, withAppendix, moveClause, moveSection, removeClause, removeSection, slotText, specFields, specSetup, specView, withClause, withContents, withCover,
+  addClause, addSection, indentClause, lineText, maxLevel, missingText, withAppendix, moveClause, moveSection, removeClause, removeSection, slotText, specFields, specSetup, specView, withClause, withContents, withCover,
   withSectionIncluded, withSectionTitle, withSetup, fieldKeys, captionText, type SpecBlock, type SpecClause, type SpecDoc, type SpecKind, type SpecLine, type SpecMark, type SpecRun, type SpecSchedule, type SpecSetup, type SpecStyle
 } from '../../model/specDoc';
 import { headingPt, specStyle } from '../../model/specStyle';
@@ -38,6 +37,7 @@ import {
 const CSS = `${RIBBON_CSS}
 .spx { display: flex; flex-direction: column; gap: 6px; color: var(--tx); min-width: 0; }
 .spx-note { font-size: 12px; color: var(--mut); margin: 0; }
+.spx-hint { padding: 0 8px 6px; }
 .spx-strip { display: flex; gap: 16px; min-width: 0; padding-left: 16px; font-size: 12px; color: var(--mut); }
 .spx-strip span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .spx-strip b { color: var(--tx); font-weight: 600; }
@@ -320,7 +320,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance'>(null);
-  const [topic, setTopic] = useState<SpecTopic>('document');
+  const [topic, setTopic] = useState<SpecTopic | null>(null);
   const docStyle = useMemo(() => specStyle(doc), [doc]);
   const paperSty = useMemo(() => paperStyle(docStyle), [docStyle]);
   const hasPageSetup = Boolean(doc.setup && Object.entries(doc.setup).some(([k, v]) => k !== 'logo' && k !== 'style' && v !== undefined));
@@ -349,8 +349,8 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const [hitIndex, setHitIndex] = useState(0);
   const scrollHit = useRef(false);
   const [scrollTick, setScrollTick] = useState(0);
-  const findOpen = panel === 'find' && tab !== 'setup' && tab !== 'review';
-  const refOpen = side === 'refs' && tab !== 'setup' && tab !== 'review';
+  const findOpen = panel === 'find' && tab !== 'review';
+  const refOpen = side === 'refs' && tab !== 'review';
   const refRows = useMemo(() => {
     if (!refOpen) return [];
     const out: { id: string; num: string; text: string; ref: { text: string; no: string } }[] = [];
@@ -1014,25 +1014,26 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           </>
         ) : tab === 'setup' ? (
           <>
-            <Group name="Design">
-              <button type="button" className="prb-big" onClick={() => setTopic('params')} aria-pressed={topic === 'params'} title="Design parameters"><SlidersHorizontal size={26} aria-hidden /><span>Design parameters</span></button>
-            </Group>
-            <Group name="Information">
-              <Big icon={ListPlus} label="Add detail" onClick={() => { save(addDetail(doc)); setTopic('document'); }} />
+            <Group name="Settings">
+              <Big icon={FileText} label="Document details" onClick={() => setTopic('document')} />
+              <Big icon={BookOpen} label="Cover and contents" onClick={() => setTopic('cover')} />
+              <Big icon={FileCog} label="Page setup" onClick={() => setTopic('page')} />
+              <Big icon={Rows3} label="Header and footer" onClick={() => setTopic('header')} />
+              <Big icon={Type} label="Styles" onClick={() => setTopic('styles')} />
+              <Big icon={SlidersHorizontal} label="Design parameters" onClick={() => setTopic('params')} />
             </Group>
             <Group name="Logo">
-              <Big icon={ImagePlus} label="Choose logo" onClick={() => { setTopic('header'); logoFile.current?.click(); }} />
-              <Big icon={ImageMinus} label="Use project logo" onClick={() => { save(withSetup(doc, { logo: undefined })); setTopic('header'); }} disabled={!doc.setup?.logo} />
+              <Big icon={ImagePlus} label="Choose logo" onClick={() => logoFile.current?.click()} />
+              <Big icon={ImageMinus} label="Use project logo" onClick={() => save(withSetup(doc, { logo: undefined }))} disabled={!doc.setup?.logo} />
             </Group>
             <Group name="Pages">
               <Rows>
-                <Small icon={BookOpen} label="Cover page" onClick={() => { save(withCover(doc, { on: !setup.cover.on })); setTopic('cover'); }} pressed={setup.cover.on} />
-                <Small icon={TableOfContents} label="Contents page" onClick={() => { save(withContents(doc, { on: !setup.contents.on })); setTopic('cover'); }} pressed={setup.contents.on} />
+                <Small icon={BookOpen} label="Cover page" onClick={() => save(withCover(doc, { on: !setup.cover.on }))} pressed={setup.cover.on} />
+                <Small icon={TableOfContents} label="Contents page" onClick={() => save(withContents(doc, { on: !setup.contents.on }))} pressed={setup.contents.on} />
               </Rows>
             </Group>
             <Group name="Page">
-              <button type="button" className="prb-big" onClick={() => setTopic('styles')} aria-pressed={topic === 'styles'} title="Document styles"><Type size={26} aria-hidden /><span>Document styles</span></button>
-              <Big icon={RotateCcw} label="Default page setup" onClick={() => { resetPageSetup(); setTopic('page'); }} disabled={!hasPageSetup} />
+              <Big icon={RotateCcw} label="Default page setup" onClick={resetPageSetup} disabled={!hasPageSetup} />
             </Group>
             <Group name="Output">
               <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
@@ -1184,7 +1185,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           </div>
         </section>
       )}
-      {panel === 'save' && tab !== 'setup' && tab !== 'review' && (
+      {panel === 'save' && tab !== 'review' && (
         <section className="spx-card" aria-label="Save as template">
           <h4>Save as template</h4>
           <div className="spx-form" style={{ maxWidth: 640 }}>
@@ -1205,7 +1206,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </section>
       )}
       <input ref={wordFile} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-label="Word document" hidden onChange={(e) => { void openWord(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
-      {panel === 'link' && tab !== 'setup' && tab !== 'review' && (
+      {panel === 'link' && tab !== 'review' && (
         <section className="spx-card" aria-label="Link values to the project">
           <h4>Link values to the project</h4>
           {suggestions.length === 0 && <p className="spx-note">No project value is typed in the wording. Where a clause should follow the project, click it and use Insert field.</p>}
@@ -1222,7 +1223,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           </div>
         </section>
       )}
-      {panel === 'library' && tab !== 'setup' && tab !== 'review' && (
+      {panel === 'library' && tab !== 'review' && (
         <section className="spx-card" aria-label="Templates">
           <h4>Templates</h4>
           {templates.length === 0 && <p className="spx-note">No templates yet. Write a product specification once — a heading with its clauses, a section or the whole document — then use Save as template.</p>}
@@ -1417,8 +1418,6 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </div>
         </>
         )
-      ) : tab === 'setup' ? (
-        <SpecSettings topic={topic} onTopic={setTopic} doc={doc} project={project} view={view} save={save} onStatus={onStatus} onChooseLogo={() => logoFile.current?.click()} />
       ) : (
       <div className="spx-cols">
         <section ref={refCard} className="spx-card spx-secs" aria-label={refOpen ? 'Clause reference' : 'Sections'} onKeyDown={(e) => { if (refOpen && e.key === 'Escape') setSide('sections'); }}>
@@ -1641,7 +1640,8 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </div>
       </div>
       )}
-      <p className="spx-note">Click a clause to edit it; click elsewhere to finish, Esc to cancel. Copy cells in Sheets or Excel, click the page and press Ctrl+V to put them in as a table; a copied picture goes in the same way.</p>
+      {topic && <SpecSettings topic={topic} onClose={() => setTopic(null)} doc={doc} project={project} view={view} save={save} onStatus={onStatus} onChooseLogo={() => logoFile.current?.click()} />}
+      <p className="spx-note spx-hint">Click a clause to edit it; click elsewhere to finish, Esc to cancel. Copy cells in Sheets or Excel, click the page and press Ctrl+V to put them in as a table; a copied picture goes in the same way.</p>
     </div>
   );
 }

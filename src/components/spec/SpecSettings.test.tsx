@@ -33,10 +33,12 @@ const render = (p: Project) => {
 };
 const tabTo = (name: string) => act(() => [...document.querySelectorAll<HTMLButtonElement>('.prb-tab')].find((t) => t.textContent === name)!.click());
 const tool = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.prb button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label)!;
-const topicTabs = () => [...document.querySelectorAll<HTMLButtonElement>('.spx-set-nav [role="tab"]')];
-const topicTab = (name: string) => topicTabs().find((b) => b.querySelector('.spx-set-tab-name')?.textContent === name)!;
-const openTopic = (name: string) => act(() => topicTab(name).click());
-const summaryOf = (name: string) => topicTab(name).querySelector('.spx-set-tab-sum')!.textContent;
+const RIBBON: Record<string, string> = { Document: 'Document details', Page: 'Page setup' };
+const openTopic = (name: string) => {
+  act(() => document.querySelector<HTMLButtonElement>('.spx-dlg-head button')?.click());
+  act(() => tool(RIBBON[name] ?? name).click());
+};
+const openName = () => document.querySelector('.spx-dlg-head h3')?.textContent ?? null;
 const box = (label: string) => document.querySelector<HTMLInputElement>(`.spx-setup [aria-label="${label}"]`)!;
 const commit = (label: string, value: string) => act(() => {
   const el = box(label);
@@ -55,6 +57,7 @@ describe('SpecSettings panel', () => {
     tabTo('Specification');
 
     // Document topic
+    openTopic('Document');
     expect(box('Document title')).not.toBeNull();
     expect(box('Document number')).not.toBeNull();
     expect(box('Status')).not.toBeNull();
@@ -110,116 +113,30 @@ describe('SpecSettings panel', () => {
     expect(document.querySelector('section[aria-label="Design parameters"]')).not.toBeNull();
   });
 
-  it('updates live summaries for all six topics', () => {
-    render({ ...sampleProject, drawing: { ...sampleProject.drawing, logo: TINY_PNG } });
-    tabTo('Specification');
-
-    expect(summaryOf('Document')).toBe('Electrical specification');
-    expect(summaryOf('Cover and contents')).toBe('Cover, contents');
-    expect(summaryOf('Page')).toBe('A4 portrait');
-    expect(summaryOf('Header and footer')).toBe('Text only');
-    expect(summaryOf('Styles')).toBe('Standard');
-    expect(summaryOf('Design parameters')).toBe('None yet');
-
-    commit('Document number', 'SPEC-E-001');
-    expect(summaryOf('Document')).toBe('SPEC-E-001');
-
-    openTopic('Cover and contents');
-    act(() => document.querySelector<HTMLInputElement>('#spx-toc-on')!.click());
-    expect(summaryOf('Cover and contents')).toBe('Cover only');
-    act(() => document.querySelector<HTMLInputElement>('#spx-cov-on')!.click());
-    expect(summaryOf('Cover and contents')).toBe('None');
-    act(() => document.querySelector<HTMLInputElement>('#spx-toc-on')!.click());
-    expect(summaryOf('Cover and contents')).toBe('Contents only');
-
-    openTopic('Page');
-    choose('Paper', 'A3');
-    choose('Orientation', 'landscape');
-    expect(summaryOf('Page')).toBe('A3 landscape');
-
-    openTopic('Header and footer');
-    commit('Watermark', 'DRAFT');
-    expect(summaryOf('Header and footer')).toBe('Text only, watermark DRAFT');
-    choose('Logo position', 'header-left');
-    expect(summaryOf('Header and footer')).toBe('Logo, watermark DRAFT');
-
-    openTopic('Styles');
-    choose('Text size', '11');
-    expect(summaryOf('Styles')).toBe('Arial 11 pt');
-    const saveOfficeBtn = [...document.querySelectorAll<HTMLButtonElement>('.spx-set-main button')].find((b) => b.textContent === 'Save as my office style')!;
-    act(() => saveOfficeBtn.click());
-    expect(summaryOf('Styles')).toBe('My office style');
-
-    openTopic('Design parameters');
-    const addParamBtn = [...document.querySelectorAll<HTMLButtonElement>('.spx-set-main button')].find((b) => b.textContent === 'Add parameter')!;
-    act(() => addParamBtn.click());
-    act(() => addParamBtn.click());
-    expect(summaryOf('Design parameters')).toBe('2 set');
-  });
-
-  it('supports arrow, Home and End keys with roving tabIndex on the topic list', () => {
+  it('shows no settings until a ribbon button asks, and closes again with the button or Escape', () => {
     render(sampleProject);
     tabTo('Specification');
+    expect(openName()).toBeNull();
+    expect(document.querySelector('.spx-cols')).not.toBeNull();
 
-    const tabs = topicTabs();
-    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
-    expect(tabs[0].tabIndex).toBe(0);
-    expect(tabs[1].tabIndex).toBe(-1);
-
-    const key = (el: HTMLElement, k: string) => act(() => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); });
-    act(() => tabs[0].focus());
-    key(tabs[0], 'ArrowDown');
-    expect(topicTab('Cover and contents').getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(topicTab('Cover and contents'));
-    expect(topicTab('Cover and contents').tabIndex).toBe(0);
-    expect(topicTab('Document').tabIndex).toBe(-1);
-
-    key(topicTab('Cover and contents'), 'End');
-    expect(topicTab('Design parameters').getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(topicTab('Design parameters'));
-
-    key(topicTab('Design parameters'), 'ArrowDown');
-    expect(topicTab('Document').getAttribute('aria-selected')).toBe('true');
-
-    key(topicTab('Document'), 'ArrowUp');
-    expect(topicTab('Design parameters').getAttribute('aria-selected')).toBe('true');
-
-    key(topicTab('Design parameters'), 'Home');
-    expect(topicTab('Document').getAttribute('aria-selected')).toBe('true');
+    for (const name of ['Document details', 'Cover and contents', 'Page setup', 'Header and footer', 'Styles', 'Design parameters']) {
+      act(() => tool(name).click());
+      expect(openName()).toBe(name);
+      act(() => document.querySelector<HTMLButtonElement>(`[aria-label="Close ${name}"]`)!.click());
+      expect(openName()).toBeNull();
+    }
+    act(() => tool('Page setup').click());
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(openName()).toBeNull();
   });
 
-  it('ribbon buttons open their matching topic', () => {
+  it('ribbon toggles change the setup without opening a window', () => {
     render({ ...sampleProject, spec: { ...starterSpec(sampleProject), setup: { paper: 'A3', logo: TINY_PNG, logoPlace: 'header-left' } } });
     tabTo('Specification');
-
-    act(() => tool('Design parameters').click());
-    expect(topicTab('Design parameters').getAttribute('aria-selected')).toBe('true');
-    expect(tool('Design parameters').getAttribute('aria-pressed')).toBe('true');
-    expect(tool('Document styles').getAttribute('aria-pressed')).toBe('false');
-
-    act(() => tool('Document styles').click());
-    expect(topicTab('Styles').getAttribute('aria-selected')).toBe('true');
-    expect(tool('Document styles').getAttribute('aria-pressed')).toBe('true');
-    expect(tool('Design parameters').getAttribute('aria-pressed')).toBe('false');
-
-    act(() => tool('Add detail').click());
-    expect(topicTab('Document').getAttribute('aria-selected')).toBe('true');
-    expect(last.spec!.info!.details!.length).toBe(1);
-
-    act(() => tool('Choose logo').click());
-    expect(topicTab('Header and footer').getAttribute('aria-selected')).toBe('true');
-
-    act(() => tool('Cover page').click());
-    expect(topicTab('Cover and contents').getAttribute('aria-selected')).toBe('true');
-
-    act(() => tool('Use project logo').click());
-    expect(topicTab('Header and footer').getAttribute('aria-selected')).toBe('true');
-
-    act(() => tool('Contents page').click());
-    expect(topicTab('Cover and contents').getAttribute('aria-selected')).toBe('true');
-
-    act(() => tool('Default page setup').click());
-    expect(topicTab('Page').getAttribute('aria-selected')).toBe('true');
+    for (const name of ['Choose logo', 'Cover page', 'Use project logo', 'Contents page', 'Default page setup']) {
+      act(() => tool(name).click());
+      expect(openName()).toBeNull();
+    }
   });
 
   it('inserts fields at the remembered cursor position after blur in header and footer slots', () => {
@@ -260,6 +177,7 @@ describe('SpecSettings panel', () => {
     const caps = () => [...aside().querySelectorAll('.spx-set-sheet-cap')].map((x) => x.textContent);
     const sheets = () => [...aside().querySelectorAll<HTMLDivElement>('.spx-set-sheet')];
 
+    openTopic('Styles');
     expect(aside().getAttribute('aria-hidden')).toBeNull();
     expect(caps()).toEqual(['Cover', 'Normal page']);
     // Empty parties and "From the project" placeholders never print on the cover

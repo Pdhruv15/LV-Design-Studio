@@ -1,5 +1,6 @@
 import { normalKw } from '../../calc/circuitDuty';
 import { boardDiversity } from '../../calc/network';
+import { riserShare } from '../../calc/riserShare';
 import { busductPerKm } from '../../calc/busduct';
 import { feederFamily, familyKey, isDefaultFamily } from '../../calc/cableFamily';
 import { DEFAULT_TRANSFORMER_XR, GENERATOR_XR, boardDemandKw, lengthMissing, resistanceFactor, rOperatingOhmPerKm, runsOf, supplySourceLevel, validPowerFactor } from '../../calc/electrical';
@@ -67,7 +68,7 @@ const lineCodeName = (project: Project, name: string, f: Feeder) => {
 
 /** What the script cannot show, for the .dss export and the engine comparison. */
 export function diversityWarning(project: Project): string | undefined {
-  const ids = project.boards.filter((b) => boardDiversity(project, b) !== 1).map((b) => b.id);
+  const ids = project.boards.filter((b) => boardDiversity(project, b) !== 1 || project.busRisers?.some((r) => r.sourceBoardId === b.id && r.floors.some((x) => riserShare(project, { boardId: b.id, feedsBoardId: x.boardId }) !== 1))).map((b) => b.id);
   return ids.length ? `Diversity of ${ids.join(', ')} is not applied: the loads are at full demand, so the current and voltage drop of the incomers are higher than in the app.` : undefined;
 }
 /** The names the script gives to boards and feeders. */

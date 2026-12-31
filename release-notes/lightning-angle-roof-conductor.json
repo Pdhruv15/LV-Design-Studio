@@ -1,0 +1,4 @@
+{
+  "title": "Lightning protection: roof edge conductor counted for rods by protection angle",
+  "text": "For vertical rods by protection angle, the roof conductor now includes the run round the roof edge that joins the rods to the down conductors, as the mesh method already did. The BOQ length goes up by the building perimeter, so compare a bill already issued with the new one before you price from it."
+}
