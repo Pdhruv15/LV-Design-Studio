@@ -2,7 +2,7 @@ import { currentRevision } from '../model/revisions';
 import { cableDataNotice } from '../calc/cableTable';
 import type { DrawingInfo, Project } from '../types';
 import { RISER_DIAG_SIDE_MM, type SheetFurniture } from '../model/drawingSet';
-import { schedulePages, scheduleNotes, underTableMm, UNDER_GAP_MM, UNDER_TOP_MM, type SchedulePage, type ScheduleSheet } from './scheduleSheet';
+import { schedulePages, scheduleNotes, UNDER_GAP_MM, UNDER_TOP_MM, type SchedulePage, type ScheduleSheet } from './scheduleSheet';
 import { typicalPages, TYPICAL_BLOCK_GAP_MM, TYPICAL_GAP_MM, type TypicalBlock, type TypicalSheet } from './typicalLayout';
 import { mergedText, splitSheetTable, tableHeadMm, tableHeightMm, wrappedLineCount, type SheetTable } from './sheetTable';
 import { esc } from './report';
@@ -540,8 +540,9 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
   // A schedule sheet: its pages, always with room for the continuation notice.
   const schPages = one?.schedule ? schedulePages(one.schedule, tm, contBodyW1, contBodyH1) : [];
   const schHtml = (p: SchedulePage) => {
-    const uw = underTableMm(contBodyW1);
-    return `${p.table ? renderTbl(p.table, false, contBodyW1) : ''}${p.under ? `<div class="schu"><div style="width:${mm(uw)}">${renderTbl(p.under.table, false, uw)}</div><div class="tbl schn"><h5>NOTES</h5>${scheduleNotes(p.under.notes).map((n) => `<p>${esc(n)}</p>`).join('')}</div></div>` : ''}`;
+    const notes = (list: string[]) => `<div class="tbl schn"><h5>NOTES</h5>${scheduleNotes(list).map((n) => `<p>${esc(n)}</p>`).join('')}</div>`;
+    const cols = p.under?.columns.map((c) => (c.table ? `<div style="width:${mm(c.widthMm)}">${renderTbl(c.table, false, c.widthMm)}</div>` : notes(c.notes ?? []))).join('');
+    return `${p.table ? renderTbl(p.table, false, contBodyW1) : ''}${cols ? `<div class="schu">${cols}</div>` : ''}${p.under?.notes ? `<div class="schu">${notes(p.under.notes)}</div>` : ''}`;
   };
   // A typical board's sheet: laid out as one, in place of the drawing, column and notes above.
   const typ = one?.typical ? typicalPages(one.typical, svgSize(svg), filledNotes, legendH, tm, contBodyW1, contBodyH1) : undefined;

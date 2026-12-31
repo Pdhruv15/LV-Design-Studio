@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SheetList } from './SheetWorkspace';
 import { sampleProject } from '../../data/sampleProject';
 import { panelScheduleBoards } from '../../docs/panelSchedule';
+import { missingSchedules } from '../../model/scheduleSet';
 import type { Project } from '../../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,16 +42,17 @@ describe('+ New sheet → headings', () => {
   });
 });
 
-describe('+ New sheet → Load schedule sheet', () => {
-  it('adds one for every main, sub-main and emergency board, and the missing ones only the next time', () => {
+describe('+ New sheet → Missing load schedules', () => {
+  it('adds the substation, every main, sub-main and emergency board and the DBs, and nothing the next time', () => {
     open(villa, 'schematic');
-    act(() => button('Load schedule sheet — every panel')!.click());
+    act(() => button('Missing load schedules')!.click());
     const next = onChange.mock.calls[0][0] as Project, sheets = next.drawingSet!.sheets;
-    expect(sheets.map((s) => s.boards[0])).toEqual(panelScheduleBoards(villa).map((b) => b.id));
-    expect(sheets[0]).toMatchObject({ kind: 'schedule', number: 'E-SCH-001', title: 'Load schedule — MDB-1' });
+    expect(sheets.filter((s) => s.kind === 'schedule').map((s) => s.boards[0])).toEqual([undefined, ...panelScheduleBoards(villa).map((b) => b.id)]);
+    expect(missingSchedules(next, next.drawingSet!)).toEqual({ substation: false, panels: [], dbs: [], boards: [] });
+    expect(sheets.filter((s) => s.kind === 'schedule').slice(0, 2)).toMatchObject([{ number: 'E-SCH-001', title: 'Substation load schedule' }, { number: 'E-SCH-002', title: 'Load schedule — MDB-1' }]);
     onChange.mockClear();
     open(next, 'schematic');
-    act(() => button('Load schedule sheet — every panel')!.click());
+    act(() => button('Missing load schedules')!.click());
     expect(onChange).not.toHaveBeenCalled();
     expect(onStatus).toHaveBeenLastCalledWith('Every load schedule is already in the set');
   });

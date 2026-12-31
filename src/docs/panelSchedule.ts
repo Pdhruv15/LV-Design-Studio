@@ -27,6 +27,9 @@ import type { SheetTable, SheetTableInfoCell } from './sheetTable';
  * every way with its breaker, cable, connected load and own maximum demand, then the board's demand from the sum of the
  * ways to the loading of its incomer and transformer. Every figure is the one the SLD and the calculations use. */
 
+/** A board's schedule, always with its maximum demand under it. */
+export type PanelSchedule = ScheduleSheet & { under: SheetTable };
+
 const NONE = '—';
 const kw = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const amps = (v: number) => (Number.isFinite(v) && v > 0 ? v.toFixed(0) : NONE);
@@ -91,16 +94,31 @@ export const eachBoardSchedule = (project: Project, boardId: string): SheetTable
   };
 };
 
+/** A board's own maximum demand and what it makes at the supply, without and with the capacitor banks: the figures of its
+ * schedule (`p` in normal operation; a board whose loads run only in a fire is taken with them on). */
+export function boardDemand(p: Project, board: Board) {
+  const onlyFire = sum(runningPhaseKw(p, board.id)) < 1e-9 && fireLoad(p, board.id).p > 0;
+  const at = (q: Project) => boardSummary(onlyFire ? { ...q, fireMode: true } : q, q.boards.find((b) => b.id === board.id)!);
+  const s = panelSummary(p, board), md = s.aggregateKw ?? s.mdlKw, sm = at(p);
+  const isBank = (f: Feeder) => !!f.kvar && !f.feedsBoardId;
+  const bareSm = p.feeders.some(isBank) ? at({ ...p, feeders: p.feeders.filter((f) => !isBank(f)) }) : sm;
+  const bankKvar = bareSm.demandKvar - sm.demandKvar, banked = Math.abs(bankKvar) > 1e-6;
+  const pf0 = bareSm.powerFactor || 1, kva0 = md / pf0, kvar0 = kva0 * Math.sqrt(Math.max(0, 1 - pf0 * pf0));
+  // The bank gives the same kvar at the printed demand.
+  const kvar = banked ? kvar0 - bankKvar : kvar0, kva = banked ? Math.hypot(md, kvar) : kva0;
+  return { md, sm, onlyFire, banked, pf0, kva0, kvar0, kvar, kva, currentA: (kva * 1000) / (Math.sqrt(3) * boardVoltageV(p, board.id)) };
+}
+
 interface Way { cells: string[]; mdKw: number }
 
 /** The schedule of a board, or undefined for a board that is not there. `sldNo`: the sheet its diagram is on. */
-export const panelSchedule = (project: Project, boardId: string, sldNo?: string): ScheduleSheet | undefined => {
+export const panelSchedule = (project: Project, boardId: string, sldNo?: string): PanelSchedule | undefined => {
   // The normal supply, whatever the SLD is showing: the fire-only loads are named, not added.
   const p = project.fireMode ? { ...project, fireMode: undefined } : project;
   return withNetwork(p, () => scheduleOf(p, boardId, sldNo));
 };
 
-function scheduleOf(p: Project, boardId: string, sldNo?: string): ScheduleSheet | undefined {
+function scheduleOf(p: Project, boardId: string, sldNo?: string): PanelSchedule | undefined {
   const board = p.boards.find((b) => b.id === boardId);
   if (!board) return undefined;
   const runs = sum(runningPhaseKw(p, boardId)), onlyFire = runs < 1e-9 && fireLoad(p, boardId).p > 0;
@@ -159,17 +177,7 @@ function scheduleOf(p: Project, boardId: string, sldNo?: string): ScheduleSheet 
 
   // The board's own maximum demand, the figure the SLD prints. The ways' demands bring it down by the diversity between
   // them; where the board has a demand factor of its own instead, it is that factor on the connected load.
-  const s = panelSummary(p, board), md = s.aggregateKw ?? s.mdlKw;
-  const sm = boardSummary(onlyFire ? { ...p, fireMode: true } : p, board);
-  const isBank = (f: Feeder) => !!f.kvar && !f.feedsBoardId;
-  const banks = p.feeders.some(isBank);
-  const bare = banks ? { ...p, feeders: p.feeders.filter((f) => !isBank(f)) } : p;
-  const bareSm = banks ? boardSummary(onlyFire ? { ...bare, fireMode: true } : bare, bare.boards.find((b) => b.id === boardId)!) : sm;
-  const banked = Math.abs(bareSm.demandKvar - sm.demandKvar) > 1e-6;
-  const pf0 = bareSm.powerFactor || 1, kva0 = md / pf0;
-  // The bank gives the same kvar at the printed demand.
-  const kva = banked ? Math.hypot(md, kva0 * Math.sqrt(Math.max(0, 1 - pf0 * pf0)) - (bareSm.demandKvar - sm.demandKvar)) : kva0;
-  const currentA = (kva * 1000) / (Math.sqrt(3) * boardVoltageV(p, boardId));
+  const { md, banked, pf0, kva0, kva, currentA } = boardDemand(p, board);
   const byWays = sumMd > 0 && md <= sumMd * 1.005 && !rec;
   const running = sum(runningPhaseKw(p, boardId));
   const rating = incomer?.breakerRatingA ?? board.supply?.ratingA ?? board.ratedCurrentA;

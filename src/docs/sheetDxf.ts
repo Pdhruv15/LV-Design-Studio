@@ -10,7 +10,7 @@ import { FIRE_NOTE } from '../model/cableRefs';
 import { MAX_REV_ROWS, revRowsIn, revRowValues, templateSize } from '../model/titleBlock';
 import { drawnTitleBlockDxf, templateTitleBlockDxf, type TitleDetail } from './titleBlockDxf';
 import { CAP_EM, LINE_EM, textInBox, textWidth, wrapDxfText, type DxfBox } from './dxfLayout';
-import { schedulePages, scheduleNotes, underTableMm, UNDER_GAP_MM, UNDER_TOP_MM } from './scheduleSheet';
+import { schedulePages, scheduleNotes, UNDER_GAP_MM, UNDER_TOP_MM } from './scheduleSheet';
 import { typicalPages, TYPICAL_BLOCK_GAP_MM, TYPICAL_GAP_MM, type TypicalBlock } from './typicalLayout';
 import { MARKUP_LAYERS, markupDxf } from '../model/sheetMarkup';
 
@@ -304,7 +304,11 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
   if (one?.schedule) {
     // A schedule sheet, page for page as the PDF: the table from the top, then the small table beside the notes.
     const bw = (frame.w - 6) / k, notice = Math.max(5, 4 * k), avail = (bodyH - notice) / k;
-    const parts = schedulePages(one.schedule, tm, bw, avail), uw = underTableMm(bw) * k;
+    const parts = schedulePages(one.schedule, tm, bw, avail);
+    const notesAt = (page: DxfPrimitive[], notes: string[], x: number, y: number, w: number) => {
+      let ny = y;
+      for (const line of ['NOTES', ...scheduleNotes(notes).flatMap((n) => wrapDxfText(n, w, cap))]) { page.push(...textInBox('E-NOTES', { x, y: ny - step, w, h: step }, line, cap)); ny -= step; }
+    };
     parts.forEach((p, i) => {
       const page = i ? base() : first;
       if (i) pages.push(page);
@@ -313,10 +317,14 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
       if (p.table) { const h1 = tableHeightMm(p.table, tm, bw) * k; page.push(...tableDxf(p.table, { x: frame.x + 3, y: top - h1, w: frame.w - 6, h: h1 }, tm * k, k)); top -= h1; }
       if (p.under) {
         top -= UNDER_TOP_MM * k;
-        const h2 = tableHeightMm(p.under.table, tm, uw / k) * k, nx = frame.x + 3 + uw + UNDER_GAP_MM * k, nw = frame.x + frame.w - 3 - nx;
-        page.push(...tableDxf(p.under.table, { x: frame.x + 3, y: top - h2, w: uw, h: h2 }, tm * k, k));
-        let ny = top - 2 * k;
-        for (const line of ['NOTES', ...scheduleNotes(p.under.notes).flatMap((n) => wrapDxfText(n, nw, cap))]) { page.push(...textInBox('E-NOTES', { x: nx, y: ny - step, w: nw, h: step }, line, cap)); ny -= step; }
+        let x = frame.x + 3;
+        for (const c of p.under.columns) {
+          const w2 = c.widthMm * k;
+          if (c.table) { const h2 = tableHeightMm(c.table, tm, c.widthMm) * k; page.push(...tableDxf(c.table, { x, y: top - h2, w: w2, h: h2 }, tm * k, k)); }
+          else notesAt(page, c.notes ?? [], x, top - 2 * k, w2);
+          x += w2 + UNDER_GAP_MM * k;
+        }
+        if (p.under.notes) notesAt(page, p.under.notes, frame.x + 3, top - (p.under.columns.length ? p.under.heightMm + UNDER_TOP_MM : 0) * k, frame.w - 6);
       }
     });
     if (parts.length > 1) first.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyBottom, w: frame.w - 6, h: notice }, `Additional information: ${parts.length - 1} continuation sheet${parts.length > 2 ? 's' : ''}`, Math.max(1.5, 1.9 * k)));
