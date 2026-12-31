@@ -169,6 +169,42 @@ function symbolBlock(id: SymbolId, flipped: boolean, drawn: number, existing = f
   return hit;
 }
 
+/** Cuts the cables already drawn where a background patch (`bg-fill`) hides them on screen, so that CAD, which has
+ * no patch, shows no line through the device drawn there. `a`, `b`: the patch's opposite corners. */
+function cutCables(out: DxfPrimitive[], a: [number, number], b: [number, number]) {
+  const lo = [Math.min(a[0], b[0]), Math.min(a[1], b[1])], hi = [Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  // The stretch of segment p→q inside the patch, as fractions of its length.
+  const inside = (p: [number, number], q: [number, number]): [number, number] | undefined => {
+    let t0 = 0, t1 = 1;
+    for (const i of [0, 1]) {
+      const d = q[i] - p[i];
+      if (Math.abs(d) < 1e-9) { if (p[i] <= lo[i] || p[i] >= hi[i]) return; continue; }
+      const u = (lo[i] - p[i]) / d, v = (hi[i] - p[i]) / d;
+      t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+    }
+    return t1 - t0 > 1e-9 ? [t0, t1] : undefined;
+  };
+  const at = (p: [number, number], q: [number, number], t: number): [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  for (let n = out.length - 1; n >= 0; n--) {
+    const e = out[n];
+    if (e.layer !== 'CABLE' || (e.type !== 'line' && (e.type !== 'polyline' || e.closed || e.bulges))) continue;
+    const pts: [number, number][] = e.type === 'line' ? [[e.x1, e.y1], [e.x2, e.y2]] : e.points;
+    const runs: [number, number][][] = [[pts[0]]];
+    let cut = false;
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i - 1], q = pts[i], t = inside(p, q), run = runs[runs.length - 1];
+      if (!t) { run.push(q); continue; }
+      cut = true;
+      if (t[0] > 1e-9) run.push(at(p, q, t[0]));
+      runs.push(t[1] < 1 - 1e-9 ? [at(p, q, t[1]), q] : [q]);
+    }
+    if (!cut) continue;
+    out.splice(n, 1, ...runs.filter((r) => r.length > 1).map((r): DxfPrimitive => (e.type === 'line'
+      ? { ...e, x1: r[0][0], y1: r[0][1], x2: r[1][0], y2: r[1][1] }
+      : { ...e, points: r })));
+  }
+}
+
 /** DXF entities from printable SVG markup, y flipped so the drawing is
  * upright in CAD (SVG y grows downward). Library symbols (`data-sym` groups) become inserts of
  * shared blocks; `block` converts a block's own drawing: every item on layer 0. */
@@ -251,6 +287,7 @@ export function svgToDxf(svgMarkup: string, height: number, block = false): DxfP
       case 'rect': {
         const [x, y, w, h] = [num('x'), num('y'), num('width'), num('height')];
         solid([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
+        if (!block && /(?:^|\s)bg-fill(?:\s|$)/.test(el.getAttribute('class') ?? '')) cutCables(out, flip(apply(mm, x, y)), flip(apply(mm, x + w, y + h)));
         if (noStroke) break;
         const [rx, ry] = [num('rx'), num('ry')];
         const r = Math.max(0, Math.min(rx || ry, ry || rx, w / 2, h / 2));
