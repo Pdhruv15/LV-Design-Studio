@@ -75,6 +75,8 @@ export function buildLightningWorkbook(project: Project): ExcelJS.Workbook {
   const ra = line('Radius protected at roof level', need(['rod', 'angle'], `${b('rod')}*TAN(RADIANS(${b('angle')}))`), ok('angle') ? ang!.radiusM! : dr, 'm', 'rod height × tan(protection angle)');
   line('Rods', need(['length', 'width'], `ROUNDUP(${b('length')}/(${ra}*SQRT(2)),0)*ROUNDUP(${b('width')}/(${ra}*SQRT(2)),0)`), ok('angle') ? ang!.terminals : dr, 'no.', 'one rod per bay no larger than radius × √2');
 
+  line('Roof conductor', need(['length', 'width'], `${per}+ROUNDUP(${b('width')}/(${ra}*SQRT(2)),0)*${b('length')}+ROUNDUP(${b('length')}/(${ra}*SQRT(2)),0)*${b('width')}`), ok('angle') ? ang!.roofConductorM : dr, 'm', 'roof edge + a run through each row of rods, both ways');
+
   head('Vertical rods — rolling sphere');
   const sph = m('sphere');
   const dia = line('Largest bay diagonal', need(['sphere', 'rod'], `2*SQRT(2*${b('sphere')}*${b('rod')}-${b('rod')}^2)`), ok('sphere') ? r2(2 * Math.sqrt(2 * i.sphereRadiusM! * i.rodHeightM! - i.rodHeightM! ** 2)) : dr, 'm', '2 × √(2 × sphere radius × rod height − rod height²)');

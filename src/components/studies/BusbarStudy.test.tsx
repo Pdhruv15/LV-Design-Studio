@@ -54,6 +54,30 @@ describe('BusbarStudy: Boards on this riser card (D4) and tapOffCableWarnM (B2)'
   });
 });
 
+describe('BusbarStudy: the riser diversity in its source board', () => {
+  const r = addG10RiserMockup(sampleProject, 'MDB-1');
+  const p: Project = { ...r.project, busRisers: r.project.busRisers!.map((x) => ({ ...x, diversity: 0.8 })) };
+  const label = () => [...host.querySelectorAll('label')].find((l) => l.textContent?.includes('Count this diversity in the source board too'));
+  it('is a tick, off by default, with the source board demand both ways', () => {
+    const onChange = vi.fn();
+    act(() => root.render(<BusbarStudy project={p} onChange={onChange} />));
+    const box = label()!.querySelector('input')!;
+    expect(box.checked).toBe(false);
+    const [, off, on] = /Off: MDB-1 ([\d.,]+) kW · On: MDB-1 ([\d.,]+) kW/.exec(host.textContent!)!;
+    expect(+on.replace(',', '')).toBeLessThan(+off.replace(',', ''));
+    expect(host.textContent).toContain('MD form counts these boards at 1.0');
+    act(() => box.click());
+    const next = onChange.mock.calls[0][0] as Project;
+    expect(next.busRisers!.map((x) => x.diversityInSource)).toEqual([true]);
+    act(() => root.render(<BusbarStudy project={next} onChange={onChange} />));
+    expect(host.textContent).not.toContain('MD form counts these boards at 1.0');
+  });
+  it('is not shown for a riser whose floors are not fed from its source board', () => {
+    act(() => root.render(<BusbarStudy project={{ ...p, busRisers: p.busRisers!.map((x) => ({ ...x, sourceBoardId: undefined })) }} onChange={vi.fn()} />));
+    expect(label()).toBeUndefined();
+  });
+});
+
 describe('VoltageDropStudy: busway tooltip split on board rows (B2)', () => {
   it('adds no new column and splits upstream / busway / own cable in the tooltip', () => {
     const r = addG10RiserMockup(sampleProject, 'MDB-1');

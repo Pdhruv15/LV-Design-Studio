@@ -6,6 +6,7 @@ import { settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals, loadTypeOf } from './summary';
 import { applyRecommendation, breakerRatings, recommend } from './sizing';
 import { boardDiversity, feedersOn } from './network';
+import { riserShare } from './riserShare';
 import { switchedKvar } from './capSwitching';
 import { suggestStep } from './pfcCalc';
 import { fig } from '../util/format';
@@ -211,7 +212,7 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
     const out: { id: string; share: number }[] = [];
     let share = 1;
     for (let b = boardById.get(boardId); b && !out.some((x) => x.id === b!.id); b = b.upstreamId ? boardById.get(b.upstreamId) : undefined) {
-      if (out.length) share *= boardDiversity(project, b);
+      if (out.length) share *= boardDiversity(project, b) * riserShare(project, { boardId: b.id, feedsBoardId: out[out.length - 1].id });
       out.push({ id: b.id, share });
     }
     return out;

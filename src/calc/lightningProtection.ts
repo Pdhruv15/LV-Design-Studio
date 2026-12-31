@@ -127,7 +127,7 @@ function mesh(i: LpsInputs, perimeterM: number): AirResult {
   };
 }
 
-function angle(i: LpsInputs): AirResult {
+function angle(i: LpsInputs, perimeterM: number): AirResult {
   const missing = [!pos(i.rodHeightM) && 'rod height', !(pos(i.angleDeg) && i.angleDeg < 90) && 'protection angle (under 90°)'].filter((m): m is string => !!m);
   if (missing.length) return need('angle', missing);
   const radius = i.rodHeightM! * Math.tan((i.angleDeg! * Math.PI) / 180);
@@ -135,8 +135,9 @@ function angle(i: LpsInputs): AirResult {
   const nx = steps(i.lengthM, radius * Math.SQRT2), ny = steps(i.widthM, radius * Math.SQRT2);
   return {
     method: 'angle', status: 'ok', missing: [], terminals: nx * ny, radiusM: r2(radius), gridM: [r2(i.lengthM / nx), r2(i.widthM / ny)], bays: [nx, ny],
-    roofConductorM: r2(ny * i.lengthM + nx * i.widthM),
-    working: `Radius at roof level = h · tan α = ${r2(i.rodHeightM!)} × tan ${r2(i.angleDeg!)}° = ${r2(radius)} m; one rod at the centre of each ${r2(i.lengthM / nx)} × ${r2(i.widthM / ny)} m bay`
+    // The runs through the rods end at the roof edge; the edge conductor joins them to the down conductors.
+    roofConductorM: r2(perimeterM + ny * i.lengthM + nx * i.widthM),
+    working: `Radius at roof level = h · tan α = ${r2(i.rodHeightM!)} × tan ${r2(i.angleDeg!)}° = ${r2(radius)} m; one rod at the centre of each ${r2(i.lengthM / nx)} × ${r2(i.widthM / ny)} m bay. Roof conductor: roof edge ${r2(perimeterM)} m + ${ny} runs of ${r2(i.lengthM)} m + ${nx} runs of ${r2(i.widthM)} m through the rods`
   };
 }
 
@@ -248,7 +249,7 @@ export function lightningProtection(i: LpsInputs): LpsResult {
   }
   const perimeterM = 2 * (i.lengthM + i.widthM);
   const halfDiagonalM = Math.hypot(i.lengthM, i.widthM) / 2;
-  const methods = [mesh(i, perimeterM), angle(i), sphere(i), ese(i, halfDiagonalM)];
+  const methods = [mesh(i, perimeterM), angle(i, perimeterM), sphere(i), ese(i, halfDiagonalM)];
   const selected = methods.find((m) => m.method === i.method)!;
 
   const checks: LpsResult['checks'] = [];

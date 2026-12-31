@@ -27,6 +27,8 @@ afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; });
 const render = (p: Project) => { last = p; act(() => root.render(<SpecPage project={p} onChange={(x) => { changes++; render(x); }} onStatus={(m) => status.push(m)} onUndo={undo} />)); };
 const tool = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.prb button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label)!;
 const press = (label: string) => act(() => tool(label).click());
+const closeSettings = () => act(() => document.querySelector<HTMLButtonElement>('.spx-dlg-head button')?.click());
+const openSettings = (name: string) => { closeSettings(); press(name); };
 const tabTo = (name: string) => act(() => [...document.querySelectorAll<HTMLButtonElement>('.prb-tab')].find((t) => t.textContent === name)!.click());
 const groupHead = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.spx-grp-h')].find((b) => b.querySelector('.spx-grp-n')!.textContent === name)!;
 const shown = () => [...document.querySelectorAll('.spx-sec-t')].map((x) => x.textContent);
@@ -559,11 +561,11 @@ describe('Specification page', () => {
     const box = (label: string) => document.querySelector<HTMLInputElement>(`.spx-setup [aria-label="${label}"]`)!;
     const type = (label: string, v: string) => act(() => { const el = box(label); el.value = v; el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
     const choose = (label: string, v: string) => act(() => { const el = document.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!; el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); });
-    const topicTo = (name: string) => act(() => [...document.querySelectorAll<HTMLButtonElement>('.spx-set-nav [role="tab"]')].find((b) => b.querySelector('.spx-set-tab-name')?.textContent === name)!.click());
 
     it('sets the number, status and a party; a blank party shows what the project has', () => {
       render({ ...sampleProject, info: { ...sampleProject.info, owner: 'Owner Co' } });
       tabTo('Specification');
+      openSettings('Document details');
       expect(box('Client').placeholder).toBe('From the project: Owner Co');
       type('Document number', 'E-001'); type('Status', 'For tender'); type('Main contractor', 'Build Co');
       expect(spec().info).toEqual({ number: 'E-001', status: 'For tender', mainContractor: 'Build Co' });
@@ -574,15 +576,18 @@ describe('Specification page', () => {
     it('adds a detail, uses it in a clause, and says so when a detail in use is removed', () => {
       render(sampleProject);
       tabTo('Specification');
-      press('Add detail');
+      openSettings('Document details');
+      act(() => [...document.querySelectorAll<HTMLButtonElement>('.spx-dlg button')].find((b) => b.textContent === 'Add detail')!.click());
       type('Detail D1 name', 'Plot number'); type('Detail D1 value', '373-1245');
       expect(spec().info!.details).toEqual([{ id: 'D1', name: 'Plot number', value: '373-1245' }]);
+      closeSettings();
       tabTo('Home');
       act(() => lines()[1].click());
       act(() => { const sel = document.querySelector<HTMLSelectElement>('select[aria-label="Insert field"]')!; sel.value = 'detail.D1'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
       act(() => lines()[0].click());
       expect(paper()).toContain('373-1245');
       tabTo('Specification');
+      openSettings('Document details');
       act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Remove detail Plot number"]')!.click());
       expect(spec().info!.details).toEqual([]);
       expect(status[status.length - 1]).toContain('1 clause used it');
@@ -592,10 +597,10 @@ describe('Specification page', () => {
       saved.length = 0;
       render(sampleProject);
       tabTo('Specification');
-      topicTo('Page');
+      openSettings('Page setup');
       choose('Paper', 'A3'); choose('Orientation', 'landscape');
       type('Margin top', '30'); type('Margin left', '500');
-      topicTo('Header and footer');
+      openSettings('Header and footer');
       type('Footer left', '{{doc.title}} — {{page}}/{{pages}}'); type('Watermark', 'DRAFT');
       expect(spec().setup).toMatchObject({ paper: 'A3', landscape: true, watermark: 'DRAFT' });
       expect(spec().setup!.marginsMm).toMatchObject({ top: 30, left: 60 });
@@ -612,7 +617,7 @@ describe('Specification page', () => {
       saved.length = 0;
       render(sampleProject);
       tabTo('Specification');
-      topicTo('Cover and contents');
+      openSettings('Cover and contents');
       expect(tool('Cover page').getAttribute('aria-pressed')).toBe('true');
       const tick = (label: string) => act(() => [...document.querySelectorAll<HTMLLabelElement>('.spx-tick')].find((l) => l.textContent!.trim() === label)!.querySelector('input')!.click());
       tick('List the clause headings'); tick('Revision table'); type('Note on the cover', 'Read with the drawings.');
@@ -1087,10 +1092,10 @@ describe('Specification page — Check specification on the Review tab', () => {
     expect(tool('Find and replace').getAttribute('aria-pressed')).toBe('true');
     const card = () => document.querySelector<HTMLElement>('section.spx-card[aria-label="Find and replace"]');
     expect(card()).not.toBeNull();
-    // Shown on File and Insert, hidden on Specification and Review
+    // Shown wherever the text is, hidden on Review
     tabTo('Insert'); expect(card()).not.toBeNull();
     tabTo('File'); expect(card()).not.toBeNull();
-    tabTo('Specification'); expect(card()).toBeNull();
+    tabTo('Specification'); expect(card()).not.toBeNull();
     tabTo('Review'); expect(card()).toBeNull();
     tabTo('Home'); expect(card()).not.toBeNull();
 
@@ -1721,12 +1726,10 @@ describe('Specification page — design parameters', () => {
 
     tabTo('Specification');
     const btn = tool('Design parameters');
-    expect(btn.getAttribute('aria-pressed')).toBe('false');
     expect(document.querySelector('section[aria-label="Design parameters"]')).toBeNull();
 
     // Open card and check project rows
     act(() => btn.click());
-    expect(btn.getAttribute('aria-pressed')).toBe('true');
     const card = document.querySelector<HTMLElement>('section[aria-label="Design parameters"]')!;
     expect(card).not.toBeNull();
     // Project rows: System voltage (set, 1 clause), Ground temperature (unset but used -> shown as Not set), Soil (unset and unused -> hidden)
@@ -1736,8 +1739,8 @@ describe('Specification page — design parameters', () => {
     expect(projRows.find((r) => r[0] === 'Soil thermal resistivity')).toBeUndefined();
     expect(card.textContent).toContain('None yet. Use Add parameter');
 
-    // Opening another topic closes the first; clicking the button opens it again
-    act(() => document.querySelector<HTMLButtonElement>('#spx-tab-document')!.click());
+    // Closing the window takes the card away; clicking the button opens it again
+    closeSettings();
     expect(document.querySelector('section[aria-label="Design parameters"]')).toBeNull();
     act(() => tool('Design parameters').click());
 
@@ -1834,13 +1837,11 @@ describe('Specification page — document styles', () => {
     expect(editorPaper.className).toBe('spx-paper');
 
     tabTo('Specification');
-    const btn = tool('Document styles');
-    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    const btn = tool('Styles');
     expect(document.querySelector('section[aria-label="Document styles"]')).toBeNull();
 
-    // Open topic; switching away hides it; reopen
+    // Open the window; closing hides it; reopen
     act(() => btn.click());
-    expect(btn.getAttribute('aria-pressed')).toBe('true');
     const card = document.querySelector<HTMLElement>('section[aria-label="Document styles"]')!;
     expect(card).not.toBeNull();
     expect(previewSheet().textContent).toContain('4 LV switchboards');
@@ -1852,9 +1853,9 @@ describe('Specification page — document styles', () => {
     const stdBtn = [...card.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent === 'Standard (as today)')!;
     expect(stdBtn.disabled).toBe(true);
 
-    act(() => document.querySelector<HTMLButtonElement>('#spx-tab-document')!.click());
+    closeSettings();
     expect(document.querySelector('section[aria-label="Document styles"]')).toBeNull();
-    act(() => tool('Document styles').click());
+    act(() => tool('Styles').click());
 
     // Change each select: each is one undo step (step === true) and updates both doc.setup.style and preview
     const baseText = previewSheet().style.fontSize;
@@ -1899,7 +1900,7 @@ describe('Specification page — document styles', () => {
   it('saves as office style and applies it in another specification', () => {
     render(sampleProject);
     tabTo('Specification');
-    act(() => tool('Document styles').click());
+    act(() => tool('Styles').click());
     choose('Text size', '11');
     choose('Table heading', 'grey');
     const saveBtn = [...document.querySelectorAll<HTMLButtonElement>('section[aria-label="Document styles"] .spx-blk-tools button')].find((b) => b.textContent === 'Save as my office style')!;
@@ -1912,7 +1913,7 @@ describe('Specification page — document styles', () => {
     root = createRoot(host);
     render({ ...sampleProject, id: 'other-project', name: 'Other Tower', spec: undefined });
     tabTo('Specification');
-    act(() => tool('Document styles').click());
+    act(() => tool('Styles').click());
     expect(selectOf('Style').value).toBe('standard');
     expect(selectOf('Style').querySelector<HTMLOptionElement>('option[value="office"]')!.disabled).toBe(false);
     choose('Style', 'office');
@@ -1924,7 +1925,7 @@ describe('Specification page — document styles', () => {
     const doc = { ...starterSpec(sampleProject), setup: { paper: 'A3' as const, style: { font: 'Cambria', textPt: 11.5 } } };
     render({ ...sampleProject, spec: doc });
     tabTo('Specification');
-    act(() => tool('Document styles').click());
+    act(() => tool('Styles').click());
 
     // Cambria is not in fontsHere() (Arial only in jsdom), so it is listed with the note
     const fontOpts = [...selectOf('Font').options].map((o) => o.textContent);

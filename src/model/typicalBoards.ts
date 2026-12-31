@@ -79,7 +79,7 @@ function boardKey(x: Index, rootId: string): string {
     const b = x.byId.get(id);
     if (!b || seen.has(id)) return null;
     seen.add(id);
-    const phase = id === rootId ? undefined : onePhase(x, id), own = [id, rootId].sort((p, q) => q.length - p.length);
+    const phase = id === rootId && !isDbBoard(b) ? undefined : onePhase(x, id), own = [id, rootId].sort((p, q) => q.length - p.length);
     return [plain(b, own, phase, id === rootId ? new Set([...OWN_BOARD, ...OWN_ROOT]) : OWN_BOARD), (x.ways.get(id) ?? []).map((f) => {
       const to = f.feedsBoardId;
       return [plain(f, to ? [to, ...own].sort((p, q) => q.length - p.length) : own, to ? onePhase(x, to) : phase, OWN_FEEDER), to ? walk(to, seen) : null];
@@ -88,8 +88,8 @@ function boardKey(x: Index, rootId: string): string {
   // Single-phase ways may move on by a phase from board to board, but share the phases between them in the same way.
   const order: string[] = [];
   const turn = singlePhaseWays(x, rootId).map(({ phase }) => { if (!order.includes(phase)) order.push(phase); return order.indexOf(phase); });
-  const incomer = x.incomer.get(rootId);
-  const key = JSON.stringify([walk(rootId, new Set()), turn, incomer ? plain(incomer, [rootId], undefined, OWN_INCOMER) : null]);
+  const incomer = x.incomer.get(rootId), root = x.byId.get(rootId);
+  const key = JSON.stringify([walk(rootId, new Set()), turn, incomer ? plain(incomer, [rootId], root && isDbBoard(root) ? onePhase(x, rootId) : undefined, OWN_INCOMER) : null]);
   x.keys.set(rootId, key);
   return key;
 }
