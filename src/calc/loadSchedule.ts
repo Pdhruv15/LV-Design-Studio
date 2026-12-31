@@ -1,4 +1,5 @@
 import { boardDiversity, boardOf, feedersOn, memoized } from './network';
+import { riserShare } from './riserShare';
 import { recordedPQ } from '../model/existing';
 import { switchedOnBoard } from './capSwitching';
 import { firePhasePQ, normalKw, runningKw } from './circuitDuty';
@@ -223,7 +224,8 @@ function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, co
   for (const f of feedersOn(project, boardId)) {
     if (f.feedsBoardId) {
       const sub = onIncomer(project, f, normalPhasePQ(project, f.feedsBoardId, seen, cov, loadsOnly));
-      for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p += sub[ph].p; out[ph].q += sub[ph].q; }
+      const k = riserShare(project, f);
+      for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p += sub[ph].p * k; out[ph].q += sub[ph].q * k; }
       continue;
     }
     if (cov && f.existing) continue;
@@ -269,9 +271,10 @@ function normalPhaseKw(project: Project, boardId: string, seen: Set<string>, cov
     if (f.generation && !f.feedsBoardId) continue;
     if (f.feedsBoardId) {
       const sub = incomerPhaseKw(project, f, normalPhaseKw(project, f.feedsBoardId, seen, cov));
-      out.R += sub.R;
-      out.Y += sub.Y;
-      out.B += sub.B;
+      const k = riserShare(project, f);
+      out.R += sub.R * k;
+      out.Y += sub.Y * k;
+      out.B += sub.B * k;
       continue;
     }
     const kw = normalKw(f);

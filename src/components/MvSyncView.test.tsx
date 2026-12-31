@@ -265,6 +265,9 @@ describe('MV side → Sync panel view', () => {
     const svg = host.querySelector('svg[aria-label="Single line of MV-SYNC-1"]')!;
     expect(svg.querySelectorAll('[data-cubicle]')).toHaveLength(10);
     expect(svg.querySelector('[data-shown]')).toBeNull();
+    // The library's breaker symbol: 3 incomers, 2 feeders, spare and bus section, and one in the key.
+    expect(svg.querySelectorAll('[data-sym="cb"]')).toHaveLength(8);
+    expect(svg.querySelectorAll('[data-cubicle="section"] [data-sym="cb"], [data-cubicle="riser"] rect')).toHaveLength(2);
     right(cell(0, 12, 1));
     act(() => item('Show on diagram').click());
     expect(svg.querySelectorAll('[data-shown]')).toHaveLength(1);

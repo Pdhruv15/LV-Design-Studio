@@ -5,7 +5,7 @@
 
 The module has two separate parts:
 
-1. **Busbar trunking risers (busway)** for high-rise buildings — `src/calc/busbar.ts`. A riser starts at a source board, runs horizontally to the riser foot, then up the building, down to the floors below the source board, or both, with one tap-off unit per floor. The riser, its breaker and its drop are worked on the most loaded phase (`boardPhasePQ` shares of each board; `onIncomer` for a single-phase tap-off cable); input that can't be calculated with sets `invalid` and fails the riser. For each riser the app works out:
+1. **Busbar trunking risers (busway)** for high-rise buildings — `src/calc/busbar.ts`. A riser starts at a source board, runs horizontally to the riser foot, then up the building, down to the floors below the source board, or both, with one tap-off unit per floor. The riser, its breaker and its drop are worked on the most loaded phase (`boardPhasePQ` shares of each board; `onIncomer` for a single-phase tap-off cable); its diversity and the source board's share (`riserShare`) use one tap-off count, `loadedTapOffsOf`; input that can't be calculated with sets `invalid` and fails the riser. For each riser the app works out:
    - demand: floor loads (typed kW/PF, or a board's maximum demand) × a diversity factor (by default the IEC 61439-1 Table 101 "rated diversity factor" by number of tap-offs);
    - design current Ib, the next standard feeding-breaker In ≥ Ib, and the busway rating needed = In ÷ ambient derating (1 % per °C above 40 °C);
    - the smallest busway in the data table (copper or aluminium) with rating ≥ that value, plus the other material for comparison;
@@ -22,6 +22,7 @@ The module has two separate parts:
 | File | Kind | Key functions or components | What they do |
 |---|---|---|---|
 | `src/calc/busbar.ts` | calc | `TYPICAL_BUSBAR_DATA` (:34), `iecDiversity` (:98), `ambientFactor` (:101), `sizeRiser` (:160), `busbarTypeFrom` (:248), `riserFromBuilding` (:258), `riserVd` (:307), types `BusRiser`, `RiserFloor`, `BusbarType`, `RiserResult`, `RiserVd` | All riser sizing, VD, Icw-vs-fault, length/weight. `TYPICAL_BUSBAR_DATA` is a typed-in table of 10 Cu and 9 Al ratings (630–5000 A). |
+| `src/calc/riserShare.ts` | calc | `riserShare`, `riserDiversityOf`, `iecDiversity` | The riser's diversity, and the part of a floor board's demand its source board counts when the riser is ticked (`BusRiser.diversityInSource`, off by default). Used by every demand walk: `summary.ts`, `electrical.ts`, `loadSchedule.ts`, `unbalancedFlow.ts`, `pfc.ts`, `txGen.ts`. |
 | `src/calc/busbarIcw.ts` | calc | `busbarIcwCheck` (:9), `busbarIcwChecks` (:16) | Board busbar Icw ≥ fault level at the board (`boardSummary(...).faultKA`). |
 | `src/components/studies/BusbarStudy.tsx` | screen | `BusbarStudy` (default export), `exportSheet` (:69), `fromBoards` (:60), `addG10Mockup` (:54), `setData` (:67) | "Busbar trunking risers" page: riser setup, floors table, results cards, Cu/Al comparison, editable busway data table, PDF/Excel sheet. |
 | `src/components/BoardFields.tsx` | screen | busbar material select (:121–127), Busbar Icw input (:129–133) | Where the board's `busbarMaterial` and `busbarIcwKa` are typed. |

@@ -1,6 +1,7 @@
 import { runningKw } from './circuitDuty';
 import { lvSupplied, supplyIncomerFeeder, type Board, type Feeder, type Project } from '../types';
 import { boardDiversity, withNetwork } from './network';
+import { riserShare } from './riserShare';
 import { supplyPhaseOf } from './boardPhases';
 import { boardVoltageV } from './boardVoltage';
 import { tapBoostPct } from './transformerVoltage';
@@ -200,10 +201,10 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
       const s = demand.get(b.id)!, vb = v.get(b.id)!, factor = boardDiversity(project, b);
       const extra: Three = each(() => c(0));
       for (const ch of children.get(b.id) ?? []) {
-        const t = tx.get(ch.id), own = fromAbove(ch, cur.get(ch.id)!), i = t ? toPrimary(t, own) : own, sc = fromAbove(ch, demand.get(ch.id)!);
+        const t = tx.get(ch.id), own = fromAbove(ch, cur.get(ch.id)!), i = t ? toPrimary(t, own) : own, sc = fromAbove(ch, demand.get(ch.id)!), share = riserShare(project, incomer.get(ch.id)!);
         // Losses and the lower voltage below. A board below with no result (no cable length) counts at its demand.
         const more = each((ph) => sub(mul(vb[ph], conj(i[ph])), sc[ph]));
-        if (PHASES.every((ph) => Number.isFinite(more[ph].re) && Number.isFinite(more[ph].im))) for (const ph of PHASES) extra[ph] = add(extra[ph], scale(more[ph], factor));
+        if (PHASES.every((ph) => Number.isFinite(more[ph].re) && Number.isFinite(more[ph].im))) for (const ph of PHASES) extra[ph] = add(extra[ph], scale(more[ph], factor * share));
       }
       cur.set(b.id, each((ph) => conj(div(add(s[ph], extra[ph]), vb[ph]))));
     }

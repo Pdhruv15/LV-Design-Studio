@@ -32,6 +32,8 @@ import { earthSheetTitles } from './earthRiser';
 import { dbRiserTitles } from './dbRiser';
 import { pushLibrary } from '../database/librarySync';
 import { standbysOn } from './standbyTx';
+import { missingSchedules, sharedSchedules } from './scheduleSet';
+import { substationSchedule } from '../docs/substationSchedule';
 import { boardsByTypical, equalBoards, phasesOfWays, typicalLevels, typicalSheets } from './typicalBoards';
 
 /** The SLD as a set of sheets. Each sheet shows the panels ticked for it
@@ -46,7 +48,7 @@ export interface DrawingSheet {
   number: string; // e.g. E-SLD-002
   title: string; // e.g. SLD — MDB-1
   kind: 'system' | 'board' | 'riser' | 'earthing' | 'earthRiser' | 'earthFloor' | 'plan' | 'legend' | 'schedule'; // board = one DB's circuit diagram; schedule = the load schedule of one main, sub-main, motor control or emergency board on a sheet of its own (src/docs/panelSchedule.ts); legend = the set's legend, abbreviations and general notes on a sheet of their own (numbered before the SLDs); riser = a building's riser diagram; earthing = earthing schematic; earthRiser = a building's earthing riser diagram; earthFloor = DB earthing of one floor (or typical floors); plan = a level's lighting, power, ELV or containment layout (src/docs/planLayout.ts)
-  view?: 'mv'; // system sheets: the MV overview (One sheet per substation) — the ring, substations, RMUs and transformers, each main board as its name with the sheet it is drawn on, and the RMU and transformer schedules; it holds no panels
+  view?: 'mv' | 'substation'; // schedule sheets: 'substation' = the transformers and main boards of the project (src/docs/substationSchedule.ts), no board of its own; system sheets: the MV overview (One sheet per substation) — the ring, substations, RMUs and transformers, each main board as its name with the sheet it is drawn on, and the RMU and transformer schedules; it holds no panels
   buildingId?: string; // riser, earth riser, floor earthing and plan sheets
   levelId?: string; // plan sheets
   plan?: PlanType; // plan sheets
@@ -173,8 +175,10 @@ export const renumber = (set: DrawingSet, force = false): DrawingSet => {
 };
 /** The MV overview sheet (One sheet per substation): it draws the MV side, and holds no panels of its own. */
 export const isMvView = (s: Pick<DrawingSheet, 'kind' | 'view'>) => s.kind === 'system' && s.view === 'mv';
+/** The substation load schedule: every transformer and main board on one sheet. */
+export const isSubstationSheet = (s: Pick<DrawingSheet, 'kind' | 'view'>) => s.kind === 'schedule' && s.view === 'substation';
 /** A sheet that has something to draw. */
-export const drawable = (s: DrawingSheet) => (s.kind === 'earthing' || s.kind === 'legend' || isMvView(s) ? true : s.kind === 'plan' ? !!(s.plan && s.buildingId && s.levelId) : s.kind === 'riser' || s.kind === 'earthRiser' || s.kind === 'earthFloor' ? !!s.buildingId : s.boards.length > 0);
+export const drawable = (s: DrawingSheet) => (s.kind === 'earthing' || s.kind === 'legend' || isMvView(s) || isSubstationSheet(s) ? true : s.kind === 'plan' ? !!(s.plan && s.buildingId && s.levelId) : s.kind === 'riser' || s.kind === 'earthRiser' || s.kind === 'earthFloor' ? !!s.buildingId : s.boards.length > 0);
 /** A new sheet starts PRELIMINARY unless the set has a status of its own (sheets without one follow the set). */
 export const startStatus = (set: DrawingSet) => (set.status ? undefined : 'PRELIMINARY');
 /** Board sheets for the given DBs (one each, in their order), with or without the load schedule under the diagram; a DB
@@ -208,6 +212,28 @@ export function addScheduleSheets(set: DrawingSet, boardIds: string[]): { set: D
   let at = 0;
   set.sheets.forEach((x, i) => { if (x.kind === 'schedule' || x.kind === 'system' || x.kind === 'board' || x.kind === 'legend') at = i + 1; });
   return { ids, added: fresh.length, set: renumber({ ...set, sheets: [...set.sheets.slice(0, at), ...fresh, ...set.sheets.slice(at)] }) };
+}
+/** Adds what the set has no load schedule for: the substation schedule (the first of the schedules), a sheet for each kind
+ * of main, sub-main and emergency board that no sheet has the schedule of, and one for each kind of DB. Equal boards share
+ * a sheet, which names them (src/model/scheduleSet.ts). Sheets already in the set stay as they are. */
+export function addMissingSchedules(project: Project, set: DrawingSet): { set: DrawingSet; added: number } {
+  const need = missingSchedules(project, set), count = set.sheets.length;
+  let next = addScheduleSheets(set, need.panels).set;
+  if (need.dbs.length) {
+    // With the SLD and circuit diagram sheets, not after the drawings that follow them.
+    const had = new Set(next.sheets.map((x) => x.id)), all = addBoardSheets(next, need.dbs, true).set.sheets;
+    const kept = all.filter((x) => had.has(x.id)), at = kept.reduce((a, x, i) => (x.kind === 'system' || x.kind === 'board' || x.kind === 'legend' ? i + 1 : a), 0);
+    next = renumber({ ...next, sheets: [...kept.slice(0, at), ...all.filter((x) => !had.has(x.id)), ...kept.slice(at)] });
+  }
+  if (need.substation) {
+    const sheet: DrawingSheet = { id: `sh-${Date.now().toString(36)}ss`, number: '', title: 'Substation load schedule', kind: 'schedule', view: 'substation', boards: [], size: 'auto', status: startStatus(set) };
+    // First of the schedules; after them once one is issued, whose number must not move.
+    const at = next.sheets.findIndex((x) => x.kind === 'schedule'), issued = next.sheets.some((x) => x.kind === 'schedule' && (x.history?.length || x.rev));
+    let i = at;
+    if (at < 0 || issued) i = next.sheets.reduce((a, x, j) => (x.kind === 'schedule' || (at < 0 && (x.kind === 'system' || x.kind === 'board' || x.kind === 'legend')) ? j + 1 : a), 0);
+    next = renumber({ ...next, sheets: [...next.sheets.slice(0, i), sheet, ...next.sheets.slice(i)] });
+  }
+  return { set: next, added: next.sheets.length - count + need.dbs.filter((id) => set.sheets.some((x) => x.kind === 'board' && x.boards[0] === id)).length };
 }
 /** The legend sheet (one per set): the set's symbol legend, abbreviations and general notes, numbered before the SLDs. */
 export function addLegendSheet(set: DrawingSet): { set: DrawingSet; id: string } {
@@ -417,7 +443,7 @@ export function autoSheets(p: Project, mode: 'perMdb' | 'perSmdb' | 'perSubstati
       if (below.length > 1) sheets.push({ id: id(), title: same.length ? `SLD — typical board ${s} (${same.length + 1} boards)` : `SLD — ${s}`, kind: 'system', boards: below.map((b) => b.id), size: 'auto' });
     }
   }
-  if (dbSheets) for (const b of order.filter((x) => isDb(x) && p.feeders.some((f) => f.boardId === x.id))) sheets.push({ id: id(), title: `${b.id} — circuit diagram`, kind: 'board', boards: [b.id], size: 'auto' });
+  if (dbSheets) for (const b of order.filter((x) => isDb(x) && p.feeders.some((f) => f.boardId === x.id))) sheets.push({ id: id(), title: `${b.id} — circuit diagram and load schedule`, kind: 'board', boards: [b.id], schedule: true, size: 'auto' });
   // The earthing schematic goes with the SLDs whenever there is a main board to earth.
   if (mains.length) {
     const n = earthingSheetCount(p);
@@ -776,6 +802,7 @@ function shownValues(p: Project, s: DrawingSheet): unknown {
 
 /** What a load schedule sheet prints: the panel, its ways and couplers, and the loads and demands from the boards below. */
 function scheduleKey(p: Project, set: DrawingSet, s: DrawingSheet): { boards: unknown[]; feeders: unknown[] } {
+  if (isSubstationSheet(s)) return { boards: [substationSchedule(p, set)], feeders: [] };
   const r = (v: number, d: number) => (Number.isFinite(v) ? +v.toFixed(d) : null);
   const b = p.boards.find((x) => x.id === s.boards[0]);
   if (!b) return { boards: [], feeders: [] };
@@ -826,7 +853,9 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   // The boards it stands for, with what the list says of each (only such sheets: the others keep their hash).
   const same = s.kind === 'system' && !mv ? typicalSheets(p, set).get(s.id)?.ids.flatMap((id) => p.boards.filter((b) => b.id === id)) : undefined;
   const typical = same?.map((b) => { const sm = boardSummary(p, b); return [b.id, b.level, b.upstreamId, phasesOfWays(p, b.id), p.feeders.find((f) => f.feedsBoardId === b.id)?.lengthM, +sm.faultKA.toFixed(1), +sm.voltagePct.toFixed(1)]; });
-  const txt = JSON.stringify([d.boards, d.feeders, ...(typical ? [{ typical }] : []), ...(openDbs.length ? [{ openDbs }] : []), ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  // The equal boards a schedule names (only such sheets).
+  const shared = s.kind === 'schedule' || (s.kind === 'board' && s.schedule) ? sharedSchedules(p, set).get(s.id) : undefined;
+  const txt = JSON.stringify([d.boards, d.feeders, ...(shared ? [{ shared }] : []), ...(typical ? [{ typical }] : []), ...(openDbs.length ? [{ openDbs }] : []), ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);
@@ -844,6 +873,11 @@ export function sheetChecks(p: Project, set: DrawingSet, failing: { feederId: st
   for (const b of p.boards) if (!drawn.has(b.id)) {
     const db = (b.kind ?? (b.upstreamId ? 'DB' : 'MDB')) === 'DB';
     out.push({ level: db ? 'warn' : 'bad', text: db ? `${b.id} is on no sheet (shown only as an outgoing way “To ${b.id}”)` : `${b.id} is on no sheet`, boardId: b.id });
+  }
+  // Load schedules, one line for all of them.
+  if (set.sheets.some((s) => s.kind === 'system')) {
+    const need = missingSchedules(p, set), none = [...(need.substation ? ['the substation'] : []), ...need.boards];
+    if (none.length) out.push({ level: 'warn', text: `No load schedule in the set for ${none.slice(0, 6).join(', ')}${none.length > 6 ? ` and ${none.length - 6} more` : ''} — add with + New sheet → Missing load schedules` });
   }
   for (const s of set.sheets) if (!drawable(s)) out.push({ level: 'bad', text: `${s.number}: no panels on the sheet`, sheetId: s.id });
   const d = p.drawing ?? {}, info = p.info ?? {}, pp = p.params ?? {};
