@@ -17,5 +17,5 @@ Party and team names are entered on ten screens. Study reports and the BOQ keep 
 
 ## Decisions needed
 1. A window of its own (recommended), or a tab in Project settings?
-2. Keep Fax? (Only the authority forms use it.)
+2. Keep Fax? (Used by the authority load forms and the project.fax sheet field.)
 3. Should study reports and the BOQ keep the override (recommended), or always use the project team?
