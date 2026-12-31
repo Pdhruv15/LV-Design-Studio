@@ -2,6 +2,7 @@ import { rmuWays } from '../calc/hvSupply';
 import { gradingChartSvg, mvGradingChart } from '../calc/mvGradingChart';
 import { pageFrameCss } from './printDoc';
 import { buildMvLinkSheet } from './mvMeshSheet';
+import { SYNC_PRINT_CSS, syncPanelPrint, syncPrintPanels } from './mvSyncPrint';
 import { PRINT } from './printStyles';
 import { mvSourcesOf } from '../calc/mvSources';
 import { currentRevision } from '../model/revisions';
@@ -65,7 +66,12 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
   const belowGrade = grading.filter((k) => k.status === 'bad' || k.status === 'warn');
   const verdict = (ok: boolean) => (ok ? 'Pass' : 'Review');
 
+  const sync = syncPrintPanels(project);
   const attention = [
+    ...sync.flatMap(({ result }) => [
+      ...(result.withstandCheck.status === 'bad' ? [`${result.panel.name}: ${result.withstandCheck.text}`] : []),
+      ...result.rows.flatMap((r) => r.checks.filter((c) => c.status === 'bad' || c.status === 'warn').map((c) => `${result.panel.name} ${r.no} ${r.name}: ${c.text}`))
+    ]),
     ...d.loops.flatMap((l) => l.summary.checks.filter((c) => c.status === 'bad' || c.status === 'warn').map((c) => `${l.name}: ${c.text}`)),
     ...d.loops.filter((l) => (l.maxDropPct ?? 0) > dropLimit).map((l) => `${l.name}: voltage drop ${num(l.maxDropPct, 1)} % is above ${num(dropLimit, 1)} %`),
     ...d.rmuChecks.flatMap((r) => r.checks.filter((c) => c.status === 'bad' || c.status === 'warn').map((c) => `${r.rmu}: ${c.label.toLowerCase()}: ${c.text}`)),
@@ -75,8 +81,8 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
     ...d.offLoop.filter(() => d.loops.length > 0).map((t) => `${t.tag} is not on a loop`)
   ];
 
-  const sections: { title: string; html: string }[] = [];
-  const add = (title: string, html: string) => sections.push({ title, html });
+  const sections: { title: string; html: string; page?: string }[] = [];
+  const add = (title: string, html: string, page?: string) => sections.push({ title, html, page });
 
   add('Design summary', table(
     [['Loop'], ['S/S', 'n'], ['TX', 'n'], ['Installed kVA', 'n'], ['Demand kVA', 'n'], ['Current A', 'n'], ['Cable loading %', 'n'], ['Max VD %', 'n'], ['Status', 'c']],
@@ -146,6 +152,8 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
   if (sources.length) add('Generators and other MV sources', table([['Source'], ['Kind'], ['kVA each', 'n'], ['Units', 'n']], sources.map((s) => [s.name, s.kind, num(s.kva), s.units ?? 1]))
     + d.sourceChecks.map((g) => `<h3>${esc(g.gridName)}</h3>${table([['Check'], ['Result'], ['Status', 'c']], g.checks.map((c) => [c.label, c.text, c.status === 'ok' ? 'Pass' : c.status === 'info' ? '–' : 'Review']))}`).join(''));
 
+  if (sync.length) add('Generator synchronising panel', sync.map(({ result, sheet }) => syncPanelPrint(project, result, sheet)).join(''), 'sync-page');
+
   if (project.mvLinks?.length) {
     const sheet = buildMvLinkSheet(project);
     add('Mesh links', table(sheet.cols.map((c): Col => [c.title, c.align === 'left' ? undefined : 'n']), sheet.data.filter((r) => r.some((c) => c !== ''))));
@@ -167,7 +175,7 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
     ...[...cableM].map(([c, m]) => [`MV cable ${c} (route)`, 'm', num(m)])
   ]));
 
-  add('Assumptions and exclusions', `<p>Demands are those held in the project on the date of this report, typed. Cable lengths are design route lengths and exclude terminations and site allowances. Civil works, substation earthing and authority approvals are not covered by this report.</p>${meta.notes ? `<p>${esc(meta.notes)}</p>` : ''}`);
+  add('Assumptions and exclusions', `<p>Demands are those held in the project on the date of this report. Cable lengths are design route lengths and exclude terminations and site allowances. Civil works, substation earthing and authority approvals are not covered by this report.</p>${meta.notes ? `<p>${esc(meta.notes)}</p>` : ''}`);
 
   const revisions = project.revisions ?? [];
   add('Revision history', table([['Rev'], ['Date'], ['Description'], ['By']], revisions.length
@@ -204,6 +212,7 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
   const frame = pageFrameCss({ company: info.consultant, projectName: project.name, title: 'MV network design report', footer: [meta.docNo, `Rev ${rev}`, date].filter(Boolean).join(' · ') });
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} – MV design report</title><style>
 ${frame}
+${SYNC_PRINT_CSS}
 @page cover { @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
 * { box-sizing: border-box; } body { font: 8.5pt/1.4 ${PRINT.font}; color: #000; margin: 0; }
 h1 { font-size: 22pt; margin: 40mm 0 3mm; } h2 { font-size: 11pt; margin: 6mm 0 3mm; border-bottom: .8pt solid #000; padding-bottom: 1mm; break-after: avoid; } h3 { font-size: 9pt; margin: 4mm 0 2mm; break-after: avoid; }
@@ -215,5 +224,5 @@ th, td { border: .5pt solid #000; padding: 1mm 1.5mm; text-align: left; vertical
 .kv { margin-top: 12mm; } .kv th { width: 40mm; } .sign { margin-top: 10mm; } .sign td { height: 9mm; }
 .toc { list-style: none; padding: 0; white-space: pre-wrap; } .toc li { padding: 1mm 0; border-bottom: .3pt dotted #000; }
 .loop { break-inside: avoid-page; } svg { display: block; max-width: 100%; height: auto; margin: 2mm 0; } figure { margin: 0 0 5mm; break-inside: avoid; }
-</style></head><body>${cover}${contents}${sections.map((s, i) => `<h2>${i + 1}  ${esc(s.title)}</h2>${s.html}`).join('')}${appendices.map((a, i) => `<h2>${letter(i)}  ${esc(a.title)}</h2>${a.html}`).join('')}</body></html>`;
+</style></head><body>${cover}${contents}${sections.map((s, i) => { const body = `<h2>${i + 1}  ${esc(s.title)}</h2>${s.html}`; return s.page ? `<div class="${s.page}">${body}</div>` : body; }).join('')}${appendices.map((a, i) => `<h2>${letter(i)}  ${esc(a.title)}</h2>${a.html}`).join('')}</body></html>`;
 }

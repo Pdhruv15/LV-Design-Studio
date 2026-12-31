@@ -151,6 +151,7 @@ import { isScheduleCircuit } from './calc/loadSchedule';
 import { CABLE_TYPE_DEFS, cableTypeDef } from './model/cableTypes';
 import { safeFileName, savePdf, saveText } from './util/files';
 import { MvReportDialog } from './components/MvReportDialog';
+import { syncPanelsOf } from './calc/mvSyncPanel';
 const AnonymizedSampleDialog = onDemand(() => import('./components/AnonymizedSampleDialog'));
 const SldExportDialog = lazy(() => import('./components/SldExportDialog'));
 const CadLoadsDialog = lazy(() => import('./components/CadLoadsDialog'));
@@ -2035,6 +2036,7 @@ export default function App() {
           onRoute: (r) => setProject(setTenderRoute(project, r), { step: true }),
           onMvReport: async () => { const m = await savePdf(`${safeFileName(project.name)} - MV network design report.pdf`, (await import('./docs/mvDesignReport')).mvDesignReportHtml(project), { pageSize: 'A4', landscape: false, cssPages: true }, { output: 'mvDesignReport', project }); if (m) setStatus(m); },
           onMvReportDetails: () => setShowMvReport(true),
+          onMvSyncPrint: syncPanelsOf(project).length ? async () => { const m = await savePdf(`${safeFileName(project.name)} - MV sync panel schedule.pdf`, (await import('./docs/mvSyncPrint')).mvSyncScheduleHtml(project), { pageSize: 'A3', landscape: true, cssPages: true }, { output: 'mvSyncSchedule', project }); if (m) setStatus(m); } : undefined,
           onConceptReport: async () => { const c = await import('./docs/conceptReport'); const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, c.buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: c.conceptReportLandscape(project), cssPages: true }, { output: 'conceptReport', project }); if (m) setStatus(m); }
         });
 
