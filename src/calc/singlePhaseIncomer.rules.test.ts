@@ -3,6 +3,7 @@ import type { Feeder, Phase, Project } from '../types';
 import { designCurrentA, incomerBasis, rOperatingOhmPerKm, voltageDropPct } from './electrical';
 import { boardPhaseKw, boardPhasePQ } from './loadSchedule';
 import { connectedPhaseKw } from './panelDemand';
+import { boardSummary } from './summary';
 import { phaseBalance } from './phaseBalance';
 import { phaseSeenFrom, supplyPhaseOf } from './boardPhases';
 import { unbalancedFlow } from './unbalancedFlow';
@@ -135,6 +136,18 @@ describe('single-phase incomers', () => {
     const got = boardPhaseKw(q, 'MDB'), inc = q.feeders.find((f) => f.feedsBoardId)!;
     for (const ph of PH) near(got[ph], want[ph], ph);
     for (const ph of PH) near(incomerBasis(inc, q).phases[ph].p, boardPhasePQ(q, 'DB')[ph].p, `incomer ${ph}`);
+  }));
+
+  it('8 the board shows the same current as its incomer, its loading on it, and a phase to neutral voltage', () => forAll(8, ({ p, inc, kw, kvar }) => {
+    const q = noFire(p), board = { ...q.boards[1], ratedCurrentA: 63 }, u0 = q.voltageV / Math.sqrt(3);
+    const s = boardSummary({ ...q, boards: q.boards.map((b) => (b.id === 'DB' ? board : b)) }, board), a = (Math.hypot(kw, kvar) * 1000) / u0;
+    near(s.currentA, a, 'board current');
+    near(s.currentA, designCurrentA(inc, q), 'incomer current');
+    near(s.loadingPct!, (a / 63) * 100, 'loading');
+    near(s.voltageV, (u0 * s.voltagePct) / 100, 'voltage');
+    const main = boardSummary(q, q.boards[0]);
+    near(main.currentA, (main.demandKva * 1000) / (Math.sqrt(3) * q.voltageV), 'main board current');
+    near(main.voltageV, (q.voltageV * main.voltagePct) / 100, 'main board voltage');
   }));
 });
 

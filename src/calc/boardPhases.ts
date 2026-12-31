@@ -62,3 +62,10 @@ export function boardSupplyText(project: Project, boardId: string): string {
   const v = boardVoltageV(project, boardId);
   return isSinglePhaseBoard(project, boardId) ? `1-phase, ${nominalU0(v)} V` : `3-phase, ${v} V`;
 }
+
+/** The voltage a board's loads work on: line voltage, or phase to neutral on a single-phase supply. */
+export const boardWorkingV = (project: Project, boardId: string): number => boardVoltageV(project, boardId) / (isSinglePhaseBoard(project, boardId) ? Math.sqrt(3) : 1);
+
+/** Current (A) of a load in kVA on a board: S ÷ (√3 · U), or S ÷ U0 on a single-phase supply. */
+export const boardCurrentA = (project: Project, boardId: string, kva: number): number =>
+  (kva * 1000) / (boardWorkingV(project, boardId) * (isSinglePhaseBoard(project, boardId) ? 1 : Math.sqrt(3)));

@@ -1,4 +1,4 @@
 {
   "title": "Single-phase incomers: the whole load on one phase",
-  "text": "A board fed by a 2-core (single-phase) cable now puts all its load on that one phase. Before, circuits with no phase set, or set to different phases, were shared over three phases, so the incomer's current and voltage drop could show as low as a third of the real value. The voltage drop, cable and breaker sizing, phase balance, load per phase and maximum demand forms all follow. Check the incomer cables and breakers of such boards in projects already issued."
+  "text": "A board fed by a 2-core (single-phase) cable now puts all its load on that one phase. Before, circuits with no phase set, or set to different phases, were shared over three phases, so the incomer's current and voltage drop could show as low as a third of the real value. The board's own current, loading and voltage (now phase to neutral, such as 230 V) are corrected the same way. The voltage drop, cable and breaker sizing, phase balance, load per phase and maximum demand forms all follow. Check the incomer cables and breakers of such boards in projects already issued."
 }
