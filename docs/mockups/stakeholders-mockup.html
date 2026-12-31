@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Stakeholders — mockup</title>
+<style>
+body{margin:0;background:#15171A;color:#E8E6E1;font:13px/1.4 -apple-system,"Segoe UI",system-ui,sans-serif;padding:24px}
+.modal{max-width:920px;margin:0 auto 28px;background:#1E2126;border:1px solid #33373E;border-radius:10px;padding:20px}
+h3{margin:0 0 4px}h4{margin:18px 0 8px;font-size:12px;color:#9A9DA3}.m{color:#9A9DA3;margin:0}
+input{width:100%;box-sizing:border-box;background:#262A30;border:1px solid #33373E;border-radius:6px;color:inherit;padding:5px 8px;font:inherit}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:3px 4px;font-weight:500}thead th{font-size:11px;color:#9A9DA3}
+tbody th{white-space:nowrap;width:120px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}label{display:flex;flex-direction:column;gap:3px}
+.act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.chip{border:1px solid #33373E;background:#262A30;border-radius:6px;padding:6px 14px}.pri{background:#F5B301;color:#15171A;border-color:#F5B301}
+.ro{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#262A30;border:1px solid #33373E;border-radius:8px;padding:8px 10px}
+</style>
+<div class="modal"><h3>Stakeholders</h3><p class="m">Used on every drawing, form and report of this project.</p>
+<h4>PARTIES</h4><table><thead><tr><th></th><th>Company / name</th><th>Contact person</th><th>Phone</th><th>Email</th></tr></thead><tbody><tr><th>Owner / client</th><td><input value="Sample Developer"></td><td><input value="Contact A"></td><td><input value="+000 000 0001"></td><td><input value="a@example.com"></td></tr><tr><th>Consultant</th><td><input value="Sample Consultants"></td><td><input value="Contact B"></td><td><input value="+000 000 0002"></td><td><input value="b@example.com"></td></tr><tr><th>Main contractor</th><td><input value="Sample Contracting"></td><td><input value=""></td><td><input value=""></td><td><input value=""></td></tr><tr><th>MEP contractor</th><td><input value=""></td><td><input value=""></td><td><input value=""></td><td><input value=""></td></tr></tbody></table>
+<h4>APPROVING AUTHORITY</h4><div class="grid"><label>Authority<input value="" placeholder="e.g. the supply authority"></label><label>Authority reference<input value="" placeholder=""></label><label>Company on title block<input value="Sample Consultants" placeholder=""></label><label>Fax (authority forms)<input value="" placeholder=""></label></div>
+<h4>PROJECT TEAM</h4><div class="grid"><label>Designed by<input value="A. Designer" placeholder=""></label><label>Drawn by<input value="B. Drafter" placeholder=""></label><label>Checked by<input value="C. Checker" placeholder=""></label><label>Approved by<input value="D. Approver" placeholder=""></label></div>
+<div class="act"><span class="chip">Cancel</span><span class="chip pri">Save</span></div></div>
+<div class="modal"><h3>On the other screens</h3><p class="m">The name boxes are replaced by one line and a button.</p><h4>PROJECT SETTINGS · TITLE BLOCK · REPORT DETAILS</h4>
+<div class="ro"><span><b>Owner</b> Sample Developer</span><span><b>Consultant</b> Sample Consultants</span><span><b>Checked</b> C. Checker</span><span style="flex:1"></span><span class="chip">Edit stakeholders…</span></div>
+<h4>ONE REPORT OR SHEET THAT NEEDS A DIFFERENT NAME</h4><div class="grid"><label>Prepared by<input value="" placeholder="A. Designer (from stakeholders)"></label><label>Checked by<input value="" placeholder="C. Checker (from stakeholders)"></label><label>Approved by<input value="E. Other" placeholder=""></label></div></div>
