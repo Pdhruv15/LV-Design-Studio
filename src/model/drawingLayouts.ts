@@ -1,8 +1,11 @@
 import type { FileLayout } from '../engines/cad/cadEngine';
 import type { Project } from '../types';
+import type { VpLayerOverride } from './cadLayerStyle';
 import { DEFAULT_EDGE_MM, DEFAULT_PAPER } from './fileLayouts';
 import { arrangeBoxes, keyScale, type VpArrangement } from './planViewports';
 import { clipFromPaper, insidePolygon, type VpClip } from './viewportClip';
+
+export type { VpLayerOverride };
 
 /** Layouts made in Design CAD on a drawing (+ under the drawing: Layout2, Layout3…), kept in the project by drawing file;
  * the drawing file is never changed. Each is a paper with viewports onto the model, shown as the file's own layouts are
@@ -11,7 +14,7 @@ import { clipFromPaper, insidePolygon, type VpClip } from './viewportClip';
 /** A viewport on the paper: its frame in mm from the paper's lower left corner, the model point at its centre and the
  * model height it shows (drawing units). `locked`: pan and zoom inside it leave its view alone (default: they move it).
  * `frame`: its frame prints (default: on screen only). */
-export interface DrawingViewport { x: number; y: number; w: number; h: number; cx: number; cy: number; vh: number; locked?: boolean; frame?: boolean; /** Its outline when it is not its frame's rectangle (VPCLIP, src/model/viewportClip.ts). */ clip?: VpClip }
+export interface DrawingViewport { x: number; y: number; w: number; h: number; cx: number; cy: number; vh: number; locked?: boolean; frame?: boolean; /** Layers frozen in this viewport only. */ frozen?: string[]; /** Per-viewport layer overrides (colour, linetype, lineweight, transparency, freeze), by layer name. */ layerOverrides?: Record<string, VpLayerOverride>; /** Its outline when it is not its frame's rectangle (VPCLIP, src/model/viewportClip.ts). */ clip?: VpClip }
 export interface DrawingLayout { name: string; paper: [number, number]; viewports: DrawingViewport[] }
 
 /** Space left round a new layout's viewport (mm from each paper edge). */

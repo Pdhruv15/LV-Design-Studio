@@ -1,6 +1,6 @@
 import type { Project, SketchItem } from '../types';
 import type { AttDisp } from './cadBlocks';
-import { styleOf, withLayerStyle, layerStylesOf, type LayerStyle, type LinetypeId, type ObjectProps } from './cadLayerStyle';
+import { clampTransparency, styleOf, withLayerStyle, layerStylesOf, type LayerStyle, type LinetypeId, type ObjectProps } from './cadLayerStyle';
 import { withRefLayer } from './cadRefs';
 import { sketchOf, withSketchItems } from './cadSketch';
 import { planOfLevel } from './cadPlans';
@@ -13,7 +13,7 @@ import { planOfLevel } from './cadPlans';
  * LV-SKETCH current, no states, the architect's layers as the drawing has them. The architect's layers are never
  * renamed or deleted. */
 
-export interface LayerSnap { on: boolean; freeze?: boolean; lock?: boolean; color?: string }
+export interface LayerSnap { on: boolean; freeze?: boolean; lock?: boolean; color?: string; transparency?: number }
 export interface LayerStateSet { name: string; layers: Record<string, LayerSnap> }
 /** `props`: the colour, linetype and lineweight new objects take (absent = ByLayer). `dimLayer`: the layer new
  * dimensions go on (DIMLAYER; '.' the current layer; absent = LV-ANNO, src/model/cadDimTools.ts); `mlLayer` the same for
@@ -27,8 +27,8 @@ export interface CadLayerFile { current?: string; layers?: string[]; states?: La
 export type LayerGroup = 'drawn' | 'arch' | 'ref';
 /** `drawingOn`: for the architect's layers, On as the drawing has it (a change back to it drops the app's own setting). */
 export interface LayerRef { name: string; group: LayerGroup; ref?: string; layer?: string; drawingOn?: boolean }
-/** A change from the palette; a key present with `undefined` (colour, linetype, lineweight) goes back to ByLayer. */
-export interface LayerPatch { on?: boolean; freeze?: boolean; lock?: boolean; print?: boolean; color?: string; lt?: LinetypeId; lw?: number }
+/** A change from the palette; a key present with `undefined` (colour, linetype, lineweight, transparency, description) goes back to default. */
+export interface LayerPatch { on?: boolean; freeze?: boolean; lock?: boolean; print?: boolean; color?: string; lt?: LinetypeId; lw?: number; transparency?: number; description?: string; newVpFreeze?: boolean }
 
 /** The app's own layers: they keep their names (the schedules and Save DXF find objects by them). */
 export const APP_LAYERS = ['LV-SKETCH', 'LV-ANNO', 'LV-HATCH', 'E-TRAY', 'E-CABLE'];
@@ -61,9 +61,15 @@ export const currentLayerOf = (p: Project, file: string | undefined) => layerFil
 export const withCurrentLayer = (p: Project, file: string, name: string) => withLayerFile(p, file, { current: same(name, DEFAULT_LAYER) ? undefined : name });
 /** The colour, linetype and lineweight new lines, polylines, rectangles, circles and arcs take (absent = ByLayer). */
 export const newPropsOf = (p: Project, file: string | undefined): ObjectProps => layerFileOf(p, file).props ?? {};
-/** New objects' colour, linetype or lineweight set; a key present with `undefined` goes back to ByLayer. */
+/** New objects' colour, linetype, lineweight, transparency or linetype scale set; a key present with `undefined` goes back to ByLayer / 1. */
 export function withNewProps(p: Project, file: string, patch: ObjectProps): Project {
-  const next = Object.fromEntries(Object.entries({ ...newPropsOf(p, file), ...patch }).filter(([, v]) => v !== undefined && v !== '')) as ObjectProps;
+  const clean: ObjectProps = { ...patch };
+  if ('transparency' in clean) clean.transparency = clampTransparency(clean.transparency);
+  if ('ltScale' in clean) {
+    const s = clean.ltScale;
+    clean.ltScale = s !== undefined && Number.isFinite(s) && s > 0 && Math.abs(s - 1) >= 1e-12 ? s : undefined;
+  }
+  const next = Object.fromEntries(Object.entries({ ...newPropsOf(p, file), ...clean }).filter(([, v]) => v !== undefined && v !== '')) as ObjectProps;
   return withLayerFile(p, file, { props: Object.keys(next).length ? next : undefined });
 }
 /** Default linetype scale factor for drawn objects (1 = dashes at 1:100 paper mm). */
@@ -162,7 +168,7 @@ export function renameLayer(p: Project, file: string, from: string, to: string, 
   const ren = (l: string) => (same(l, from) ? name : l);
   let q = withSketchItems(p, file, sketchOf(p, file).map((it): SketchItem => (same(it.layer, from) ? { ...it, layer: name } : it)));
   const st = styleOf(layerStylesOf(q, file), from);
-  if (Object.keys(st).length) q = withLayerStyle(withLayerStyle(q, file, from, { color: undefined, lock: undefined, hidden: undefined, noPrint: undefined, lt: undefined, lw: undefined, freeze: undefined }), file, name, st);
+  if (Object.keys(st).length) q = withLayerStyle(withLayerStyle(q, file, from, { color: undefined, lock: undefined, hidden: undefined, noPrint: undefined, lt: undefined, lw: undefined, freeze: undefined, transparency: undefined, description: undefined, newVpFreeze: undefined }), file, name, st);
   const f = layerFileOf(q, file);
   const keys = <T>(o: Record<string, T> | undefined) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [ren(k), v])) : undefined);
   q = withLayerFile(q, file, {
@@ -171,12 +177,18 @@ export function renameLayer(p: Project, file: string, from: string, to: string, 
     states: f.states?.map((s) => ({ ...s, layers: keys(s.layers)! })),
     iso: Array.isArray(f.iso) ? f.iso.map(ren) : undefined
   });
-  // The layouts of this plan: a layer frozen in one of their viewports stays frozen there.
-  if (q.drawingSet?.sheets.some((s) => s.viewports?.some((v) => v.frozen?.some((l) => same(l, from))))) {
+  // The layouts of this plan: a layer frozen or overridden in one of their viewports follows the rename.
+  const hasVpRef = (v: { frozen?: string[]; layerOverrides?: Record<string, unknown> }) =>
+    v.frozen?.some((l) => same(l, from)) || (v.layerOverrides && Object.keys(v.layerOverrides).some((l) => same(l, from)));
+  if (q.drawingSet?.sheets.some((s) => s.viewports?.some(hasVpRef))) {
     q = { ...q, drawingSet: { ...q.drawingSet, sheets: q.drawingSet.sheets.map((s) => {
       if (!s.viewports || !same(planOfLevel(q, { building: s.buildingId ?? '', level: s.levelId ?? '' })?.file ?? '', file)) return s;
-      return { ...s, viewports: s.viewports.map((v) => (v.frozen ? { ...v, frozen: v.frozen.map(ren) } : v)) };
+      return { ...s, viewports: s.viewports.map((v) => ({ ...v, ...(v.frozen ? { frozen: v.frozen.map(ren) } : {}), ...(v.layerOverrides ? { layerOverrides: keys(v.layerOverrides) } : {}) })) };
     }) } };
+  }
+  const fk = keyOf(file), dwgL = q.cadLayouts?.[fk];
+  if (dwgL?.some((l) => l.viewports.some(hasVpRef))) {
+    q = { ...q, cadLayouts: { ...q.cadLayouts, [fk]: dwgL.map((l) => ({ ...l, viewports: l.viewports.map((v) => ({ ...v, ...(v.frozen ? { frozen: v.frozen.map(ren) } : {}), ...(v.layerOverrides ? { layerOverrides: keys(v.layerOverrides) } : {}) })) })) } };
   }
   return { project: q };
 }
@@ -191,12 +203,12 @@ export function deleteRefusal(r: LayerRef, objects: number, current: string): st
 }
 export function withoutLayer(p: Project, file: string, name: string): Project {
   const f = layerFileOf(p, file);
-  const q = withLayerStyle(p, file, name, { color: undefined, lock: undefined, hidden: undefined, noPrint: undefined, lt: undefined, lw: undefined, freeze: undefined });
+  const q = withLayerStyle(p, file, name, { color: undefined, lock: undefined, hidden: undefined, noPrint: undefined, lt: undefined, lw: undefined, freeze: undefined, transparency: undefined, description: undefined, newVpFreeze: undefined });
   return withLayerFile(q, file, { layers: f.layers?.filter((l) => !same(l, name)), iso: Array.isArray(f.iso) ? f.iso.filter((l) => !same(l, name)) : undefined });
 }
 
-/** A change made on one or more rows at once. A reference's layers take On, Print and colour only; the architect's On,
- * Freeze, Lock and colour (their On kept in `archOn`). */
+/** A change made on one or more rows at once. A reference's layers take On, Print, colour, linetype, lineweight,
+ * transparency, description and new-viewport freeze; the architect's also take Freeze and Lock (their On kept in `archOn`). */
 export function applyLayerPatch(p: Project, file: string, rows: LayerRef[], patch: LayerPatch): Project {
   let q = p;
   const has = (k: keyof LayerPatch) => k in patch;
@@ -207,6 +219,11 @@ export function applyLayerPatch(p: Project, file: string, rows: LayerRef[], patc
       if (has('on')) s.hidden = !patch.on;
       if (has('print')) s.noPrint = !patch.print;
       if (has('color')) s.color = patch.color;
+      if (has('lt')) s.lt = patch.lt;
+      if (has('lw')) s.lw = patch.lw;
+      if (has('transparency')) s.transparency = patch.transparency;
+      if (has('description')) s.description = patch.description;
+      if (has('newVpFreeze')) s.newVpFreeze = patch.newVpFreeze;
       if (Object.keys(s).length && r.ref) q = withRefLayer(q, file, r.ref, r.layer ?? r.name, s);
       continue;
     }
@@ -215,11 +232,12 @@ export function applyLayerPatch(p: Project, file: string, rows: LayerRef[], patc
     if (has('freeze')) s.freeze = patch.freeze;
     if (has('lock')) s.lock = patch.lock;
     if (has('color')) s.color = patch.color;
-    if (r.group === 'drawn') {
-      if (has('print')) s.noPrint = !patch.print;
-      if (has('lt')) s.lt = patch.lt;
-      if (has('lw')) s.lw = patch.lw;
-    }
+    if (has('print')) s.noPrint = !patch.print;
+    if (has('lt')) s.lt = patch.lt;
+    if (has('lw')) s.lw = patch.lw;
+    if (has('transparency')) s.transparency = patch.transparency;
+    if (has('description')) s.description = patch.description;
+    if (has('newVpFreeze')) s.newVpFreeze = patch.newVpFreeze;
     if (Object.keys(s).length) q = withLayerStyle(q, file, r.name, s);
   }
   if (Object.keys(archOn).length) {
@@ -231,9 +249,9 @@ export function applyLayerPatch(p: Project, file: string, rows: LayerRef[], patc
   return q;
 }
 
-/** What a layer state keeps of each row: On, Freeze, Lock and colour. */
+/** What a layer state keeps of each row: On, Freeze, Lock, colour and transparency. */
 export const snapshotOf = (rows: (LayerRef & LayerSnap)[]): Record<string, LayerSnap> =>
-  Object.fromEntries(rows.map((r) => [r.name, { on: r.on, ...(r.freeze ? { freeze: true } : {}), ...(r.lock ? { lock: true } : {}), ...(r.color ? { color: r.color } : {}) }]));
+  Object.fromEntries(rows.map((r) => [r.name, { on: r.on, ...(r.freeze ? { freeze: true } : {}), ...(r.lock ? { lock: true } : {}), ...(r.color ? { color: r.color } : {}), ...(r.transparency ? { transparency: r.transparency } : {}) }]));
 /** The rows put back as the snapshot has them (rows it does not name stay as they are). The current layer is never
  * frozen: it stays thawed, so new objects do not go on a layer that cannot be seen (`kept` names it). */
 export function restoreSnapshot(p: Project, file: string, rows: LayerRef[], snap: Record<string, LayerSnap>): { project: Project; kept?: string } {
@@ -244,7 +262,7 @@ export function restoreSnapshot(p: Project, file: string, rows: LayerRef[], snap
     if (!s) continue;
     const freeze = s.freeze && !(r.group === 'drawn' && same(r.name, current));
     if (s.freeze && !freeze) kept = r.name;
-    q = applyLayerPatch(q, file, [r], { on: s.on, freeze, lock: s.lock, color: s.color });
+    q = applyLayerPatch(q, file, [r], { on: s.on, freeze, lock: s.lock, color: s.color, transparency: s.transparency });
   }
   return { project: q, kept };
 }

@@ -1797,6 +1797,10 @@ struct ShapeOut {
     #[serde(default)] ltdash: Vec<f64>,
     #[serde(default)] ltscale: f64,
     #[serde(default = "by_layer_lw")] lw: i16,
+    /// Transparency percentage (0–90; None = ByLayer for entities, untouched for layers).
+    #[serde(default)] transparency: Option<i16>,
+    /// Layer description (`kind == "layer"`).
+    #[serde(default)] description: Option<String>,
     /// Layer settings (`kind == "layer"`, target layer in `name`): only `Some(...)` fields are applied, so untouched
     /// properties of an opened drawing's layers are preserved.
     #[serde(default)] on: Option<bool>,
@@ -1867,10 +1871,16 @@ fn ensure_linetype(doc: &mut CadDocument, name: &str, dash: &[f64]) -> Option<St
     doc.line_types.iter().find(|t| t.name.eq_ignore_ascii_case(name)).map(|t| t.name.clone())
 }
 
-/// Gives an entity the colour, linetype and lineweight its shape carries (a linetype the drawing lacks is added from
-/// the shape's pattern, else left ByLayer). `existing_lt` names the linetypes (upper case) already present in the
-/// opened drawing before additions: `sh.ltscale` is applied to `common.linetype_scale` only for those, so a newly
-/// added `ltdash` (already scaled) is never scaled twice and the opened drawing's own linetypes are never modified.
+/// A 0–90 % transparency as the drawing keeps it (the amount of see-through: 0 = opaque).
+fn parse_transparency(pct: i16) -> acadrust::types::Transparency {
+    acadrust::types::Transparency::from_percent(pct.clamp(0, 90) as f64 / 100.0)
+}
+
+/// Gives an entity the colour, linetype, lineweight and transparency its shape carries (a linetype the drawing lacks is
+/// added from the shape's pattern, else left ByLayer). `existing_lt` names the linetypes (upper case) already present in
+/// the opened drawing before additions: `sh.ltscale` is applied to `common.linetype_scale` only for those (or when `lt`
+/// is ByLayer), so a newly added `ltdash` (already scaled) is never scaled twice and the opened drawing's own linetypes
+/// are never modified.
 fn style_of(doc: &mut CadDocument, common: &mut acadrust::entities::EntityCommon, sh: &ShapeOut, existing_lt: &std::collections::HashSet<String>) {
     use acadrust::types::LineWeight;
     if let Some(c) = parse_color(&sh.color) { common.color = c; }
@@ -1881,8 +1891,11 @@ fn style_of(doc: &mut CadDocument, common: &mut acadrust::entities::EntityCommon
                 common.linetype_scale = sh.ltscale;
             }
         }
+    } else if sh.ltscale.is_finite() && sh.ltscale > 0.0 && (sh.ltscale - 1.0).abs() > 1e-12 {
+        common.linetype_scale = sh.ltscale;
     }
     if sh.lw >= 0 { common.line_weight = LineWeight::from_value(sh.lw); }
+    if let Some(t) = sh.transparency { common.transparency = parse_transparency(t); }
 }
 
 /// Applies layer settings from a `kind == "layer"` pseudo-shape (`sh.name` is the layer name) to `doc.layers`: adds
@@ -1909,6 +1922,8 @@ fn apply_layer(doc: &mut CadDocument, sh: &ShapeOut) -> Result<(), String> {
         if let Some(freeze) = sh.freeze { layer.flags.frozen = freeze; }
         if let Some(lock) = sh.lock { layer.flags.locked = lock; }
         if let Some(plot) = sh.plot { layer.is_plottable = plot; }
+        if let Some(t) = sh.transparency { layer.transparency = parse_transparency(t); }
+        if let Some(ref desc) = sh.description { layer.description = desc.clone(); }
     }
     Ok(())
 }
@@ -3921,6 +3936,32 @@ mod tests {
             let ts: Vec<_> = view.texts.iter().filter(|t| t.s == "1.00").collect();
             assert_eq!(ts.len(), 1, "{label}: dimension text inside insert drawn once");
             assert!((ts[0].x - 2500.0).abs() < 1e-4 && (ts[0].y - 1450.0).abs() < 1e-4, "{label}: translated by insert");
+        }
+    }
+
+    #[test]
+    fn layer_and_object_transparency_and_description_round_trip() {
+        let shapes = serde_json::json!([
+            { "id": "t1", "layer": "E-TRANS", "kind": "line", "pts": [[0.0, 0.0], [1000.0, 0.0]], "transparency": 30 },
+            { "id": "t2", "layer": "E-TRANS", "kind": "line", "pts": [[0.0, 500.0], [1000.0, 500.0]] },
+            { "layer": "0", "kind": "layer", "pts": [], "name": "E-TRANS", "transparency": 50, "description": "Cable containment overlay" }
+        ]).to_string();
+
+        let base = drawing();
+        let dxf = {
+            let doc = with_additions(base.clone(), "[]", &shapes, "[]").unwrap();
+            acadrust::DxfWriter::new(&doc).write_to_vec().unwrap()
+        };
+        let dwg = dwg_bytes(base, "[]", &shapes, "[]", "").unwrap();
+        for (label, bytes) in [("DXF", dxf), ("DWG", dwg)] {
+            let (doc, _) = read(bytes).unwrap();
+            let layer = doc.layers.iter().find(|l| l.name.eq_ignore_ascii_case("E-TRANS")).expect("E-TRANS layer");
+            assert!((layer.transparency.as_percent() - 0.5).abs() < 0.01, "{label}: layer transparency 50 %, got {}", layer.transparency.as_percent());
+            assert_eq!(layer.description, "Cable containment overlay", "{label}: layer description preserved");
+            let lines: Vec<_> = doc.model_space_entities().filter(|e| e.common().layer.eq_ignore_ascii_case("E-TRANS")).collect();
+            assert_eq!(lines.len(), 2, "{label}: 2 lines on E-TRANS");
+            assert!((lines[0].common().transparency.as_percent() - 0.3).abs() < 0.01, "{label}: object transparency 30 %, got {}", lines[0].common().transparency.as_percent());
+            assert_eq!(lines[1].common().transparency, acadrust::types::Transparency::ByLayer, "{label}: unset object transparency stays ByLayer");
         }
     }
 

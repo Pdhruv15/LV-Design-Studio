@@ -1,0 +1,1849 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design CAD — Layer Manager, Properties Palette &amp; Electrical Block Data (mockup)</title>
+<style>
+:root {
+  --bg: #15171A;
+  --panel: #1D2024;
+  --p2: #26292E;
+  --line: #353A41;
+  --line-strong: #4A5058;
+  --field-line: #6C7580;
+  --tx: #E6E8EB;
+  --mut: #A3ABB5;
+  --acc: #F5B301;
+  --on-acc: #1D2024;
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  --sel: #4aa8ff;
+  --vp-bg: rgba(74, 168, 255, 0.14);
+  --vp-bd: rgba(74, 168, 255, 0.45);
+  --ssot-bg: rgba(245, 179, 1, 0.12);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--tx); }
+body {
+  width: 1952px;
+  padding: 24px;
+  font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.wrap { width: 1904px; margin: 0 auto; }
+
+/* Page headings */
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.page-head h1 { margin: 0 0 4px; font-size: 18px; line-height: 24px; font-weight: 600; color: var(--tx); }
+.page-head p { margin: 0; font-size: 12px; line-height: 18px; color: var(--mut); }
+.legend { display: flex; gap: 16px; align-items: center; font-size: 11px; line-height: 16px; color: var(--mut); }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.dot-vp { width: 10px; height: 10px; border-radius: 2px; background: var(--vp-bg); border: 1px solid var(--vp-bd); display: inline-block; }
+.dot-ssot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); display: inline-block; }
+.dot-ro { width: 10px; height: 10px; border-radius: 2px; background: var(--bg); border: 1px solid var(--line); display: inline-block; }
+
+h2.sec-title {
+  margin: 26px 0 10px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--tx);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sec-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--acc);
+  color: var(--on-acc);
+  font-size: 11px;
+  line-height: 20px;
+  font-weight: 700;
+  flex: none;
+}
+.sec-sub { font-size: 12px; line-height: 18px; color: var(--mut); font-weight: 400; margin-left: 6px; }
+h3.sub-title {
+  margin: 16px 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Inline SVG icon helpers */
+.ic { display: inline-block; vertical-align: middle; flex: none; }
+.ic-10 { width: 10px; height: 10px; }
+.ic-12 { width: 12px; height: 12px; }
+.ic-13 { width: 13px; height: 13px; }
+.ic-14 { width: 14px; height: 14px; }
+
+/* ============== LAYER PALETTE ============== */
+.lpal {
+  width: 1904px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: var(--shadow-pop);
+  margin-bottom: 16px;
+}
+.pal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  background: var(--p2);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.pal-head .sub { font-weight: 400; color: var(--mut); }
+.pal-head .badge {
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  background: var(--vp-bg);
+  border: 1px solid var(--vp-bd);
+  color: var(--sel);
+}
+.sp { flex: 1; }
+.hbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 3px;
+  color: var(--mut);
+  font-size: 11px;
+  line-height: 14px;
+  border: 1px solid transparent;
+}
+.hbtn.icon { width: 20px; padding: 0; }
+.hbtn.on { color: var(--acc); border-color: var(--acc); background: rgba(245, 179, 1, 0.10); }
+
+.lp-tb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.tb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--p2);
+  color: var(--tx);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.tb-btn.ic-only { width: 24px; padding: 0; justify-content: center; }
+.tb-btn.dis { opacity: 0.45; }
+.tb-btn.vp { border-color: var(--vp-bd); color: var(--sel); background: var(--vp-bg); }
+.tb-sep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; flex: none; }
+.tb-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 220px;
+  height: 22px;
+  padding: 0 7px;
+  margin-left: auto;
+  background: var(--bg);
+  border: 1px solid var(--field-line);
+  border-radius: 4px;
+  color: var(--mut);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.lp-body { display: grid; grid-template-columns: 204px minmax(0, 1fr); }
+.lp-tree {
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  padding: 6px 0;
+  display: flex;
+  flex-direction: column;
+}
+.tree-sec {
+  padding: 6px 10px 2px;
+  font-size: 10px;
+  line-height: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mut);
+}
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--mut);
+}
+.tree-row.in1 { padding-left: 22px; }
+.tree-row.on { background: var(--p2); color: var(--tx); box-shadow: inset 2px 0 0 var(--acc); font-weight: 500; }
+.tree-row .cnt { margin-left: auto; font-size: 10.5px; line-height: 14px; color: var(--mut); }
+.tree-foot {
+  margin-top: auto;
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--mut);
+}
+
+.lp-grid { overflow: hidden; }
+.lp-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11.5px; line-height: 16px; }
+.lp-tbl th {
+  height: 24px;
+  padding: 0 6px;
+  background: var(--p2);
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  color: var(--mut);
+  font-weight: 600;
+  text-align: left;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.lp-tbl th.c, .lp-tbl td.c { text-align: center; padding: 0 2px; }
+.lp-tbl th.num, .lp-tbl td.num { text-align: right; padding-right: 8px; }
+.lp-tbl th.vp-h { color: var(--sel); background: rgba(74, 168, 255, 0.08); }
+.lp-tbl th:last-child, .lp-tbl td:last-child { border-right: 0; }
+.lp-tbl tr.grp td {
+  height: 20px;
+  padding: 0 8px;
+  background: #191C20;
+  border-bottom: 1px solid var(--line);
+  color: var(--mut);
+  font-size: 10.5px;
+  line-height: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.lp-tbl td {
+  height: 24px;
+  padding: 0 6px;
+  border-bottom: 1px solid rgba(53, 58, 65, 0.7);
+  border-right: 1px solid rgba(53, 58, 65, 0.45);
+  color: var(--tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lp-tbl tr.sel td { background: rgba(245, 179, 1, 0.09); }
+.lp-tbl tr.dim td { color: var(--mut); }
+.lp-tbl td.vp-ov { background: var(--vp-bg); color: var(--tx); box-shadow: inset 0 0 0 1px var(--vp-bd); }
+.lp-tbl td.desc { color: var(--mut); font-size: 11px; line-height: 16px; }
+.sw-cell { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
+.sw {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  border: 1px solid var(--line-strong);
+  flex: none;
+}
+.lt-cell { display: inline-flex; align-items: center; gap: 6px; }
+.ic-on { color: var(--acc); }
+.ic-ok { color: var(--ok); }
+.ic-ice { color: var(--sel); }
+.ic-mut { color: var(--mut); opacity: 0.55; }
+.ic-bad { color: var(--bad); }
+
+.pal-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 24px;
+  padding: 0 10px;
+  background: var(--p2);
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--mut);
+}
+.pal-foot .note { margin-left: auto; color: var(--acc); }
+
+/* ============== LAYER DIALOGS GRID ============== */
+.dlg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 620px);
+  gap: 18px 22px;
+  margin-bottom: 12px;
+}
+.dlg {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dlg-t {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px 0 10px;
+  background: var(--p2);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.dlg-t .alias { font-weight: 400; color: var(--mut); font-size: 11px; line-height: 16px; }
+.dlg-b { padding: 10px 12px; flex: 1; }
+.dlg-ft {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+  padding: 7px 10px;
+  border-top: 1px solid var(--line);
+  background: #1A1D21;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--p2);
+  color: var(--tx);
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.btn.pri { background: var(--acc); border-color: var(--acc); color: var(--on-acc); font-weight: 600; }
+.btn.hl { border-color: var(--acc); color: var(--acc); }
+.btn.sm { height: 20px; padding: 0 7px; font-size: 11px; line-height: 14px; }
+.btn.q { width: 22px; padding: 0; margin-right: auto; }
+
+.dlg-tabs { display: flex; border-bottom: 1px solid var(--line); margin: -10px -12px 10px; padding: 0 12px; background: #191C20; }
+.dlg-tab { padding: 5px 12px; font-size: 11.5px; line-height: 16px; color: var(--mut); border-bottom: 2px solid transparent; }
+.dlg-tab.on { color: var(--tx); border-bottom-color: var(--acc); font-weight: 600; }
+
+.f-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 11.5px; line-height: 16px; }
+.f-lbl { color: var(--mut); }
+.f-in {
+  height: 20px;
+  padding: 0 6px;
+  background: var(--bg);
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  color: var(--tx);
+  font-size: 11.5px;
+  line-height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.f-in.num { justify-content: flex-end; font-family: ui-monospace, Menlo, Consolas, monospace; width: 72px; }
+
+/* Colour picker cells */
+.col-basics { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.col-cell { width: 18px; height: 18px; border: 1px solid rgba(255,255,255,0.2); border-radius: 2px; flex: none; }
+.col-cell.on { outline: 2px solid var(--acc); outline-offset: 1px; }
+.col-mat { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; margin-bottom: 8px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; }
+.col-mat i { display: block; height: 13px; border-radius: 1px; }
+.col-prev { display: flex; gap: 16px; align-items: center; padding: 6px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; font-size: 11px; line-height: 16px; }
+.col-prev .box { width: 22px; height: 14px; border-radius: 2px; border: 1px solid var(--line-strong); display: inline-block; vertical-align: middle; margin-right: 6px; }
+
+/* Dialog list tables */
+.d-list { border: 1px solid var(--line); border-radius: 3px; background: var(--bg); overflow: hidden; margin-bottom: 8px; }
+.d-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; line-height: 16px; }
+.d-tbl th { background: var(--p2); color: var(--mut); font-weight: 600; text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); font-size: 11px; line-height: 14px; }
+.d-tbl td { padding: 4px 8px; border-bottom: 1px solid rgba(53,58,65,0.55); }
+.d-tbl tr:last-child td { border-bottom: 0; }
+.d-tbl tr.on td { background: rgba(245, 179, 1, 0.13); color: var(--tx); }
+
+/* Checkbox & Radio */
+.ck-row { display: flex; align-items: center; gap: 7px; font-size: 11.5px; line-height: 16px; color: var(--tx); margin-bottom: 5px; }
+.ck-box {
+  width: 13px; height: 13px; border-radius: 2px; border: 1px solid var(--field-line); background: var(--bg);
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.ck-box.on { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+.rd-dot {
+  width: 13px; height: 13px; border-radius: 7px; border: 1px solid var(--field-line); background: var(--bg);
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.rd-dot.on { border-color: var(--acc); }
+.rd-dot.on i { width: 7px; height: 7px; border-radius: 4px; background: var(--acc); display: block; }
+
+/* Slider bar (static visual) */
+.slider-wrap { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.slider-track { flex: 1; height: 6px; border-radius: 3px; background: var(--bg); border: 1px solid var(--line-strong); position: relative; }
+.slider-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--acc); border-radius: 2px; }
+.slider-knob { position: absolute; top: -5px; width: 14px; height: 14px; border-radius: 7px; background: var(--tx); border: 2px solid var(--acc); }
+
+/* ============== PROPERTIES PALETTES GRID ============== */
+.pp-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 368px);
+  gap: 16px;
+  align-items: start;
+}
+.pp-card {
+  width: 368px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: var(--shadow-pop);
+}
+.pp-cap {
+  padding: 5px 10px;
+  background: #181B1F;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--acc);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pp-cap span.m { color: var(--mut); font-weight: 400; }
+
+.pp-selbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.pp-kind {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 7px;
+  background: var(--bg);
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--tx);
+}
+.pp-tbtn {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--p2);
+  color: var(--tx);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.pp-tbtn.on { border-color: var(--acc); color: var(--acc); background: rgba(245, 179, 1, 0.12); }
+
+.pp-banner {
+  padding: 5px 8px;
+  background: var(--ssot-bg);
+  border-bottom: 1px solid rgba(245, 179, 1, 0.35);
+  color: var(--warn);
+  font-size: 11px;
+  line-height: 15px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pp-banner.info {
+  background: rgba(74, 168, 255, 0.10);
+  border-bottom-color: rgba(74, 168, 255, 0.35);
+  color: var(--sel);
+}
+
+.pp-sec {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  background: var(--p2);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--tx);
+}
+.pp-sec:first-child { border-top: 0; }
+.pp-sec .tag { margin-left: auto; font-size: 10px; line-height: 14px; font-weight: 400; color: var(--mut); }
+
+.pp-kv { display: flex; flex-direction: column; }
+.pp-row {
+  display: grid;
+  grid-template-columns: 142px minmax(0, 1fr);
+  min-height: 22px;
+  border-bottom: 1px solid rgba(53, 58, 65, 0.55);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.pp-row:last-child { border-bottom: 0; }
+.pp-k {
+  padding: 3px 6px 3px 10px;
+  color: var(--mut);
+  border-right: 1px solid rgba(53, 58, 65, 0.65);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pp-v {
+  padding: 3px 8px;
+  color: var(--tx);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pp-v.r { justify-content: flex-end; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.pp-v.ro { color: var(--mut); background: rgba(21, 23, 26, 0.45); }
+.pp-v.ro.r { justify-content: flex-end; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.pp-v.ssot { background: rgba(245, 179, 1, 0.08); }
+.pp-v .by { color: var(--mut); }
+.pp-v .vr { color: var(--mut); font-style: italic; }
+.pp-v .pill {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 14px;
+  border: 1px solid var(--ok);
+  color: var(--ok);
+  background: rgba(55, 214, 122, 0.10);
+}
+.pp-v .pill-w {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 14px;
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  background: rgba(245, 192, 74, 0.12);
+}
+.pp-vtx { display: inline-flex; align-items: center; gap: 6px; width: 100%; justify-content: space-between; }
+.pp-vbtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 16px; border: 1px solid var(--line-strong); border-radius: 2px; background: var(--p2); color: var(--tx);
+}
+.pp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 8px;
+  background: #191C20;
+  border-top: 1px solid var(--line);
+}
+.pp-note {
+  padding: 6px 10px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--mut);
+  background: #191C20;
+  border-top: 1px solid var(--line);
+}
+.pp-foot {
+  height: 22px;
+  padding: 0 8px;
+  background: var(--p2);
+  border-top: 1px solid var(--line);
+  font-size: 10.5px;
+  line-height: 22px;
+  color: var(--mut);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mix-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.mix-chip {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--p2);
+  border: 1px solid var(--line);
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--tx);
+}
+</style>
+</head>
+<body>
+
+<!-- Reusable self-drawn inline SVG icon definitions (no external artwork, no font glyphs) -->
+<svg style="display:none" aria-hidden="true">
+  <defs>
+    <symbol id="i-chev-d" viewBox="0 0 10 10"><path d="M2 3.5L5 6.8L8 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev-r" viewBox="0 0 10 10"><path d="M3.5 2L6.8 5L3.5 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev-l" viewBox="0 0 10 10"><path d="M6.5 2L3.2 5L6.5 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 12 12"><path d="M2 6.3L4.8 9L10 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 12 12"><path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 12 12"><path d="M6 2V10M2 6H10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 14 14"><path d="M2.5 4H11.5M5 4V2.5H9V4M4 4L4.5 11.5H9.5L10 4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bulb-on" viewBox="0 0 14 14"><circle cx="7" cy="5.5" r="3.2" fill="#F5B301" stroke="#F5B301" stroke-width="1"/><path d="M5.5 9.5H8.5M6 11.5H8" stroke="#F5B301" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-bulb-off" viewBox="0 0 14 14"><circle cx="7" cy="5.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 9.5H8.5M6 11.5H8M2.5 2.5L11.5 11.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 14 14"><circle cx="7" cy="7" r="2.6" fill="#F5B301"/><path d="M7 1.5V3M7 11V12.5M1.5 7H3M11 7H12.5M3.1 3.1L4.2 4.2M9.8 9.8L10.9 10.9M10.9 3.1L9.8 4.2M4.2 9.8L3.1 10.9" stroke="#F5B301" stroke-width="1.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 14 14"><path d="M7 1.8V12.2M2.5 4.4L11.5 9.6M11.5 4.4L2.5 9.6" stroke="#4aa8ff" stroke-width="1.3" stroke-linecap="round"/><circle cx="7" cy="7" r="1.4" fill="#4aa8ff"/></symbol>
+    <symbol id="i-vp-thaw" viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/><circle cx="7" cy="7" r="2.2" fill="#F5B301"/></symbol>
+    <symbol id="i-vp-freeze" viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="9" rx="1" fill="none" stroke="#4aa8ff" stroke-width="1.1"/><path d="M7 4.2V9.8M4.6 5.6L9.4 8.4M9.4 5.6L4.6 8.4" stroke="#4aa8ff" stroke-width="1.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 14 14"><rect x="3" y="6.2" width="8" height="5.8" rx="1" fill="none" stroke="#F5B301" stroke-width="1.3"/><path d="M4.8 6.2V4.5A2.2 2.2 0 0 1 9.2 4.5V6.2" fill="none" stroke="#F5B301" stroke-width="1.3"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 14 14"><rect x="3" y="6.2" width="8" height="5.8" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.8 6.2V4.5A2.2 2.2 0 0 1 9 3.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-plot-on" viewBox="0 0 14 14"><path d="M4 5V2.5H10V5M3 5H11V9.5H9.5M4.5 9.5H3V5M4.5 8H9.5V11.8H4.5Z" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plot-off" viewBox="0 0 14 14"><path d="M4 5V2.5H10V5M3 5H11V9.5H9.5M4.5 9.5H3V5M4.5 8H9.5V11.8H4.5Z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" opacity="0.5"/><path d="M2 2L12 12" stroke="#ff5d6c" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 14 14"><path d="M7 2L12.2 5L7 8L1.8 5Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M1.8 7.8L7 10.8L12.2 7.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 14 14"><circle cx="7" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7 1.5V3M7 11V12.5M1.5 7H3M11 7H12.5M3.1 3.1L4.2 4.2M9.8 9.8L10.9 10.9M10.9 3.1L9.8 4.2M4.2 9.8L3.1 10.9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-funnel" viewBox="0 0 14 14"><path d="M2 2.5H12L8.2 7.2V11.5L5.8 10.3V7.2Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 14 14"><circle cx="6.2" cy="6.2" r="3.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9.2 9.2L12.2 12.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-pick" viewBox="0 0 14 14"><rect x="2" y="2" width="6.5" height="6.5" fill="none" stroke="currentColor" stroke-width="1.1" stroke-dasharray="2 1.5"/><path d="M7 7L12 9.2L9.6 10.1L8.8 12.4Z" fill="currentColor"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 14 14"><path d="M2.5 5H11.5M9 2.8L11.5 5L9 7.2M11.5 9.5H2.5M5 7.3L2.5 9.5L5 11.7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-fold-r" viewBox="0 0 14 14"><path d="M3 3.5L6.5 7L3 10.5M7.5 3.5L11 7L7.5 10.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 14 14"><path d="M7 2L12.5 11.8H1.5Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M7 5.6V8.4M7 10.2V10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 14 14"><path d="M3 7A4 4 0 1 1 4.2 9.8M2 4.5V7.5H5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="page-head">
+    <div>
+      <h1>Design CAD — Layer Manager, Properties Palette &amp; Electrical Block Data</h1>
+      <p>Static UI mockup for approval (2026-12-30). Docked palettes (left: Layers, right: Properties), Graphite dark theme, 2D only (no Z / no 3D). Sample data only.</p>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><i class="dot-vp"></i>Per-viewport override</span>
+      <span class="legend-item"><i class="dot-ssot"></i>Syncs electrical calculation</span>
+      <span class="legend-item"><i class="dot-ro"></i>Read-only / derived from circuit or DB</span>
+    </div>
+  </header>
+
+  <!-- ==================== SECTION 1: LAYER MANAGER ==================== -->
+  <h2 class="sec-title"><span class="sec-num">1</span>Layer Properties Palette &amp; Edit Dialogs<span class="sec-sub">Docked on the left — Model space, Layout viewport overrides, and all 6 edit dialogs</span></h2>
+
+  <h3 class="sub-title">1A. Layer Palette — Model Space (all 12 columns including Transparency &amp; Description)</h3>
+  <div class="lpal">
+    <div class="pal-head">
+      <svg class="ic ic-14"><use href="#i-layers"/></svg>
+      <span>Layers</span><span class="sub">Level-02-Office-Plan.dwg · Model</span>
+      <span class="sp"></span>
+      <span class="hbtn icon"><svg class="ic ic-12"><use href="#i-x"/></svg></span>
+    </div>
+    <div class="lp-tb">
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-plus"/></svg>New</span>
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-vp-freeze"/></svg>New VP Frozen</span>
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-trash"/></svg>Delete</span>
+      <span class="tb-btn"><svg class="ic ic-12 ic-ok"><use href="#i-check"/></svg>Set current</span>
+      <span class="tb-sep"></span>
+      <span class="tb-btn">Isolate</span>
+      <span class="tb-btn dis">Unisolate</span>
+      <span class="tb-sep"></span>
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-layers"/></svg>Layer States</span>
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-gear"/></svg>Settings</span>
+      <span class="tb-sep"></span>
+      <span class="tb-btn dis"><svg class="ic ic-12"><use href="#i-reset"/></svg>Reset VP overrides</span>
+      <span class="tb-search"><svg class="ic ic-12"><use href="#i-search"/></svg><span>Filter layers (e.g. E-* or *WALL*)</span></span>
+    </div>
+    <div class="lp-body">
+      <div class="lp-tree">
+        <div class="tree-sec">Filters</div>
+        <div class="tree-row on"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>All</span><span class="cnt">14</span></div>
+        <div class="tree-row in1"><span>All Used Layers</span><span class="cnt">11</span></div>
+        <div class="tree-row in1"><span>Drawn in the app</span><span class="cnt">6</span></div>
+        <div class="tree-row in1"><span>Architect's drawing</span><span class="cnt">5</span></div>
+        <div class="tree-row in1"><span>Ref: STR-L2</span><span class="cnt">3</span></div>
+        <div class="tree-sec">Property &amp; Group Filters</div>
+        <div class="tree-row"><svg class="ic ic-10"><use href="#i-funnel"/></svg><span>Electrical active</span><span class="cnt">5</span></div>
+        <div class="tree-row"><svg class="ic ic-10"><use href="#i-layers"/></svg><span>Lighting &amp; Power</span><span class="cnt">4</span></div>
+        <div class="tree-foot"><span class="ck-box"></span><span>Invert filter</span></div>
+      </div>
+      <div class="lp-grid">
+        <table class="lp-tbl">
+          <colgroup>
+            <col style="width:26px">
+            <col style="width:170px">
+            <col style="width:36px">
+            <col style="width:46px">
+            <col style="width:40px">
+            <col style="width:40px">
+            <col style="width:136px">
+            <col style="width:146px">
+            <col style="width:86px">
+            <col style="width:94px">
+            <col style="width:70px">
+            <col>
+            <col style="width:52px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="c">Cur</th>
+              <th>Name</th>
+              <th class="c">On</th>
+              <th class="c">Freeze</th>
+              <th class="c">Lock</th>
+              <th class="c">Plot</th>
+              <th>Colour</th>
+              <th>Linetype</th>
+              <th>Lineweight</th>
+              <th>Transparency</th>
+              <th class="c">New VP</th>
+              <th>Description</th>
+              <th class="num">#</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="grp"><td colspan="13">Drawn in the app</td></tr>
+            <tr class="sel">
+              <td class="c"><svg class="ic ic-12 ic-ok"><use href="#i-check"/></svg></td>
+              <td><strong>E-LIGHT</strong></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#ffff00"></i>Yellow (2)</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#E6E8EB" stroke-width="1.3"/></svg>Continuous</span></td>
+              <td class="mono">0.25 mm</td>
+              <td class="mono">0%</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="desc">LV lighting fixtures, switching &amp; circuit home runs</td>
+              <td class="num mono">42</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>E-POWER</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#00ffff"></i>Cyan (4)</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#E6E8EB" stroke-width="1.3"/></svg>Continuous</span></td>
+              <td class="mono">0.25 mm</td>
+              <td class="mono">0%</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="desc">13 A sockets, floor boxes &amp; small power outlets</td>
+              <td class="num mono">31</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>E-TRAY</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#34c759"></i>Green (3)</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#E6E8EB" stroke-width="1.3"/></svg>Continuous</span></td>
+              <td class="mono">0.35 mm</td>
+              <td class="mono">0%</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="desc">Cable tray centrelines (schedule linked)</td>
+              <td class="num mono">8</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>E-CABLE</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#ff3b30"></i>Red (1)</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#E6E8EB" stroke-width="1.3" stroke-dasharray="6 3"/></svg>DASHED</span></td>
+              <td class="mono">0.30 mm</td>
+              <td class="mono">0%</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="desc">LV sub-main and final feeder cable routes</td>
+              <td class="num mono">12</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>LV-ANNO</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#ffffff"></i>White (7)</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#E6E8EB" stroke-width="1.3"/></svg>Continuous</span></td>
+              <td class="mono">0.18 mm</td>
+              <td class="mono">0%</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="desc">Dimensions, device tags, leaders &amp; schedule tables</td>
+              <td class="num mono">64</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>LV-HATCH</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#8e8e93"></i>Grey (8)</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#E6E8EB" stroke-width="1.3"/></svg>Continuous</span></td>
+              <td class="mono">0.13 mm</td>
+              <td class="mono">45%</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="desc">Zone fills &amp; riser shaft hatching (screened 45%)</td>
+              <td class="num mono">5</td>
+            </tr>
+            <tr class="grp"><td colspan="13">Architect's drawing (project overrides — source file unchanged)</td></tr>
+            <tr>
+              <td class="c"></td>
+              <td>A-WALL</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-lock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#808080"></i>Grey (8)</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#E6E8EB" stroke-width="1.3"/></svg>Continuous</span></td>
+              <td class="mono">0.18 mm</td>
+              <td class="mono">35%</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="desc">Partitions &amp; core walls (locked, faded 35%)</td>
+              <td class="num mono">1,420</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>A-GRID</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-lock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#696969"></i>Colour 252</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#E6E8EB" stroke-width="1.3" stroke-dasharray="10 2.5 2 2.5"/></svg>CENTER</span></td>
+              <td class="mono">0.13 mm</td>
+              <td class="mono">50%</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="desc">Structural gridlines</td>
+              <td class="num mono">64</td>
+            </tr>
+            <tr class="dim">
+              <td class="c"></td>
+              <td>A-FURN</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-bulb-off"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-snow"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-off"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#505050"></i>Colour 251</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#A3ABB5" stroke-width="1.3"/></svg>Continuous</span></td>
+              <td class="mono">Default</td>
+              <td class="mono">60%</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-vp-freeze"/></svg></td>
+              <td class="desc">Loose furniture — frozen &amp; non-plotting</td>
+              <td class="num mono">388</td>
+            </tr>
+            <tr class="grp"><td colspan="13">Reference STR-L2</td></tr>
+            <tr>
+              <td class="c"></td>
+              <td>STR-L2|S-COL</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-lock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#828282"></i>Colour 253</span></td>
+              <td><span class="lt-cell"><svg width="36" height="8" viewBox="0 0 36 8"><line x1="0" y1="4" x2="36" y2="4" stroke="#E6E8EB" stroke-width="1.3"/></svg>Continuous</span></td>
+              <td class="mono">Default</td>
+              <td class="mono">40%</td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="desc">RC columns from structural reference</td>
+              <td class="num mono">96</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="pal-foot">
+      <span>Current layer: <strong>E-LIGHT</strong> · 14 layers · 1 selected · F2 rename · Del delete empty</span>
+      <span class="note">Printed plan sheets stay black-and-white per pen table</span>
+    </div>
+  </div>
+
+  <h3 class="sub-title">1B. Layer Palette — Layout / Paper Space (Per-Viewport Freeze, New VP Freeze &amp; Per-Viewport Overrides)</h3>
+  <div class="lpal">
+    <div class="pal-head">
+      <svg class="ic ic-14"><use href="#i-layers"/></svg>
+      <span>Layers</span><span class="sub">Level-02-Office-Plan.dwg · Layout E-201 Lighting</span>
+      <span class="badge">Viewport 1 · 1:100 · 5 VP overrides active</span>
+      <span class="sp"></span>
+      <span class="hbtn icon"><svg class="ic ic-12"><use href="#i-x"/></svg></span>
+    </div>
+    <div class="lp-tb">
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-plus"/></svg>New</span>
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-vp-freeze"/></svg>New VP Frozen</span>
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-trash"/></svg>Delete</span>
+      <span class="tb-btn"><svg class="ic ic-12 ic-ok"><use href="#i-check"/></svg>Set current</span>
+      <span class="tb-sep"></span>
+      <span class="tb-btn">Isolate</span>
+      <span class="tb-btn dis">Unisolate</span>
+      <span class="tb-sep"></span>
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-layers"/></svg>Layer States</span>
+      <span class="tb-btn"><svg class="ic ic-12"><use href="#i-gear"/></svg>Settings</span>
+      <span class="tb-sep"></span>
+      <span class="tb-btn vp"><svg class="ic ic-12"><use href="#i-reset"/></svg>Reset VP overrides</span>
+      <span class="tb-search"><svg class="ic ic-12"><use href="#i-search"/></svg><span>Filter layers…</span></span>
+    </div>
+    <div class="lp-body">
+      <div class="lp-tree">
+        <div class="tree-sec">Layout Filters</div>
+        <div class="tree-row on"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>All</span><span class="cnt">14</span></div>
+        <div class="tree-row in1"><svg class="ic ic-10 ic-ice"><use href="#i-vp-freeze"/></svg><span>Viewport Overrides</span><span class="cnt">5</span></div>
+        <div class="tree-row in1"><span>Drawn in the app</span><span class="cnt">6</span></div>
+        <div class="tree-row in1"><span>Architect's drawing</span><span class="cnt">5</span></div>
+        <div class="tree-row in1"><span>Ref: STR-L2</span><span class="cnt">3</span></div>
+        <div class="tree-foot"><span class="ck-box"></span><span>Invert filter</span></div>
+      </div>
+      <div class="lp-grid">
+        <table class="lp-tbl">
+          <colgroup>
+            <col style="width:26px">
+            <col style="width:154px">
+            <col style="width:34px">
+            <col style="width:42px">
+            <col style="width:38px">
+            <col style="width:38px">
+            <col style="width:62px">
+            <col style="width:64px">
+            <col style="width:130px">
+            <col style="width:138px">
+            <col style="width:86px">
+            <col style="width:94px">
+            <col>
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="c">Cur</th>
+              <th>Name</th>
+              <th class="c">On</th>
+              <th class="c">Freeze</th>
+              <th class="c">Lock</th>
+              <th class="c">Plot</th>
+              <th class="c vp-h">VP Frz</th>
+              <th class="c vp-h">New VP</th>
+              <th class="vp-h">VP Colour</th>
+              <th class="vp-h">VP Linetype</th>
+              <th class="vp-h">VP Weight</th>
+              <th class="vp-h">VP Transp.</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="c"><svg class="ic ic-12 ic-ok"><use href="#i-check"/></svg></td>
+              <td><strong>E-LIGHT</strong></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-vp-thaw"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#ffff00"></i>Yellow (2)</span></td>
+              <td>Continuous</td>
+              <td class="mono">0.25 mm</td>
+              <td class="mono">0%</td>
+              <td class="desc">Shown full strength on Lighting layout</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>E-POWER</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td class="c vp-ov"><svg class="ic ic-13"><use href="#i-vp-freeze"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#00ffff"></i>Cyan (4)</span></td>
+              <td>Continuous</td>
+              <td class="mono">0.25 mm</td>
+              <td class="mono">0%</td>
+              <td class="desc">Frozen in this viewport only (visible in Model)</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>LV-HATCH</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-unlock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-vp-thaw"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td><span class="sw-cell"><i class="sw" style="background:#8e8e93"></i>Grey (8)</span></td>
+              <td class="vp-ov"><span class="lt-cell"><svg width="32" height="8" viewBox="0 0 32 8"><line x1="0" y1="4" x2="32" y2="4" stroke="#4aa8ff" stroke-width="1.3" stroke-dasharray="4 2"/></svg>HIDDEN</span></td>
+              <td class="mono vp-ov">0.13 mm</td>
+              <td class="mono vp-ov">65%</td>
+              <td class="desc">VP linetype, weight &amp; transparency overridden</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>A-WALL</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-lock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-vp-thaw"/></svg></td>
+              <td class="c"><svg class="ic ic-13 ic-mut"><use href="#i-vp-thaw"/></svg></td>
+              <td class="vp-ov"><span class="sw-cell"><i class="sw" style="background:#505050"></i>Colour 251</span></td>
+              <td>Continuous</td>
+              <td class="mono">0.18 mm</td>
+              <td class="mono vp-ov">60%</td>
+              <td class="desc">Background screened back for Lighting sheet</td>
+            </tr>
+            <tr>
+              <td class="c"></td>
+              <td>STR-L2|S-COL</td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-bulb-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-sun"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-lock"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-plot-on"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-vp-thaw"/></svg></td>
+              <td class="c"><svg class="ic ic-13"><use href="#i-vp-freeze"/></svg></td>
+              <td class="vp-ov"><span class="sw-cell"><i class="sw" style="background:#696969"></i>Colour 252</span></td>
+              <td>Continuous</td>
+              <td class="mono">Default</td>
+              <td class="mono vp-ov">50%</td>
+              <td class="desc">Frozen automatically in new viewports</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="pal-foot">
+      <span>Viewport 1 (1:100) · 5 layers have overrides in this viewport (blue tint)</span>
+      <span class="note">Model-space layer settings remain unchanged</span>
+    </div>
+  </div>
+
+  <h3 class="sub-title">1C. Layer Edit Dialogs (Colour, Linetype + Load .lin, Lineweight, Transparency, Layer States Manager, Layer Settings)</h3>
+  <div class="dlg-grid">
+    <!-- Dialog 1: Select Colour -->
+    <div class="dlg">
+      <div class="dlg-t"><span>Select colour</span><span class="alias">COLOR</span><span class="sp"></span><svg class="ic ic-12"><use href="#i-x"/></svg></div>
+      <div class="dlg-b">
+        <div class="dlg-tabs"><div class="dlg-tab on">Index colour</div><div class="dlg-tab">True colour (RGB / Hex)</div></div>
+        <div class="col-basics">
+          <span class="btn sm">ByLayer</span>
+          <span class="btn sm">ByBlock</span>
+          <span class="col-cell" style="background:#ff0000"></span>
+          <span class="col-cell on" style="background:#ffff00"></span>
+          <span class="col-cell" style="background:#00ff00"></span>
+          <span class="col-cell" style="background:#00ffff"></span>
+          <span class="col-cell" style="background:#0000ff"></span>
+          <span class="col-cell" style="background:#ff00ff"></span>
+          <span class="col-cell" style="background:#ffffff"></span>
+          <span class="col-cell" style="background:#808080"></span>
+          <span class="col-cell" style="background:#c0c0c0"></span>
+          <span class="sp"></span>
+          <span class="col-cell" style="background:#333333"></span>
+          <span class="col-cell" style="background:#505050"></span>
+          <span class="col-cell" style="background:#696969"></span>
+          <span class="col-cell" style="background:#828282"></span>
+          <span class="col-cell" style="background:#bebebe"></span>
+        </div>
+        <div class="col-mat">
+          <i style="background:#ff4040"></i><i style="background:#ff7040"></i><i style="background:#ffa040"></i><i style="background:#ffd040"></i><i style="background:#ffff40"></i><i style="background:#d0ff40"></i><i style="background:#a0ff40"></i><i style="background:#70ff40"></i><i style="background:#40ff40"></i><i style="background:#40ff70"></i><i style="background:#40ffa0"></i><i style="background:#40ffd0"></i><i style="background:#40ffff"></i><i style="background:#40d0ff"></i><i style="background:#40a0ff"></i><i style="background:#4070ff"></i><i style="background:#4040ff"></i><i style="background:#7040ff"></i><i style="background:#a040ff"></i><i style="background:#d040ff"></i><i style="background:#ff40ff"></i><i style="background:#ff40d0"></i><i style="background:#ff40a0"></i><i style="background:#ff4070"></i>
+          <i style="background:#cc2222"></i><i style="background:#cc4c22"></i><i style="background:#cc7722"></i><i style="background:#cca122"></i><i style="background:#cccc22"></i><i style="background:#a1cc22"></i><i style="background:#77cc22"></i><i style="background:#4ccc22"></i><i style="background:#22cc22"></i><i style="background:#22cc4c"></i><i style="background:#22cc77"></i><i style="background:#22cca1"></i><i style="background:#22cccc"></i><i style="background:#22a1cc"></i><i style="background:#2277cc"></i><i style="background:#224ccc"></i><i style="background:#2222cc"></i><i style="background:#4c22cc"></i><i style="background:#7722cc"></i><i style="background:#a122cc"></i><i style="background:#cc22cc"></i><i style="background:#cc22a1"></i><i style="background:#cc2277"></i><i style="background:#cc224c"></i>
+          <i style="background:#991a1a"></i><i style="background:#99391a"></i><i style="background:#99591a"></i><i style="background:#99791a"></i><i style="background:#99991a"></i><i style="background:#79991a"></i><i style="background:#59991a"></i><i style="background:#39991a"></i><i style="background:#1a991a"></i><i style="background:#1a9939"></i><i style="background:#1a9959"></i><i style="background:#1a9979"></i><i style="background:#1a9999"></i><i style="background:#1a7999"></i><i style="background:#1a5999"></i><i style="background:#1a3999"></i><i style="background:#1a1a99"></i><i style="background:#391a99"></i><i style="background:#591a99"></i><i style="background:#791a99"></i><i style="background:#991a99"></i><i style="background:#991a79"></i><i style="background:#991a59"></i><i style="background:#991a39"></i>
+          <i style="background:#661212"></i><i style="background:#662612"></i><i style="background:#663b12"></i><i style="background:#665012"></i><i style="background:#666612"></i><i style="background:#506612"></i><i style="background:#3b6612"></i><i style="background:#266612"></i><i style="background:#126612"></i><i style="background:#126626"></i><i style="background:#12663b"></i><i style="background:#126650"></i><i style="background:#126666"></i><i style="background:#125066"></i><i style="background:#123b66"></i><i style="background:#122666"></i><i style="background:#121266"></i><i style="background:#261266"></i><i style="background:#3b1266"></i><i style="background:#501266"></i><i style="background:#661266"></i><i style="background:#661250"></i><i style="background:#66123b"></i><i style="background:#661226"></i>
+        </div>
+        <div class="f-row"><span class="f-lbl">Colour index (1–255)</span><span class="f-in num">2</span></div>
+        <div class="col-prev">
+          <span><i class="box" style="background:#00ffff"></i>Current: <strong>Cyan (4)</strong></span>
+          <span><i class="box" style="background:#ffff00"></i>Selected: <strong>Yellow (2)</strong></span>
+        </div>
+      </div>
+      <div class="dlg-ft"><span class="btn q">?</span><span class="btn">Cancel</span><span class="btn pri">OK</span></div>
+    </div>
+
+    <!-- Dialog 2: Select Linetype (with Load .lin) -->
+    <div class="dlg">
+      <div class="dlg-t"><span>Select linetype</span><span class="alias">LINETYPE</span><span class="sp"></span><svg class="ic ic-12"><use href="#i-x"/></svg></div>
+      <div class="dlg-b">
+        <div class="d-list">
+          <table class="d-tbl">
+            <thead><tr><th style="width:118px">Linetype</th><th style="width:168px">Appearance</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td>Continuous</td><td><svg width="144" height="10" viewBox="0 0 144 10"><line x1="0" y1="5" x2="144" y2="5" stroke="#E6E8EB" stroke-width="1.3"/></svg></td><td class="f-lbl">Solid line</td></tr>
+              <tr class="on"><td><strong>DASHED</strong></td><td><svg width="144" height="10" viewBox="0 0 144 10"><line x1="0" y1="5" x2="144" y2="5" stroke="#F5B301" stroke-width="1.4" stroke-dasharray="10 5"/></svg></td><td>Dashed (6, -3 mm)</td></tr>
+              <tr><td>HIDDEN</td><td><svg width="144" height="10" viewBox="0 0 144 10"><line x1="0" y1="5" x2="144" y2="5" stroke="#E6E8EB" stroke-width="1.3" stroke-dasharray="5 2.5"/></svg></td><td class="f-lbl">Hidden (3, -1.5 mm)</td></tr>
+              <tr><td>CENTER</td><td><svg width="144" height="10" viewBox="0 0 144 10"><line x1="0" y1="5" x2="144" y2="5" stroke="#E6E8EB" stroke-width="1.3" stroke-dasharray="18 4 3 4"/></svg></td><td class="f-lbl">Centreline</td></tr>
+              <tr><td>PHANTOM</td><td><svg width="144" height="10" viewBox="0 0 144 10"><line x1="0" y1="5" x2="144" y2="5" stroke="#E6E8EB" stroke-width="1.3" stroke-dasharray="18 3 4 3 4 3"/></svg></td><td class="f-lbl">Phantom line</td></tr>
+              <tr><td>E-CONDUIT</td><td><svg width="144" height="10" viewBox="0 0 144 10"><line x1="0" y1="5" x2="144" y2="5" stroke="#E6E8EB" stroke-width="1.3" stroke-dasharray="14 3 1.5 3"/></svg></td><td class="f-lbl">Loaded from electrical.lin</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="f-row" style="margin-bottom:0">
+          <span style="display:inline-flex;gap:6px"><span class="btn hl">Load (.lin)…</span><span class="btn">Delete unused</span></span>
+          <span style="display:inline-flex;align-items:center;gap:6px"><span class="f-lbl">Global scale (LTSCALE)</span><span class="f-in num">1.00</span></span>
+        </div>
+      </div>
+      <div class="dlg-ft"><span class="btn q">?</span><span class="btn">Cancel</span><span class="btn pri">OK</span></div>
+    </div>
+
+    <!-- Dialog 3: Lineweight -->
+    <div class="dlg">
+      <div class="dlg-t"><span>Lineweight</span><span class="alias">LWEIGHT</span><span class="sp"></span><svg class="ic ic-12"><use href="#i-x"/></svg></div>
+      <div class="dlg-b">
+        <div class="d-list">
+          <table class="d-tbl">
+            <thead><tr><th style="width:120px">Weight</th><th>Preview</th></tr></thead>
+            <tbody>
+              <tr><td>Default</td><td><svg width="260" height="12" viewBox="0 0 260 12"><line x1="0" y1="6" x2="260" y2="6" stroke="#A3ABB5" stroke-width="1.0"/></svg></td></tr>
+              <tr><td class="mono">0.13 mm</td><td><svg width="260" height="12" viewBox="0 0 260 12"><line x1="0" y1="6" x2="260" y2="6" stroke="#E6E8EB" stroke-width="1.0"/></svg></td></tr>
+              <tr><td class="mono">0.18 mm</td><td><svg width="260" height="12" viewBox="0 0 260 12"><line x1="0" y1="6" x2="260" y2="6" stroke="#E6E8EB" stroke-width="1.4"/></svg></td></tr>
+              <tr class="on"><td class="mono"><strong>0.25 mm</strong></td><td><svg width="260" height="12" viewBox="0 0 260 12"><line x1="0" y1="6" x2="260" y2="6" stroke="#F5B301" stroke-width="2.0"/></svg></td></tr>
+              <tr><td class="mono">0.35 mm</td><td><svg width="260" height="12" viewBox="0 0 260 12"><line x1="0" y1="6" x2="260" y2="6" stroke="#E6E8EB" stroke-width="2.7"/></svg></td></tr>
+              <tr><td class="mono">0.50 mm</td><td><svg width="260" height="12" viewBox="0 0 260 12"><line x1="0" y1="6" x2="260" y2="6" stroke="#E6E8EB" stroke-width="3.8"/></svg></td></tr>
+              <tr><td class="mono">0.70 mm</td><td><svg width="260" height="12" viewBox="0 0 260 12"><line x1="0" y1="6" x2="260" y2="6" stroke="#E6E8EB" stroke-width="5.2"/></svg></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ck-row" style="margin-bottom:0"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Display lineweight on screen (LWT)</span></div>
+      </div>
+      <div class="dlg-ft"><span class="btn q">?</span><span class="btn">Cancel</span><span class="btn pri">OK</span></div>
+    </div>
+
+    <!-- Dialog 4: Layer Transparency -->
+    <div class="dlg">
+      <div class="dlg-t"><span>Layer transparency</span><span class="alias">TRANSPARENCY</span><span class="sp"></span><svg class="ic ic-12"><use href="#i-x"/></svg></div>
+      <div class="dlg-b">
+        <div class="f-row"><span class="f-lbl">Layer</span><span><strong>A-WALL</strong> (Architect's drawing)</span></div>
+        <div class="f-row"><span class="f-lbl">Transparency value (0–90%)</span><span class="f-in num">40 %</span></div>
+        <div class="slider-wrap">
+          <span class="f-lbl mono">0%</span>
+          <div class="slider-track"><div class="slider-fill" style="width:44%"></div><div class="slider-knob" style="left:calc(44% - 7px)"></div></div>
+          <span class="f-lbl mono">90%</span>
+        </div>
+        <div class="f-row">
+          <span class="f-lbl">Quick presets</span>
+          <span style="display:inline-flex;gap:5px"><span class="btn sm">0%</span><span class="btn sm">25%</span><span class="btn sm hl">40%</span><span class="btn sm">60%</span><span class="btn sm">80%</span></span>
+        </div>
+        <div style="margin-top:8px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:3px;display:flex;align-items:center;justify-content:space-between">
+          <span class="f-lbl">Screen preview (40% transparent)</span>
+          <svg width="240" height="26" viewBox="0 0 240 26">
+            <rect x="0" y="0" width="240" height="26" fill="#15171A"/>
+            <path d="M0 13H240M60 0V26M120 0V26M180 0V26" stroke="#26292E" stroke-width="1"/>
+            <line x1="12" y1="8" x2="108" y2="8" stroke="#E6E8EB" stroke-width="2.5"/>
+            <line x1="128" y1="8" x2="228" y2="8" stroke="#E6E8EB" stroke-opacity="0.6" stroke-width="2.5"/>
+            <rect x="12" y="14" width="96" height="8" fill="#4aa8ff"/>
+            <rect x="128" y="14" width="100" height="8" fill="#4aa8ff" fill-opacity="0.6"/>
+          </svg>
+        </div>
+      </div>
+      <div class="dlg-ft"><span class="btn q">?</span><span class="btn">Cancel</span><span class="btn pri">OK</span></div>
+    </div>
+
+    <!-- Dialog 5: Layer States Manager -->
+    <div class="dlg">
+      <div class="dlg-t"><span>Layer states manager</span><span class="alias">LAYERSTATE</span><span class="sp"></span><svg class="ic ic-12"><use href="#i-x"/></svg></div>
+      <div class="dlg-b">
+        <div style="display:grid;grid-template-columns:1fr 94px;gap:10px;margin-bottom:8px">
+          <div class="d-list" style="margin-bottom:0">
+            <table class="d-tbl">
+              <thead><tr><th style="width:146px">Layer state</th><th>Description</th></tr></thead>
+              <tbody>
+                <tr><td>All Electrical</td><td class="f-lbl">All LV + ELV on, arch faded 35%</td></tr>
+                <tr class="on"><td><strong>Lighting Review</strong></td><td>E-LIGHT on, E-POWER frozen, arch 60%</td></tr>
+                <tr><td>Power &amp; Containment</td><td class="f-lbl">E-POWER, E-TRAY, E-CABLE active</td></tr>
+                <tr><td>Arch Screened</td><td class="f-lbl">Architect layers locked &amp; grey</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <span class="btn sm">New…</span>
+            <span class="btn sm">Update</span>
+            <span class="btn sm">Edit…</span>
+            <span class="btn sm">Rename</span>
+            <span class="btn sm">Delete</span>
+            <span class="btn sm">Import…</span>
+            <span class="btn sm">Export…</span>
+          </div>
+        </div>
+        <div class="f-lbl" style="font-size:11px;line-height:14px;margin-bottom:5px">Layer properties to restore:</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px">
+          <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>On / Off</span></div>
+          <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Freeze / Thaw</span></div>
+          <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Lock / Unlock</span></div>
+          <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Plot</span></div>
+          <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Colour</span></div>
+          <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Linetype</span></div>
+          <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Lineweight</span></div>
+          <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Transparency</span></div>
+          <div class="ck-row"><span class="ck-box"></span><span>VP overrides</span></div>
+        </div>
+      </div>
+      <div class="dlg-ft"><span class="btn q">?</span><span class="btn">Close</span><span class="btn pri">Restore</span></div>
+    </div>
+
+    <!-- Dialog 6: Layer Settings -->
+    <div class="dlg">
+      <div class="dlg-t"><span>Layer settings</span><span class="alias">LAYSETTINGS</span><span class="sp"></span><svg class="ic ic-12"><use href="#i-x"/></svg></div>
+      <div class="dlg-b">
+        <div class="f-lbl" style="font-size:11px;line-height:14px;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.04em">Isolate layer settings (LAYISO)</div>
+        <div style="display:flex;gap:18px;margin-bottom:6px">
+          <div class="ck-row"><span class="rd-dot"></span><span>Turn other layers Off</span></div>
+          <div class="ck-row"><span class="rd-dot on"><i></i></span><span>Lock and fade other layers</span></div>
+        </div>
+        <div class="f-row"><span class="f-lbl">Isolate fade percentage</span><span class="f-in num">50 %</span></div>
+        <div class="f-lbl" style="font-size:11px;line-height:14px;margin:8px 0 5px;text-transform:uppercase;letter-spacing:0.04em">Display &amp; notifications</div>
+        <div class="f-row"><span class="f-lbl">Locked layer fading</span><span class="f-in num">45 %</span></div>
+        <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Tint per-viewport override cells in Layer Manager</span></div>
+        <div class="ck-row"><span class="ck-box on"><svg class="ic ic-10"><use href="#i-check"/></svg></span><span>Apply active layer filter to ribbon layer dropdown</span></div>
+        <div class="ck-row" style="margin-bottom:0"><span class="ck-box"></span><span>Notify when new layers appear in updated references</span></div>
+      </div>
+      <div class="dlg-ft"><span class="btn q">?</span><span class="btn">Cancel</span><span class="btn pri">OK</span></div>
+    </div>
+  </div>
+
+  <!-- ==================== SECTION 2: PROPERTIES PALETTE — 2D OBJECTS ==================== -->
+  <h2 class="sec-title"><span class="sec-num">2</span>Properties Palette — 2D Drafting Objects<span class="sec-sub">Docked on the right (Ctrl/Cmd+1) — General, Geometry &amp; Misc per object kind; Quick Select, Select Objects &amp; PICKADD in header; 2D only</span></h2>
+
+  <div class="pp-grid">
+    <!-- 2.1 Nothing selected -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>1. Nothing selected</span><span class="m">New-object defaults</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">No selection</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>No selection</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn" title="Quick Select"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn" title="Select Objects"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on" title="Add to selection"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General (new objects)</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span class="sw-cell"><i class="sw" style="background:#ffff00"></i>E-LIGHT</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Linetype</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Linetype scale</span><span class="pp-v r">1.00</span></div>
+        <div class="pp-row"><span class="pp-k">Lineweight</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Transparency</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Plot</span><span class="pp-v ro">Yes (layer)</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Annotation</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Text height</span><span class="pp-v r">2.5 mm</span></div>
+        <div class="pp-row"><span class="pp-k">Annotation scale</span><span class="pp-v"><span>1 : 100</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Dim style</span><span class="pp-v"><span>Plans 1:100</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc (drawing)</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Drawing units</span><span class="pp-v ro">Millimetres (mm)</span></div>
+        <div class="pp-row"><span class="pp-k">Linked level</span><span class="pp-v ro">Main · Level 02</span></div>
+      </div>
+      <div class="pp-foot"><span>Enter applies · Esc reverts</span><span>PICKADD: On</span></div>
+    </div>
+
+    <!-- 2.2 Line -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>2. Line</span><span class="m">2D geometry</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Line</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Line (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span>LV-SKETCH</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Linetype</span><span class="pp-v"><span>DASHED</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Linetype scale</span><span class="pp-v r">1.50</span></div>
+        <div class="pp-row"><span class="pp-k">Lineweight</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Transparency</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Start X</span><span class="pp-v r">12.40 m</span></div>
+        <div class="pp-row"><span class="pp-k">Start Y</span><span class="pp-v r">4.25 m</span></div>
+        <div class="pp-row"><span class="pp-k">End X</span><span class="pp-v r">18.40 m</span></div>
+        <div class="pp-row"><span class="pp-k">End Y</span><span class="pp-v r">4.25 m</span></div>
+        <div class="pp-row"><span class="pp-k">Delta X</span><span class="pp-v ro r">6.00 m</span></div>
+        <div class="pp-row"><span class="pp-k">Delta Y</span><span class="pp-v ro r">0.00 m</span></div>
+        <div class="pp-row"><span class="pp-k">Length</span><span class="pp-v r">6.00 m</span></div>
+        <div class="pp-row"><span class="pp-k">Angle</span><span class="pp-v r">0.0°</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Source</span><span class="pp-v ro">Drawn in app</span></div>
+      </div>
+      <div class="pp-foot"><span>Enter applies · Tab next</span><span>2D</span></div>
+    </div>
+
+    <!-- 2.3 Polyline -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>3. Polyline</span><span class="m">Vertex, bulge &amp; area</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Closed polyline</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Closed polyline (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span>LV-SKETCH</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="sw-cell"><i class="sw" style="background:#34c759"></i>Green (3)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Linetype</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Lineweight</span><span class="pp-v"><span>0.35 mm</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Transparency</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Vertex</span><span class="pp-v"><span class="pp-vtx"><span class="pp-vbtn"><svg class="ic ic-10"><use href="#i-chev-l"/></svg></span><span class="mono">2 of 4</span><span class="pp-vbtn"><svg class="ic ic-10"><use href="#i-chev-r"/></svg></span></span></span></div>
+        <div class="pp-row"><span class="pp-k">Vertex X</span><span class="pp-v r">24.80 m</span></div>
+        <div class="pp-row"><span class="pp-k">Vertex Y</span><span class="pp-v r">6.00 m</span></div>
+        <div class="pp-row"><span class="pp-k">Segment bulge</span><span class="pp-v r">0.00</span></div>
+        <div class="pp-row"><span class="pp-k">Perimeter</span><span class="pp-v ro r">28.40 m</span></div>
+        <div class="pp-row"><span class="pp-k">Area</span><span class="pp-v ro r">48.24 m²</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Closed</span><span class="pp-v"><span>Yes</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Vertices</span><span class="pp-v ro r">4</span></div>
+        <div class="pp-row"><span class="pp-k">Width × Height</span><span class="pp-v ro r">8.04 × 6.00 m</span></div>
+      </div>
+      <div class="pp-foot"><span>Enter applies · Tab next</span><span>2D</span></div>
+    </div>
+
+    <!-- 2.4 Circle -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>4. Circle</span><span class="m">Radius, diameter &amp; area</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Circle</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Circle (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span>E-LIGHT</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Linetype</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Lineweight</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Transparency</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Centre X</span><span class="pp-v r">15.20 m</span></div>
+        <div class="pp-row"><span class="pp-k">Centre Y</span><span class="pp-v r">8.60 m</span></div>
+        <div class="pp-row"><span class="pp-k">Radius</span><span class="pp-v r">1.25 m</span></div>
+        <div class="pp-row"><span class="pp-k">Diameter</span><span class="pp-v r">2.50 m</span></div>
+        <div class="pp-row"><span class="pp-k">Circumference</span><span class="pp-v ro r">7.85 m</span></div>
+        <div class="pp-row"><span class="pp-k">Area</span><span class="pp-v ro r">4.91 m²</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Plot</span><span class="pp-v ro">Yes (layer)</span></div>
+        <div class="pp-row"><span class="pp-k">Source</span><span class="pp-v ro">Drawn in app</span></div>
+      </div>
+      <div class="pp-foot"><span>Enter applies · Tab next</span><span>2D</span></div>
+    </div>
+
+    <!-- 2.5 Text -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>5. Text</span><span class="m">Contents, style &amp; position</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Text</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Text (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span>LV-ANNO</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Transparency</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Text</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Contents</span><span class="pp-v">OPEN OFFICE 2.04</span></div>
+        <div class="pp-row"><span class="pp-k">Style</span><span class="pp-v"><span>Room Labels</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Height</span><span class="pp-v r">0.25 m</span></div>
+        <div class="pp-row"><span class="pp-k">Rotation</span><span class="pp-v r">0.0°</span></div>
+        <div class="pp-row"><span class="pp-k">Justify</span><span class="pp-v"><span>Middle centre</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Frame</span><span class="pp-v"><span>Box</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Background mask</span><span class="pp-v"><span>Yes</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Position X</span><span class="pp-v r">16.10 m</span></div>
+        <div class="pp-row"><span class="pp-k">Position Y</span><span class="pp-v r">7.85 m</span></div>
+      </div>
+      <div class="pp-foot"><span>Enter applies · Tab next</span><span>2D</span></div>
+    </div>
+
+    <!-- 2.6 Dimension -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>6. Dimension</span><span class="m">Style, override &amp; arrows</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Linear dimension</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Dimension (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span>LV-ANNO</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Text &amp; Measurement</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Measured</span><span class="pp-v ro r">7.20 m</span></div>
+        <div class="pp-row"><span class="pp-k">Text override</span><span class="pp-v">&lt;&gt; TYP.</span></div>
+        <div class="pp-row"><span class="pp-k">Dim style</span><span class="pp-v"><span>Plans 1:100</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Text height</span><span class="pp-v r">0.25 m</span></div>
+        <div class="pp-row"><span class="pp-k">Text rotation</span><span class="pp-v r">0.0°</span></div>
+        <div class="pp-row"><span class="pp-k">Precision</span><span class="pp-v"><span>0.00</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Lines &amp; Arrows</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Arrowhead</span><span class="pp-v"><span>Architectural tick</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Arrow size</span><span class="pp-v r">0.20 m</span></div>
+        <div class="pp-row"><span class="pp-k">Ext line 1 / 2</span><span class="pp-v"><span>On / On</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-foot"><span>Enter applies · Tab next</span><span>2D</span></div>
+    </div>
+
+    <!-- 2.7 Hatch -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>7. Hatch</span><span class="m">Editable pattern &amp; area</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Hatch</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Hatch (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span>LV-HATCH</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Transparency</span><span class="pp-v r">45%</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Pattern</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Type</span><span class="pp-v"><span>Pattern</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Pattern</span><span class="pp-v"><span>ANSI31</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Spacing (paper mm)</span><span class="pp-v r">3.00</span></div>
+        <div class="pp-row"><span class="pp-k">Angle</span><span class="pp-v r">45.0°</span></div>
+        <div class="pp-row"><span class="pp-k">Origin X</span><span class="pp-v r">10.00 m</span></div>
+        <div class="pp-row"><span class="pp-k">Origin Y</span><span class="pp-v r">2.00 m</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry &amp; Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Associative</span><span class="pp-v"><span>Yes</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Islands</span><span class="pp-v ro r">2</span></div>
+        <div class="pp-row"><span class="pp-k">Net area</span><span class="pp-v ro r">14.60 m²</span></div>
+      </div>
+      <div class="pp-foot"><span>Enter applies · Tab next</span><span>2D</span></div>
+    </div>
+
+    <!-- 2.8 Block Insert (with attributes) -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>8. Block insert</span><span class="m">Transform &amp; attributes</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Block</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Block (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span>E-LIGHT</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Block name</span><span class="pp-v ro"><strong>FIX-LED-600</strong></span></div>
+        <div class="pp-row"><span class="pp-k">Position X</span><span class="pp-v r">14.60 m</span></div>
+        <div class="pp-row"><span class="pp-k">Position Y</span><span class="pp-v r">9.10 m</span></div>
+        <div class="pp-row"><span class="pp-k">Scale</span><span class="pp-v r">1.00</span></div>
+        <div class="pp-row"><span class="pp-k">Rotation</span><span class="pp-v r">90.0°</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Attributes</span><span class="tag">5 tags</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">TAG</span><span class="pp-v">L1-204-06</span></div>
+        <div class="pp-row"><span class="pp-k">CCT</span><span class="pp-v"><span>DB-L2-01/R1</span><span class="pill">Matched</span></span></div>
+        <div class="pp-row"><span class="pp-k">WATTS</span><span class="pp-v r">36</span></div>
+        <div class="pp-row"><span class="pp-k">MOUNT_H</span><span class="pp-v r">2.80 m</span></div>
+        <div class="pp-row"><span class="pp-k">TYPE (constant)</span><span class="pp-v ro">LED 600×600</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Explodable / Units</span><span class="pp-v ro">Yes · mm</span></div>
+      </div>
+      <div class="pp-foot"><span>Enter applies · ATTEDIT for full editor</span><span>2D</span></div>
+    </div>
+
+    <!-- 2.9 Mixed selection -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>9. Mixed selection</span><span class="m">Filter + "varies"</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">6 picked</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>All (6)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="mix-list">
+        <span class="mix-chip">Line (2)</span>
+        <span class="mix-chip">Circle (1)</span>
+        <span class="mix-chip">Text (1)</span>
+        <span class="mix-chip">Block (2)</span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span class="vr">varies</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="vr">varies</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Linetype</span><span class="pp-v"><span class="vr">varies</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Linetype scale</span><span class="pp-v r"><span class="vr">varies</span></span></div>
+        <div class="pp-row"><span class="pp-k">Lineweight</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Transparency</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Plot</span><span class="pp-v ro">Yes (layer)</span></div>
+      </div>
+      <div class="pp-note">Choose one object type in the dropdown above (e.g. <strong>Block (2)</strong>) to edit its shared Geometry or Attributes.</div>
+      <div class="pp-actions">
+        <span class="btn sm">Move</span>
+        <span class="btn sm">Copy</span>
+        <span class="btn sm">Rotate</span>
+        <span class="btn sm">Match prop</span>
+        <span class="btn sm">Erase</span>
+      </div>
+      <div class="pp-foot"><span>Changes apply to all 6 objects</span><span>1 undo step</span></div>
+    </div>
+
+    <!-- 2.10 Architect's drawing object -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>10. Architect's object</span><span class="m">Opened drawing</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Opened drawing</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Opened drawing · Line (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-banner info">
+        <svg class="ic ic-12"><use href="#i-layers"/></svg>
+        <span>From architect's file — editing takes over as drawn object</span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v"><span class="sw-cell"><i class="sw" style="background:#808080"></i>A-WALL</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Colour</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Linetype</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Lineweight</span><span class="pp-v"><span class="by">ByLayer</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Start X / Y</span><span class="pp-v r">0.00, 12.00 m</span></div>
+        <div class="pp-row"><span class="pp-k">End X / Y</span><span class="pp-v r">14.50, 12.00 m</span></div>
+        <div class="pp-row"><span class="pp-k">Length</span><span class="pp-v r">14.50 m</span></div>
+        <div class="pp-row"><span class="pp-k">Angle</span><span class="pp-v r">0.0°</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Handle</span><span class="pp-v ro r">3A4F</span></div>
+        <div class="pp-row"><span class="pp-k">Source file</span><span class="pp-v ro">Level-02-Office-Plan.dwg</span></div>
+      </div>
+      <div class="pp-foot"><span>Source DWG is never modified</span><span>2D</span></div>
+    </div>
+  </div>
+
+  <!-- ==================== SECTION 3: ELECTRICAL & ELV DEVICES ==================== -->
+  <h2 class="sec-title"><span class="sec-num">3</span>Properties Palette — Electrical &amp; ELV Devices (Single &amp; Multi-Select)<span class="sec-sub">Unified inside the same Properties palette — one place for circuit load, voltage, phase &amp; rating</span></h2>
+
+  <div class="pp-grid">
+    <!-- 3.1 Lighting Fixture -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>1. Lighting fixture</span><span class="m">LV point + luminaire</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Light</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Light (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v ro"><span class="sw-cell"><i class="sw" style="background:#ffff00"></i>E-LIGHT</span></span></div>
+        <div class="pp-row"><span class="pp-k">Device type</span><span class="pp-v"><span>Light (LED Panel)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Tag</span><span class="pp-v">L1-204-03</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Position X</span><span class="pp-v r">14.40 m</span></div>
+        <div class="pp-row"><span class="pp-k">Position Y</span><span class="pp-v r">7.20 m</span></div>
+        <div class="pp-row"><span class="pp-k">Rotation</span><span class="pp-v r">0.0°</span></div>
+        <div class="pp-row"><span class="pp-k">Symbol scale</span><span class="pp-v r">1.00</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Electrical</span><span class="tag">Syncs schedule</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>Circuit</span><span class="pp-v ssot"><span>DB-L2-01/R1</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>Luminaire</span><span class="pp-v ssot"><span>L1 · 600×600 LED</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>Wattage</span><span class="pp-v ssot r">36 W</span></div>
+        <div class="pp-row"><span class="pp-k">Voltage</span><span class="pp-v ro r">230 V (1-ph)</span></div>
+        <div class="pp-row"><span class="pp-k">Phase</span><span class="pp-v ro">R</span></div>
+        <div class="pp-row"><span class="pp-k">Breaker</span><span class="pp-v ro">10 A MCB C · 1.5 mm²</span></div>
+        <div class="pp-row"><span class="pp-k">Mounting height</span><span class="pp-v r">2.80 m</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Room</span><span class="pp-v ro">Open Office 2.04</span></div>
+        <div class="pp-row"><span class="pp-k">Emergency</span><span class="pp-v"><span>No</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-actions">
+        <span class="btn sm hl">Edit circuit R1</span>
+        <span class="btn sm">Wire circuit</span>
+        <span class="btn sm">Add tag</span>
+      </div>
+      <div class="pp-foot"><span>DB-L2-01/R1: 8/10 pts · 0.29 kW</span><span>1 undo step</span></div>
+    </div>
+
+    <!-- 3.2 Socket 13 A -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>2. Socket 13 A</span><span class="m">LV power point</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">Twin socket</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Twin socket (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v ro"><span class="sw-cell"><i class="sw" style="background:#00ffff"></i>E-POWER</span></span></div>
+        <div class="pp-row"><span class="pp-k">Device type</span><span class="pp-v"><span>Twin socket 13 A</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Fitting variant</span><span class="pp-v"><span>Wall (standard)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Tag</span><span class="pp-v">SO-204-08</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Position X</span><span class="pp-v r">11.05 m</span></div>
+        <div class="pp-row"><span class="pp-k">Position Y</span><span class="pp-v r">5.40 m</span></div>
+        <div class="pp-row"><span class="pp-k">Rotation</span><span class="pp-v r">90.0°</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Electrical</span><span class="tag">From DB / circuit</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>Circuit</span><span class="pp-v ssot"><span>DB-L2-01/Y2</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>Load (W)</span><span class="pp-v ssot"><span>250 W</span><span class="by">DB unit</span></span></div>
+        <div class="pp-row"><span class="pp-k">Voltage</span><span class="pp-v ro r">230 V (1-ph)</span></div>
+        <div class="pp-row"><span class="pp-k">Phase</span><span class="pp-v ro">Y</span></div>
+        <div class="pp-row"><span class="pp-k">Rating / RCD</span><span class="pp-v ro">20 A RCBO · 30 mA</span></div>
+        <div class="pp-row"><span class="pp-k">Cable</span><span class="pp-v ro">2C × 4.0 mm²</span></div>
+        <div class="pp-row"><span class="pp-k">Mounting height</span><span class="pp-v r">0.45 m</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Room</span><span class="pp-v ro">Open Office 2.04</span></div>
+      </div>
+      <div class="pp-actions">
+        <span class="btn sm hl">Edit circuit Y2</span>
+        <span class="btn sm">Same circuit (6)</span>
+        <span class="btn sm">Show on SLD</span>
+      </div>
+      <div class="pp-foot"><span>DB-L2-01/Y2: 6/8 pts · 1.50 kW</span><span>1 undo step</span></div>
+    </div>
+
+    <!-- 3.3 Distribution Board -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>3. Distribution board</span><span class="m">Board</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">DB-L2-01</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>Distribution board (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Board ID</span><span class="pp-v ro"><strong>DB-L2-01</strong></span></div>
+        <div class="pp-row"><span class="pp-k">Name</span><span class="pp-v">Level 2 Lighting &amp; Power</span></div>
+        <div class="pp-row"><span class="pp-k">Kind</span><span class="pp-v"><span>DB</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Position X</span><span class="pp-v r">3.20 m</span></div>
+        <div class="pp-row"><span class="pp-k">Position Y</span><span class="pp-v r">11.45 m</span></div>
+        <div class="pp-row"><span class="pp-k">Mounting height</span><span class="pp-v r">1.50 m</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Electrical</span><span class="tag">Board data</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>Rated current</span><span class="pp-v ssot r">125 A</span></div>
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>System voltage</span><span class="pp-v ssot r">400 V (3-ph)</span></div>
+        <div class="pp-row"><span class="pp-k">Incomer</span><span class="pp-v"><span>Isolator 125 A</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">IP rating</span><span class="pp-v">IP42</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Load Summary</span><span class="tag">Calculated</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Upstream</span><span class="pp-v ro">SMDB-L2</span></div>
+        <div class="pp-row"><span class="pp-k">Circuits / Ways</span><span class="pp-v ro r">18 (6 ways)</span></div>
+        <div class="pp-row"><span class="pp-k">Connected / MD</span><span class="pp-v ro r">38.4 / 29.2 kW</span></div>
+        <div class="pp-row"><span class="pp-k">Phase R / Y / B</span><span class="pp-v ro r">9.8 / 9.6 / 9.8</span></div>
+        <div class="pp-row"><span class="pp-k">Room</span><span class="pp-v ro">Elec. Riser 2.01</span></div>
+      </div>
+      <div class="pp-actions">
+        <span class="btn sm hl">Load schedule</span>
+        <span class="btn sm">Show on SLD</span>
+        <span class="btn sm">Select circuits</span>
+      </div>
+      <div class="pp-foot"><span>Board edits sync with SLD &amp; schedule</span><span>1 undo step</span></div>
+    </div>
+
+    <!-- 3.4 ELV Device -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>4. ELV device</span><span class="m">ELV module</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">CCTV camera</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>CCTV camera (1)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v ro"><span class="sw-cell"><i class="sw" style="background:#F5B301"></i>E-ELV-CCTV</span></span></div>
+        <div class="pp-row"><span class="pp-k">System</span><span class="pp-v ro">CCTV</span></div>
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>Device type</span><span class="pp-v ssot"><span>CCTV camera</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k">Tag / Address</span><span class="pp-v">CAM-L2-04</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Position X</span><span class="pp-v r">8.75 m</span></div>
+        <div class="pp-row"><span class="pp-k">Position Y</span><span class="pp-v r">10.20 m</span></div>
+        <div class="pp-row"><span class="pp-k">Facing angle</span><span class="pp-v r">135.0°</span></div>
+        <div class="pp-row"><span class="pp-k">Mounting height</span><span class="pp-v r">2.90 m</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>ELV Data</span><span class="tag">ELV catalogue</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Switch / Port</span><span class="pp-v">SW-L2-01 / P04</span></div>
+        <div class="pp-row"><span class="pp-k">PoE load</span><span class="pp-v ro r">12.0 W</span></div>
+        <div class="pp-row"><span class="pp-k">Supply</span><span class="pp-v ro">48 V DC PoE</span></div>
+        <div class="pp-row"><span class="pp-k">Coverage</span><span class="pp-v ro">100° · 1080p</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Room</span><span class="pp-v ro">Corridor 2.00</span></div>
+        <div class="pp-row"><span class="pp-k">Device ID</span><span class="pp-v ro r">E14</span></div>
+      </div>
+      <div class="pp-actions">
+        <span class="btn sm hl">Coverage cone</span>
+        <span class="btn sm">ELV schedule</span>
+        <span class="btn sm">Catalogue</span>
+      </div>
+      <div class="pp-foot"><span>Load derived from ELV catalogue</span><span>1 undo step</span></div>
+    </div>
+
+    <!-- 3.5 Several devices together -->
+    <div class="pp-card">
+      <div class="pp-cap"><span>5. Several devices together</span><span class="m">Multi-edit ("varies")</span></div>
+      <div class="pal-head"><span>Properties</span><span class="sub">5 devices</span><span class="sp"></span><span class="hbtn">Layers</span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-swap"/></svg></span><span class="hbtn icon"><svg class="ic ic-12"><use href="#i-fold-r"/></svg></span></div>
+      <div class="pp-selbar">
+        <div class="pp-kind"><span>All devices (5)</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></div>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-funnel"/></svg></span>
+        <span class="pp-tbtn"><svg class="ic ic-12"><use href="#i-pick"/></svg></span>
+        <span class="pp-tbtn on"><svg class="ic ic-12"><use href="#i-plus"/></svg></span>
+      </div>
+      <div class="mix-list">
+        <span class="mix-chip">Light (3)</span>
+        <span class="mix-chip">Twin socket (2)</span>
+      </div>
+      <div class="pp-banner">
+        <svg class="ic ic-12"><use href="#i-warn"/></svg>
+        <span>Changing circuit recounts both old and new circuits</span>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>General</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Layer</span><span class="pp-v ro"><span class="vr">varies</span></span></div>
+        <div class="pp-row"><span class="pp-k">Device type</span><span class="pp-v"><span class="vr">varies</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Geometry</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Position X</span><span class="pp-v r"><span class="vr">varies</span></span></div>
+        <div class="pp-row"><span class="pp-k">Position Y</span><span class="pp-v r"><span class="vr">varies</span></span></div>
+        <div class="pp-row"><span class="pp-k">Rotation</span><span class="pp-v r">0.0°</span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Electrical</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>Circuit</span><span class="pp-v ssot"><span class="vr">varies</span><svg class="ic ic-10"><use href="#i-chev-d"/></svg></span></div>
+        <div class="pp-row"><span class="pp-k"><i class="dot-ssot"></i>Wattage</span><span class="pp-v ssot r"><span class="vr">varies</span></span></div>
+        <div class="pp-row"><span class="pp-k">Voltage</span><span class="pp-v ro r">230 V (1-ph)</span></div>
+        <div class="pp-row"><span class="pp-k">Phase</span><span class="pp-v ro"><span class="vr">varies</span></span></div>
+        <div class="pp-row"><span class="pp-k">Mounting height</span><span class="pp-v r"><span class="vr">varies</span></span></div>
+      </div>
+      <div class="pp-sec"><svg class="ic ic-10"><use href="#i-chev-d"/></svg><span>Misc</span></div>
+      <div class="pp-kv">
+        <div class="pp-row"><span class="pp-k">Room</span><span class="pp-v ro">Open Office 2.04 (5)</span></div>
+      </div>
+      <div class="pp-actions">
+        <span class="btn sm">Align row</span>
+        <span class="btn sm">Align col</span>
+        <span class="btn sm">Space equally</span>
+        <span class="btn sm">Delete</span>
+      </div>
+      <div class="pp-foot"><span>Pick "Light (3)" above for luminaire edits</span><span>1 undo step</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

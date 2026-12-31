@@ -1,0 +1,4 @@
+{
+  "title": "Board symbols without the small line on top",
+  "text": "The MDB, SMDB, DB, MCC and other board symbols no longer carry a short line on top, which stood out where the cable enters from the side, as on the busbar riser sheet. A cable from above now runs straight to the board's box."
+}

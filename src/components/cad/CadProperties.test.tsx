@@ -139,4 +139,15 @@ describe('Properties palette', () => {
     expect(rowText().slice(5)).toEqual(['Measured=0.50 m', 'Text override=', 'Text height=0.25']);
     expect(document.body.textContent).toContain('Radius dimension');
   });
+
+  it('shows detach and dock buttons when callbacks are provided', () => {
+    const onDetach = vi.fn();
+    render([], { onDetach });
+    act(() => { (el('Open properties in a window') as HTMLButtonElement).click(); });
+    expect(onDetach).toHaveBeenCalledTimes(1);
+    const onDock = vi.fn();
+    render([], { onDock });
+    act(() => { (el('Dock the properties palette') as HTMLButtonElement).click(); });
+    expect(onDock).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,14 +1,21 @@
 // Where a detached window (Design CAD, an SLD tab) opened last time, kept on this computer (not in the project file).
 // Pure helpers: the storage is passed in so they can be tested without a browser.
 
-export type DetachedKind = 'cad' | 'cadplan' | 'sld';
+export type DetachedKind = 'cad' | 'cadplan' | 'sld' | 'cadlayers' | 'cadprops';
 
 /** Screen position and size of a window, in whole pixels: the outer size in the desktop app, the inner size on the web
  * (each reads window.open's width and height that way, so a reopened window keeps its size). */
 export interface WindowPlace { x: number; y: number; w: number; h: number }
 
 const KEY = 'lvds.detachedPlaces';
-const KINDS: DetachedKind[] = ['cad', 'cadplan', 'sld'];
+const KINDS: DetachedKind[] = ['cad', 'cadplan', 'sld', 'cadlayers', 'cadprops'];
+const DEFAULT_SIZE: Record<DetachedKind, [number, number]> = {
+  cad: [1280, 820],
+  cadplan: [1280, 820],
+  sld: [1280, 820],
+  cadlayers: [640, 560],
+  cadprops: [320, 620]
+};
 const MIN_SIDE = 200;
 
 const sane = (p: unknown): p is WindowPlace => {
@@ -42,8 +49,9 @@ export function savePlace(kind: DetachedKind, place: WindowPlace, storage: Pick<
  * (a tab dragged out) puts the top-left there instead; the remembered size is kept. */
 export function featuresFor(kind: DetachedKind, opener: Pick<Window, 'screenX' | 'screenY'> = window, storage?: Pick<Storage, 'getItem'>, at?: { x: number; y: number }): string {
   const p = loadPlace(kind, storage);
+  const [dw, dh] = DEFAULT_SIZE[kind];
   const x = at ? Math.round(at.x) : p ? p.x : opener.screenX + 40, y = at ? Math.round(at.y) : p ? p.y : opener.screenY + 40;
-  return `width=${p ? p.w : 1280},height=${p ? p.h : 820},left=${x},top=${y}`;
+  return `width=${p ? p.w : dw},height=${p ? p.h : dh},left=${x},top=${y}`;
 }
 
 const isDesktop = () => typeof window !== 'undefined' && !!(window as unknown as { lvds?: unknown }).lvds;

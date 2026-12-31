@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignView, arrangeBoxes, arrangementOf, arrangeViewports, boxFrom, copyViewport, fitView, keyScale, MORE_SCALES, scalesOf, VP_ARRANGEMENTS, VP_GAP_MM, VP_SCALES, withScales, insideVp, isFrozen, isLocked, patchViewport, toggleFrozen, vpId, vpName, vpToModel, vpToPaper, vpWindow, withViewports, type PlanViewport } from './planViewports';
+import { alignView, arrangeBoxes, arrangementOf, arrangeViewports, boxFrom, copyViewport, fitView, keyScale, MORE_SCALES, scalesOf, VP_ARRANGEMENTS, VP_GAP_MM, VP_SCALES, withScales, insideVp, isFrozen, isLocked, patchViewport, toggleFrozen, vpId, vpLayerOverrideOf, vpName, vpToModel, vpToPaper, vpWindow, withViewports, withVpLayerOverride, type PlanViewport } from './planViewports';
 import type { DrawingSet } from './drawingSet';
 
 const v: PlanViewport = { id: 'vp1', box: [10, 20, 200, 100], at: [50, 30], scale: 100 };
@@ -110,5 +110,13 @@ describe('viewport arrangements', () => {
     expect(withScales(p, [...VP_SCALES]).plot).toEqual({ defaults: {} });
     expect('plot' in withScales({ plot: { scales: [75] } } as never, VP_SCALES)).toBe(false);
     expect(MORE_SCALES).toContain(75);
+  });
+  it('stores per-viewport layer overrides and clears blank fields', () => {
+    const a: PlanViewport = { ...v, ...withVpLayerOverride(v, 'LV-SKETCH', { color: '#ff3b30', lt: 'dashed', lw: 0.35, transparency: 50, freeze: true }) };
+    expect(vpLayerOverrideOf(a, 'lv-sketch')).toEqual({ color: '#ff3b30', lt: 'dashed', lw: 0.35, transparency: 50, freeze: true });
+    expect(isFrozen(a, 'lv-sketch')).toBe(true);
+    const b: PlanViewport = { ...a, ...withVpLayerOverride(a, 'LV-SKETCH', { color: undefined, lt: undefined, lw: undefined, transparency: 0, freeze: false }) };
+    expect(b.layerOverrides).toBeUndefined();
+    expect(isFrozen(b, 'LV-SKETCH')).toBe(false);
   });
 });

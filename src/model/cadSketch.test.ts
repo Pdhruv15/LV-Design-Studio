@@ -364,6 +364,11 @@ describe('hatches: islands, origin and what they save', () => {
     expect(c2).toMatchObject({ lt: 'BORDER_X', ltdash: [2400, -600, 0, -600], ltscale: 2 });
     const [blkCustom] = blockDefsOut([{ name: 'B2', items: [{ id: 'bi2', ...line, lt: 'BORDER_X' }] }], 0.001, 1, loaded);
     expect(blkCustom.items![0]).toMatchObject({ lt: 'BORDER_X', ltdash: [1200, -300, 0, -300] });
+    // Object transparency (0–90) and per-object ltScale are forwarded to shapesOut.
+    const [tr] = shapesOut([{ id: 'tr', ...line, transparency: 40, ltScale: 2 }], 0.001);
+    expect(tr).toMatchObject({ transparency: 40, ltscale: 2 });
+    const [tr0] = shapesOut([{ id: 'tr0', ...line, transparency: 0 }], 0.001);
+    expect(tr0.transparency).toBe(0);
   });
 });
 

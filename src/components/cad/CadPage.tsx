@@ -1,5 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ExternalLink, PanelLeft } from 'lucide-react';
+import DetachedWindow from '../detached/DetachedWindow';
+import { openDetachedWindow } from '../detached/detachedDoc';
+import { windowRefusedMessage } from '../detached/windowPlace';
 import CadCanvas, { type CadHover, type CadMarks, type CadToggles, type CanvasDevice, type CanvasWiring } from './CadCanvas';
 import { NO_ACTIONS, rememberedDrawing, SAMPLE_PLANS, samplePlansFor, type CadRibbonInfo, type CadState, type CadTool } from './cadState';
 import { cadCommand, commandFullName, toolAlias, toolName, type CadAction, type OwnAliases } from './cadCommands';
@@ -192,6 +196,8 @@ type Result =
 const hex = (rgb: number) => (rgb === 0xff000007 ? 'var(--cad-ink)' : `#${rgb.toString(16).padStart(6, '0')}`);
 /** The properties dock's width: default and limits (px), and where its side and width are kept. */
 const DOCK_W = 280, DOCK_MIN = 220, DOCK_MAX = 480, DOCK_KEY = 'lvds.cad.dock';
+/** The layer palette's docked width: default and limits (px), kept on this computer. */
+const LAYER_W = 420, LAYER_MIN = 220, LAYER_MAX = 720, LAYER_KEY = 'lvds.cad.layersW';
 /** Tools whose next point has a length and angle from the last one: the boxes of dynamic input. */
 const POINT_TOOLS: CadTool[] = ['line', 'xline', 'ray', 'pline', 'tray', 'cable', 'dim', 'dimlin', 'dimal', 'move', 'copy', 'dist', 'area', 'trace', 'leader'];
 const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · PLANBASE (base point of the level) · LEVELBELOW (the level below, in grey) · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · OVERKILL · TSUM · TXT2MTXT · JUMP (CROSSOVER) · SWLINK (CONTROL) · LAYCUR / COPYTOLAYER / LAYMRG / LAYWALK (layer tools) · ID (point) · ANGLE (between two lines) · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLEADERLAYER (layer of new multileaders) · MASK / WIPEOUT (a paper-colour area) · TABLE (TB, a table typed by hand) · CENTERMARK / CENTERLINE (centre lines) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · DTAG (tags that follow devices; DTAG U brings them up to date) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
@@ -891,6 +897,66 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const up = () => { ow.removeEventListener('pointermove', move); ow.removeEventListener('pointerup', up); };
     ow.addEventListener('pointermove', move); ow.addEventListener('pointerup', up);
   };
+  // The layer palette's docked width, kept on this computer.
+  const [layerW, setLayerWState] = useState<number>(() => {
+    try { const n = Number(localStorage.getItem(LAYER_KEY)); return Math.max(LAYER_MIN, Math.min(LAYER_MAX, Number.isFinite(n) && n > 0 ? n : LAYER_W)); }
+    catch { return LAYER_W; }
+  });
+  const setLayerW = (w: number) => {
+    const next = Math.max(LAYER_MIN, Math.min(LAYER_MAX, Math.round(w)));
+    setLayerWState(next);
+    try { localStorage.setItem(LAYER_KEY, String(next)); } catch { /* not kept */ }
+  };
+  /** Dragging the layer palette's right edge widens or narrows it (LAYER_MIN–LAYER_MAX px). */
+  const startLayerDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = layerW;
+    const move = (ev: PointerEvent) => setLayerW(w0 + (ev.clientX - x0));
+    const up = () => { ow.removeEventListener('pointermove', move); ow.removeEventListener('pointerup', up); };
+    ow.addEventListener('pointermove', move); ow.addEventListener('pointerup', up);
+  };
+  // Detached palette windows (Layers and Properties): closing a window docks the palette again.
+  const [layersWin, setLayersWinState] = useState<Window | null>(null);
+  const layersWinRef = useRef<Window | null>(null);
+  const setLayersWin = (w: Window | null) => { layersWinRef.current = w; setLayersWinState(w); };
+  const detachLayers = () => {
+    if (layersWinRef.current && !layersWinRef.current.closed) { layersWinRef.current.focus(); return; }
+    const w = openDetachedWindow('cadlayers', ow);
+    if (!w) { const msg = windowRefusedMessage(); onStatus(msg); cad.say(msg); return; }
+    setLayersWin(w);
+    setShowLM(true);
+  };
+  const dockLayers = () => {
+    const w = layersWinRef.current;
+    if (!w) return;
+    setLayersWin(null);
+    setShowLM(true);
+    try { if (!w.closed) w.close(); } catch { /* already gone */ }
+  };
+  const [propsWin, setPropsWinState] = useState<Window | null>(null);
+  const propsWinRef = useRef<Window | null>(null);
+  const setPropsWin = (w: Window | null) => { propsWinRef.current = w; setPropsWinState(w); };
+  const detachProps = () => {
+    if (propsWinRef.current && !propsWinRef.current.closed) { propsWinRef.current.focus(); return; }
+    const w = openDetachedWindow('cadprops', ow);
+    if (!w) { const msg = windowRefusedMessage(); onStatus(msg); cad.say(msg); return; }
+    setPropsWin(w);
+    setShowProps(true);
+  };
+  const dockProps = () => {
+    const w = propsWinRef.current;
+    if (!w) return;
+    setPropsWin(null);
+    setShowProps(true);
+    try { if (!w.closed) w.close(); } catch { /* already gone */ }
+  };
+  useEffect(() => {
+    if (!view && layersWinRef.current) {
+      const w = layersWinRef.current;
+      setLayersWin(null);
+      try { if (!w.closed) w.close(); } catch { /* already gone */ }
+    }
+  }, [view]);
   const closeNow = (views?: CadView[]) => { setClosing(null); closeAfterSave.current = null; const done = cad.close(views); if (done) onStatus(done); };
   const closeDrawings = (views?: CadView[]) => {
     const going = views ?? cad.drawings;
@@ -1745,7 +1811,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   // The design made in the app, through each viewport of the layout showing: on its paper and in its plot (the level by
   // its IDs: the floor is worked out anew on every render).
   const designB = floor?.ref.building, designL = floor?.ref.level;
-  const paperDesign = useMemo(() => (view && paperL ? layoutDesign(project, view.file, view.info.units, paperL, designB && designL ? { building: designB, level: designL } : undefined) : undefined), [project, view, paperL, designB, designL]);
+  const paperDesign = useMemo(() => (view && paperL ? layoutDesign(project, view.file, view.info.units, paperL, designB && designL ? { building: designB, level: designL } : undefined, true) : undefined), [project, view, paperL, designB, designL]);
   const layoutNames = [...(view?.layouts ?? []).map((l) => l.name), ...dwgLayouts.map((l) => l.name)];
   const setDwgLayouts = (list: typeof dwgLayouts, what: string) => { if (view) change(withDrawingLayouts(project, view.file, list), `LAYOUT  ${what} · ⌘Z to undo`); };
   /** A layout made on the drawing (+): renamed, copied, moved along the tabs or deleted (its tab's menu and its paper's). */
@@ -7746,20 +7812,17 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     : selSketch ? kindOf(selSketch)
     : result?.kind === 'device' ? result.it.label
     : result?.kind === 'object' ? `${result.o.kind}${result.o.block ? ` · ${result.o.block}` : ''}` : '';
+  const propsDocked = !propsWin;
+  const layersDocked = showLM && !!view && !layersWin;
   const dockCol = showProps ? `${dockState.w}px` : '26px';
-  const workColumns = [dockSide === 'left' ? dockCol : '260px', showLM && view ? '420px' : '', cad.showBlocks && view ? '300px' : '', 'minmax(0,1fr)', dockSide === 'right' ? dockCol : '260px'].filter(Boolean).join(' ');
-  const dock = !showProps ? (
-    <aside className="cad-dock folded" aria-label="Properties (folded)">
-      <button type="button" aria-label="Show the properties palette" title="Properties (Ctrl/Cmd+1)" onClick={() => setShowProps(true)}>{dockSide === 'left' ? '»' : '«'}<b>Properties</b></button>
-    </aside>
-  ) : (
-    <aside className={`cad-side cad-dock ${dockSide}`} aria-label="Properties">
-      <div className="cad-dock-h">
-        <b>Properties</b><span className="m">{pickedName || (view ? 'No selection' : '')}</span><span className="sp" />
-        <button type="button" title="Layer palette (LM)" disabled={!view} onClick={() => setShowLM((v) => !v)}>Layers</button>
-        <button type="button" aria-label={`Dock on the ${dockSide === 'left' ? 'right' : 'left'}`} title={`Dock on the ${dockSide === 'left' ? 'right' : 'left'}`} onClick={() => setDock({ side: dockSide === 'left' ? 'right' : 'left' })}>⇄</button>
-        <button type="button" aria-label="Fold the properties palette" title="Fold (Ctrl/Cmd+1)" onClick={() => setShowProps(false)}>{dockSide === 'left' ? '«' : '»'}</button>
-      </div>
+  const workColumns = [
+    dockSide === 'left' ? (propsDocked ? dockCol : '') : '260px',
+    layersDocked ? `${layerW}px` : '',
+    cad.showBlocks && view ? '300px' : '',
+    'minmax(0,1fr)',
+    dockSide === 'right' ? (propsDocked ? dockCol : '') : '260px'
+  ].filter(Boolean).join(' ');
+  const dockBody = (
       <div className="cad-dock-b">
             {sheetL && selT && <TablePanel sheet={sheetL} table={selT} labels={legendLabels} onChange={(patch, what) => setTables((l) => patchTable(l, selT.id, patch), `${tableName(tables, selT.id)}: ${what}`)}
             onDelete={() => { setTables((l) => l.filter((x) => x.id !== selT.id), `${tableName(tables, selT.id)} deleted`); cad.setVpSel(null); }} />}
@@ -7785,6 +7848,21 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
           </div>
           </>}
       </div>
+  );
+  const dock = !showProps ? (
+    <aside className="cad-dock folded" aria-label="Properties (folded)">
+      <button type="button" aria-label="Show the properties palette" title="Properties (Ctrl/Cmd+1)" onClick={() => setShowProps(true)}>{dockSide === 'left' ? '»' : '«'}<b>Properties</b></button>
+    </aside>
+  ) : (
+    <aside className={`cad-side cad-dock ${dockSide}`} aria-label="Properties">
+      <div className="cad-dock-h">
+        <b>Properties</b><span className="m">{pickedName || (view ? 'No selection' : '')}</span><span className="sp" />
+        <button type="button" title="Layer palette (LM)" disabled={!view} onClick={() => setShowLM((v) => !v)}>Layers</button>
+        <button type="button" aria-label="Open properties in a window" title="Open in a window" onClick={detachProps}><ExternalLink size={12} /></button>
+        <button type="button" aria-label={`Dock on the ${dockSide === 'left' ? 'right' : 'left'}`} title={`Dock on the ${dockSide === 'left' ? 'right' : 'left'}`} onClick={() => setDock({ side: dockSide === 'left' ? 'right' : 'left' })}>⇄</button>
+        <button type="button" aria-label="Fold the properties palette" title="Fold (Ctrl/Cmd+1)" onClick={() => setShowProps(false)}>{dockSide === 'left' ? '«' : '»'}</button>
+      </div>
+      {dockBody}
       <span className={`cad-dock-grip ${dockSide}`} role="separator" aria-orientation="vertical" aria-label="Palette width" onPointerDown={startDockDrag} />
     </aside>
   );
@@ -8023,7 +8101,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       {hatchStrip && (stripHost ? createPortal(hatchStrip, stripHost) : <div className="hatch-strip-inline">{hatchStrip}</div>)}
       <CadTabs cad={cad} project={project} busy={busy} onOpen={openFile} onClose={closeDrawings} onDetach={onDetach} onDock={onDock} onMoveOut={onMoveOut} onMoveBack={onMoveBack} />
       <div className="cad-work" style={{ gridTemplateColumns: workColumns }}>
-        {dockSide === 'left' ? dock : info}
+        {dockSide === 'left' ? (propsDocked ? dock : null) : info}
         {cad.showBlocks && view && (
           <BlocksPalette defs={defs} archNames={archBlockNames} recent={recentBlocks} library={library} chosen={tool === 'insert' ? insBlock?.name : undefined} settings={insSet} onSettings={setInsSet}
             onPick={startInsert} onPickArch={(n) => void insertArchBlock(n)} onLibraryFolder={window.lvds?.cadFile?.chooseBlockFolder ? () => void chooseLibraryFolder() : undefined}
@@ -8031,24 +8109,26 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
             onInsertAt={() => { const x = Number(insSet.x.replace(',', '.')), y = Number(insSet.y.replace(',', '.')); if (!insBlock) cad.say('INSERT  Choose a block first.'); else if (!Number.isFinite(x) || !Number.isFinite(y) || !insSet.x.trim() || !insSet.y.trim()) cad.say('INSERT  Type X and Y in metres.'); else placeInsert(insBlock, [x / units.factor, y / units.factor]); }}
             onClose={() => cad.setShowBlocks(false)} />
         )}
-        {showLM && view && (
-          <LayerPalette file={view.file} rows={lRows} current={curLayer} states={layerFile.states ?? []} isolated={!!layerFile.iso} linetypes={project.cadLinetypes}
+        {layersDocked && (
+          <LayerPalette file={view!.file} rows={lRows} current={curLayer} states={layerFile.states ?? []} isolated={!!layerFile.iso} linetypes={project.cadLinetypes}
             viewport={sheetL && vpTarget ? { name: vpName(vps, vpTarget.id), frozen: (l) => isFrozen(vpTarget, l), toggle: (l) => patchVp(vpTarget, toggleFrozen(vpTarget, l), `${l} ${isFrozen(vpTarget, l) ? 'thawed' : 'frozen'} here`) } : undefined}
-            onApply={(rows, patch) => layerChange(applyLayerPatch(project, view.file, rows, patch), `${layerNames(rows)} changed`)}
+            onApply={(rows, patch) => layerChange(applyLayerPatch(project, view!.file, rows, patch), `${layerNames(rows)} changed`)}
             onNew={addLayer}
             onRename={(from, to) => {
-              const r = renameLayer(project, view.file, from, to, lRows.map((x) => x.name));
+              const r = renameLayer(project, view!.file, from, to, lRows.map((x) => x.name));
               if ('error' in r) return r.error;
               change(r.project, `Layer ${from} renamed ${to} · ⌘Z to undo`);
               return undefined;
             }}
-            onDelete={(rows) => change(rows.reduce((q, r) => withoutLayer(q, view.file, r.name), project), `${layerNames(rows)} deleted · ⌘Z to undo`)}
+            onDelete={(rows) => change(rows.reduce((q, r) => withoutLayer(q, view!.file, r.name), project), `${layerNames(rows)} deleted · ⌘Z to undo`)}
             onCurrent={setCurrentLayer}
             onIsolate={(rows: LayerRow[]) => isolateLayers(rows.map((r) => r.name))}
             onUnisolate={unisolateLayers}
-            onSaveState={(name) => change(withSavedState(project, view.file, name, lRows), `Layer state ${name} saved · ⌘Z to undo`)}
-            onRestoreState={(name) => { const r = restoreState(project, view.file, name, lRows); if (r) layerChange(r.project, `Layer state ${name} restored${r.kept ? ` (${r.kept} stays thawed: it is the current layer)` : ''}`); }}
-            onDeleteState={(name) => change(withoutState(project, view.file, name), `Layer state ${name} deleted · ⌘Z to undo`)}
+            onSaveState={(name) => change(withSavedState(project, view!.file, name, lRows), `Layer state ${name} saved · ⌘Z to undo`)}
+            onRestoreState={(name) => { const r = restoreState(project, view!.file, name, lRows); if (r) layerChange(r.project, `Layer state ${name} restored${r.kept ? ` (${r.kept} stays thawed: it is the current layer)` : ''}`); }}
+            onDeleteState={(name) => change(withoutState(project, view!.file, name), `Layer state ${name} deleted · ⌘Z to undo`)}
+            onDetach={detachLayers}
+            onResizeStart={startLayerDrag}
             onClose={() => setShowLM(false)}
             askStates={askStates} onStatesAsked={() => setAskStates(false)} />
         )}
@@ -8133,7 +8213,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
           }} />}
         {view && paperL ? (
           <div className="cad-stage cad-paper" ref={paperStage} onMouseDown={() => setPaperCtx(null)}>
-            <CadFilePaper wheel={{ step: 1 + draft.wheelPct / 100, reverse: draft.wheelReverse }} layout={paperL} model={view} layersOn={layersOn} design={paperDesign} edit={paperEdit} onContext={filePaperContext} onDblClick={() => cad.say(fileL ? `LAYOUT  ${fileL.name} is shown as the drawing file has it: work in the model on the Model tab.` : `LAYOUT  ${paperL.name} shows the model: work in it on the Model tab.`)} />
+            <CadFilePaper wheel={{ step: 1 + draft.wheelPct / 100, reverse: draft.wheelReverse }} layout={paperL} model={view} layersOn={layersOn} layerStyle={styles} design={paperDesign} edit={paperEdit} onContext={filePaperContext} onDblClick={() => cad.say(fileL ? `LAYOUT  ${fileL.name} is shown as the drawing file has it: work in the model on the Model tab.` : `LAYOUT  ${paperL.name} shows the model: work in it on the Model tab.`)} />
             {paperCtx && <CadMenu left={paperCtx.at[0] + 4} top={paperCtx.at[1] + 4} head={paperCtx.head} items={paperCtx.items} label={paperCtx.label ?? 'Command menu'} onPick={(x) => { setPaperCtx(null); ctxPick(x); }} onClose={() => setPaperCtx(null)} />}
           </div>
         ) : view && sheetL ? (
@@ -8187,8 +8267,48 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
             </div>
           </div>
         )}
-        {dockSide === 'right' ? dock : info}
+        {dockSide === 'right' ? (propsDocked ? dock : null) : info}
       </div>
+      {layersWin && view && (
+        <DetachedWindow kind="cadlayers" win={layersWin} title={`Layers — ${view.file} — LV Design Studio`} onClosed={dockLayers}>
+          <LayerPalette file={view.file} rows={lRows} current={curLayer} states={layerFile.states ?? []} isolated={!!layerFile.iso} linetypes={project.cadLinetypes}
+            viewport={sheetL && vpTarget ? { name: vpName(vps, vpTarget.id), frozen: (l) => isFrozen(vpTarget, l), toggle: (l) => patchVp(vpTarget, toggleFrozen(vpTarget, l), `${l} ${isFrozen(vpTarget, l) ? 'thawed' : 'frozen'} here`) } : undefined}
+            onApply={(rows, patch) => layerChange(applyLayerPatch(project, view.file, rows, patch), `${layerNames(rows)} changed`)}
+            onNew={addLayer}
+            onRename={(from, to) => {
+              const r = renameLayer(project, view.file, from, to, lRows.map((x) => x.name));
+              if ('error' in r) return r.error;
+              change(r.project, `Layer ${from} renamed ${to} · ⌘Z to undo`);
+              return undefined;
+            }}
+            onDelete={(rows) => change(rows.reduce((q, r) => withoutLayer(q, view.file, r.name), project), `${layerNames(rows)} deleted · ⌘Z to undo`)}
+            onCurrent={setCurrentLayer}
+            onIsolate={(rows: LayerRow[]) => isolateLayers(rows.map((r) => r.name))}
+            onUnisolate={unisolateLayers}
+            onSaveState={(name) => change(withSavedState(project, view.file, name, lRows), `Layer state ${name} saved · ⌘Z to undo`)}
+            onRestoreState={(name) => { const r = restoreState(project, view.file, name, lRows); if (r) layerChange(r.project, `Layer state ${name} restored${r.kept ? ` (${r.kept} stays thawed: it is the current layer)` : ''}`); }}
+            onDeleteState={(name) => change(withoutState(project, view.file, name), `Layer state ${name} deleted · ⌘Z to undo`)}
+            onDock={dockLayers}
+            onClose={() => {
+              const w = layersWinRef.current;
+              setLayersWin(null);
+              setShowLM(false);
+              try { if (w && !w.closed) w.close(); } catch { /* already gone */ }
+            }}
+            askStates={askStates} onStatesAsked={() => setAskStates(false)} />
+        </DetachedWindow>
+      )}
+      {propsWin && (
+        <DetachedWindow kind="cadprops" win={propsWin} title={`Properties${view ? ` — ${view.file}` : ''} — LV Design Studio`} onClosed={dockProps}>
+          <aside className="cad-side cad-dock" aria-label="Properties">
+            <div className="cad-dock-h">
+              <b>Properties</b><span className="m">{pickedName || (view ? 'No selection' : '')}</span><span className="sp" />
+              <button type="button" aria-label="Dock the properties palette" title="Dock back into Design CAD" onClick={dockProps}><PanelLeft size={12} /></button>
+            </div>
+            {dockBody}
+          </aside>
+        </DetachedWindow>
+      )}
       <CadCommandLine aliases={aliases} history={cad.history} live={EDIT_TOOLS.includes(tool) ? promptNow(edSet) : undefined} cmd={cmd} setCmd={setCmd} inputRef={input} typed={typed} space={spaceMode} log={log} onLog={setLog} onRun={run} />
       {view && <LayoutTabs files={view.layouts.map((l) => ({ id: fileLayoutId(l.name), name: l.name, title: fileLayoutTitle(l, units.factor * 1000) }))} drawings={dwgLayouts.map((l, n) => ({ id: drawingLayoutId(l.name), name: l.name, title: fileLayoutTitle(asFileLayout(l, n), units.factor * 1000) }))} layouts={layouts} active={sheetL?.id ?? (fileL ? fileLayoutId(fileL.name) : dwgL ? drawingLayoutId(dwgL.name) : null)} onPick={pickLayout}
         onNew={() => addDrawingLayout()} onNewSheet={addLayout}
@@ -8241,7 +8361,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
           cad.setLayout(r.id);
         }} />}
       {layoutDlg === 'plot' && view && paperL && <LayoutPlotDialog name={paperL.name} about={fileLayoutTitle(paperL, units.factor * 1000)} paper={[paperOf(paperL).w, paperOf(paperL).h]}
-        html={() => layoutPlotHtml(`${view.file} · ${paperL.name}`, paperL, view, { frames: dwgL?.viewports.map((v) => !!v.frame), layersOn, design: paperDesign }).html}
+        html={() => layoutPlotHtml(`${view.file} · ${paperL.name}`, paperL, view, { frames: dwgL?.viewports.map((v) => !!v.frame), layersOn, design: layoutDesign(project, view.file, view.info.units, paperL, designB && designL ? { building: designB, level: designL } : undefined) }).html}
         fileName={`${safeFileName(`${view.file.replace(/\.(dwg|dxf)$/i, '')} ${paperL.name}`)}.pdf`} onStatus={(m) => { cad.say(`PLOT  ${m}`); onStatus(m); }} onClose={() => setLayoutDlg(null)} />}
       {importList && <ImportLayoutsDialog file={importList.file} list={importList.list} onImport={importPicked} onClose={() => setImportList(null)} />}
       {layoutDlg === 'paper' && dwgL && <LayoutPaperDialog layout={dwgL} onClose={() => setLayoutDlg(null)} onSave={(paper) => setDwgLayouts(dwgLayouts.map((l) => (l === dwgL ? withPaper(dwgL, paper) : l)), `${dwgL.name}: ${paperName(paper)}`)} />}

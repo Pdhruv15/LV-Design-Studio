@@ -150,6 +150,7 @@ const PresetEditor = onDemand(() => import('./components/PresetEditor'));
 import { isScheduleCircuit } from './calc/loadSchedule';
 import { CABLE_TYPE_DEFS, cableTypeDef } from './model/cableTypes';
 import { safeFileName, savePdf, saveText } from './util/files';
+import { MvReportDialog } from './components/MvReportDialog';
 const AnonymizedSampleDialog = onDemand(() => import('./components/AnonymizedSampleDialog'));
 const SldExportDialog = lazy(() => import('./components/SldExportDialog'));
 const CadLoadsDialog = lazy(() => import('./components/CadLoadsDialog'));
@@ -377,6 +378,7 @@ export default function App() {
   const [boardTab, setBoardTab] = useState<BoardTab>('general');
   const [showSettings, setShowSettings] = useState(false);
   const [showTurnFull, setShowTurnFull] = useState(false);
+  const [showMvReport, setShowMvReport] = useState(false);
   const [showLaPanels, setShowLaPanels] = useState(false);
   // A linked DB that was changed itself stands on its own from then on (src/model/typicalDbs.ts): say so once.
   const linkedDbs = useRef<string[]>([]);
@@ -2031,6 +2033,8 @@ export default function App() {
           onAdvanceStage: issueStage,
           route: tenderRoute(project),
           onRoute: (r) => setProject(setTenderRoute(project, r), { step: true }),
+          onMvReport: async () => { const m = await savePdf(`${safeFileName(project.name)} - MV network design report.pdf`, (await import('./docs/mvDesignReport')).mvDesignReportHtml(project), { pageSize: 'A4', landscape: false, cssPages: true }, { output: 'mvDesignReport', project }); if (m) setStatus(m); },
+          onMvReportDetails: () => setShowMvReport(true),
           onConceptReport: async () => { const c = await import('./docs/conceptReport'); const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, c.buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: c.conceptReportLandscape(project), cssPages: true }, { output: 'conceptReport', project }); if (m) setStatus(m); }
         });
 
@@ -2869,6 +2873,7 @@ export default function App() {
           onKeepCopy={keepStudyCopy}
         />
       )}
+      {showMvReport && <MvReportDialog project={project} onClose={() => setShowMvReport(false)} onApply={(next) => { setProject(next, { step: true }); setShowMvReport(false); }} />}
       {showLaPanels && <LaPanelsDialog project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onClose={() => setShowLaPanels(false)} />}
       {showTurnFull && isStudyProject(project) && (
         <TurnIntoFullDialog

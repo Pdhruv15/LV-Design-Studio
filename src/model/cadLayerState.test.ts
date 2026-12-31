@@ -97,13 +97,17 @@ describe('layer palette: rename and delete', () => {
 });
 
 describe('layer palette: freeze, on, isolate and states', () => {
-  it('a patch on several rows: drawn layers keep it in the style, the architect\'s On in the drawing\'s record', () => {
-    const r = applyLayerPatch(base, F, [{ name: 'E-LIGHT', group: 'drawn' }, { name: 'A-WALL', group: 'arch', drawingOn: true }], { on: false, lock: true, print: false, lt: 'center' });
+  it('a patch on several rows: drawn and architect layers keep style overrides, the architect\'s On in the drawing\'s record', () => {
+    const r = applyLayerPatch(base, F, [{ name: 'E-LIGHT', group: 'drawn' }, { name: 'A-WALL', group: 'arch', drawingOn: true }], { on: false, lock: true, print: false, lt: 'center', lw: 0.25, transparency: 40, description: 'Walls', newVpFreeze: true });
     expect(layerFileOf(r, F).archOn).toEqual({ 'A-WALL': false });
-    expect(layerStylesOf(r, F)).toEqual({ 'E-LIGHT': { hidden: true, lock: true, noPrint: true, lt: 'center' }, 'A-WALL': { lock: true } });
-    // Back to ByLayer: a key present with undefined; back to the drawing's own On drops the app's setting.
-    const back = applyLayerPatch(r, F, [{ name: 'E-LIGHT', group: 'drawn' }, { name: 'A-WALL', group: 'arch', drawingOn: true }], { lt: undefined, on: true, print: true });
+    expect(layerStylesOf(r, F)).toEqual({
+      'E-LIGHT': { hidden: true, lock: true, noPrint: true, lt: 'center', lw: 0.25, transparency: 40, description: 'Walls', newVpFreeze: true },
+      'A-WALL': { lock: true, noPrint: true, lt: 'center', lw: 0.25, transparency: 40, description: 'Walls', newVpFreeze: true }
+    });
+    // Back to default: a key present with undefined; back to the drawing's own On drops the app's setting.
+    const back = applyLayerPatch(r, F, [{ name: 'E-LIGHT', group: 'drawn' }, { name: 'A-WALL', group: 'arch', drawingOn: true }], { lt: undefined, lw: undefined, transparency: 0, description: '', newVpFreeze: false, on: true, print: true });
     expect(layerStylesOf(back, F)['E-LIGHT']).toEqual({ lock: true });
+    expect(layerStylesOf(back, F)['A-WALL']).toEqual({ lock: true });
     expect(layerFileOf(back, F).archOn).toBeUndefined();
   });
 
@@ -117,10 +121,10 @@ describe('layer palette: freeze, on, isolate and states', () => {
     expect([...archOnOf(q, 'FF.dwg', layers)]).toEqual([1, 0]); // another drawing: as it is
   });
 
-  it('a reference\'s layer takes On, Print and colour only', () => {
+  it('a reference\'s layer takes On, Print, colour, linetype, lineweight, transparency, description and newVpFreeze (not freeze or lock)', () => {
     const p: Project = { ...base, cadRefs: { 'gf.dwg': [{ name: 'STR', file: 'STR.dxf', type: 'overlay', at: [0, 0], scale: 1, rot: 0, fade: 50, print: true }] } } as unknown as Project;
-    const r = applyLayerPatch(p, F, [{ name: 'STR|A-COL', group: 'ref', ref: 'STR', layer: 'A-COL' }], { on: false, freeze: true, lock: true, print: false, color: 'idx:8' });
-    expect(refsOf(r, F)[0].layers).toEqual({ 'A-COL': { hidden: true, noPrint: true, color: 'idx:8' } });
+    const r = applyLayerPatch(p, F, [{ name: 'STR|A-COL', group: 'ref', ref: 'STR', layer: 'A-COL' }], { on: false, freeze: true, lock: true, print: false, color: 'idx:8', lt: 'dashed', lw: 0.18, transparency: 50, description: 'Columns', newVpFreeze: true });
+    expect(refsOf(r, F)[0].layers).toEqual({ 'A-COL': { hidden: true, noPrint: true, color: 'idx:8', lt: 'dashed', lw: 0.18, transparency: 50, description: 'Columns', newVpFreeze: true } });
     expect(r.cadLayerStyle).toBeUndefined();
   });
 

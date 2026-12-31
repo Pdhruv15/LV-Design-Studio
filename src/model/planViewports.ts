@@ -1,6 +1,9 @@
 import type { DrawingSet, DrawingSheet, PlanType } from './drawingSet';
 import type { Project } from '../types';
+import { clampTransparency, type VpLayerOverride } from './cadLayerStyle';
 import { clipFromPaper, clipOnPaper, insidePolygon, type VpClip } from './viewportClip';
+
+export type { VpLayerOverride };
 
 /** Design CAD → layouts (paper space): a plan sheet is a layout of its level's model, a paper with its title block and
  * one or more viewports. A viewport is a rectangle on the paper (mm, in the sheet's drawing area, y down) showing the
@@ -24,6 +27,8 @@ export interface PlanViewport {
   shows?: PlanType;
   /** Layers frozen in this viewport only: drawn layers, and reference layers as NAME|LAYER. */
   frozen?: string[];
+  /** Per-viewport layer overrides (colour, linetype, lineweight, transparency, freeze), by layer name. */
+  layerOverrides?: Record<string, VpLayerOverride>;
   /** References not shown in this viewport (by name). */
   refsOff?: string[];
   /** Its frame prints (default: on screen only). */
@@ -101,7 +106,27 @@ export function toggleFrozen(v: PlanViewport, layer: string): Partial<PlanViewpo
   const frozen = has ? (v.frozen ?? []).filter((l) => l.toLowerCase() !== layer.toLowerCase()) : [...(v.frozen ?? []), layer];
   return { frozen: frozen.length ? frozen : undefined };
 }
-export const isFrozen = (v: Pick<PlanViewport, 'frozen'>, layer: string) => (v.frozen ?? []).some((l) => l.toLowerCase() === layer.toLowerCase());
+export const isFrozen = (v: Pick<PlanViewport, 'frozen' | 'layerOverrides'>, layer: string) =>
+  (v.frozen ?? []).some((l) => l.toLowerCase() === layer.toLowerCase()) || !!vpLayerOverrideOf(v, layer).freeze;
+
+/** Per-viewport layer override for `layer` (case ignored); empty object when none. */
+export function vpLayerOverrideOf(v: Pick<PlanViewport, 'layerOverrides'>, layer: string): VpLayerOverride {
+  const map = v.layerOverrides ?? {};
+  return map[layer] ?? Object.entries(map).find(([k]) => k.toLowerCase() === layer.toLowerCase())?.[1] ?? {};
+}
+/** Patch for `layerOverrides` on a viewport (blank/false/0-transparency fields drop out; empty record clears). */
+export function withVpLayerOverride(v: Pick<PlanViewport, 'layerOverrides'>, layer: string, patch: VpLayerOverride): Pick<PlanViewport, 'layerOverrides'> {
+  const map = { ...(v.layerOverrides ?? {}) };
+  const clean: VpLayerOverride = { ...patch };
+  if ('transparency' in clean) {
+    const t = clampTransparency(clean.transparency);
+    clean.transparency = t && t > 0 ? t : undefined;
+  }
+  const merged = Object.fromEntries(Object.entries({ ...vpLayerOverrideOf(v, layer), ...clean }).filter(([, val]) => val !== undefined && val !== '' && val !== false)) as VpLayerOverride;
+  for (const k of Object.keys(map)) if (k.toLowerCase() === layer.toLowerCase()) delete map[k];
+  if (Object.keys(merged).length) map[layer] = merged;
+  return { layerOverrides: Object.keys(map).length ? map : undefined };
+}
 
 /** Viewport arrangements (VPORTS): frames as fractions of the region (left, top, width, height), the main one first. */
 export interface VpArrangement { id: string; label: string; title: string; boxes: [number, number, number, number][] }
