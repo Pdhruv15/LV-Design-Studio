@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Board, Project } from '../types';
 import { sampleProject } from '../data/sampleProject';
 import { buildBom } from './bom';
-import { deratedAmpacityA } from './electrical';
+import { deratedAmpacityA, localSources } from './electrical';
 import { buildDashboard } from './dashboard';
 import { generatorScenario } from './scenario';
 import { generatorNotes, sourceItems, transformerNote } from './sourceLinks';
@@ -10,6 +10,7 @@ import { generatorBoards, setGenerator, shareGenerator, withGeneratorInStep } fr
 import { deleteBoard } from '../model/edit';
 import { renamePanels } from '../model/renamePanels';
 import { checkReferences } from '../model/integrity';
+import { substationSchedule } from '../docs/substationSchedule';
 import { earthingLayout } from '../model/earthingPlan';
 
 const load = (id: string, boardId: string, kw: number) => ({ id, boardId, name: id, loadKw: kw, demandFactor: 1, powerFactor: 0.8, lengthM: 10, cableCsaMm2: 95, cores: 4 as const, breakerRatingA: 200, breakerIcuKa: 36 });
@@ -76,6 +77,14 @@ describe('one generator for several boards', () => {
     expect(checkReferences(gone)).toEqual([]);
     const off = withGeneratorInStep(one.boards.map((b) => (b.id === 'EMDB' ? { ...b, standby: undefined } : b)), 'EMDB');
     expect(off[2].standby).toEqual({ kva: 400, changeover: 'ACB' });
+  });
+  it('counts a set that runs in parallel with the supply on its own board only', () => {
+    const par = shareGenerator({ ...two, boards: two.boards.map((b) => (b.standby ? { ...b, standby: { ...b.standby, parallel: true } } : b)) }, 'EMDB', 'FDB', true);
+    expect(par.boards.map((b) => localSources(par, b).filter((x) => x.kind === 'generator').length)).toEqual([0, 1, 0]);
+  });
+  it('is one generator on the substation schedule', () => {
+    const title = (p: Project) => JSON.stringify(substationSchedule(p)).match(/STANDBY GENERATOR[^"]*/)![0];
+    expect([title(two), title(one)]).toEqual(['STANDBY GENERATORS GEN-1 to GEN-2', 'STANDBY GENERATOR GEN-1']);
   });
   it('gives a board its own set again', () => {
     expect(generatorBoards(shareGenerator(one, 'EMDB', 'FDB', false))).toHaveLength(2);

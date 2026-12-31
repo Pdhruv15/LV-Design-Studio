@@ -59,6 +59,12 @@ export const setGenerator = (project: Project, leadId: string, patch: Partial<Pi
   ...project, boards: withGeneratorInStep(project.boards.map((b) => (b.id === leadId && b.standby ? { ...b, standby: { ...b.standby, ...patch } } : b)), leadId)
 });
 
+/** `s` on the set of `leadId`. Running in parallel with the supply is a matter of the set: its fault current is counted on the board that has it. */
+const onSetOf = (leadId: string, lead: Standby, s: Standby): Standby => {
+  const { parallel: _once, ...rest } = s;
+  return withDataOf({ ...rest, sharedWith: leadId }, lead);
+};
+
 /** Put a board on the generator of `leadId`, or give it a set of its own again. */
 export function shareGenerator(project: Project, leadId: string, boardId: string, on: boolean): Project {
   const lead = project.boards.find((b) => b.id === leadId);
@@ -66,8 +72,8 @@ export function shareGenerator(project: Project, leadId: string, boardId: string
   return {
     ...project,
     boards: keepGeneratorSets(project.boards.map((b) => {
-      if (b.id !== boardId) return b.standby?.sharedWith === boardId && on ? { ...b, standby: withDataOf({ ...b.standby, sharedWith: leadId }, lead.standby!) } : b;
-      if (on) return { ...b, standby: withDataOf({ ...(b.standby ?? { kva: 0 }), sharedWith: leadId }, lead.standby!) };
+      if (b.id !== boardId) return b.standby?.sharedWith === boardId && on ? { ...b, standby: onSetOf(leadId, lead.standby!, b.standby) } : b;
+      if (on) return { ...b, standby: onSetOf(leadId, lead.standby!, b.standby ?? { kva: 0 }) };
       if (b.standby?.sharedWith !== leadId) return b;
       // Its own set again: the same rating, with its own connection to enter.
       const { sharedWith: _set, link: _link, ...own } = b.standby;
