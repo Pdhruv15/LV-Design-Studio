@@ -10,11 +10,13 @@ import {
   lookupOd,
   nextRouteName,
   onRoute,
+  packTiers,
   pickTray,
   removeFeederFromRoute,
   renameRoute,
   routeNames,
   sizeAll,
+  sideBySide,
   sizeRoute,
   TRAY_DEFAULTS,
   TRAY_WIDTHS,
@@ -565,6 +567,37 @@ describe('Rules 1-10: route sizing', () => {
       checked += 1;
     }
     expect(checked).toBeGreaterThanOrEqual(MIN_CHECKED);
+  });
+
+  it('Rule 3b: packTiers finds an arrangement exactly when one exists', () => {
+    const rng = makeRng(10031);
+    let checked = 0, fits = 0, hard = 0;
+    for (let c = 0; c < 4 * CASES; c++) {
+      const spacing = pick(rng, ['touching', 'half', 'one', 'two'] as const);
+      const ods = Array.from({ length: randInt(rng, 4, 9) }, () => randInt(rng, 10, 60)).sort((a, b) => b - a);
+      const tiers = randInt(rng, 2, 3);
+      const binWidth = (bin: number[]) => tierOccupiedWidth(bin, spacing, 0);
+      const widthMm = Math.max(ods[0], Math.round((binWidth(ods) / tiers) * randRange(rng, 0.85, 1.1)));
+      const exists = tiersCanHold(ods, tiers, widthMm, binWidth);
+      const got = packTiers(ods, tiers, widthMm, sideBySide((d) => d * SPACING_MULT[spacing]));
+      const tag = `case ${c} (ods=${JSON.stringify(ods)}, ${tiers} x ${widthMm} mm, ${spacing})`;
+      if (exists === undefined) continue;
+      expect(got.sure, `${tag} sure`).toBe(true);
+      expect(Boolean(got.tierOf), tag).toBe(exists);
+      if (got.tierOf) {
+        fits += 1;
+        const bins = Array.from({ length: tiers }, (_, t) => ods.filter((_d, i) => got.tierOf![i] === t));
+        expect(bins.flat().length, `${tag} every cable placed`).toBe(ods.length);
+        for (const b of bins) expect(binWidth(b), `${tag} tier width`).toBeLessThanOrEqual(widthMm + 1e-9);
+        // Cases the first-tier-with-room order alone does not solve.
+        const plain: number[][] = Array.from({ length: tiers }, () => []);
+        if (!ods.every((d) => { const b = plain.find((x) => binWidth([...x, d]) <= widthMm + 1e-9); b?.push(d); return b; })) hard += 1;
+      }
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThanOrEqual(MIN_CHECKED);
+    expect(fits).toBeGreaterThanOrEqual(MIN_CHECKED);
+    expect(hard).toBeGreaterThanOrEqual(20);
   });
 
   it('Rule 4: adding a cable, enlarging a cable, more spare, or wider spacing never reduces the width needed or the tray below it', () => {

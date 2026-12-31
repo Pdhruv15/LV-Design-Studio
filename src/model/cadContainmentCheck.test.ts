@@ -36,6 +36,17 @@ describe('LV containment segment check', () => {
     expect(at({ trays: { ...tiered, routes: [{ ...route, depthMm: 25, cables: [{ ...cables[0], qty: 1 }] }] } })).toMatchObject({ status: 'review', notes: ['Largest cable (41 mm) is taller than the 25 mm side — use a deeper tray'] });
   });
 
+  it('a cable wider than the drawn tray overloads it, and the recommended size holds whole cables', () => {
+    const settings = { ...emptyTrayPlan().settings!, sparePct: 0 };
+    const seg = (r: Partial<TrayRoute>, s: Partial<typeof settings>, w: number) =>
+      checkLvContainment(project({ feeders: [], trays: { ...emptyTrayPlan(), settings: { ...settings, ...s }, routes: [{ ...route, ...r }] } }), [tray('t', w)]).segments[0];
+    const c = { id: 'm', cores: 4, csaMm2: 35, qty: 1, odMm: 60 };
+    // By area 47 mm is enough at 40 % of 150 mm, but the cable is 60 mm.
+    expect(seg({ method: 'fill', depthMm: 150, cables: [c] }, {}, 50)).toMatchObject({ status: 'overloaded', recommendedWidthMm: 75 });
+    // 3 × 60 mm touching: 180 mm is 2 × 100 mm by width, but each 100 mm tier takes one cable.
+    expect(seg({ depthMm: 150, spacing: 'touching', cables: [{ ...c, qty: 3 }] }, { maxWidthMm: 100 }, 200)).toMatchObject({ status: 'within-limit', recommendedWidthMm: 75, recommendedTiers: 3 });
+  });
+
   it('reports missing assignments and missing schedule routes without sizing them', () => {
     const result = checkLvContainment(project(), [tray('none', 300, ''), tray('gone', 300, 'REMOVED')]);
     expect(result.segments.map((segment) => segment.status)).toEqual(['unassigned', 'unassigned']);

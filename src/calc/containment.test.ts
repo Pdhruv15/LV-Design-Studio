@@ -44,6 +44,10 @@ describe('custom containment', () => {
     expect(calcContainment({ ...own, type: 'trench', cables }).widthMm).toBe(400);
   });
 
+  it('part of a cable counts as a cable', () => {
+    expect(calcContainment({ ...own, cables: [{ ...one(20, 2.2), kgPerM: 1 }] })).toMatchObject({ count: 3, kgPerM: 3, sumOdMm: 60 });
+  });
+
   it('conduit: three cables use the 40 % limit, not the 31 % of the first two', () => {
     expect(calcContainment({ ...own, type: 'conduit', cables: [one(22.94), one(9.9), one(6.53)] })).toMatchObject({ size: 'Ø 50 mm conduit', status: 'ok' });
   });

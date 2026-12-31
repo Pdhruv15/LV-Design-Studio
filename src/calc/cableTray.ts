@@ -428,7 +428,7 @@ export function fitTray(ds: number[], needMm: number, widths: number[], maxWidth
   if (!list.length || (ds.length && !packTiers([ds[0]], 1, list[list.length - 1], tierUse).tierOf)) return first;
   for (let tiers = first.tiers; tiers <= Math.max(first.tiers, ds.length); tiers++) {
     for (const widthMm of list) {
-      if (widthMm * tiers < needMm - 1e-9 * tiers || (tiers === first.tiers && widthMm < first.widthMm)) continue;
+      if (widthMm * tiers < needMm - 1e-9 * tiers) continue;
       const { tierOf } = packTiers(ds, tiers, widthMm, tierUse);
       if (tierOf) return { widthMm, tiers, tierOf };
     }

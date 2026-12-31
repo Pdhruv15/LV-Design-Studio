@@ -5,6 +5,7 @@ import {
   renameRoute, routeNames, sizeAll, sizeRoute, trayGrouping, trayPlanOf, trayQuantities, unroutedFeeders, DEFAULT_CABLE_ODS
 } from './cableTray';
 import { evaluateFeeder } from './electrical';
+import { traySectionSvg } from '../docs/traySection';
 import { runCalculations, staleStudies } from './runs';
 import type { Project, TrayPlan, TrayRoute } from '../types';
 
@@ -47,6 +48,15 @@ describe('cable tray sizing', () => {
     // 50 + 40 + 30 + 30 + 25 + 25: 2 × 100 mm only as 50 + 25 + 25 and 40 + 30 + 30.
     const r = sizeRoute(sampleProject, plan({ spacing: 'touching', sparePct: 0, maxWidthMm: 100 }), route({ cables: ods(50, 40, 30, 30, 25, 25) }));
     expect([r.widthMm, r.tiers, r.status]).toEqual([100, 2, 'ok']);
+    // The cross-section draws that arrangement, not an even share that overflows.
+    const p = plan({ spacing: 'touching', sparePct: 0, maxWidthMm: 100 });
+    expect(traySectionSvg(r, p)).not.toContain('cables do not fit');
+    expect(traySectionSvg({ ...r, tierOf: undefined }, p)).toContain('cables do not fit');
+  });
+
+  it('a chosen width gets the tiers the spare asks for', () => {
+    const r = sizeRoute(sampleProject, plan({ spacing: 'touching', depthMm: 75 }), route({ cables: ods(60, 30), widthMm: 100 }));
+    expect([r.requiredMm, r.tiers, r.status]).toEqual([112.5, 2, 'ok']); // 90 mm + 25 % spare
   });
 
   it('a tray is at least as wide as its largest cable', () => {
@@ -84,6 +94,7 @@ describe('cable tray sizing', () => {
     expect(sizeRoute(sampleProject, plan(), route({ cables: ods(-5) })).lines[0].missing).toBe('enter the cable diameter');
     expect(sizeRoute(sampleProject, plan(), route({ cables: [{ ...ods(20)[0], qty: NaN }] }))).toMatchObject({ status: 'warn', cableCount: 0 });
     expect(sizeRoute(sampleProject, plan(), route({ cables: [{ ...ods(20)[0], qty: 2.5, kgPerM: 2 }] }))).toMatchObject({ cableCount: 3, kgPerM: 6, loadedPerTier: 3 });
+    expect(sizeRoute(sampleProject, plan(), route({ cables: [{ ...ods(20)[0], qty: 2.2 }] })).cableCount).toBe(3);
   });
 
   it('supports and couplers: an exact multiple of the spacing gets no extra one', () => {
