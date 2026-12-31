@@ -1,6 +1,7 @@
 import { boardVoltageV, breakerSideRatio, feederVoltageV } from './boardVoltage';
 import { meshCutsAll, meshGridOf, meshGroupMinZ, meshIntakeOf } from './mvMeshLevels';
 import { boardDiversity, boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
+import { riserShare } from './riserShare';
 import { recordedPQ } from '../model/existing';
 import { ambientCorrectionFactor, cables, getCable, methodOf, resolveCable } from './cableTable';
 import { busductPerKm, busductZ } from './busduct';
@@ -118,7 +119,7 @@ function normalDemandKw(project: Project, boardId: string, path = new Set<string
   const rec = !covered && board ? recordedPQ(project, board) : undefined;
   const cov = covered || !!rec?.covers;
   const kw = feedersOn(project, boardId)
-    .reduce((sum, f) => sum + (f.feedsBoardId ? normalDemandKw(project, f.feedsBoardId, path, cov) : (cov && f.existing) || f.generation ? 0 : normalKw(f)), rec?.p ?? 0);
+    .reduce((sum, f) => sum + (f.feedsBoardId ? normalDemandKw(project, f.feedsBoardId, path, cov) * riserShare(project, f) : (cov && f.existing) || f.generation ? 0 : normalKw(f)), rec?.p ?? 0);
   path.delete(boardId);
   return kw * boardDiversity(project, board);
 }

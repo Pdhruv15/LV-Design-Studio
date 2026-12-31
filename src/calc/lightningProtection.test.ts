@@ -31,6 +31,10 @@ describe('lightning protection — concept (IEC 62305-3 methods; NFC 17-102 for 
     // A 3 m radius covers a 4.24 m square: 10 bays along 40 m, 6 across 25 m.
     expect(m.terminals).toBe(60);
     expect(m.gridM).toEqual([4, 4.17]);
+    // The 130 m roof edge, 6 runs of 40 m and 10 runs of 25 m.
+    expect(m.roofConductorM).toBe(130 + 240 + 250);
+    expect(m.working).toContain('Roof conductor: roof edge 130 m + 6 runs of 40 m + 10 runs of 25 m');
+    expect(lightningBoqLines({ ...base, method: 'angle' }).find((l) => l.key === 'lps:roof')?.qty).toBe(620);
   });
 
   it('rolling sphere: the sphere resting on four rod tips must stay off the roof', () => {

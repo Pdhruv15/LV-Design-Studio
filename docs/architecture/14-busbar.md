@@ -22,6 +22,7 @@ The module has two separate parts:
 | File | Kind | Key functions or components | What they do |
 |---|---|---|---|
 | `src/calc/busbar.ts` | calc | `TYPICAL_BUSBAR_DATA` (:34), `iecDiversity` (:98), `ambientFactor` (:101), `sizeRiser` (:160), `busbarTypeFrom` (:248), `riserFromBuilding` (:258), `riserVd` (:307), types `BusRiser`, `RiserFloor`, `BusbarType`, `RiserResult`, `RiserVd` | All riser sizing, VD, Icw-vs-fault, length/weight. `TYPICAL_BUSBAR_DATA` is a typed-in table of 10 Cu and 9 Al ratings (630–5000 A). |
+| `src/calc/riserShare.ts` | calc | `riserShare`, `riserDiversityOf`, `iecDiversity` | The riser's diversity, and the part of a floor board's demand its source board counts when the riser is ticked (`BusRiser.diversityInSource`, off by default). Used by every demand walk: `summary.ts`, `electrical.ts`, `loadSchedule.ts`, `unbalancedFlow.ts`, `pfc.ts`, `txGen.ts`. |
 | `src/calc/busbarIcw.ts` | calc | `busbarIcwCheck` (:9), `busbarIcwChecks` (:16) | Board busbar Icw ≥ fault level at the board (`boardSummary(...).faultKA`). |
 | `src/components/studies/BusbarStudy.tsx` | screen | `BusbarStudy` (default export), `exportSheet` (:69), `fromBoards` (:60), `addG10Mockup` (:54), `setData` (:67) | "Busbar trunking risers" page: riser setup, floors table, results cards, Cu/Al comparison, editable busway data table, PDF/Excel sheet. |
 | `src/components/BoardFields.tsx` | screen | busbar material select (:121–127), Busbar Icw input (:129–133) | Where the board's `busbarMaterial` and `busbarIcwKa` are typed. |
