@@ -1,7 +1,8 @@
 import { centreFigures } from './figureColumns';
 import type { Project } from '../types';
 import { systemSummary } from '../calc/summary';
-import { dmSubstationAreas, substationsFromProject } from '../calc/dmSubstation';
+import { substationsFromProject } from '../calc/dmSubstation';
+import { roomChecks, substationRooms, type SizeFrom } from '../calc/roomSizes';
 import { revisionStamp } from '../model/revisions';
 import { STAGE_INFO } from '../model/designStage';
 import { laBandText, laGenText, laTxText, loadAssessmentBasis, type LoadAssessmentBasis } from './designBasis';
@@ -16,7 +17,7 @@ import { fmtDate } from '../util/format';
  * already calculates (load assessment, DM-D-013 areas); a figure that is not there prints as "to confirm". An assessment
  * on group sheets prints by substation, transformer and main panel instead, landscape (conceptPanels.ts). */
 
-export interface ConceptRoom { name: string; transformers: number; kva?: number; substationM2?: number; rmuM2?: number; lvM2?: number; totalM2?: number; error?: string }
+export interface ConceptRoom { name: string; transformers: number; kva?: number; substationM2?: number; rmuM2?: number; lvM2?: number; totalM2?: number; error?: string; sizeFrom: SizeFrom; checks: string[] }
 export interface ConceptReport {
   project: { name: string; plot?: string; owner?: string; consultant?: string; company?: string; logo?: string; stamp: string; date: string; preparedBy?: string };
   la?: LoadAssessmentBasis;
@@ -40,9 +41,9 @@ export function conceptReport(p: Project, o: { preparedBy?: string; date?: strin
   const fromPlan = p.substations?.length ? undefined : substationsFromProject(p);
   const subs = p.substations?.length ? p.substations : fromPlan!.rooms;
   const rooms = subs.map((s): ConceptRoom => {
-    const r = dmSubstationAreas(s.type, s.transformers);
+    const r = substationRooms(p, s);
     const area = (k: string) => r.rooms.find((x) => x.key === k)?.areaM2;
-    return { name: s.name, transformers: s.transformers, kva: s.kva, substationM2: area('substation') ?? area('transformer'), rmuM2: area('rmu'), lvM2: area('lv'), totalM2: r.error ? undefined : r.totalAreaM2, error: r.error };
+    return { name: s.name, transformers: s.transformers, kva: s.kva, substationM2: area('substation') ?? area('transformer'), rmuM2: area('rmu'), lvM2: area('lv'), totalM2: r.error ? undefined : r.totalAreaM2, error: r.error, sizeFrom: r.from, checks: roomChecks(s.name, r) };
   });
   const confirm: string[] = [];
   if (!la) confirm.push('No load assessment yet: the load shown is the load entered on the SLD.');
@@ -55,6 +56,7 @@ export function conceptReport(p: Project, o: { preparedBy?: string; date?: strin
   }
   if (!rooms.length) confirm.push('No substation defined: room areas to confirm.');
   else if (!p.substations?.length) confirm.push(`Substation rooms taken from the ${fromPlan!.source}; confirm the substation type.`);
+  confirm.push(...rooms.flatMap((x) => x.checks.map((t) => `${t}.`)));
   const info = p.info ?? {};
   return {
     project: { name: p.name, plot: info.plotNo, owner: info.owner, consultant: info.consultant, company: p.drawing?.company?.trim() || info.consultant?.trim() || undefined, logo: p.drawing?.logo, stamp: revisionStamp(p), date: o.date ?? new Date().toISOString().slice(0, 10), preparedBy: o.preparedBy?.trim() || undefined },
@@ -105,9 +107,10 @@ export function conceptReportHtml(r: ConceptReport): string {
     ['Standby generator', `${esc(laGenText(la))}${la.generatorKvaRequired > 0 ? ` (${fig.power(la.generatorKvaRequired)} kVA required)` : ''}`]
   ]) : sldTransformers(r) ?? `<p class="missing">Transformers and generator ${TO_CONFIRM} — size them from the load assessment.</p>`;
   const RMU = r.rooms.some((x) => x.rmuM2 !== undefined);
+  const own = r.rooms.filter((x) => x.sizeFrom !== 'guide' && !x.error).map((x) => x.name);
   const rooms = r.rooms.length ? `<table class="rooms"><colgroup><col style="width:16%"><col style="width:22%"><col style="width:28%">${RMU ? '<col style="width:16%">' : ''}<col style="width:18%"><col style="width:16%"></colgroup><thead><tr><th>Substation</th><th class="n">Transformers</th><th class="n">Substation / transformer room (m²)</th>${RMU ? '<th class="n">RMU room (m²)</th>' : ''}<th class="n">LV room (m²)</th><th class="n">Total (m²)</th></tr></thead><tbody>${r.rooms.map((x) =>
-    `<tr><td class="nw">${esc(x.name)}</td><td class="n">${x.transformers}${x.kva ? ` × ${fig.plain(x.kva)} kVA` : ''}</td>${x.error ? `<td colspan="${RMU ? 4 : 3}">${esc(x.error)}</td>` : `<td class="n">${x.substationM2 === undefined ? '—' : `min. ${fig.size(x.substationM2)}`}</td>${RMU ? `<td class="n">${x.rmuM2 === undefined ? '—' : `min. ${fig.size(x.rmuM2)}`}</td>` : ''}<td class="n">${x.lvM2 === undefined ? '—' : `min. ${fig.size(x.lvM2)}`}</td><td class="n">${x.totalM2 === undefined ? '—' : fig.size(x.totalM2)}</td>`}</tr>`).join('')}</tbody></table>
-    <p class="note">Minimum areas${r.roomGuide ? ` to the ${r.roomGuide} guide` : ' for the substation type and number of transformers'}. Generator room and electrical risers: ${TO_CONFIRM}.</p>`
+    `<tr><td class="nw">${esc(x.name)}</td><td class="n">${x.transformers}${x.kva ? ` × ${fig.plain(x.kva)} kVA` : ''}</td>${x.error ? `<td colspan="${RMU ? 4 : 3}">${esc(x.error)}</td>` : `<td class="n">${x.substationM2 === undefined ? '—' : `${x.sizeFrom === 'guide' ? 'min. ' : ''}${fig.size(x.substationM2)}`}</td>${RMU ? `<td class="n">${x.rmuM2 === undefined ? '—' : `${x.sizeFrom === 'guide' ? 'min. ' : ''}${fig.size(x.rmuM2)}`}</td>` : ''}<td class="n">${x.lvM2 === undefined ? '—' : `${x.sizeFrom === 'guide' ? 'min. ' : ''}${fig.size(x.lvM2)}`}</td><td class="n">${x.totalM2 === undefined ? '—' : fig.size(x.totalM2)}</td>`}</tr>`).join('')}</tbody></table>
+    <p class="note">Minimum areas${r.roomGuide ? ` to the ${r.roomGuide} guide` : ' for the substation type and number of transformers'}${own.length ? `, except the project’s own sizes of ${esc(own.join(', '))}` : ''}. Generator room and electrical risers: ${TO_CONFIRM}.</p>`
     : `<p class="missing">Substation and LV room areas ${TO_CONFIRM}.</p>`;
   const frameCss = pageFrameCss({ landscape: !!r.panels, company: pj.company, logo: pj.logo, projectName: pj.name, title: 'Concept design report', footer: [pj.stamp, fmtDate(pj.date)].filter(Boolean).join(' · '), margin: '18mm 12mm 14mm 12mm' });
   return centreFigures(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(pj.name)} — concept design report</title><style>

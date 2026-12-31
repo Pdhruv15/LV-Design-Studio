@@ -1252,6 +1252,8 @@ export interface Project {
   substations?: DmSubstationRoom[]; // DM-D-013 minimum substation / LV room areas
   /** The state of the plan / SLD against which the user kept the substations as they are: no notice until it changes. */
   substationsKept?: string;
+  /** The standard room sizes changed for this project, by substation type and number of transformers; absent: the guide sizes. */
+  roomStandards?: Partial<Record<import('./calc/dmSubstation').DmSubstationType, Record<number, Partial<Record<DmRoomKey, RoomSize>>>>>;
   studyReport?: StudyReportSetup; // the study report being prepared (Reports → Study reports)
   calcReportDocNo?: string; // document number on page 1 of the calculation report
   vdReportDocNo?: string; // document number on page 1 of the voltage drop report
@@ -1498,6 +1500,9 @@ export interface SpacePlan {
 }
 
 /** A substation sized to Dubai Municipality form DM-D-013. */
+export type DmRoomKey = 'substation' | 'transformer' | 'rmu' | 'lv';
+export interface RoomSize { lengthM: number; widthM: number }
+
 export interface DmSubstationRoom {
   id: string;
   name: string; // e.g. "SS-1" or the RMU name
@@ -1506,6 +1511,8 @@ export interface DmSubstationRoom {
   kva?: number; // transformer rating, for reference
   building?: string;
   remarks?: string; // consultant / contractor remarks on the form
+  /** Room sizes typed for this substation, and the type and number of transformers they were typed for (src/calc/roomSizes.ts). */
+  sizes?: Partial<Record<DmRoomKey, RoomSize & { madeFor?: string }>>;
 }
 
 /** A submission report for chosen studies on chosen boards. */
