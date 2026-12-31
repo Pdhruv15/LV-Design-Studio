@@ -5,7 +5,8 @@ import { escapeHtmlAttr as esc } from '../util/escape';
 import { fmtDate, fmtFixed as fmt, fmtUpTo } from '../util/format';
 import { buildMvSyncSheet, DEFAULT_CONTROL_SUPPLY, DEFAULT_SHARING, DEFAULT_SYNC_WINDOW, type MvSyncSheet } from './mvSyncSheet';
 import { pageFrameCss } from './printDoc';
-import { PRINT } from './printStyles';
+import { centreFigures } from './figureColumns';
+import { CELL_CSS, PRINT } from './printStyles';
 
 /** The printed MV synchronising panel schedule (black and white, A3 landscape): its own sheet, and a section of the
  * MV design report. The rows are the grid's own, so the print and the screen agree. */
@@ -105,9 +106,8 @@ export const SYNC_PRINT_CSS = `@page sync { size: A3 landscape; }
 .sync-title { text-align: center; display: flex; flex-direction: column; gap: 1mm; }
 table.sync { width: 100%; border-collapse: collapse; font-size: 7.6pt; } table.sync thead { display: table-header-group; } table.sync tr { break-inside: avoid; }
 table.sync th, table.sync td { border: .5pt solid #000; padding: .9mm 1.2mm; text-align: left; vertical-align: middle; }
-table.sync .n { text-align: right; font-variant-numeric: tabular-nums; } table.sync .c { text-align: center; }
 table.sync .group td, table.sync .tot td { font-weight: 700; }
-.sync-notes { border: .5pt solid #000; padding: 1.5mm 2.5mm; margin-top: 3mm; break-inside: avoid; } .sync-notes p { margin: .8mm 0; }`;
+.sync-notes { border: .5pt solid #000; padding: 1.5mm 2.5mm; margin-top: 3mm; break-inside: avoid; } .sync-notes p { margin: .8mm 0; text-align: left; }`;
 
 /** The schedule on its own: one A3 landscape sheet per panel. */
 export function mvSyncScheduleHtml(project: Project, today: Date = new Date()): string {
@@ -115,9 +115,10 @@ export function mvSyncScheduleHtml(project: Project, today: Date = new Date()): 
   const frame = pageFrameCss({ company: info.consultant, projectName: project.name, title: 'MV synchronising panel schedule', footer: [meta.docNo, fmtDate(today)].filter(Boolean).join(' · '), margin: '18mm 12mm 14mm 12mm' })
     .replace('size: A4;', 'size: A3 landscape;');
   const pages = syncPrintPanels(project).map(({ result, sheet }, i) => `<section${i ? ' style="break-before: page"' : ''}>${syncPanelPrint(project, result, sheet)}</section>`).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} – MV synchronising panel schedule</title><style>
+  return centreFigures(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} – MV synchronising panel schedule</title><style>
 ${frame}
 ${SYNC_PRINT_CSS.replace(/^@page sync.*\n\.sync-page.*\n/, '')}
+${CELL_CSS}
 * { box-sizing: border-box; } body { font: 8.5pt/1.4 ${PRINT.font}; color: #000; margin: 0; }
-</style></head><body>${pages || '<p>No synchronising panel.</p>'}</body></html>`;
+</style></head><body>${pages || '<p>No synchronising panel.</p>'}</body></html>`);
 }

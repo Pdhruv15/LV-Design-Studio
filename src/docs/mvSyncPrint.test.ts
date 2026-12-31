@@ -25,3 +25,14 @@ describe('MV sync panel printed schedule', () => {
     expect(mvDesignReportHtml(newProject('Empty'), TODAY)).not.toContain('Generator synchronising panel');
   });
 });
+
+describe('MV reports table setting', () => {
+  it('follows the report rules: headings and figures centred, no header-only fault table', () => {
+    for (const html of [mvSyncScheduleHtml(project, TODAY), mvDesignReportHtml(project, TODAY)]) {
+      expect(html).toContain('thead th, thead th.n { text-align: center !important');
+      expect(html).toContain('td.n { text-align: center !important');
+      expect(html).not.toMatch(/\.n \{ text-align: right/);
+    }
+    expect(mvDesignReportHtml(project, TODAY)).not.toContain('Fault levels and switchgear');
+  });
+});
