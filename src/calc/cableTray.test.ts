@@ -24,7 +24,72 @@ describe('cable tray sizing', () => {
     expect(r.sumOdMm).toBeCloseTo(189, 1); // 3 × 63.0 (DUCAB 4C × 240)
     expect(r.clearanceMm).toBeCloseTo(126, 1); // 2 gaps × 63.0
     expect(r.requiredMm).toBeCloseTo(315 * 1.25, 1);
-    expect([r.widthMm, r.tiers, r.status]).toEqual([400, 1, 'ok']);
+    expect([r.widthMm, r.tiers]).toEqual([400, 1]);
+    // 63 mm cables stand above the default 50 mm side: said, and OK in a deeper tray.
+    expect([r.status, r.notes[0]]).toEqual(['warn', 'Largest cable (63 mm) is taller than the 50 mm side — use a deeper tray']);
+    expect(sizeRoute(sampleProject, plan({ depthMm: 75 }), route())).toMatchObject({ widthMm: 400, status: 'ok', notes: [] });
+  });
+
+  const ods = (...mm: number[]) => mm.map((odMm, i) => ({ id: `c${i}`, cores: 4, csaMm2: 35, qty: 1, odMm }));
+
+  it('a cable is never split between tiers', () => {
+    // 60 + 60 + 60 mm touching need 180 mm: 2 × 100 mm has the width, but takes one cable each.
+    const p = plan({ spacing: 'touching', sparePct: 0, maxWidthMm: 100, depthMm: 75 });
+    const r = sizeRoute(sampleProject, p, route({ cables: ods(60, 60, 60) }));
+    expect([r.widthMm, r.tiers, r.status]).toEqual([75, 3, 'ok']);
+    expect(r.tierOf).toEqual([0, 1, 2]);
+    const chosen = sizeRoute(sampleProject, p, route({ cables: ods(60, 60, 60), widthMm: 100, tiers: 2 }));
+    expect([chosen.status, chosen.tierOf]).toEqual(['bad', undefined]);
+    expect(chosen.notes[0]).toContain('shared out whole');
+  });
+
+  it('finds an arrangement that needs more than first-come first-served', () => {
+    // 50 + 40 + 30 + 30 + 25 + 25: 2 × 100 mm only as 50 + 25 + 25 and 40 + 30 + 30.
+    const r = sizeRoute(sampleProject, plan({ spacing: 'touching', sparePct: 0, maxWidthMm: 100 }), route({ cables: ods(50, 40, 30, 30, 25, 25) }));
+    expect([r.widthMm, r.tiers, r.status]).toEqual([100, 2, 'ok']);
+  });
+
+  it('a tray is at least as wide as its largest cable', () => {
+    const r = sizeRoute(sampleProject, plan({ method: 'fill', depthMm: 150, sparePct: 0 }), route({ cables: ods(60) }));
+    expect([r.widthMm, r.status]).toEqual([75, 'ok']); // 47 mm by area
+    const narrow = sizeRoute(sampleProject, plan({ maxWidthMm: 50, depthMm: 100 }), route({ cables: ods(87) }));
+    expect([narrow.status, narrow.notes]).toEqual(['bad', ['The 87 mm cable is wider than the 50 mm tray', '3 tiers of 50 mm']]);
+  });
+
+  it('a size above the cable data is flagged, and a typed diameter settles it', () => {
+    const big = { id: 'm', cores: 4, csaMm2: 630, qty: 1 };
+    const r = sizeRoute(sampleProject, plan({ depthMm: 150 }), route({ cables: [big] }));
+    expect(r.status).toBe('warn');
+    expect(r.notes).toEqual(['Some cables are bigger than any size in the cable data, so they are drawn too small — enter their diameter']);
+    expect(sizeRoute(sampleProject, plan({ depthMm: 150 }), route({ cables: [{ ...big, odMm: 92 }] }))).toMatchObject({ status: 'ok', sumOdMm: 92, notes: [] });
+    const five = sizeRoute(sampleProject, plan(), route({ cables: [{ ...big, cores: 5, csaMm2: 16 }] }));
+    expect([five.status, five.notes]).toEqual(['warn', ['Some cables have no diameter in the cable data — enter their diameter']]);
+  });
+
+  it('settings that can\'t be used are named and never OK', () => {
+    const small = { cables: ods(20, 20) };
+    const note = (s: Partial<TrayPlan['settings']>, r: Partial<TrayRoute> = {}) => { const x = sizeRoute(sampleProject, plan(s), route({ ...small, ...r })); return [x.status, x.notes[0]]; };
+    expect(note({ method: 'fill', fillPct: 0 })).toEqual(['bad', 'Fill limit is not valid — enter 1 to 100 % (40 % used here)']);
+    expect(note({ method: 'fill', fillPct: 150 })[0]).toBe('bad');
+    expect(note({}, { method: 'fill', fillPct: 0 })[0]).toBe('bad');
+    expect(note({ sparePct: -50 })).toEqual(['bad', 'Spare is not valid — enter 0 % or more (25 % used here)']);
+    expect(note({ depthMm: NaN })).toEqual(['bad', 'Tray depth is not valid — enter it (50 mm used here)']);
+    expect(note({ spacing: 'mm', spacingMm: -5 })).toEqual(['bad', 'Spacing is not valid — enter 0 mm or more (25 mm used here)']);
+    expect(note({ widths: [] })).toEqual(['bad', 'No tray widths are set — the standard widths are used here']);
+    expect(note({}, { widthMm: 0 })).toEqual(['bad', 'Chosen tray width is not valid — the automatic width is used here']);
+    expect(note({}, { tiers: 1.5 })[0]).toBe('bad');
+    // Only the settings in use count.
+    expect(note({ fillPct: 0, spacingMm: -5 })).toEqual(['ok', undefined]);
+    // Cable lines: a negative diameter or quantity is asked for; part of a cable is a cable.
+    expect(sizeRoute(sampleProject, plan(), route({ cables: ods(-5) })).lines[0].missing).toBe('enter the cable diameter');
+    expect(sizeRoute(sampleProject, plan(), route({ cables: [{ ...ods(20)[0], qty: NaN }] }))).toMatchObject({ status: 'warn', cableCount: 0 });
+    expect(sizeRoute(sampleProject, plan(), route({ cables: [{ ...ods(20)[0], qty: 2.5, kgPerM: 2 }] }))).toMatchObject({ cableCount: 3, kgPerM: 6, loadedPerTier: 3 });
+  });
+
+  it('supports and couplers: an exact multiple of the spacing gets no extra one', () => {
+    const r = sizeRoute(sampleProject, plan(), route({ cables: ods(20), lengthM: 8.4 }));
+    expect(trayQuantities([r], { supportSpacingM: 1.2, lengthM: 1.2 })[0]).toMatchObject({ supports: 8, couplers: 6 });
+    expect(trayQuantities([r], { supportSpacingM: 0, lengthM: NaN })[0]).toMatchObject({ supports: 7, couplers: 2 }); // 1.5 m and 3 m
   });
 
   it('touching and fixed-mm spacing', () => {

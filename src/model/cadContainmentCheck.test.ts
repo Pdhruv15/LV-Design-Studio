@@ -17,12 +17,23 @@ const project = (patch: Partial<Project> = {}): Project => ({
 
 describe('LV containment segment check', () => {
   it('checks each drawn segment at its installed width and recommends a standard size', () => {
-    const result = checkLvContainment(project(), [tray('small', 100), tray('large', 600)]);
+    const deep = project({ trays: { ...emptyTrayPlan(), routes: [{ ...route, depthMm: 75 }] } });
+    const result = checkLvContainment(deep, [tray('small', 100), tray('large', 600)]);
     expect(result.segments).toHaveLength(2);
     expect(result.segments[0]).toMatchObject({ name: 'S1', routeName: 'A', status: 'overloaded', cableCount: 1 });
     expect(result.segments[0].recommendedWidthMm).toBeGreaterThan(100);
     expect(result.segments[1].status).toBe('within-limit');
     expect(result.checkedRoutes).toBe(1); // the shared route is sized once
+  });
+
+  it('notes about the schedule\'s own tray do not send a good drawn tray to review; a cable above the side does', () => {
+    const cables = [{ id: 'm', cores: 4, csaMm2: 35, qty: 6, odMm: 41 }];
+    const tiered = { ...emptyTrayPlan(), settings: { ...emptyTrayPlan().settings, maxWidthMm: 100 }, routes: [{ ...route, cables }] };
+    const at = (patch: Partial<Project>) => checkLvContainment(project({ feeders: [], ...patch }), [tray('t', 600)]).segments[0];
+    expect(at({ trays: tiered })).toMatchObject({ status: 'within-limit', notes: [] });
+    const wide = { ...tiered, settings: { ...tiered.settings, maxWidthMm: 50 }, routes: [{ ...route, depthMm: 100, cables: [{ ...cables[0], qty: 1, odMm: 87 }] }] };
+    expect(at({ trays: wide })).toMatchObject({ status: 'within-limit', notes: [] });
+    expect(at({ trays: { ...tiered, routes: [{ ...route, depthMm: 25, cables: [{ ...cables[0], qty: 1 }] }] } })).toMatchObject({ status: 'review', notes: ['Largest cable (41 mm) is taller than the 25 mm side — use a deeper tray'] });
   });
 
   it('reports missing assignments and missing schedule routes without sizing them', () => {

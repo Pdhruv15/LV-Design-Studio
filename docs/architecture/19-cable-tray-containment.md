@@ -7,7 +7,7 @@ This module covers three screens and their calculations:
 
 - **Cable schedule**: a read-only table of every SLD cable (feeder). It shows the tag, from and to, cable reference number, type, cores × size, CPC (protective conductor), length, tray route, Ib, In, Iz, voltage drop and status. Export is CSV or PDF.
 - **Cable tray schedule** ("From the design" mode of the *Cable trays* page). You give each SLD cable a route path once, for example `A-B-C`. The cable then appears on every route along that path. Each route is sized from the cable outer diameters (OD), either side by side with a spacing (single layer) or by fill % (bunched). The page then gives:
-  - the next standard width and the number of tiers;
+  - the next standard width and the number of tiers (a cable is never split: each tier holds its own whole cables, and the tray is at least as wide as the largest one);
   - the spare %, the cable weight and the largest bending radius;
   - an IEC 60364-5-52 grouping factor (Table B.52.20 or B.52.17), which goes back into the cable current rating Iz;
   - a cross-section drawing and a tray BOQ (metres, bends, tees, reducers, risers, supports, couplers, covers).
@@ -26,7 +26,7 @@ Terms used below: a *store* is the place the app keeps the project in memory. A 
 | `src/docs/schedules.ts` | report | `cableSchedule` (:23), `csvRows`, `equipmentSchedule` | Builds the cable schedule rows from `evaluateFeeder` results |
 | `src/model/cableRefs.ts` | model | `BUILT_IN_CABLES`, `standardCables`, `feederBuild`, `withCableRefs`, `cableRefOf`, `cableRefsUsed`, `FIRE_NOTE` | Fixed cable reference numbers ("34" = the same build-up on every project), with project-own numbers added after them |
 | `src/components/docs/TrayScheduleView.tsx` | screen | `TrayScheduleView` (:59), `TrayDesignView` (:72), `RouteCard` (:330), `Num` | Cable trays page: switches between design and custom mode; plan settings, routing grid, route cards, summary, BOQ, exports |
-| `src/calc/cableTray.ts` | calc | `TRAY_DEFAULTS`, `trayPlanOf`, `lookupOd` (:81), `routeNames`, `onRoute`, `trayLines` (:214), `routeSettings`, `groupingFactor` (:297), `bunchedFactor`, `pickTray` (:345), `sizeRoute` (:357), `sizeAll` (:423), `trayGrouping` (:445), `trayQuantities` (:484), route edit helpers (`addFeedersToRoute`, `renameRoute`, `deleteRoute`, `ensureRoutes`, `unroutedFeeders`) | Route membership, tray sizing, grouping factors, the per-feeder worst grouping factor, tray quantities |
+| `src/calc/cableTray.ts` | calc | `TRAY_DEFAULTS`, `trayPlanOf`, `lookupOd` (:81), `routeNames`, `onRoute`, `trayLines` (:214), `routeSettings`, `groupingFactor` (:297), `bunchedFactor`, `pickTray`, `packTiers`, `fitTray`, `sizeRoute`, `sizeAll`, `trayGrouping`, `trayQuantities`, route edit helpers (`addFeedersToRoute`, `renameRoute`, `deleteRoute`, `ensureRoutes`, `unroutedFeeders`) | Route membership, tray sizing, grouping factors, the per-feeder worst grouping factor, tray quantities |
 | `src/docs/traySection.ts` | report | `traySectionSvg` (:27), `lineNumbers` | To-scale cross-section as SVG (black and white when `mono`) |
 | `src/docs/traySheet.ts` | model/screen helper | `buildOdSheet`, `applyOdEdits`, `buildRoutingSheet` (:107), `applyRoutingEdits` (:145) | Excel-style grids for the OD/weight/bend table and for the route path of each cable |
 | `src/docs/trayReport.ts` | report | `buildTrayReportHtml` (:18) | Tray schedule PDF (A4 landscape) |
@@ -90,6 +90,13 @@ Terms used below: a *store* is the place the app keeps the project in memory. A 
 1. Cable trays page → *Custom calculation* → `ContainmentCalculator`.
 2. Every edit calls `set()`, which saves `project.containmentCalc`. `calcContainment(input)` and `containmentSvg` re-run.
 3. *Report (PDF)* → `containmentReportHtml` → `savePdf`.
+
+**What is flagged** (tray schedule notes and status; the calculator does the same)
+- A cable taller than the tray side, a size above the cable data (its largest row is used, which is too small) or a number of cores with no data: *Check*, until a deeper tray is chosen or the diameter is typed.
+- Settings that can't be used (depth, fill, spare, spacing, widths, chosen width or tiers): the route shows the usual value, names the problem and is never OK. The calculator gives no size and says what to enter.
+- A cable needing a duct above the largest standard one, and ground hotter or soil drier than the factor tables: *warn*.
+
+Rules that must always hold are tested on random inputs in `src/calc/containment.rules.test.ts`.
 
 **CAD LV containment check**
 1. Design CAD → *Containment check* (`CC`) calculates only the tray runs in the open drawing. One drawn run is one segment; its optional `tray.route` links it to the tray schedule.
