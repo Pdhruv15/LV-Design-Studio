@@ -6,6 +6,7 @@ import { switchedOnBoard } from './capSwitching';
 import { boardDiversity, boardOf, feedersOn, memoized, perProject } from './network';
 import { recordedPQ } from '../model/existing';
 import { fireLoad, normalKw } from './circuitDuty';
+import { riserShare } from './riserShare';
 
 const SQRT3 = Math.sqrt(3);
 
@@ -30,6 +31,9 @@ function add(a: PowerTotals, b: PowerTotals): PowerTotals {
     generationKw: a.generationKw + b.generationKw
   };
 }
+
+/** The demand after a diversity factor; the connected load stays. */
+const after = (t: PowerTotals, k: number): PowerTotals => (k === 1 ? t : { ...t, demandKw: t.demandKw * k, demandKvar: t.demandKvar * k });
 
 /** Everything supplied through a board, including all downstream boards.
  * Real and reactive power are summed separately, so the combined kVA and
@@ -57,7 +61,7 @@ function boardTotalsOf(project: Project, boardId: string, seen: Set<string>, cov
   const recorded: PowerTotals = rec ? { connectedKw: rec.p, demandKw: rec.p, demandKvar: rec.q, generationKw: 0 } : ZERO;
   const caps = own.filter((f) => f.kvar && !f.feedsBoardId && !(cov && f.existing));
   const base = own.filter((f) => !caps.includes(f) && !(cov && f.existing && !f.feedsBoardId)).reduce((acc, f) => {
-    if (f.feedsBoardId) return add(acc, normalTotals(project, f.feedsBoardId, seen, cov));
+    if (f.feedsBoardId) return add(acc, after(normalTotals(project, f.feedsBoardId, seen, cov), riserShare(project, f)));
     const kw = normalKw(f);
     if (f.generation) return add(acc, { ...ZERO, generationKw: kw });
     const pf = Math.min(Math.max(f.powerFactor, 0.01), 1);
@@ -69,8 +73,7 @@ function boardTotalsOf(project: Project, boardId: string, seen: Set<string>, cov
     });
   }, recorded);
   const div = boardDiversity(project, board);
-  const diverse = (t: PowerTotals): PowerTotals => (div === 1 ? t : { ...t, demandKw: t.demandKw * div, demandKvar: t.demandKvar * div });
-  const load = diverse(base);
+  const load = after(base, div);
   if (!caps.length) return load;
   // Capacitor banks: the steps the relay switches in at this load (no leading), not the full rating.
   // The board's factor is on its loads only: the bank gives its whole output whatever the diversity.

@@ -1,0 +1,4 @@
+{
+  "title": "Busbar riser diversity in the source board",
+  "text": "The diversity between the floors of a busbar riser can now also lower the maximum demand of the board that feeds it, and of the transformer above. Tick Count this diversity in the source board too on the Busbar risers page; it shows the board's demand both ways. It is off by default, so existing projects keep their figures."
+}
