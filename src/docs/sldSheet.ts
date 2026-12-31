@@ -3,6 +3,7 @@ import { cableDataNotice } from '../calc/cableTable';
 import type { DrawingInfo, Project } from '../types';
 import { RISER_DIAG_SIDE_MM, type SheetFurniture } from '../model/drawingSet';
 import { schedulePages, scheduleNotes, underTableMm, UNDER_GAP_MM, UNDER_TOP_MM, type SchedulePage, type ScheduleSheet } from './scheduleSheet';
+import { typicalPages, TYPICAL_BLOCK_GAP_MM, TYPICAL_GAP_MM, type TypicalBlock, type TypicalSheet } from './typicalLayout';
 import { mergedText, splitSheetTable, tableHeadMm, tableHeightMm, wrappedLineCount, type SheetTable } from './sheetTable';
 import { esc } from './report';
 import { borderOf, drawnTitleBlockHtml, MAX_REV_ROWS, PAPER_MM, revRowsIn, revRowValues, templateKindOf, templateOf, templateSize, titleBlockHtml, type Border, type Paper, type TitleTemplate } from '../model/titleBlock';
@@ -117,6 +118,8 @@ export interface SheetInfo { no: string; title: string; count: number; index: nu
   table2?: SheetTable;
   /** A schedule sheet: no drawing; the schedule from the top of the sheet, a small table and the notes under it. */
   schedule?: ScheduleSheet;
+  /** One board drawn for all the boards equal to it: its schedule under the drawing, the list of the boards beside it. */
+  typical?: TypicalSheet;
   /** Legend and notes tables placed on a plan sheet's layout (src/model/sheetTables.ts), drawn: where each goes (mm,
    * drawing area, from its top left corner), its width and height, and its SVG. */
   tables?: { id: string; kind: 'legend' | 'notes'; x: number; y: number; w: number; h: number; svg: string }[];
@@ -540,7 +543,10 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     const uw = underTableMm(contBodyW1);
     return `${p.table ? renderTbl(p.table, false, contBodyW1) : ''}${p.under ? `<div class="schu"><div style="width:${mm(uw)}">${renderTbl(p.under.table, false, uw)}</div><div class="tbl schn"><h5>NOTES</h5>${scheduleNotes(p.under.notes).map((n) => `<p>${esc(n)}</p>`).join('')}</div></div>` : ''}`;
   };
-  const totalCont = tableConts.length + flowContPages.length + Math.max(0, schPages.length - 1);
+  // A typical board's sheet: laid out as one, in place of the drawing, column and notes above.
+  const typ = one?.typical ? typicalPages(one.typical, svgSize(svg), filledNotes, legendH, tm, contBodyW1, contBodyH1) : undefined;
+  const typBlock = (b: TypicalBlock, width1: number) => ('table' in b ? renderTbl(b.table, false, width1) : 'notes' in b ? `<div class="tbl schn"><h5>NOTES</h5>${scheduleNotes(b.notes).map((n) => `<p>${esc(n)}</p>`).join('')}</div>` : `<div class="lg">${legendSvg}</div>`);
+  const totalCont = typ ? typ.rest.length : tableConts.length + flowContPages.length + Math.max(0, schPages.length - 1);
   const noticeH = totalCont > 0 ? CONT_NOTICE_MM : 0;
   const baseNo = t.number.trim();
   const contNo = (c: number) => (baseNo ? `${baseNo}-C${c}` : `CONT-${c}`);
@@ -564,7 +570,10 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
       : flowBlockHtml(p1FloatAbbr)
     : '';
 
-  const p1BodyHtml = schPages.length ? `
+  const p1BodyHtml = typ ? `
+    <div class="typ"><div class="tbl" style="height:${mm(typ.headH)}"><h5>${esc(one!.typical!.heading)}</h5><p>${esc(one!.typical!.line)}</p></div><div class="typr">
+    <div style="width:${mm(typ.leftW)}"><div class="drawing" style="height:${mm(typ.drawH)}">${svg}</div>${typ.table ? `<div style="margin-top:${mm(2)}">${renderTbl(typ.table.table, false, typ.leftW)}</div>` : ''}</div>
+    <div class="typc" style="width:${mm(typ.colW)}">${typ.right.map((b) => typBlock(b, typ.colW)).join('')}</div></div></div>${revBoxHtml}${contNoticeHtml}` : schPages.length ? `
     <div class="sch">${schHtml(schPages[0])}</div>${revBoxHtml}${contNoticeHtml}` : `${legendSheet ? `
     <div class="lgsheet">${p1LegendHtml}${p1LgBlocks.map((b) => flowBlockHtml(b)).join('')}${revBoxHtml}</div>` : `
     ${notesOutside && p1FloatNotes ? `<div class="main"><div class="drawing">${svg}</div>${flowBlockHtml(p1FloatNotes, p1FloatNotesStyle)}</div>` : `<div class="drawing">${svg}</div>`}${p1TableHtml}${(one?.tables ?? []).map((pt) => `<div class="ptab" data-id="${esc(pt.id)}" style="left:${num(3 + pt.x)}mm;top:${num(3 + pt.y)}mm;width:${num(pt.w)}mm">${pt.svg}</div>`).join('')}`}
@@ -590,7 +599,13 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
 
   const contHtmls: string[] = [];
   let contIdx = 0;
-  for (const ct of tableConts) {
+  for (const p of typ?.rest ?? []) {
+    contIdx++;
+    const hdr = `<div class="cont-h">${esc(baseNo || t.title)} — CONTINUATION ${contIdx} OF ${totalCont}</div>`;
+    const inner = 'table' in p ? renderTbl(p.table, false, contBodyW1) : `<div class="typr">${p.columns.map((c) => `<div class="typc" style="width:${mm(typ!.colW)}">${c.map((b) => typBlock(b, typ!.colW)).join('')}</div>`).join('')}</div>`;
+    contHtmls.push(`<div class="sheet">${renderChrome(`${hdr}<div class="cont-body typ">${inner}</div>${revBoxHtml}`, contNo(contIdx), false)}</div>`);
+  }
+  for (const ct of typ ? [] : tableConts) {
     contIdx++;
     const hdr = `<div class="cont-h">${esc(baseNo || t.title)} — CONTINUATION ${contIdx} OF ${totalCont}</div>`;
     const inner = `${hdr}<div class="cont-body">${renderTbl(ct, false, contBodyW1)}</div>${revBoxHtml}`;
@@ -601,7 +616,7 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     const hdr = `<div class="cont-h">${esc(baseNo || t.title)} — CONTINUATION ${contIdx} OF ${totalCont}</div>`;
     contHtmls.push(`<div class="sheet">${renderChrome(`${hdr}<div class="cont-body sch">${schHtml(p)}</div>${revBoxHtml}`, contNo(contIdx), false)}</div>`);
   }
-  for (const cols of flowContPages) {
+  for (const cols of typ ? [] : flowContPages) {
     contIdx++;
     const hdr = `<div class="cont-h">${esc(baseNo || t.title)} — CONTINUATION ${contIdx} OF ${totalCont}</div>`;
     const colsHtml = `<div class="cont-cols">${cols.map((col) => `<div class="cont-col">${col.map((b) => flowBlockHtml(b)).join('')}</div>`).join('')}</div>`;
@@ -625,6 +640,9 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .cont-col .sum { margin-top: 0; }
     .cont-note { position: absolute; left: 3mm; bottom: ${strip ? mm(stripH + 1) : '3mm'}; font-size: ${mm(tm * 0.85)}; line-height: ${mm(3.8)}; font-style: italic; }` : '';
 
+  const typCss = typ ? `
+    .typ:not(.cont-body) { position: absolute; inset: 3mm; } .typ .tbl { position: static; height: auto; overflow: visible; } .typ .drawing { position: static; }
+    .typr { display: flex; gap: ${mm(TYPICAL_GAP_MM)}; align-items: flex-start; } .typr > div { flex: none; } .typc { display: flex; flex-direction: column; gap: ${mm(TYPICAL_BLOCK_GAP_MM)}; }` : '';
   const schCss = schPages.length ? `
     .sch { position: absolute; inset: 3mm; } .sch .tbl { position: static; height: auto; overflow: visible; }
     .schu { display: flex; gap: ${mm(UNDER_GAP_MM)}; margin-top: ${mm(UNDER_TOP_MM)}; } .schn { flex: 1; min-width: 0; }` : '';
@@ -699,12 +717,28 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .zl { top: 10mm; bottom: 10mm; left: ${FRAME_W - 15}mm; width: 5mm; flex-direction: column; border-left: 0.35mm solid #000; } .zr { top: 10mm; bottom: 10mm; right: 5mm; width: 5mm; flex-direction: column; border-right: 0.35mm solid #000; }
     .zn span { flex: 1; display: flex; align-items: center; justify-content: center; border-left: 0.35mm solid #000; } .zn span:first-child { border-left: 0; }
     .zl span, .zr span { border-left: 0; border-top: 0.35mm solid #000; } .zl span:first-child, .zr span:first-child { border-top: 0; }
-    .cm { position: absolute; background: #000; }${legendCapCss}${schCss}${contCss}
+    .cm { position: absolute; background: #000; }${legendCapCss}${schCss}${contCss}${typCss}
   </style></head><body>${pagesMarkup}
   </body></html>`;
 }
 
 const FRAME_W = 30, FRAME_H = 20, BAND = 44;
+
+/** The size of a drawn SVG, from its viewBox. */
+export function svgSize(svg: string): { w: number; h: number } {
+  const [, , w, h] = (svg.match(/viewBox=["']([^"']+)["']/)?.[1] ?? '').trim().split(/[\s,]+/).map(Number);
+  return w > 0 && h > 0 ? { w, h } : { w: 1000, h: 700 };
+}
+
+/** The paper a typical board's sheet takes: the smallest from A3 up that keeps the drawing readable. */
+export function typicalPaper(project: Project, t: TypicalSheet, drawing: { w: number; h: number }, notes: string[], legendH: number, tm: number, min: number, chosen?: Paper): { size: Paper; fits: boolean } {
+  const on = (size: Paper) => {
+    const { body, k } = sheetBody(project, size, 'system');
+    return typicalPages(t, drawing, notes, legendH, tm, (body.w - 6) / k, Math.max(20, (body.h - 6) / k - CONT_HDR_MM)).scale * k >= min;
+  };
+  const size = chosen ?? (['A3', 'A2'] as const).find(on) ?? 'A1';
+  return { size, fits: on(size) };
+}
 
 /** A sheet table (src/docs/sheetTable.ts) as HTML: title, info block or lines, head, subhead, rows and totals. Beside
  * another (`grow`), it takes the share of the row its column widths ask. */
