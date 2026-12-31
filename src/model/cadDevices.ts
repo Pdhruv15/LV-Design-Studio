@@ -1,11 +1,11 @@
 import { buildingInfoOf } from '../calc/building';
 import { updateCircuit } from './schedule';
-import { circuitRef } from '../calc/loadSchedule';
+import { circuitRef, normalizeLoadItems, pointWattsFor } from '../calc/loadSchedule';
 import { pointMax } from './circuitRoom';
 import type { LevelRef } from './levels';
 import { PLAN_SYMBOLS } from './planSymbols';
 import { boardSymbolOf } from '../diagram/panelBox';
-import type { Feeder, PointType, Project } from '../types';
+import { POINT_TYPES, type CircuitLoadItem, type Feeder, type PointType, type Project } from '../types';
 
 /** Devices the engineer places in the CAD view, in metres on a level's plan (the same coordinates as the room outlines
  * and the ELV devices):
@@ -27,11 +27,19 @@ export interface LvPoint {
   emergency?: EmergencyKind;
   /** The luminaire Light room (LUX) placed, kept with the point so the BOQ counts lights by type. */
   luminaire?: PointLuminaire;
-  /** The symbol turned on the plan (degrees anticlockwise: 90, 180 or 270), so a socket or switch faces its wall. */
+  /** The symbol turned on the plan (degrees anticlockwise), so a socket or switch faces its wall or an angled wall. */
   rot?: number;
+  /** Optional symbol scale on the plan (default 1). */
+  scale?: number;
   /** How the point is fitted, where the plan shows it apart: a floor socket, a socket above the ceiling, a fused
    * isolator. It counts on its circuit as its type. */
   variant?: PointVariant;
+  /** Device tag / label (e.g. L1-204-03, SO-204-08). */
+  tag?: string;
+  /** Recorded mounting height on the plan (m); metadata only, no effect on cable lengths. */
+  mountingHeightM?: number;
+  /** Per-point wattage override (W) for a non-luminaire point; synced into `Feeder.loadItems` via `updateCircuit`. */
+  wattsOverride?: number;
 }
 export type PointVariant = 'floor' | 'ceiling' | 'fused';
 /** A rotation as kept on a point: 0, 90, 180 or 270. */
@@ -51,6 +59,8 @@ export interface CadAccessory {
   y: number;
   rot?: number;
   feederId?: string;
+  tag?: string;
+  mountingHeightM?: number;
 }
 
 export type EmergencyKind = 'fitting' | 'exit-sign' | 'direction-sign';
@@ -138,19 +148,62 @@ export const cablesOf = (p: Project): Feeder[] => [...p.feeders].filter((f) => !
   .sort((a, b) => Number(!a.feedsBoardId) - Number(!b.feedsBoardId) || cableLabel(p, a).localeCompare(cableLabel(p, b), undefined, { numeric: true }));
 
 const nextLvId = (p: Project) => (p.lvPoints ?? []).reduce((m, d) => Math.max(m, Number(/^P(\d+)$/.exec(d.id)?.[1] ?? 0)), p.lvPointSeq ?? 0) + 1;
-const withCount = (p: Project, feederId: string, type: PointType, delta: number): Project => {
+
+/** Takes LV points of `type` off a circuit and puts others on (an edit is both), changing the circuit's load by those
+ * points only: the other points, placed or typed in the schedule, keep their watts.
+ * - Without load items and without a luminaire or watts of its own coming on, only `points[type]` changes.
+ * - Otherwise each point is one unit of a `Feeder.loadItems` row, written through `updateCircuit`; rows that are all
+ *   the DB's WATT / UNIT again are dropped. */
+export function syncLvCircuit(p: Project, feederId: string, type: PointType, change: { add?: readonly LvPoint[]; remove?: readonly LvPoint[] }): Project {
   const f = p.feeders.find((x) => x.id === feederId);
   if (!f) return p;
-  const n = Math.max(0, (f.points?.[type] ?? 0) + delta);
-  return updateCircuit(p, feederId, { points: { ...(f.points ?? {}), [type]: n } });
-};
+  const { add = [], remove = [] } = change;
+  const had = f.points?.[type] ?? 0;
+  const points = { ...(f.points ?? {}), [type]: Math.max(0, had + add.length - remove.length) };
+  const all = normalizeLoadItems(f.loadItems);
+  const rows = all.filter((it) => it.pointType === type);
+  if (!rows.length && !add.some((d) => !!d.luminaire || d.wattsOverride !== undefined)) return updateCircuit(p, feederId, { points });
+  const defWatts = pointWattsFor(p.boards.find((b) => b.id === f.boardId))[type] ?? 0;
+  const defLabel = lvItemOf(type)?.label ?? POINT_TYPES.find((pt) => pt.value === type)?.title ?? type;
+  if (!rows.length && had > 0) rows.push({ name: defLabel, pointType: type, quantity: had, unitWatts: defWatts });
+  const rowOf = (d: LvPoint): CircuitLoadItem => d.luminaire
+    ? { reference: d.luminaire.id, name: d.luminaire.label, pointType: type, quantity: 1, unitWatts: d.luminaire.watts }
+    : { name: d.wattsOverride !== undefined ? lvItemOf(d.type, d.variant)?.label ?? defLabel : defLabel, pointType: type, quantity: 1, unitWatts: d.wattsOverride ?? defWatts };
+  for (const d of remove) {
+    const gone = rowOf(d), left = rows.filter((r) => r.quantity > 0);
+    const row = left.find((r) => r.reference === gone.reference && r.unitWatts === gone.unitWatts)
+      ?? left.find((r) => r.unitWatts === gone.unitWatts) ?? left.find((r) => r.unitWatts === defWatts) ?? left[left.length - 1];
+    if (row) row.quantity -= 1;
+  }
+  for (const d of add) {
+    const one = rowOf(d);
+    const row = rows.find((r) => r.reference === one.reference && r.name === one.name && r.unitWatts === one.unitWatts);
+    if (row) row.quantity += 1;
+    else rows.push(one);
+  }
+  const kept = rows.filter((r) => r.quantity > 0);
+  const plain = kept.every((r) => !r.reference && r.name === defLabel && r.unitWatts === defWatts);
+  const loadItems = [...all.filter((it) => it.pointType !== type), ...(plain ? [] : kept)];
+  return updateCircuit(p, feederId, { points, loadItems: loadItems.length ? loadItems : undefined });
+}
 
 /** Places an LV point on a circuit: added to the plan and counted on the circuit. */
-export function placeLvPoint(p: Project, level: LevelRef, type: PointType, feederId: string, x: number, y: number, emergency?: EmergencyKind, luminaire?: PointLuminaire, rot?: number, variant?: PointVariant): { project: Project; id: string } {
+export function placeLvPoint(p: Project, level: LevelRef, type: PointType, feederId: string, x: number, y: number, emergency?: EmergencyKind, luminaire?: PointLuminaire, rot?: number, variant?: PointVariant, more?: { tag?: string; mountingHeightM?: number; scale?: number; wattsOverride?: number }): { project: Project; id: string } {
   if (!p.feeders.some((f) => f.id === feederId)) throw new Error('Choose the circuit the point is on.');
   const id = `P${nextLvId(p)}`;
-  const point: LvPoint = { id, type, feederId, buildingId: level.building, levelId: level.level, x, y, ...(emergency ? { emergency } : {}), ...(luminaire ? { luminaire } : {}), ...(rightAngle(rot) ? { rot: rightAngle(rot) } : {}), ...(variant ? { variant } : {}) };
-  return { project: withCount({ ...p, lvPoints: [...(p.lvPoints ?? []), point] }, feederId, type, 1), id };
+  const cleanRot = rot !== undefined && Number.isFinite(rot) ? (((rot % 360) + 360) % 360) : 0;
+  const point: LvPoint = {
+    id, type, feederId, buildingId: level.building, levelId: level.level, x, y,
+    ...(emergency ? { emergency } : {}),
+    ...(luminaire ? { luminaire } : {}),
+    ...(cleanRot ? { rot: cleanRot } : {}),
+    ...(variant ? { variant } : {}),
+    ...(more?.tag ? { tag: more.tag } : {}),
+    ...(more?.mountingHeightM !== undefined ? { mountingHeightM: more.mountingHeightM } : {}),
+    ...(more?.scale !== undefined && more.scale !== 1 ? { scale: more.scale } : {}),
+    ...(more?.wattsOverride !== undefined ? { wattsOverride: more.wattsOverride } : {})
+  };
+  return { project: syncLvCircuit({ ...p, lvPoints: [...(p.lvPoints ?? []), point] }, feederId, type, { add: [point] }), id };
 }
 
 /** Turns LV points to a rotation (degrees anticlockwise, kept as a right angle). */
@@ -170,7 +223,7 @@ export function removeLvPoint(p: Project, id: string): Project {
   const rest = (p.lvPoints ?? []).filter((x) => x.id !== id);
   const { lvPoints: _old, ...base } = p;
   const next = rest.length ? { ...base, lvPoints: rest, lvPointSeq: nextLvId(p) - 1 } : { ...base, lvPointSeq: nextLvId(p) - 1 };
-  return withCount(next, d.feederId, d.type, -1);
+  return syncLvCircuit(next, d.feederId, d.type, { remove: [d] });
 }
 
 const nextAccId = (p: Project) => (p.cadAccessories ?? []).reduce((m, d) => Math.max(m, Number(/^A(\d+)$/.exec(d.id)?.[1] ?? 0)), p.cadAccessorySeq ?? 0) + 1;
@@ -203,7 +256,7 @@ export function placeBoard(p: Project, boardId: string, level: LevelRef, x: numb
 }
 
 /** One device shown in the CAD view (metres on the level's plan). */
-export interface PlacedItem { key: string; id: string; what: 'lv' | 'elv' | 'board' | 'acc'; x: number; y: number; label: string; detail: string; symbol: PaletteItem['symbol']; room?: string; rot?: number }
+export interface PlacedItem { key: string; id: string; what: 'lv' | 'elv' | 'board' | 'acc'; x: number; y: number; label: string; detail: string; symbol: PaletteItem['symbol']; room?: string; rot?: number; scale?: number }
 
 /** LV points and boards placed on a level (ELV devices: src/components/elv/elvCadDevices.ts). */
 export function placedOn(p: Project, level: LevelRef): PlacedItem[] {
@@ -211,7 +264,7 @@ export function placedOn(p: Project, level: LevelRef): PlacedItem[] {
   const lv = (p.lvPoints ?? []).filter((d) => d.buildingId === level.building && d.levelId === level.level).map((d): PlacedItem => {
     const f = p.feeders.find((x) => x.id === d.feederId);
     const item = d.emergency ? EMERGENCY_ITEMS[d.emergency] : lvItemOf(d.type, d.variant);
-    return { key: `lv:${d.id}`, id: d.id, what: 'lv', x: d.x, y: d.y, label: item?.label ?? d.type, detail: f ? circuitLabel(p, f) : 'circuit removed', symbol: item?.symbol ?? { shape: 'circle', text: '?' }, room: roomName(d.x, d.y), ...(d.rot ? { rot: d.rot } : {}) };
+    return { key: `lv:${d.id}`, id: d.id, what: 'lv', x: d.x, y: d.y, label: item?.label ?? d.type, detail: f ? circuitLabel(p, f) : 'circuit removed', symbol: item?.symbol ?? { shape: 'circle', text: '?' }, room: roomName(d.x, d.y), ...(d.rot ? { rot: d.rot } : {}), ...(d.scale && d.scale !== 1 ? { scale: d.scale } : {}) };
   });
   const boards = p.boards.filter((b) => b.planPoint && b.level?.building === level.building && b.level?.level === level.level).map((b): PlacedItem => ({
     key: `board:${b.id}`, id: b.id, what: 'board', x: b.planPoint!.x, y: b.planPoint!.y, label: b.id, detail: b.name, symbol: { shape: 'rect', text: 'DB', plan: boardSymbolOf(p, b) }, room: b.location

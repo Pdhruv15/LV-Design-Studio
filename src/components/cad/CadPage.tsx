@@ -51,8 +51,7 @@ import { ATT_DRAFT, AttDefDialog, AttEditDialog, AttPromptDialog, BlockDialog, D
 import { autoDimGap, breaksDim, ordDatumOf, ordinateDir, withOrdDatum, dimBreaksAt, dimTextAlong, dimTextAngle, dimTextAt, dimTextHome, movesDimText, styleTextAlong, withBreaks, dimDirFor, dimLayerOf, dimLayerSetting, dimPicksObject, pickedDimStyle, qdimPointsOf, qdimPointsOfDrawing, quickDims, restyledDims, spacedDims, USE_CURRENT, withDimLayer, type QdimMode } from '../../model/cadDimTools';
 import { currentDimStyle, currentMleaderStyle, currentTextStyle, dimLookOf, mleaderStylesOf, mleaderStylesToStore, dimStandardAsBefore, dimStylesOf, dimStylesToStore, lookOf, STANDARD, textStylesOf, textStylesToStore } from '../../model/cadStyles';
 import { blockInsertsOf, chooseDrawing, setPickerDocument, drawingWithDevices, explodeObjects, openDrawing, readRefGeometry, refGeometryOf, reopenDrawing, sampleDrawing, type CadObject, type CadView, type DeviceOut } from '../../engines/cad/cadEngine';
-import { planSymbolShapes, symbolBox } from '../../model/planSymbols';
-import type { ShapeOut } from '../../model/cadSketch';
+import { devicesExportOut } from '../../model/cadDeviceProps';
 import { newDrawingDxf, newDrawingName } from '../../model/cadNewDrawing';
 import { boundaryOfPiece, cropItems, cropNote, cropPieces, hatchLookup, type CropBoundary, type CropSide } from '../../model/cadCrop';
 import { builtInAsCustom, formatPat, parsePat, specCopy, specWith, withPatterns, type CustomPattern } from '../../model/cadHatch';
@@ -151,7 +150,7 @@ import { fmtFixed, fmtUpTo } from '../../util/format';
 import DeviceToolbar from './DeviceToolbar';
 import { AnnoPanel, type HatchOpts } from './AnnotatePanel';
 import { HatchStrip, type HatchOriginAt, type HatchPick } from './HatchStrip';
-import { annoOf, centreOf, hatchArea, hatchBox, hatchBoundaryItems, hatchItem, hatchOutline, hatchOutlinePts, islandsIn, HATCH_START, leaderItems, northArrowItems, roomTagItems, symbolUnits, SYMBOL_R_MM, textUnits, unitsPerPaperMm, type HatchSpec } from '../../model/cadAnnotate';
+import { annoOf, centreOf, hatchArea, hatchBox, hatchBoundaryItems, hatchItem, hatchOutline, hatchOutlinePts, islandsIn, HATCH_START, leaderItems, northArrowItems, roomTagItems, symbolUnits, textUnits, unitsPerPaperMm, type HatchSpec } from '../../model/cadAnnotate';
 import { alignedTo, alignEdge, cased, centredAt, ISO_TEXT_MM, justLabel, keynoteItems, legendNext, nextKeynote, numberText, oriented, padOf, parseFrame, parseJust, rejustified, spaced, textBox, textCorners, textHeightInfo, textWidth, untaggedRooms, withTextHeight, type AlignMode, type CaseMode, type OrientMode } from '../../model/cadText';
 import { LayerPalette, layerRows, type LayerRow, type ViewportLayers } from './CadLayerManager';
 import { PropertiesPalette } from './CadProperties';
@@ -179,7 +178,7 @@ import { attDispLabel, attDispPrompt, basePrompt, formatBaseCoord, parseAttDispI
 import { ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { rotateClick, rotatePreviewAngle, rotatePrompt, rotateTyped, scaleClick, scalePreviewFactor, scalePrompt, scaleTyped, transformRubberLine, type RotateOpt, type ScaleOpt } from '../../model/cadTransformOpts';
-import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
+import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
 import { alongLine, arranged, circuitAfter, copyDevices, copyRotateDevices, deleteDevices, editsFor, inWindow, matchDevice, moveDevices, onBoard, placeAlong, renameBoard, replaceDevices, replacements, rotateDevices, toCircuit, typeOf, type DeviceEdit } from '../../model/deviceEdit';
 import { isEl, isInput, isSelect, isTextArea, useOwnerWindow } from '../detached/ownerWindow';
 
@@ -1384,19 +1383,11 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const textH = textUnits(anno, units.factor);
   // Device symbols are annotation too: the same size on paper at every scale (1.8 mm radius).
   const rUnits = symbolUnits(anno, units.factor);
-  /** Devices as a saved drawing takes them: a plain symbol as its circle and letters, a plan symbol as its own lines
-   * with the label beside it. */
-  const devicesOut = (list: PlacedItem[]): { devs: DeviceOut[]; symbols: ShapeOut[] } => {
-    const devs: DeviceOut[] = [], symbols: ShapeOut[] = [], k = rUnits / SYMBOL_R_MM;
-    for (const d of list) {
-      const layer = d.what === 'lv' || d.what === 'acc' ? 'E-LV-POINTS' : d.what === 'elv' ? 'E-ELV-DEVICES' : 'E-BOARDS', x = d.x / units.factor, y = d.y / units.factor;
-      const label = d.what === 'lv' ? d.detail.split(' · ')[0] : d.what === 'acc' ? '' : d.label, { plan, tag } = d.symbol as PaletteItem['symbol'], rot = 'rot' in d ? d.rot : undefined, box = plan ? symbolBox(plan, tag, rot) : undefined;
-      if (!plan || !box) { devs.push({ layer, x, y, r: rUnits * (d.what === 'board' ? 2 : 1), text: d.symbol.text, label }); continue; }
-      symbols.push(...planSymbolShapes(plan, layer, x, y, k, tag, rot));
-      if (label) symbols.push({ layer, kind: 'text', pts: [[x + (box.x1 + 0.6) * k, y - textH * 0.3]], text: label, h: textH * 0.6, rot: 0 });
-    }
-    return { devs, symbols };
-  };
+  /** Devices as a saved drawing takes them: BLOCK + INSERT + ATTRIB (TAG, CCT, WATTS, MOUNT_H, SYSTEM). */
+  const devicesOut = (list: PlacedItem[]): { devs: DeviceOut[]; symbols: never[] } => ({
+    devs: devicesExportOut(project, list, units.factor, rUnits),
+    symbols: []
+  });
   // Light room: the room kept, else the one under the pointer, with its lights by the lumen method.
   const luxHover = tool === 'lux' && !luxRoom && cursor.at && floor ? roomAtPointOf(project, floor, cursor.at, units.factor)?.id : undefined;
   const luxOf = tool === 'lux' ? buildingInfoOf(project).rooms.find((r) => r.id === (luxRoom ?? luxHover)) : undefined;
@@ -1497,7 +1488,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     ...arlAt.map(([x, y], i) => ({ key: `arl${i}`, x: x / units.factor, y: y / units.factor, r: rUnits, shape: arlItem?.symbol.shape ?? 'cross', text: arlItem?.symbol.text ?? '', label: '', ghost: true }))
   ];
   const devices: CanvasDevice[] = cad.showDevices ? [...ghosts, ...placed.filter((d) => shown(d.key)).map((d) => ({
-    key: d.key, x: d.x / units.factor, y: d.y / units.factor, r: d.what === 'board' && !('plan' in d.symbol && d.symbol.plan) ? rUnits * 2 : rUnits, shape: d.symbol.shape, text: d.symbol.text, ...('plan' in d.symbol && d.symbol.plan ? { plan: d.symbol.plan, tag: d.symbol.tag, rot: d.rot } : {}),
+    key: d.key, x: d.x / units.factor, y: d.y / units.factor, r: (d.what === 'board' && !('plan' in d.symbol && d.symbol.plan) ? rUnits * 2 : rUnits) * (d.scale ?? 1), shape: d.symbol.shape, text: d.symbol.text, ...('plan' in d.symbol && d.symbol.plan ? { plan: d.symbol.plan, tag: d.symbol.tag, rot: d.rot } : {}),
     label: d.what === 'lv' ? d.detail.split(' · ')[0] : d.what === 'board' ? d.label : '', selected: pickedKeys.has(d.key), elv: d.what === 'elv'
   }))] : ghosts;
   // Circuit wiring on this level (metres), and as the canvas draws it (drawing units).
@@ -4379,7 +4370,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (!copy) { change(selectedItem.what === 'elv' ? moveElv(project, selectedItem.id, x, y) : moveItem(project, selectedItem, x, y, floor.ref), `${selectedItem.label} moved · ⌘Z to undo`); return; }
     if (selectedItem.what === 'lv') {
       const src = (project.lvPoints ?? []).find((p) => p.id === selectedItem.id)!;
-      change(placeLvPoint(project, floor.ref, src.type, src.feederId, x, y, src.emergency, src.luminaire, src.rot, src.variant).project, `${selectedItem.label} copied onto ${selectedItem.detail.split(' · ')[0]} · ⌘Z to undo`);
+      change(placeLvPoint(project, floor.ref, src.type, src.feederId, x, y, src.emergency, src.luminaire, src.rot, src.variant, { tag: src.tag, mountingHeightM: src.mountingHeightM, scale: src.scale, wattsOverride: src.wattsOverride }).project, `${selectedItem.label} copied onto ${selectedItem.detail.split(' · ')[0]} · ⌘Z to undo`);
     } else if (selectedItem.what === 'elv') {
       const src = (project.elvDevices ?? []).find((p) => p.id === selectedItem.id)!;
       change(placeElv(project, src.type, floor.ref, x, y).project, `${selectedItem.label} copied · ⌘Z to undo`);
@@ -7846,17 +7837,24 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
               ? { obj: result.o, layerName: view.info.layers[result.o.layer]?.name ?? '—', layerColor: hex(view.info.layers[result.o.layer]?.rgb ?? 0) }
               : undefined;
             const drawnMany = many && pickedSk.length > 0;
-            const showLegacyBox = !drawnMany && ((many && pickedItems.length > 0) || (!!result && (result.kind === 'device' || result.kind === 'dist' || result.kind === 'area')));
+            const showLegacyBox = !drawnMany && !!result && (result.kind === 'dist' || result.kind === 'area');
             const ds = dimStylesOf(project);
             const unitMeta = CAD_UNITS.find((u) => u.id === units.unit);
             return (
               <>
-                {view && (srcSk.length > 0 || !!archInfo || !pickedName) && (
+                {view && (srcSk.length > 0 || pickedItems.length > 0 || !!archInfo || !pickedName) && (
                   <PropertiesPalette
                     blocks={defsAll}
-                    key={srcSk.map((it) => it.id).join() || (archInfo ? `arch:${archInfo.obj.handle}` : 'none')}
+                    key={[...srcSk.map((it) => it.id), ...pickedItems.map((d) => d.key)].join() || (archInfo ? `arch:${archInfo.obj.handle}` : 'none')}
                     items={srcSk}
                     devices={pickedItems.length}
+                    devicePanel={pickedItems.length ? {
+                      project, items: pickedItems, circuits, level: floor?.ref, levelName: floor ? floorLabel(project.building, floor) : undefined,
+                      onChange: (next, what) => change(next, `${what} · ⌘Z to undo`),
+                      onEdit: editDevices,
+                      onEditCircuit: onShow ? (board, feeder) => { onShow({ to: 'load-schedule', board, ...(feeder ? { feeder } : {}) }); cad.say(`Load schedule of ${board}`); } : undefined,
+                      onElvSchedule: onShow ? () => { onShow({ to: 'elv' }); cad.say('ELV schedule'); } : undefined
+                    } : undefined}
                     layers={drawnLayers(sketch, [...(layerFile.layers ?? []), curLayer])}
                     styles={styles}
                     current={curLayer}
@@ -7925,7 +7923,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
                 {showLegacyBox && <>
                   <h4>{pickedName ? 'Selected' : 'Result'}{pickedName && <span className="m">{pickedName}</span>}</h4>
                   <div className="cad-res">
-                    {many && pickedItems.length > 0 ? <SelectionPanel key={[...pickedKeys].join()} project={project} items={pickedItems} circuits={circuits} level={floor ? floorLabel(project.building, floor) : undefined} onEdit={editDevices} /> : result ? <ResultView r={result} view={view!} toM={toM} toM2={toM2} project={project} onChange={onChange} onMove={() => cad.setTool('move')} onRemove={removeSelected} onCopy={() => cad.setTool('copy')} onRotate={() => cad.setTool('rotate')} onAdded={() => setResult(null)} fittings={fittings} /> : null}
+                    {result && <ResultView r={result} view={view!} toM={toM} toM2={toM2} project={project} onChange={onChange} onMove={() => cad.setTool('move')} onRemove={removeSelected} onCopy={() => cad.setTool('copy')} onRotate={() => cad.setTool('rotate')} onAdded={() => setResult(null)} fittings={fittings} />}
                   </div>
                 </>}
               </>
@@ -8597,20 +8595,7 @@ function ResultView({ r, view, toM, toM2, project, onChange, onMove, onRemove, o
       </>
     );
   }
-  if (r.kind === 'device') {
-    const it = r.it;
-    return (
-      <>
-        <div><b>{it.label}</b> <span className="m">{it.what === 'lv' ? 'LV point' : it.what === 'elv' ? 'ELV device' : it.what === 'acc' ? 'Accessory' : 'Board'}</span></div>
-        <dl className="cad-props">
-          {it.detail && <><dt>{it.what === 'lv' || it.what === 'acc' ? 'Circuit' : it.what === 'elv' ? 'System' : 'Name'}</dt><dd>{it.detail}</dd></>}
-          <dt>Room</dt><dd>{it.room ?? '—'}</dd>
-          <dt>Position</dt><dd>{it.x.toFixed(2)}, {it.y.toFixed(2)} m</dd>
-        </dl>
-        <div className="cad-devbtns"><button className="chip" onClick={onMove}>Move</button><button className="chip" onClick={onCopy}>Copy</button><button className="chip" onClick={onRemove}>Delete</button></div>
-      </>
-    );
-  }
+  if (r.kind === 'device') return null;
   if (r.kind === 'dist') {
     const d = distance(r.a, r.b);
     return <><div>Distance <b className="cad-big">{m(toM(d))}</b></div><div className="m">ΔX {m(toM(r.b[0] - r.a[0]))} · ΔY {m(toM(r.b[1] - r.a[1]))} · angle {angleDeg(r.a, r.b).toFixed(2)}°</div></>;

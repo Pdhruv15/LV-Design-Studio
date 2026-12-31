@@ -16,6 +16,7 @@ import { fittingCounts, type TrayFitting } from '../../model/cadTrayFittings';
 import type { CadObject } from '../../engines/cad/cadEngine';
 import type { Feeder, SketchItem } from '../../types';
 import { ColourPicker } from './ColourPicker';
+import { CadDeviceProperties, type DevicePropertiesProps } from './CadDeviceProperties';
 import { LABEL, sketchEditsFor, type SketchEdit } from './SketchEditPanel';
 import './cadProperties.css';
 
@@ -52,7 +53,7 @@ export interface ArchObjectInfo {
 }
 
 export function PropertiesPalette({
-  items, devices, layers, styles, current, newProps = {}, linetypes, textMm, k,
+  items, devices, devicePanel, layers, styles, current, newProps = {}, linetypes, textMm, k,
   onItems, onCurrent, onNewProps, onTextMm, onClose, onDetach, onDock, bare, titleBlock, blocks = [],
   onQuickSelect, onSelectObjects, onEdit,
   annoScale = 100, onAnnoScale, drawingUnits, drawingFormat, linkedLevel, fileName,
@@ -60,8 +61,10 @@ export function PropertiesPalette({
   trayRoutes, fittings, cables, onFeederVertical, feeders, onRefreshTable, archObject, onAction
 }: {
   items: SketchItem[];
-  /** Devices picked with them (their own panel edits them). */
+  /** Devices picked with them (count when `devicePanel` is not passed). */
   devices: number;
+  /** Placed devices selected: edited inline inside the palette via CadDeviceProperties. */
+  devicePanel?: DevicePropertiesProps;
   layers: string[];
   styles: Record<string, LayerStyle>;
   current: string;
@@ -278,6 +281,7 @@ export function PropertiesPalette({
   const trays = sel.some((it) => it.tray || it.cable);
   const ltOpts = linetypeOptions(linetypes);
   const ltWith = (v: LinetypeId | undefined) => (v && !ltOpts.some((o) => o.value === v) ? [...ltOpts, { value: v, label: v }] : ltOpts);
+  const hasDevices = (devicePanel?.items.length ?? 0) > 0;
   const standInHandles = [...new Set(sel.map((it) => standInHandle(it.id)).filter((h): h is string => !!h))];
   const isStandIn = standInHandles.length > 0;
   const isMask = sel.length > 0 && sel.every((it) => it.kind === 'pline' && !!it.mask);
@@ -357,7 +361,7 @@ export function PropertiesPalette({
         ) : archObject ? (
           <div className="cad-pp-kind ro">Opened drawing · {archObject.obj.kind} (1)</div>
         ) : (
-          <div className="cad-pp-kind ro">No selection</div>
+          <div className="cad-pp-kind ro">{hasDevices ? `Devices (${devicePanel!.items.length})` : 'No selection'}</div>
         )}
         {onQuickSelect && (
           <button type="button" className="cad-pp-tbtn" aria-label="Quick select" title="Quick select (QSELECT)" onClick={onQuickSelect}><Filter size={12} /></button>
@@ -375,12 +379,12 @@ export function PropertiesPalette({
       )}
       <div className="cad-pp-body">
         {!items.length && archObject ? renderArchObject(archObject) : <>
-          {!items.length && titleBlock && section('titleblock', `Title block: ${titleBlock.name}`, <>
+          {!items.length && !hasDevices && titleBlock && section('titleblock', `Title block: ${titleBlock.name}`, <>
             <p className="m">Draw its lines and texts at 1 : 1 mm. Click a field, then where it goes: it prints the sheet&apos;s value and goes to DWG as an attribute.</p>
             <div className="ds-tools">{titleBlock.fields.map((f) => <button key={f} type="button" className="chip" onClick={() => titleBlock.onField(f)}>{f}</button>)}</div>
             <div className="ds-tools"><button type="button" className="chip primary" onClick={titleBlock.onSave}>Save as template</button></div>
           </>)}
-          {!items.length ? <>
+          {!items.length && !hasDevices ? <>
             {section('general', 'General', <>
               {row('Layer', <select aria-label="Current layer" value={current} onChange={(e) => onCurrent(e.target.value)}>{layers.map((l) => <option key={l} value={l}>{l}</option>)}</select>, 'New lines, polylines, rectangles, circles and arcs go on the current layer.')}
               {onNewProps ? <>
@@ -448,7 +452,7 @@ export function PropertiesPalette({
               {drawingFormat && row('Format', <span className="ro">{drawingFormat}</span>)}
               {linkedLevel && row('Linked level', <span className="ro">{linkedLevel}</span>)}
             </>)}
-          </> : <>
+          </> : items.length > 0 ? <>
             {isStandIn && <div className="cad-pp-banner info">From architect&apos;s file — editing takes over as drawn object</div>}
             {section('general', 'General', <>
               {row('Layer', (
@@ -578,8 +582,9 @@ export function PropertiesPalette({
                 <button type="button" className="chip" onClick={() => onAction('erase')}>Erase</button>
               </div>
             )}
-          </>}
+          </> : null}
         </>}
+        {hasDevices && devicePanel && <CadDeviceProperties {...devicePanel} onNote={setNote} />}
       </div>
       <div className="cad-lp-foot" role="status">
         <span>{note || 'Enter applies · Esc puts it back · Tab next'}</span>

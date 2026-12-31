@@ -356,8 +356,24 @@ export async function fileStamp(path: string | undefined): Promise<string | null
   return s === undefined ? undefined : s ? `${s.mtimeMs}:${s.size}` : null;
 }
 
-/** A device written into the saved drawing: position (drawing units), radius, the letters inside and its label. */
-export interface DeviceOut { layer: string; x: number; y: number; r: number; text: string; label: string }
+/** A device written into the saved drawing as BLOCK + INSERT + ATTRIB (TAG, CCT, WATTS, MOUNT_H, SYSTEM). */
+export interface DeviceOut {
+  layer: string;
+  x: number;
+  y: number;
+  r: number;
+  text: string;
+  label: string;
+  block?: string;
+  rot?: number;
+  sc?: number;
+  tag?: string;
+  cct?: string;
+  watts?: string;
+  mount_h?: string;
+  system?: string;
+  items?: unknown[];
+}
 
 /** The drawing saved as DXF with the devices and what was drawn in the app added on their own layers (the architect's
  * entities kept as read). */

@@ -89,6 +89,8 @@ const button = (text: string) => [...document.querySelectorAll('button')].find((
 /** A status bar switch, by its name (an icon, no text). */
 const tg = (label: string) => document.querySelector<HTMLButtonElement>(`.cad-status button[aria-label="${label}"]`)!;
 const result = () => document.querySelector('.cad-res')?.textContent ?? '';
+/** The Properties palette's rows of the devices picked. */
+const picked = () => document.querySelector('.cad-pp-dev')?.textContent ?? '';
 /** A layer's On switch in the layer palette. */
 const layerOn = (name: string) => document.querySelector<HTMLButtonElement>(`[aria-label="${name} on"]`)!;
 /** The Properties palette: its text, and a row's value by the row's label (a list or field: its value). */
@@ -338,8 +340,8 @@ describe('CAD view', () => {
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     expect(state.tool).toBe('none');
     await clickAt(3000, 9000);
-    expect(result()).toMatch(/Light LV point/);
-    expect(result()).toMatch(/CircuitDB-GF1\/Y1 · Majlis lighting/);
+    expect(picked()).toMatch(/Light LV point/);
+    expect(document.querySelector<HTMLSelectElement>('select[aria-label="Circuit"]')!.selectedOptions[0].textContent).toBe('DB-GF1/Y1 · Majlis lighting');
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' })); });
     expect(project.lvPoints ?? []).toEqual([]);
     expect(project.feeders.find((f) => f.id === 'DB-GF1-Y1')!.points?.ltg).toBe(before);
@@ -1285,8 +1287,8 @@ describe('CAD view', () => {
     await dragWindow([2000, 10000], [10000, 8000]); // left to right: the three lights, not the socket
     expect(bar()?.getAttribute('role')).toBe('toolbar');
     expect(bar()!.textContent).toMatch(/^3 selectedAlign rowAlign columnSpace equallyReplace ▾Circuit ▾MatchMoveCopyDelete$/);
-    expect(result()).toMatch(/3 devices selected · Ground/);
-    expect(result()).toMatch(/Devices3 × LightCircuits3 × DB-GF1\/B2/);
+    expect(picked()).toMatch(/3 devices selected · Ground/);
+    expect(picked()).toMatch(/Devices3 × LightCircuits3 × DB-GF1\/B2/);
     await act(async () => { barButton('Align row').click(); });
     expect(new Set(project.lvPoints!.filter((d) => d.type === 'ltg').map((d) => d.y.toFixed(2)))).toEqual(new Set(['9.07']));
     await act(async () => { barButton('Circuit ▾').click(); });

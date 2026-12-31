@@ -90,7 +90,7 @@ export function copyLvToLevels(p: Project, from: LevelRef, targets: CopyTarget[]
         if (!partner) { row.leftOut += g.list.length; notes.push(`${to} has no way ${g.way}: ${g.list.length} ${noun} left out on ${t.label}`); continue; }
         if (types.some((ty) => !suits(afterReplace.feeders.find((x) => x.id === partner.id)!, ty))) notes.push(`${to} ${g.way} carries other points: ${g.list.length} ${noun} added to it on ${t.label}`);
         for (const d of g.list) {
-          cur = placeLvPoint(cur, t.level, d.type, partner.id, d.x, d.y, d.emergency, d.luminaire, d.rot, d.variant).project;
+          cur = placeLvPoint(cur, t.level, d.type, partner.id, d.x, d.y, d.emergency, d.luminaire, d.rot, d.variant, { tag: d.tag, mountingHeightM: d.mountingHeightM, scale: d.scale, wattsOverride: d.wattsOverride }).project;
           row.points++;
         }
       }

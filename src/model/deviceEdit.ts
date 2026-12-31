@@ -1,7 +1,6 @@
 import { rule } from '../database/catalog';
 import { copyElv, elvAlike, isElvType, moveElv, placeElvAt, removeElvs, replaceElv, turnElv } from '../components/elv/elvCadDevices';
-import { LV_PALETTE, lvItemOf, moveItem, placeAccessory, placeLvPoint, removeItem, type PlacedItem } from './cadDevices';
-import { updateCircuit } from './schedule';
+import { LV_PALETTE, lvItemOf, moveItem, placeAccessory, placeLvPoint, removeItem, syncLvCircuit, type PlacedItem } from './cadDevices';
 import type { LevelRef } from './levels';
 import type { PointType, Project } from '../types';
 
@@ -101,7 +100,7 @@ export function copyRotateDevices(p: Project, items: PlacedItem[], base: Pt, ang
     if (it.what === 'lv') {
       const d = lvOf(p, it.id);
       if (!d) continue;
-      next = placeLvPoint(next, level, d.type, d.feederId, nx, ny, d.emergency, d.luminaire, d.rot, d.variant).project;
+      next = placeLvPoint(next, level, d.type, d.feederId, nx, ny, d.emergency, d.luminaire, d.rot, d.variant, { tag: d.tag, mountingHeightM: d.mountingHeightM, scale: d.scale, wattsOverride: d.wattsOverride }).project;
     } else if (it.what === 'acc') {
       const d = (p.cadAccessories ?? []).find((a) => a.id === it.id);
       if (!d) continue;
@@ -123,7 +122,7 @@ export function copyDevices(p: Project, items: PlacedItem[], dx: number, dy: num
     if (it.what === 'lv') {
       const d = lvOf(p, it.id);
       if (!d) continue;
-      next = placeLvPoint(next, level, d.type, d.feederId, it.x + dx, it.y + dy, d.emergency, d.luminaire, d.rot, d.variant).project;
+      next = placeLvPoint(next, level, d.type, d.feederId, it.x + dx, it.y + dy, d.emergency, d.luminaire, d.rot, d.variant, { tag: d.tag, mountingHeightM: d.mountingHeightM, scale: d.scale, wattsOverride: d.wattsOverride }).project;
     } else if (it.what === 'acc') {
       const d = (p.cadAccessories ?? []).find((x) => x.id === it.id);
       if (!d) continue;
@@ -146,12 +145,6 @@ export function deleteDevices(p: Project, items: PlacedItem[]): Project {
   return next;
 }
 
-const recount = (p: Project, feederId: string, type: PointType, delta: number): Project => {
-  const f = p.feeders.find((x) => x.id === feederId);
-  if (!f) return p;
-  return updateCircuit(p, feederId, { points: { ...(f.points ?? {}), [type]: Math.max(0, (f.points?.[type] ?? 0) + delta) } });
-};
-
 /** Replaces devices with another type: LV points stay on their circuits (counted as the new type), ELV devices stay in
  * their system. Emergency lights and signs keep their type. */
 export function replaceDevices(p: Project, items: PlacedItem[], type: string): { project: Project; changed: number } {
@@ -163,7 +156,7 @@ export function replaceDevices(p: Project, items: PlacedItem[], type: string): {
       const pal = LV_PALETTE.find((x) => x.id === type && 'lv' in x.kind), to = pal && 'lv' in pal.kind ? pal.kind.lv : undefined;
       if (!d || d.emergency || !pal || !to || (d.type === to && d.variant === pal.variant)) continue;
       next = { ...next, lvPoints: (next.lvPoints ?? []).map((x) => { if (x.id !== d.id) return x; const { variant: _old, ...rest } = x; return { ...rest, type: to, ...(pal.variant ? { variant: pal.variant } : {}) }; }) };
-      if (d.type !== to) next = recount(recount(next, d.feederId, d.type, -1), d.feederId, to, 1);
+      if (d.type !== to) next = syncLvCircuit(syncLvCircuit(next, d.feederId, d.type, { remove: [d] }), d.feederId, to, { add: [{ ...d, type: to, variant: pal.variant }] });
       changed += 1;
     } else if (it.what === 'elv') {
       const r = replaceElv(next, it.id, type);
@@ -183,7 +176,7 @@ export function toCircuit(p: Project, items: PlacedItem[], feederId: string): { 
     const d = it.what === 'lv' ? lvOf(next, it.id) : undefined;
     if (!d || d.feederId === feederId) continue;
     next = { ...next, lvPoints: (next.lvPoints ?? []).map((x) => (x.id === d.id ? { ...x, feederId } : x)) };
-    next = recount(recount(next, d.feederId, d.type, -1), feederId, d.type, 1);
+    next = syncLvCircuit(syncLvCircuit(next, d.feederId, d.type, { remove: [d] }), feederId, d.type, { add: [d] });
     changed += 1;
   }
   return { project: next, changed };
