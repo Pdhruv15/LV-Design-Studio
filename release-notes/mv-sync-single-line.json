@@ -1,0 +1,4 @@
+{
+  "title": "Single line of the MV synchronising panel",
+  "text": "The Sync panel tab now draws the panel's single line from the rows of the schedule, with each generator's step-up transformer. Right-click a row and choose Show on diagram to find it on the drawing."
+}
