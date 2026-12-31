@@ -1,13 +1,13 @@
 import { splitSheetTable, tableHeightMm, TABLE_LINE_MM, TABLE_TITLE_MM, wrappedLineCount, type SheetTable } from './sheetTable';
 
-/** A sheet that is a schedule only (no drawing): its table from the top of the sheet, then a small table beside the
- * notes under it, or two tables side by side with the notes across the sheet under them. The PDF (sldSheet.ts) and the DXF (sheetDxf.ts) print the same pages. */
+/** A sheet that is a schedule only (no drawing): its table from the top of the sheet, then the notes and a
+ * small table on their right under it, or two tables side by side with the notes across the sheet under them. The PDF (sldSheet.ts) and the DXF (sheetDxf.ts) print the same pages. */
 export interface ScheduleSheet { table: SheetTable; under?: SheetTable; beside?: SheetTable; notes: string[] }
 /** What one page of it prints: a part of the table, and on the last page what stands under it: the tables and the notes in columns (their
  * widths at scale 1), and notes across the sheet. */
 export interface SchedulePage { table?: SheetTable; under?: { columns: { widthMm: number; table?: SheetTable; notes?: string[] }[]; heightMm: number; notes?: string[] } }
 
-/** Width of the small table, the gap to the notes beside it, and the gap above both (mm at scale 1). */
+/** Width of the small table, the gap to the notes on its left, and the gap above both (mm at scale 1). */
 export const UNDER_TABLE_MM = 150, UNDER_GAP_MM = 8, UNDER_TOP_MM = 4;
 
 /** The small table's width on a sheet of this width: half of a narrow one (A4, A3 portrait). */
@@ -20,13 +20,13 @@ export const scheduleNotes = (notes: string[]) => notes.map((n, i) => `${i + 1}.
 export const notesHeightMm = (notes: string[], textMm: number, widthMm: number) =>
   (TABLE_TITLE_MM + scheduleNotes(notes).reduce((n, t) => n + wrappedLineCount(t, widthMm, textMm), 0) * TABLE_LINE_MM) * (textMm / 2.5);
 
-/** What stands under the schedule: one table beside the notes, or two tables with the notes under them. */
+/** What stands under the schedule: the notes with one table on their right, or two tables with the notes under them. */
 function underOf(s: ScheduleSheet, textMm: number, w: number): NonNullable<SchedulePage['under']> {
   const one = s.under ?? s.beside;
   if (!one) return { columns: [], heightMm: 0, notes: s.notes };
   if (!s.under || !s.beside) {
     const uw = underTableMm(w), nw = w - uw - UNDER_GAP_MM;
-    return { columns: [{ widthMm: uw, table: one }, { widthMm: nw, notes: s.notes }], heightMm: Math.max(tableHeightMm(one, textMm, uw), notesHeightMm(s.notes, textMm, nw)) };
+    return { columns: [{ widthMm: nw, notes: s.notes }, { widthMm: uw, table: one }], heightMm: Math.max(tableHeightMm(one, textMm, uw), notesHeightMm(s.notes, textMm, nw)) };
   }
   const sum = (t: SheetTable) => t.widths.reduce((a, b) => a + b, 0), share = sum(s.under) / (sum(s.under) + sum(s.beside));
   const lw = (w - UNDER_GAP_MM) * share, rw = w - UNDER_GAP_MM - lw;
