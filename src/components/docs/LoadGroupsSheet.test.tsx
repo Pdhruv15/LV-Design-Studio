@@ -98,7 +98,7 @@ describe('Load groups: summary and sheets', () => {
     expect(text).toContain('Villas');
     expect(text).toContain('Common services');
     expect(text).toContain('Sum of groups');
-    expect(text).toContain('Maximum demand (sum × coincidence × (1 + spare))');
+    expect(text).toContain('Maximum demand (sum × diversity × (1 + spare))');
     expect(text).toContain('Standby generator required');
     expect(host.querySelectorAll('.lg-sum tbody tr').length).toBe(3); // two groups and the sum
     expect(host.querySelectorAll('.lg-res tbody tr').length).toBe(12); // the project maximum demand, apart from the groups
@@ -120,17 +120,17 @@ describe('Load groups: summary and sheets', () => {
     const rows = () => [...host.querySelectorAll('.lg-res tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((c) => (c.querySelector('input') as HTMLInputElement | null)?.value ?? c.textContent));
     expect(rows()).toEqual([
       ['Sum of groups, diversified', '43', 'kVA'],
-      ['Project coincidence factor', '1', ''],
+      ['Diversity factor (between groups)', '1', ''],
       ['Spare / future growth', '0', '%'],
       ['Spare load', '0', 'kVA'],
       ['Spare load', '0', 'kW'],
-      ['Maximum demand (sum × coincidence × (1 + spare))', '43', 'kVA'],
+      ['Maximum demand (sum × diversity × (1 + spare))', '43', 'kVA'],
       ['Maximum demand (each item at its own power factor)', '40', 'kW'],
       ['Overall power factor', '0.94', ''],
       ['Rated current at 400 V, three-phase', '61', 'A'],
       ['Essential load, all groups', '36', 'kVA'],
       ['Essential load, all groups', '35', 'kW'],
-      ['Standby generator required (essential load × margin 1.00, in kVA and kW; without spare and coincidence)', '44', 'kVA'] // 35 kW ÷ 0.8
+      ['Standby generator required (essential load × margin 1.00, in kVA and kW; without spare and diversity between groups)', '44', 'kVA'] // 35 kW ÷ 0.8
     ]);
     await type(host.querySelectorAll('.lg-res input.bi-num')[1] as HTMLInputElement, '20');
     expect(rows().slice(3, 7).map((c) => c[1])).toEqual(['9', '8', '51', '48']); // 20 % of 42.5 kVA and 40 kW
@@ -173,6 +173,31 @@ describe('Load groups: summary and sheets', () => {
     await click(tab('Common services'));
     await click(button()!);
     expect(onExport).toHaveBeenCalledWith(a.groups![1], 'B');
+  });
+
+  it('shows diversity used twice with the result of each choice, and takes the choice', async () => {
+    await show(base()); // 0.85 on the villas and 0.9 on the services, 0.9 between groups
+    const warning = () => host.querySelector('.la-flag.warn');
+    expect(warning()!.textContent).toContain('Diversity is used twice. A · Villas has 0.85');
+    const now = assess(latest).mdKva;
+    await click(host.querySelector('[aria-label="Use the project factor only"]')!);
+    expect(assess(latest).mdKva).toBeGreaterThan(now);
+    expect(latest.supply.coincidence).toBe(base().supply.coincidence);
+    expect(latest.groups![0].df).toBe(1);
+    expect(warning()).toBeNull();
+  });
+
+  it('keeps both with a reason, and points to the choice from the load sheet', async () => {
+    await show(base());
+    await click(tab('Villas'));
+    expect(host.textContent).toContain('used twice');
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Choose on Summary')!);
+    window.prompt = () => 'Between villas, then between groups';
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Keep both…')!);
+    expect(host.querySelector('.la-flag.warn')).toBeNull();
+    expect(host.textContent).toContain('both kept: Between villas, then between groups');
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Choose again')!);
+    expect(host.querySelector('.la-flag.warn')).toBeTruthy();
   });
 
   it('the site coincidence and spare are typed on the Summary and move the site maximum demand', async () => {
@@ -283,8 +308,8 @@ describe('Load assessment page on group sheets', () => {
     const tabs = () => [...host.querySelectorAll('[role=tab]')].filter((t) => t.closest('.la-tabs'));
     expect(tabs().map((t) => t.textContent)).toEqual(['1Building type', '2Load groups', '3Maximum demand & supply']);
     expect(host.textContent).toContain('Building type sets the space mix');
-    expect(host.textContent).not.toContain('Project coincidence factor');
-    for (const [i, text] of [[1, 'Project coincidence factor'], [2, 'Supply settings']] as const) {
+    expect(host.textContent).not.toContain('Diversity factor (between groups)');
+    for (const [i, text] of [[1, 'Diversity factor (between groups)'], [2, 'Supply settings']] as const) {
       await act(async () => { (tabs()[i] as HTMLElement).click(); });
       expect(host.textContent).toContain(text);
       expect(host.textContent!.includes('Maximum demand kVA')).toBe(i === 2);

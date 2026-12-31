@@ -1,0 +1,4 @@
+{
+  "title": "A warning when diversity is used twice",
+  "text": "Load assessment: when a load sheet has a diversity factor and the project has one again, the Summary shows the maximum demand of each choice: project factor only, load sheet factor only, or both with your reason. The project coincidence factor is now called diversity factor between groups, and new apartment templates start at 1.00. Existing projects keep their factors."
+}

@@ -139,7 +139,7 @@ export function buildStudyDocx(project: Project, scope: Scope, sections: Section
       tbl('Load categories and maximum demand', ['Category', 'Connected (kW)', 'Diversity', 'Demand (kW)', 'On generator (%)'], [
         ...l.categories.map((c) => [c.label, fig.power(c.connectedKw), fig.ratio(c.diversity), fig.power(c.demandKw), c.generatorPct === undefined ? '—' : fig.loading(c.generatorPct)]),
         ['Sum of demands', fig.power(l.connectedKw), '', fig.power(l.sumDemandKw), ''],
-        [`× coincidence ${fig.ratio(l.coincidence)}${l.sparePct ? ` × ${fig.ratio(1 + l.sparePct / 100)} future spare` : ''} = maximum demand`, '', '', `${fig.power(l.mdKw)} kW`, ''],
+        [`× diversity between groups ${fig.ratio(l.coincidence)}${l.sparePct ? ` × ${fig.ratio(1 + l.sparePct / 100)} future spare` : ''} = maximum demand`, '', '', `${fig.power(l.mdKw)} kW`, ''],
         [`÷ power factor ${fig.ratio(l.pf)}`, '', '', `${fig.power(l.mdKva)} kVA`, '']]);
       tbl('Supply', ['Item', 'Value', 'Basis'], [
         ['Maximum demand', `${fig.power(l.mdKw)} kW · ${fig.power(l.mdKva)} kVA`, ''],
