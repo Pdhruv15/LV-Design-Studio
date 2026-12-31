@@ -1,6 +1,8 @@
 import { cableView } from './circuitDuty';
 import type { Project } from '../types';
 import { boardVoltageV } from './boardVoltage';
+import { supplyPhaseOf } from './boardPhases';
+import { boardPhasePQ, onIncomer, type PhasePQ } from './loadSchedule';
 import { summarizeBuilding } from './building';
 import { boardTotals } from './summary';
 import { panelSummary } from './panelDemand';
@@ -11,8 +13,8 @@ import { findFloor, floorList, levelKey } from '../model/levels';
 
 /** Busbar trunking risers (busway) for high-rise buildings, instead of
  * cables: a riser from a main board up the building with a tap-off unit on
- * each floor. Sized from the tap-offs' demand with the diversity of IEC
- * 61439-6, derated for ambient; voltage drop floor by floor with the
+ * each floor. Sized from the tap-offs' demand on the most loaded phase, with
+ * the diversity of IEC 61439-6, derated for ambient; voltage drop floor by floor with the
  * distributed load; short-circuit withstand against the fault at the source;
  * dimensions, weight, lengths and fittings for the BOQ.
  *
@@ -121,6 +123,13 @@ export const iecDiversity = (circuits: number) => (circuits <= 1 ? 1 : circuits 
 export const ambientFactor = (ambientC: number) => Math.min(1.1, Math.max(0.6, 1 - Math.max(-10, ambientC - 40) * 0.01));
 
 const SQRT3 = Math.sqrt(3);
+const PHASES = ['R', 'Y', 'B'] as const;
+const evenly = (p: number, q: number): PhasePQ => ({ R: { p: p / 3, q: q / 3 }, Y: { p: p / 3, q: q / 3 }, B: { p: p / 3, q: q / 3 } });
+/** Σ of the loads per phase, times k. */
+const sumPhases = (xs: PhasePQ[], k: number): PhasePQ => {
+  const at = (ph: 'R' | 'Y' | 'B') => ({ p: xs.reduce((a, x) => a + x[ph].p, 0) * k, q: xs.reduce((a, x) => a + x[ph].q, 0) * k });
+  return { R: at('R'), Y: at('Y'), B: at('B') };
+};
 const nextStd = (list: number[], v: number) => list.find((x) => x >= v - 1e-9);
 
 export interface RiserFloorResult {
@@ -128,7 +137,7 @@ export interface RiserFloorResult {
   kw: number; // each
   kvar: number; // each, signed (negative = leading, from a board-linked floor)
   kva: number;
-  currentA: number; // each tap-off
+  currentA: number; // each tap-off, on its most loaded phase (all of it on one for a single-phase board)
   tapOffA?: number;
   /** The breaker in the tap-off unit (a board floor's incoming feeder); the unit is at least this. */
   mccbA?: number;
@@ -142,8 +151,8 @@ export interface RiserSection {
   lengthM: number;
   p: number; // kW carried (after diversity)
   q: number; // kvar carried, signed
-  currentA: number;
-  vdPct: number; // this section only: 100 × 1000 × L × (R·P + X·Q) ÷ U²
+  currentA: number; // on its most loaded phase
+  vdPct: number; // this section only: 100 × 1000 × L × (R·P + X·Q) ÷ U² when balanced, else its worst phase with 3 × that phase's P and Q
   floor?: string;
   /** The board tapped at the end of this section (a board-linked floor). */
   boardId?: string;
@@ -162,7 +171,7 @@ export interface RiserResult {
   demandKw: number;
   demandKva: number;
   pf: number;
-  designA: number;
+  designA: number; // on the most loaded phase
   ambientC: number;
   derate: number;
   requiredA: number; // design ÷ derating
@@ -189,6 +198,8 @@ export interface RiserResult {
   elements: number;
   weightKg?: number;
   notes: string[];
+  /** Input is missing or not valid (named in the notes): nothing here is a pass. */
+  invalid?: true;
 }
 
 const pfOf = (pf?: number) => Math.min(Math.max(pf ?? 0.9, 0.3), 1);
@@ -223,10 +234,19 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   const ambientC = r.ambientC ?? project.ambientC;
   // Each floor's load: the board's maximum demand on its MD form (TCL × DF), or the kW entered.
   const demandNotes: string[] = [];
+  const seen = new Set<string>(), noPhase: string[] = [];
   const floors = r.floors.map((f) => {
     const count = Math.max(1, Math.round(f.count ?? 1));
     let kw = f.kw ?? 0, kvar = kw * Math.tan(Math.acos(pfOf(f.pf)));
-    if (f.boardId && project.boards.some((b) => b.id === f.boardId)) {
+    let phases: PhasePQ | undefined, single = false, counts = true;
+    if (f.boardId && !project.boards.some((b) => b.id === f.boardId)) {
+      demandNotes.push(`${f.name}: board ${f.boardId} is not in this project — ${kw ? `the ${fig.power(kw)} kW entered is used` : 'no load is counted'}`);
+      counts = kw !== 0;
+    } else if (f.boardId && seen.has(f.boardId)) {
+      demandNotes.push(`${f.name}: ${f.boardId} is already on another floor — its load is counted once`);
+      kw = 0; kvar = 0; counts = false;
+    } else if (f.boardId) {
+      seen.add(f.boardId);
       const board = project.boards.find((b) => b.id === f.boardId)!;
       const t = boardTotals(running, f.boardId);
       kw = panelSummary(running, board).mdlKw;
@@ -234,25 +254,46 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
       kvar = t.demandKw > 1e-9 ? kw * (t.demandKvar / t.demandKw) : kw * Math.tan(Math.acos(0.9));
       // A D.F on the MD form below what the circuits draw would size the busway short: say so.
       if (t.demandKw > kw * 1.02 + 0.1) demandNotes.push(`${board.id}: its circuits' demand ${fig.power(t.demandKw)} kW is above its MD-form maximum demand ${fig.power(kw)} kW — check the D.F on its MD form`);
+      // Its phases in the shares of its circuits; a single-phase cable from the tap-off puts all of it on one.
+      const pq = boardPhasePQ(running, f.boardId), k = t.demandKw > 1e-9 ? kw / t.demandKw : 0;
+      const incomer = project.feeders.find((x) => x.feedsBoardId === f.boardId && x.boardId === board.upstreamId);
+      if (k) phases = sumPhases([incomer ? onIncomer(project, incomer, pq) : pq], k);
+      single = incomer?.cores === 2;
+      if (single && kw && !supplyPhaseOf(project, incomer!)) noPhase.push(board.id);
     }
-    return { f, count, kw, kvar };
+    return { f, count, kw, kvar, phases: phases ?? evenly(kw, kvar), single, counts };
   });
+  if (noPhase.length) demandNotes.push(`${noPhase.join(', ')}: single-phase with no phase set — taken as spread evenly over the three phases; set the phases to size the busway on its most loaded one`);
   const tapOffs = floors.reduce((s, x) => s + x.count, 0);
-  const { value: diversity, rule: diversityRule, allBoards } = riserDiversityOf(project, r, tapOffs);
+  const loaded = floors.reduce((s, x) => s + (x.counts ? x.count : 0), 0);
+  const { value: typedDiversity, rule: diversityRule, allBoards } = riserDiversityOf(project, r, loaded);
   const P = floors.reduce((s, x) => s + x.kw * x.count, 0);
   const Q = floors.reduce((s, x) => s + x.kvar * x.count, 0);
-  const connectedKva = Math.hypot(P, Q);
+  // Input that can't be calculated with: nothing is then shown as fine.
+  const heightOff = (r.floorHeights === 'one' || !levelHeights(project, r)) && !(r.floorHeightM >= 0 && r.offsetFloors >= 0);
+  const invalid: string[] = [];
+  const need = (ok: boolean, what: string) => { if (!ok) invalid.push(what); return ok; };
+  const feedM = need(r.feedM >= 0 && Number.isFinite(r.feedM), 'feed length') ? r.feedM : NaN;
+  const floorHeightM = need(!heightOff, 'floor height or floors before the first tap-off') ? r.floorHeightM : NaN;
+  const diversity = need(typedDiversity > 0 && Number.isFinite(typedDiversity), 'diversity') ? typedDiversity : NaN;
+  const loadsOk = need(r.floors.every((f) => !(f.kw !== undefined && !f.boardId && !(f.kw >= 0)) && !(f.count !== undefined && !Number.isFinite(f.count)) && !(f.pf !== undefined && Number.isNaN(f.pf))), "a floor's load, power factor or number");
+  need(Number.isFinite(ambientC), 'ambient temperature');
+  const elementM = need(r.elementM > 0 && Number.isFinite(r.elementM), 'straight length') ? r.elementM : NaN;
+  const connectedKva = loadsOk ? Math.hypot(P, Q) : NaN;
   const pf = connectedKva > 0 ? P / connectedKva : 1;
   const demandKw = P * diversity;
   const demandKva = connectedKva * diversity;
-  const vRiser = riserVoltageV(project, r);
-  const I = (kva: number) => (kva * 1000) / (SQRT3 * vRiser);
-  const designA = I(demandKva);
+  const volts = riserVoltageV(project, r);
+  const vRiser = need(volts > 0 && Number.isFinite(volts), 'voltage') ? volts : NaN;
+  /** Current of the most loaded phase. */
+  const phaseA = (x: PhasePQ) => Math.max(...PHASES.map((ph) => (Math.hypot(x[ph].p, x[ph].q) * 1000) / (vRiser / SQRT3)));
+  const total = sumPhases(floors.flatMap((x) => Array<PhasePQ>(x.count || 0).fill(x.phases)), diversity);
+  const designA = loadsOk ? phaseA(total) : NaN;
   const derate = ambientFactor(ambientC);
   // Ib ≤ In ≤ busway rating × derating (IEC 60364-4-43): size for the feeding breaker.
   const inA = nextStd(STANDARD_BREAKER_A, designA) ?? designA;
   const requiredA = inA / derate;
-  const pick = (m: BusMaterial) => data[m].find((t) => t.ratingA >= requiredA - 1e-9);
+  const pick = (m: BusMaterial) => data[m].reduce<BusbarType | undefined>((best, t) => (t.ratingA >= requiredA - 1e-9 && !(best && best.ratingA <= t.ratingA) ? t : best), undefined); // the smallest, in any order
   const type = pick(r.material);
   const other: BusMaterial = r.material === 'cu' ? 'al' : 'cu';
   const faultKa = r.sourceBoardId && project.boards.some((b) => b.id === r.sourceBoardId)
@@ -265,10 +306,11 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   // P and signed Q of the tap-offs beyond it — summed before the apparent power, so floors with
   // different PFs are combined correctly. ΔV% = 100 × 1000 × L × (R·P + X·Q) ÷ U² (R, X in Ω/m).
   const R = type ? (type.rMohmPerM * BUSWAY_R_OPERATING_FACTOR) / 1000 : 0, X = type ? type.xMohmPerM / 1000 : 0;
-  const drop = (m: number, kw: number, kvar: number) => (100 * 1000 * m * (R * kw + X * kvar)) / (vRiser * vRiser);
+  // Unbalanced: the phase with the largest drop, as for a cable to a board (each phase against U0; the neutral is not included).
+  const drop = (m: number, x: PhasePQ) => Math.max(...PHASES.map((ph) => (300 * 1000 * m * (R * x[ph].p + X * x[ph].q)) / (vRiser * vRiser)));
   let levels: { x: typeof floors[number]; level: number; name: string; h: number }[] = [];
   let level = r.offsetFloors;
-  for (const x of floors) for (let k = 0; k < x.count; k++) levels.push({ x, level, name: x.count > 1 ? `${x.f.name} (${k + 1})` : x.f.name, h: level++ * r.floorHeightM });
+  for (const x of floors) for (let k = 0; k < x.count; k++) levels.push({ x, level, name: x.count > 1 ? `${x.f.name} (${k + 1})` : x.f.name, h: level++ * floorHeightM });
   // Each floor's own height from Building information (A3); one height for all when chosen or when a floor has no level.
   const fromLevels = r.floorHeights === 'one' ? undefined : levelHeights(project, r);
   if (fromLevels) levels = levels.map((l, i) => ({ ...l, h: fromLevels[i] })).sort((a, b) => a.h - b.h);
@@ -283,9 +325,10 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   const section = (label: string, kind: RiserSection['kind'], lengthM: number, carried: typeof levels, end?: typeof levels[number]) => {
     const pp = carried.reduce((a, y) => a + y.x.kw, 0) * diversity;
     const qq = carried.reduce((a, y) => a + y.x.kvar, 0) * diversity;
-    sections.push({ label, kind, lengthM, p: pp, q: qq, currentA: I(Math.hypot(pp, qq)), vdPct: drop(lengthM, pp, qq), floor: end?.name, ...(end?.x.f.boardId ? { boardId: end.x.f.boardId } : {}), ...(end && isDown(end) ? { down: true as const } : {}) });
+    const carriedPq = sumPhases(carried.map((y) => y.x.phases), diversity);
+    sections.push({ label, kind, lengthM, p: pp, q: qq, currentA: phaseA(carriedPq), vdPct: drop(lengthM, carriedPq), floor: end?.name, ...(end?.x.f.boardId ? { boardId: end.x.f.boardId } : {}), ...(end && isDown(end) ? { down: true as const } : {}) });
   };
-  section(`Feed: ${r.sourceBoardId ?? 'board'} → riser foot`, 'concentrated', r.feedM, levels);
+  section(`Feed: ${r.sourceBoardId ?? 'board'} → riser foot`, 'concentrated', feedM, levels);
   for (const run of runs) {
     let prevH = 0, prevName = 'riser foot';
     run.forEach((l, i) => {
@@ -299,12 +342,11 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
     let lastIdx = -1; // the farthest of a repeated floor
     levels.forEach((l, i) => { if (l.x === x && (lastIdx < 0 || Math.abs(l.h) >= Math.abs(levels[lastIdx].h))) lastIdx = i; });
     const kva = Math.hypot(x.kw, x.kvar);
-    const a = I(kva);
+    const a = x.single ? (kva * 1000) / (vRiser / SQRT3) : phaseA(x.phases);
     // The tap-off unit carries the breaker in it: never smaller than that MCCB.
     const mccbA = x.f.boardId ? project.feeders.find((fd) => fd.feedsBoardId === x.f.boardId)?.breakerRatingA : undefined;
-    const need = Math.max(a / 0.85, mccbA ?? 0);
-    const tapOffA = nextStd(TAPOFF_A, need);
-    if (tapOffA === undefined) {
+    const tapOffA = nextStd(TAPOFF_A, Math.max(a / 0.85, mccbA ?? 0));
+    if (tapOffA === undefined && Number.isFinite(a)) {
       tapOffNotes.push(`${x.f.name}: no tap-off unit in the list carries ${mccbA !== undefined && mccbA >= a / 0.85 ? mccbA : Math.round(a)} A (largest ${TAPOFF_A[TAPOFF_A.length - 1]} A) — feed it by cable or split it`);
     }
     return {
@@ -315,28 +357,32 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   const vertical = runs.reduce((m, run) => m + (run.length ? Math.abs(run[run.length - 1].h) + 1 : 0), 0); // + 1 m past the last tap-off of each run
   const ends = runs.flatMap((run, i) => (run.length ? [{ name: run[run.length - 1].name, vdPct: vdAt[i === 0 ? run.length - 1 : levels.length - 1] }] : []));
   const farthest = ends.reduce<typeof ends[number] | undefined>((w, e) => (!w || e.vdPct > w.vdPct ? e : w), undefined);
-  const lengthM = r.feedM + vertical;
+  const lengthM = feedM + vertical;
   const notes: string[] = [];
-  if (!type) notes.push(`Above the largest ${MATERIAL_LABEL[r.material].toLowerCase()} rating in the data — two risers, or split the floors`);
+  if (invalid.length) notes.push(`Not calculated: ${invalid.join(', ')} missing or not valid`);
+  else if (!type) notes.push(`Above the largest ${MATERIAL_LABEL[r.material].toLowerCase()} rating in the data — two risers, or split the floors`);
+  const balancedA = (demandKva * 1000) / (SQRT3 * vRiser);
+  if (designA > balancedA * 1.02 + 0.1) notes.push(`Sized on the most loaded phase: ${fig.current(designA)} A (${fig.current(balancedA)} A if the phases were balanced)`);
   if (icwAssumed) notes.push(`Icw ${type!.icwKa} kA not verified: source fault level assumed at ${r.sourceBoardId}`);
   else if (fault !== undefined && type && type.icwKa < fault) notes.push(`Fault at ${r.sourceBoardId} is ${fig.fault(fault)} kA — above the busway's Icw ${type.icwKa} kA; take the next rating or a current-limiting breaker`);
   if (r.floorHeights === 'levels' && !fromLevels) notes.push('Floor heights: a floor has no level in Building information, so one height for all is used');
   if (runs[1].length) notes.push(`The busway runs ${runs[0].length ? 'both up and down' : 'down'} from ${r.sourceBoardId ?? 'the riser foot'}: the voltage drop shown for the riser is at ${farthest!.name}`);
   else if (!fromLevels && tapHeights(project, r).some((hs) => hs?.some((h) => h < -1e-9))) notes.push(`A floor is below ${r.sourceBoardId ?? 'the riser foot'}, but one height for all takes every floor as above it: use the heights from the levels, or the lengths and voltage drop are wrong`);
   notes.push(...demandNotes, ...tapOffNotes);
-  if (diversityRule === 'typed') notes.push(`Diversity ${diversity} (typed)${project.panelDiversityInIb && allBoards ? " on top of the boards' own calculated demand" : ''}`);
+  if (diversityRule === 'typed') notes.push(`Diversity ${typedDiversity} (typed)${project.panelDiversityInIb && allBoards ? " on top of the boards' own calculated demand" : ''}`);
   else if (diversityRule === 'forms') notes.push('Diversity 1.0: each tap-off at its maximum demand on its MD form (TCL × DF)');
-  else if (allBoards) notes.push(`Riser diversity ${diversity} (IEC 61439, ${tapOffs} tap-offs) on top of the boards' maximum demand on their MD forms`);
-  else notes.push(`Diversity ${diversity} for ${tapOffs} tap-offs (IEC 61439-6)`);
+  else if (allBoards) notes.push(`Riser diversity ${diversity} (IEC 61439, ${loaded} tap-offs) on top of the boards' maximum demand on their MD forms`);
+  else notes.push(`Diversity ${diversity} for ${loaded} tap-offs (IEC 61439-6)`);
   if (derate < 1) notes.push(`Ambient ${ambientC} °C: rating × ${derate.toFixed(2)}`);
   return {
     riser: r, tapOffs, connectedKw: P, diversity, diversityRule, allBoards, demandKw, demandKva, pf, designA, ambientC, derate, requiredA,
     type, alternative: { material: other, type: pick(other) },
     currentDensity: type ? designA / type.csaMm2 : undefined,
     feederBreakerA: inA,
-    faultKa: fault, icwOk: fault !== undefined && type && !icwAssumed ? type.icwKa >= fault : undefined, ...(icwAssumed && { icwAssumed: true as const }),
+    faultKa: fault, icwOk: fault !== undefined && type && !icwAssumed && !invalid.length ? type.icwKa >= fault : undefined, ...(icwAssumed && { icwAssumed: true as const }),
     floors: floorResults, heightsFrom, sections, vdTopPct: farthest?.vdPct ?? 0, vdEndFloor: farthest?.name,
-    lengthM, elements: Math.ceil(lengthM / Math.max(0.5, r.elementM)), weightKg: type ? type.kgPerM * lengthM : undefined,
+    ...(invalid.length && { invalid: true as const }),
+    lengthM, elements: Math.ceil(lengthM / Math.max(0.5, elementM)), weightKg: type ? type.kgPerM * lengthM : undefined,
     notes
   };
 }
@@ -395,11 +441,20 @@ function tapHeights(project: Project, r: BusRiser): (number[] | undefined)[] {
   });
 }
 
+/** The number a cell starts with: 1000, "1,000 A", "670 mm2", "0,085"; NaN when it starts with none. */
+function numberIn(v: string | number): number {
+  if (typeof v === 'number') return v;
+  const m = v.replace(/\s+/g, '').match(/^([-−]?)(\d[\d,]*(?:\.\d+)?|\.\d+)(?![\d.])/);
+  if (!m) return NaN;
+  const grouped = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(m[2]);
+  return (m[1] ? -1 : 1) * Number(grouped ? m[2].replace(/,/g, '') : m[2].replace(',', '.'));
+}
+
 /** Parses the busbar data table pasted or typed on the page (one row per rating). */
 export function busbarTypeFrom(row: (string | number)[]): BusbarType | null {
-  const n = row.map((v) => Number(String(v).replace(/[^0-9.]/g, '')));
+  const n = row.map(numberIn);
   const [ratingA, csaMm2, rMohmPerM, xMohmPerM, icwKa, widthMm, heightMm, kgPerM] = n;
-  if (!(ratingA > 0) || !(csaMm2 > 0) || !(rMohmPerM > 0)) return null;
+  if (!(ratingA > 0) || !(csaMm2 > 0) || !(rMohmPerM > 0) || n.some((v) => v < 0)) return null;
   return { ratingA, csaMm2, rMohmPerM, xMohmPerM: xMohmPerM || 0, icwKa: icwKa || 0, widthMm: widthMm || 0, heightMm: heightMm || 0, kgPerM: kgPerM || 0 };
 }
 
@@ -480,7 +535,7 @@ export function riserVd(project: Project, r: BusRiser): RiserVd {
   return {
     riser: r, upstreamPct, designA: s.designA, zOhmPerM: z, concentratedM, distributedM, segments,
     exactTopPct: cum, vdEndFloor: s.vdEndFloor, uniformTopPct, limitPct,
-    status: !s.type || cum > limitPct ? 'bad' : cum > limitPct * 0.85 ? 'warn' : 'ok',
+    status: !s.type || s.invalid || !(cum <= limitPct) ? 'bad' : cum > limitPct * 0.85 ? 'warn' : 'ok',
     noType: !s.type || undefined
   };
 }

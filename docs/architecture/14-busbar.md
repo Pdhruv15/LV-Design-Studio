@@ -5,7 +5,7 @@
 
 The module has two separate parts:
 
-1. **Busbar trunking risers (busway)** for high-rise buildings — `src/calc/busbar.ts`. A riser starts at a source board, runs horizontally to the riser foot, then up the building, down to the floors below the source board, or both, with one tap-off unit per floor. For each riser the app works out:
+1. **Busbar trunking risers (busway)** for high-rise buildings — `src/calc/busbar.ts`. A riser starts at a source board, runs horizontally to the riser foot, then up the building, down to the floors below the source board, or both, with one tap-off unit per floor. The riser, its breaker and its drop are worked on the most loaded phase (`boardPhasePQ` shares of each board; `onIncomer` for a single-phase tap-off cable); input that can't be calculated with sets `invalid` and fails the riser. For each riser the app works out:
    - demand: floor loads (typed kW/PF, or a board's maximum demand) × a diversity factor (by default the IEC 61439-1 Table 101 "rated diversity factor" by number of tap-offs);
    - design current Ib, the next standard feeding-breaker In ≥ Ib, and the busway rating needed = In ÷ ambient derating (1 % per °C above 40 °C);
    - the smallest busway in the data table (copper or aluminium) with rating ≥ that value, plus the other material for comparison;
