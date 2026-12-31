@@ -81,17 +81,21 @@ export interface EscapeRouteResult {
 }
 
 /** Fittings along one escape route. Its first and last points are its ends (the far end and the exit); the end
- * fittings sit within `routeEndM` of them. Points of emphasis within 2 m of the route are lit from it (a fitting at
+ * fitting sits within `routeEndM` of the far end and within 2 m of the exit door, itself a point of emphasis. Points of emphasis within 2 m of the route are lit from it (a fitting at
  * their nearest point on the route); those further away get a fitting of their own, noted. Gaps longer than
- * `routeSpacingM` are split evenly. Exit signs go at the exit end and at each change of direction, and the distance
+ * `routeSpacingM` are split evenly. Exit signs go at the exit door and at each change of direction, and the distance
  * from any point of the route to a sign is checked against the sign's viewing distance. */
 export function escapeRoute(route: Pt[], fitting: EmergencyFittingData, emphasis: { at: Pt; kind: EmphasisKind }[] = [], signViewM = 30): EscapeRouteResult {
   const lengthM = route.slice(1).reduce((t, q, i) => t + dist(route[i], q), 0);
   if (route.length < 2 || lengthM <= 0) return { invalid: 'Draw the escape route: at least two points, from the far end to the exit.', lengthM: 0, fittings: [], signs: [], maxGapM: 0, warnings: [] };
   if (!(fitting.routeSpacingM > 0) || !(fitting.routeEndM >= 0)) return { invalid: 'Give the fitting\'s route spacing from its spacing table.', lengthM, fittings: [], signs: [], maxGapM: 0, warnings: [] };
-  const stops: { s: number; why: FittingWhy; note?: string }[] = [];
-  const endS = Math.min(fitting.routeEndM, lengthM / 2);
-  stops.push({ s: endS, why: 'end' }, { s: lengthM - endS, why: 'end', note: 'exit' });
+  // `serves`: the point the fitting is for, which must stay within 2 m of whichever fitting serves it.
+  const stops: { s: number; why: FittingWhy; note?: string; serves?: Pt }[] = [];
+  const door = route[route.length - 1], exitM = Math.min(fitting.routeEndM, EMPHASIS_REACH_M);
+  // A route so short that one fitting is near enough to both ends gets only that one.
+  const one = lengthM <= fitting.routeEndM + exitM, exitS = one ? Math.max(lengthM / 2, lengthM - exitM) : lengthM - exitM;
+  if (!one) stops.push({ s: fitting.routeEndM, why: 'end' });
+  stops.push({ s: exitS, why: 'end', note: 'exit', serves: door });
   let s0 = 0;
   const turns: number[] = [];
   for (let i = 1; i + 1 < route.length; i++) {
@@ -101,12 +105,16 @@ export function escapeRoute(route: Pt[], fitting: EmergencyFittingData, emphasis
   const own: EmergencyFitting[] = [];
   for (const e of emphasis) {
     const p = project(route, e.at);
-    if (p.off <= EMPHASIS_REACH_M) stops.push({ s: p.s, why: 'emphasis', note: EMPHASIS_LABEL[e.kind] });
+    if (p.off <= EMPHASIS_REACH_M) stops.push({ s: p.s, why: 'emphasis', note: EMPHASIS_LABEL[e.kind], serves: e.at });
     else own.push({ at: round(e.at), why: 'emphasis', note: `${EMPHASIS_LABEL[e.kind]} — ${p.off.toFixed(1)} m from the route: own fitting` });
   }
-  // One fitting serves points that close together (within 0.5 m along the route); the first reason is kept.
+  // One fitting serves points within 0.5 m of it along the route, while each is within 2 m of it; the first reason is kept.
   stops.sort((a, b) => a.s - b.s);
-  const merged = stops.filter((x, i) => i === 0 || x.s - stops[i - 1].s > 0.5);
+  const merged: typeof stops = [];
+  for (const x of stops) {
+    const last = merged[merged.length - 1];
+    if (!last || x.s - last.s > 0.5 || (x.serves && dist(x.serves, pointAt(route, last.s)) > EMPHASIS_REACH_M + 1e-9)) merged.push(x);
+  }
   const all = [...merged];
   for (let i = 0; i + 1 < merged.length; i++) {
     const gap = merged[i + 1].s - merged[i].s, n = Math.ceil(gap / fitting.routeSpacingM - 1e-9);
@@ -115,13 +123,15 @@ export function escapeRoute(route: Pt[], fitting: EmergencyFittingData, emphasis
   all.sort((a, b) => a.s - b.s);
   const maxGapM = all.slice(1).reduce((m, x, i) => Math.max(m, x.s - all[i].s), 0);
   const fittings: EmergencyFitting[] = [...all.map((x) => ({ at: round(pointAt(route, x.s)), why: x.why, ...(x.note ? { note: x.note } : {}) })), ...own];
-  const signs: ExitSign[] = [{ at: round(pointAt(route, lengthM - endS)), kind: 'exit' }, ...turns.map((i) => ({ at: round(route[i]), kind: 'direction' as const }))];
+  const signs: ExitSign[] = [{ at: round(door), kind: 'exit' }, ...turns.map((i) => ({ at: round(route[i]), kind: 'direction' as const }))];
   // From any point the nearest sign: the far end to the first sign, and half of each gap between signs.
   const signS = signs.map((g) => project(route, g.at).s).sort((a, b) => a - b);
   const worst = Math.max(signS[0], ...signS.slice(1).map((s, i) => (s - signS[i]) / 2), lengthM - signS[signS.length - 1]);
   const warnings = [
     ...(worst > signViewM + 1e-9 ? [`A point on the route is ${worst.toFixed(1)} m from the nearest exit sign, more than its ${signViewM} m viewing distance: add a direction sign or use a larger sign.`] : []),
-    ...(own.length ? [`${own.length} point${own.length === 1 ? ' is' : 's are'} more than ${EMPHASIS_REACH_M} m from the route and get${own.length === 1 ? 's its' : ' their'} own fitting.`] : [])
+    ...(own.length ? [`${own.length} point${own.length === 1 ? ' is' : 's are'} more than ${EMPHASIS_REACH_M} m from the route and get${own.length === 1 ? 's its' : ' their'} own fitting.`] : []),
+    // A fitting further off the route does not light it, so only those on the route count.
+    ...(all.length === 1 ? ['Only one fitting lights this route: if it fails the route is dark. Add a second fitting.'] : [])
   ];
   return { lengthM, fittings, signs, maxGapM, warnings };
 }
@@ -130,9 +140,84 @@ export function escapeRoute(route: Pt[], fitting: EmergencyFittingData, emphasis
 export const OPEN_AREA_M2 = 60;
 export const needsOpenArea = (areaM2: number, onRoute = false) => onRoute || areaM2 > OPEN_AREA_M2;
 
+/** Whether the straight line between two points inside the outline stays inside it (crosses no wall). */
+function sees(a: Pt, b: Pt, outline: Pt[]): boolean {
+  const side = (p: Pt, q: Pt, r: Pt) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return inside(lerp(a, b, 0.5), outline) && outline.every((p, i) => {
+    const q = outline[(i + 1) % outline.length];
+    if (Math.max(p[0], q[0]) < Math.min(a[0], b[0]) || Math.min(p[0], q[0]) > Math.max(a[0], b[0]) || Math.max(p[1], q[1]) < Math.min(a[1], b[1]) || Math.min(p[1], q[1]) > Math.max(a[1], b[1])) return true;
+    return !(side(a, b, p) * side(a, b, q) < 0 && side(p, q, a) * side(p, q, b) < 0);
+  });
+}
+
+/** An outline without inward corners: every point sees every other, so no line of sight needs checking. */
+function convex(outline: Pt[]): boolean {
+  const turn = outline.map((q, i) => { const b = outline[(i + 1) % outline.length], c = outline[(i + 2) % outline.length]; return (b[0] - q[0]) * (c[1] - b[1]) - (b[1] - q[1]) * (c[0] - b[0]); });
+  return turn.every((v) => v >= -1e-9) || turn.every((v) => v <= 1e-9);
+}
+
+/** A small piece of the floor: its middle and half its size each way. */
+interface Tile { at: Pt; hx: number; hy: number }
+
+/** The floor in tiles no larger than `step`, cut at the corners of the outline so that they end at the walls
+ * (corners closer together than a tile, as on a curved wall, share a cut). */
+function floorTiles(outline: Pt[], step: number): Tile[] {
+  const cuts = (axis: 0 | 1) => {
+    const all = outline.map((q) => q[axis]).sort((a, b) => a - b), end = all[all.length - 1];
+    const v = all.reduce<number[]>((t, x) => (!t.length || (x - t[t.length - 1] >= step && end - x >= step) ? [...t, x] : t), []).concat(end), out: { mid: number; half: number }[] = [];
+    for (let i = 0; i + 1 < v.length; i++) {
+      const n = Math.max(1, Math.ceil((v[i + 1] - v[i]) / step - 1e-9)), half = (v[i + 1] - v[i]) / n / 2;
+      for (let k = 0; k < n; k++) out.push({ mid: v[i] + (2 * k + 1) * half, half });
+    }
+    return out;
+  };
+  const xs = cuts(0), tiles: Tile[] = [];
+  for (const y of cuts(1)) for (const x of xs) if (inside([x.mid, y.mid], outline)) tiles.push({ at: [x.mid, y.mid], hx: x.half, hy: y.half });
+  return tiles;
+}
+
+/** The fittings of an open area, with more added until each tile is within half a cell, both ways, of a fitting that
+ * can see it. Tries filling the gaps of the grid and starting afresh from each corner, and keeps the fewest fittings. */
+function coverFloor(outline: Pt[], cell: number, grid: Pt[], tiles: Tile[]): Pt[] {
+  const reach = cell / 2 + 0.011, open = convex(outline); // positions are rounded to 1 cm
+  const covers = (f: Pt, t: Tile) => Math.abs(f[0] - t.at[0]) + t.hx <= reach && Math.abs(f[1] - t.at[1]) + t.hy <= reach && (open || sees(f, t.at, outline));
+  const fill = (start: Pt[], sx: number, sy: number): Pt[] => {
+    const placed = [...start];
+    let dark = tiles.filter((t) => !placed.some((f) => covers(f, t))).sort((a, b) => sx * (a.at[0] - b.at[0]) || sy * (a.at[1] - b.at[1]));
+    while (dark.length) {
+      const t = dark[0], near = dark.filter((q) => Math.abs(q.at[0] - t.at[0]) <= cell && Math.abs(q.at[1] - t.at[1]) <= cell);
+      // Places to try: the furthest that still reach this tile, and steps back from there.
+      const tries = (mid: number, half: number) => [mid, ...Array.from({ length: 9 }, (_, k) => mid + (cell / 2 - half) * (1 - k / 4))];
+      let best: { at: Pt; n: number } = { at: t.at, n: near.filter((q) => covers(t.at, q)).length };
+      for (const x of tries(t.at[0], t.hx)) for (const y of tries(t.at[1], t.hy)) {
+        const at: Pt = [x, y];
+        if (!inside(at, outline) || !covers(at, t)) continue;
+        const n = near.filter((q) => covers(at, q)).length;
+        if (n > best.n) best = { at, n };
+      }
+      placed.push(best.at);
+      dark = dark.filter((q) => q !== t && !covers(best.at, q));
+    }
+    return placed;
+  };
+  const kept = fill(grid, 1, 1);
+  if (kept.length === grid.length) return grid;
+  const best = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sy]) => fill([], sx, sy)).reduce((a, b) => (b.length < a.length ? b : a), kept);
+  // Leave out a fitting the others make needless, and move the rest to the middle of the floor only they cover.
+  const out = [...best];
+  for (let i = out.length - 1; i >= 0; i--) {
+    const own = tiles.filter((t) => covers(out[i], t) && !out.some((f, j) => j !== i && covers(f, t)));
+    if (!own.length) { out.splice(i, 1); continue; }
+    const mid = (axis: 0 | 1, h: 'hx' | 'hy') => (Math.min(...own.map((t) => t.at[axis] - t[h])) + Math.max(...own.map((t) => t.at[axis] + t[h]))) / 2;
+    const at: Pt = round([mid(0, 'hx'), mid(1, 'hy')]);
+    if (inside(at, outline) && own.every((t) => covers(at, t))) out[i] = at;
+  }
+  return out.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+}
+
 /** Open area: a grid of fittings over the outline's extents with cells no larger than the spacing (or twice the wall
- * distance), each fitting in the middle of its cell so no wall is further than the wall distance; points outside an
- * L-shaped outline are left out. */
+ * distance), each fitting in the middle of its cell so no wall is further than the wall distance. In an outline that
+ * is not a rectangle the points outside it are left out, and fittings are added where the floor is then not covered. */
 export function openArea(outline: Pt[], fitting: EmergencyFittingData): { fittings: EmergencyFitting[]; spacingXM: number; spacingYM: number; areaM2: number; invalid?: string } {
   const areaM2 = Math.abs(polygonArea(outline));
   if (outline.length < 3 || areaM2 <= 0) return { fittings: [], spacingXM: 0, spacingYM: 0, areaM2, invalid: 'The room has no outline on the plan: pick or trace it first.' };
@@ -141,12 +226,15 @@ export function openArea(outline: Pt[], fitting: EmergencyFittingData): { fittin
   const xs = outline.map((q) => q[0]), ys = outline.map((q) => q[1]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const nx = Math.max(1, Math.ceil((x1 - x0) / cell - 1e-9)), ny = Math.max(1, Math.ceil((y1 - y0) / cell - 1e-9));
-  const fittings: EmergencyFitting[] = [];
+  const grid: Pt[] = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const at: Pt = [x0 + ((i + 0.5) * (x1 - x0)) / nx, y0 + ((j + 0.5) * (y1 - y0)) / ny];
-    if (inside(at, outline)) fittings.push({ at: round(at), why: 'open-area' });
+    if (inside(at, outline)) grid.push(round(at));
   }
-  if (!fittings.length) fittings.push({ at: round([xs.reduce((t, v) => t + v, 0) / xs.length, ys.reduce((t, v) => t + v, 0) / ys.length]), why: 'open-area' });
+  const step = Math.max(0.25, Math.sqrt(areaM2) / (outline.length > 24 ? 40 : 80)); // coarser for a curved outline
+  // A spacing this small for the room is a value still being typed, or a mistake.
+  if (step > cell / 4) return { fittings: [], spacingXM: 0, spacingYM: 0, areaM2, invalid: `The open-area spacing is too small for a room of ${Math.round(areaM2)} m²: check the spacing table values.` };
+  const fittings = coverFloor(outline, cell, grid, floorTiles(outline, step)).map((at) => ({ at: round(at), why: 'open-area' as const }));
   return { fittings, spacingXM: (x1 - x0) / nx, spacingYM: (y1 - y0) / ny, areaM2 };
 }
 
