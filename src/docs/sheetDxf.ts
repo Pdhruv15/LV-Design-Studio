@@ -11,6 +11,7 @@ import { MAX_REV_ROWS, revRowsIn, revRowValues, templateSize } from '../model/ti
 import { drawnTitleBlockDxf, templateTitleBlockDxf, type TitleDetail } from './titleBlockDxf';
 import { CAP_EM, LINE_EM, textInBox, textWidth, wrapDxfText, type DxfBox } from './dxfLayout';
 import { schedulePages, scheduleNotes, underTableMm, UNDER_GAP_MM, UNDER_TOP_MM } from './scheduleSheet';
+import { typicalPages, TYPICAL_BLOCK_GAP_MM, TYPICAL_GAP_MM, type TypicalBlock } from './typicalLayout';
 import { MARKUP_LAYERS, markupDxf } from '../model/sheetMarkup';
 
 /** Paper-sized, editable R12 drawings. Overflow is placed on additional
@@ -208,7 +209,7 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
   if (one?.summary) section(one.summary.title, one.summary.rows.map(([a, v]) => `${a}   ${v}`));
   // A border without revision rows of its own: the app's revision table as lines of the column.
   if (borderRevs.length) section('REVISIONS', borderRevs, 'E-TITLE');
-  const side = !legendSheet && !!(legend || flow.length);
+  const side = !legendSheet && !one?.typical && !!(legend || flow.length);
   // Sheet furniture outside the frame: zone references in a 5 mm strip (numbers along the top and bottom, letters down
   // the sides, fields of about 50 mm) and centring marks, on every page of the sheet.
   const outside: DxfPrimitive[] = [];
@@ -266,6 +267,39 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
       first.push(...r.items); top -= r.usedH + 3 * k;
     }
     writeColumn(first, colX, top, bodyBottom);
+  }
+  if (one?.typical) {
+    // A typical board's sheet, page for page as the PDF: the drawing over the schedule, the list and notes beside them.
+    const bw = (frame.w - 6) / k, notice = Math.max(5, 4 * k), avail = (bodyH - notice) / k, legendH = legend ? Number(legend.match(/data-h="([\d.]+)"/)?.[1] ?? 0) / (LEGEND_LABEL_PX / tm) : 0;
+    const own = [...notes.map((n) => n.replace(/^\d+\. /, '')), ...details.map((d) => `${d.label}: ${d.value}`), ...borderRevs];
+    const p = typicalPages(one.typical, sizeOf(svg), own, legendH, tm, bw, avail), colMm = p.colW * k;
+    const table = (page: DxfPrimitive[], t: SheetTable, x: number, top: number, wide: number, h1: number) => page.push(...tableDxf(t, { x, y: top - h1 * k, w: wide, h: h1 * k }, tm * k, k));
+    const column = (page: DxfPrimitive[], blocks: TypicalBlock[], x: number, from: number) => {
+      let y = from;
+      for (const b of blocks) {
+        if ('table' in b) table(page, b.table, x, y, colMm, b.h);
+        else if ('notes' in b) { let ny = y; for (const line of ['NOTES', ...scheduleNotes(b.notes).flatMap((n) => wrapDxfText(n, colMm, cap))]) { page.push(...textInBox('E-NOTES', { x, y: ny - step, w: colMm, h: step }, line, cap)); ny -= step; } }
+        else page.push(...placeSvg(legend, { x, y: y - b.h * k, w: colMm, h: b.h * k }, 'E-LEGEND', false).items);
+        y -= (b.h + TYPICAL_BLOCK_GAP_MM) * k;
+      }
+    };
+    const x0 = frame.x + 3, top = bodyTop - p.headH * k;
+    first.push(...textInBox('E-NOTES', { x: x0, y: bodyTop - 5 * k, w: frame.w - 6, h: 5 * k }, one.typical.heading, headingCap), ...textInBox('E-NOTES', { x: x0, y: bodyTop - 5 * k - step, w: frame.w - 6, h: step }, one.typical.line, cap));
+    const drawn = placeSvg(svg, { x: x0, y: top - p.drawH * k, w: p.leftW * k, h: p.drawH * k });
+    first.push(...drawn.items);
+    if (drawn.items.some((q) => q.type === 'text' && q.text.trim() && q.height < 1.5)) warnings.push('Some diagram labels are smaller than 1.5 mm; use a larger paper size or split the drawing for readability.');
+    if (p.table) table(first, p.table.table, x0, top - (p.drawH + 2) * k, p.leftW * k, p.table.h);
+    column(first, p.right, x0 + (p.leftW + TYPICAL_GAP_MM) * k, top);
+    p.rest.forEach((r, i) => {
+      const page = base(), y = bodyTop - notice;
+      pages.push(page);
+      page.push(...textInBox('E-NOTES', { x: x0, y, w: frame.w - 6, h: notice }, `${t.number || 'SLD'} - CONTINUATION ${i + 1} OF ${p.rest.length}`, headingCap));
+      if ('table' in r) table(page, r.table, x0, y, frame.w - 6, r.h);
+      else r.columns.forEach((c, j) => column(page, c, x0 + j * (p.colW + TYPICAL_GAP_MM) * k, y));
+    });
+    if (p.rest.length) first.push(...textInBox('E-NOTES', { x: x0, y: bodyBottom, w: frame.w - 6, h: notice }, `Additional information: ${p.rest.length} continuation sheet${p.rest.length > 1 ? 's' : ''}`, Math.max(1.5, 1.9 * k)));
+    first.push(...markupDxf(one.markups ?? [], h));
+    return { items: pages, warnings };
   }
   if (one?.schedule) {
     // A schedule sheet, page for page as the PDF: the table from the top, then the small table beside the notes.

@@ -70,6 +70,27 @@ function incomerText(project: Project, b: Board, incomer: Feeder | undefined): s
   return rating ? `${rating} A${b.supply?.device ? ` ${b.supply.device}` : ''}${b.supply?.device && icu ? `, ${icu} kA` : ''}` : NONE;
 }
 
+/** A typical sheet's schedule: the ways of each of its boards and the board's demand, narrow enough to stand under the drawing. */
+export const eachBoardSchedule = (project: Project, boardId: string): SheetTable | undefined => {
+  const s = panelSchedule(project, boardId);
+  if (!s) return undefined;
+  const { info: _i, linesFirst: _l, ...t } = s.table, last = t.head.length - 1;
+  const meters = t.rows.every((r) => !r[last] || r[last].startsWith('kWh meter, ') && !r[last].includes(';')), some = t.rows.some((r) => r[last]);
+  const value = (label: string) => s.under.rows.find((r) => r[1].startsWith(label));
+  const [, by, md] = s.under.rows, blank = (row: string[]) => row.map((v, i) => (i === last ? '' : v));
+  const total = Array<string>(t.head.length).fill('');
+  total[0] = `MAXIMUM DEMAND OF EACH BOARD (${by[1].charAt(0).toLowerCase()}${by[1].slice(1)} ${by[2]})`;
+  total[last - 2] = md[2].replace(/ kW$/, ''); total[last - 1] = (value('Load current')?.[2] ?? '').replace(/ A$/, '');
+  return {
+    ...t, title: 'LOAD SCHEDULE — EACH BOARD', lines: [],
+    head: t.head.map((h, i) => (i === last && some && meters ? 'kWh meter' : h)),
+    rows: t.rows.map((r) => r.map((v, i) => (i === last && meters ? v.replace('kWh meter, ', '') : v))),
+    foot: [...t.foot.map(blank), total],
+    left: some && meters ? [2, 7] : t.left,
+    widths: [8, 20, 31, 13, 9, 12, 8, 46, 13, 13, 13, 13, 19, 18, 15, some && !meters ? 30 : 15]
+  };
+};
+
 interface Way { cells: string[]; mdKw: number }
 
 /** The schedule of a board, or undefined for a board that is not there. `sldNo`: the sheet its diagram is on. */

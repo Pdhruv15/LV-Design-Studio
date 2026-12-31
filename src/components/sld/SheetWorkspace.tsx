@@ -19,6 +19,7 @@ import {
 import { currentRevision } from '../../model/revisions';
 import { changeText, cloudChanges, sheetChanges, sheetItems } from '../../model/sheetChanges';
 import { panelScheduleBoards } from '../../docs/panelSchedule';
+import { typicalSheets } from '../../model/typicalBoards';
 import { SHEET_MM } from '../../docs/sldSheet';
 import { addPlanSheets, PLAN_LABEL, PLAN_TYPES, planLevels } from '../../docs/planLayout';
 import { exportDrawingSet, exportEverythingZip, exportSheetsDwg, exportSheetsDxf, sheetHtml } from '../docs/sheetRender';
@@ -131,7 +132,9 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
             }}>Board sheet with schedule{selectedBoardId ? ` (${selectedBoardId})` : ' — every DB'}</button>
             {(() => {
               // The picked panel, else every main, sub-main, motor control and emergency board.
-              const all = panelScheduleBoards(project).map((b) => b.id), one = selectedBoardId && all.includes(selectedBoardId) ? selectedBoardId : undefined;
+              const every = panelScheduleBoards(project).map((b) => b.id), one = selectedBoardId && every.includes(selectedBoardId) ? selectedBoardId : undefined;
+              // Boards on a typical board's sheet have their schedule there.
+              const onTypical = new Set([...typicalSheets(project, set).values()].flatMap((t) => t.ids)), all = every.filter((id) => !onTypical.has(id));
               return <button title="A panel's load schedule on a sheet of its own: every way with its breaker, cable and loads, then the panel's maximum demand (the picked panel, else every main, sub-main and emergency board)" onClick={() => {
                 close();
                 if (!all.length) { onStatus('No main or sub-main board with ways yet'); return; }

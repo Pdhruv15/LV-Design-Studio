@@ -1,0 +1,4 @@
+{
+  "title": "One sheet for equal floor boards, with a list of every board",
+  "text": "An SLD sheet that draws one sub-main board now stands for all boards with the same loads, breakers and cables: it prints the load schedule and a list of every board with its level, supply, phases, fault current and voltage drop. A board that differs is left out and needs its own sheet; a split per SMDB makes one sheet for each kind."
+}

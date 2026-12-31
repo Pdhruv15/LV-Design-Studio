@@ -21,7 +21,8 @@ import { layoutPaper } from './planLayout';
 import { printDoc } from './printDoc';
 import { esc } from './report';
 import { tableHeightMm, type SheetTable } from './sheetTable';
-import { SHEET_MM } from './sldSheet';
+import { SHEET_MM, typicalPaper } from './sldSheet';
+import { typicalSheet } from './typicalSheet';
 
 /** Real paper size a sheet prints on (never 'auto'): the chosen size, or the paper its drawing fits at the readable scale. */
 export function resolvedSheetSize(project: Project, set: DrawingSet, s: DrawingSheet): SheetSize {
@@ -69,6 +70,8 @@ export function resolvedSheetSize(project: Project, set: DrawingSet, s: DrawingS
     const rootExtraY = ring ? MV_DY + swbDy + 32 + Math.max(plan.groups ? PS_FOOT : 0, plan.rings.some((r) => r.mesh) ? MESH_FOOT : 0) : swbDy;
     const lay = layoutSystem(drawing, DEWA_EXTRA_Y, { frames: true, cableRefs: mode === 'ref', rootExtraY, iec: true, rootOrder: plan.order });
     w = lay.width; h = lay.height;
+    const typical = typicalSheet(project, set, s);
+    if (typical) return typicalPaper(project, typical, { w, h }, [...(project.drawing?.notes ?? []), ...typical.notes, ...(s.notes ?? [])], 0, tm ?? 2.5, min).size;
   }
   if (!(w > 0 && h > 0)) return 'A3';
   const mvTables = isMvView(s) ? [rmuSchedule(project), txSchedule(project, mainSheetNos(project, set))].filter((t): t is SheetTable => !!t) : [];
