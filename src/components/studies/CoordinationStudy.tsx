@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Project } from '../../types';
 import { breakerTypeOf } from '../../calc/earthing';
 
@@ -8,7 +8,7 @@ import { faultWithUnits, impedanceToBoard } from '../../calc/electrical';
 import { Page, ResultCard, ResultCards, StatusCell, StatusCounts } from '../ui';
 import { txt } from '../../util/format';
 
-export default function CoordinationStudy({ project, board, onBoard }: { project: Project; /** Picked in the panel tree. */ board?: string; onBoard?: (id: string) => void }) {
+export default function CoordinationStudy({ project, board, onBoard, exportBar }: { project: Project; /** The page's export bar (StudyExport), under the title. */ exportBar?: ReactNode; /** Picked in the panel tree. */ board?: string; onBoard?: (id: string) => void }) {
   const incomers = project.feeders.filter((f) => f.feedsBoardId);
   const [own, setOwn] = useState(incomers[0]?.feedsBoardId ?? '');
   const boardId = board && incomers.some((f) => f.feedsBoardId === board) ? board : own;
@@ -25,6 +25,7 @@ export default function CoordinationStudy({ project, board, onBoard }: { project
       title="Protection coordination"
       intro="Selectivity between each sub-board's incoming breaker and its outgoing breakers: overload selectivity needs In(up) ÷ In(down) ≥ 1.6; short-circuit selectivity is total when the upstream breaker's magnetic no-trip threshold is above the maximum fault at the downstream breaker, otherwise partial up to that threshold. The curves are generic shapes for comparison, not manufacturer data — confirm final coordination with the manufacturer's selectivity tables."
     >
+      {exportBar}
       {incomers.length === 0 ? (
         <p className="m">Add a sub-board (fed through an incomer) to see coordination between breakers.</p>
       ) : (

@@ -136,3 +136,7 @@ export function staleStudies(run: CalcRun | undefined, project: Project): StudyK
   if (run.project === project) return [];
   return STUDY_KEYS.filter((k) => !sameInputs(project, run.project, k));
 }
+
+/** Why calculated results cannot be exported now, in words, or undefined when they can (the export bars and the Export centre). */
+export const resultsBlocked = (run: CalcRun | undefined, stale: readonly string[]): string | undefined =>
+  !run ? 'Run the calculations first (F5)' : stale.length ? 'Results out of date — run the calculations (F5)' : undefined;

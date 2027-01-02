@@ -2,7 +2,8 @@ import { X } from 'lucide-react';
 import { ask } from '../ConfirmDialog';
 import { useMemo, useState } from 'react';
 import type { Project } from '../../types';
-import { CheckedNum, Page, type NumRule } from '../ui';
+import { CheckedNum, ExportBar, Page, type NumRule } from '../ui';
+import { revisionStamp } from '../../model/revisions';
 import {
   againstStandard, applyStandard, assess, laSizeList, buildingFigures, clgInBasis, COOL_SYSTEMS, DEFAULT_SPACES, DHW_SYSTEMS, isCooled, LA_LOCATIONS, laStandards, laTypes, loadLaLibrary, LOCAL_STANDARD, newAssessment, withGroups, PLACEHOLDER_STANDARD, resetToStandard, rowArea, rowPct,
   saveLaLibrary, setAcBasis, setAreaMode, standardOf, standardsToSheet, typeFromAssessment, withStandardRows, type CategoryKey, type LaBuildingType, type LaCustomLoad, type LaFactors, type LaLibrary, type LaRow,
@@ -59,8 +60,9 @@ const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.rand
 /** Load assessment: building type → area schedule → services → maximum
  * demand and supply. Every value is editable; your own figures are kept as a
  * library on this computer and replace the placeholders. */
-export default function LoadAssessmentView({ project, onChange, onStatus, onOpen }: { project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void; onOpen?: (view: 'building' | 'database') => void }) {
+export default function LoadAssessmentView({ project, onChange, onStatus, onOpen, onExportPdf }: { project: Project; /** Saves the concept design report, which prints this assessment. */ onExportPdf?: () => Promise<void>; onChange: (p: Project) => void; onStatus: (m: string) => void; onOpen?: (view: 'building' | 'database') => void }) {
   const [lib, setLibState] = useState<LaLibrary>(() => loadLaLibrary());
+  const [exporting, setExporting] = useState(false);
   const [editFactors, setEditFactors] = useState(false);
   const [tab, setTab] = useState<'type' | 'groups' | 'supply'>('type');
   const [target, setTarget] = useState('');
@@ -220,6 +222,9 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
         <button className="chip bad-btn" onClick={async () => (await ask('Clear this project’s load assessment?')) && onChange({ ...project, loadAssessment: undefined })}>Clear</button>
       </>}
     >
+      {onExportPdf && <ExportBar scope="Concept design report · building, area schedule, maximum demand, supply and room areas" revision={revisionStamp(project)}>
+        <button className="chip primary" disabled={exporting} title="Concept design report (PDF, A4)" onClick={async () => { setExporting(true); try { await onExportPdf(); } catch (e) { onStatus(`PDF export failed: ${e instanceof Error ? e.message : String(e)}`); } finally { setExporting(false); } }}>{exporting ? 'Exporting…' : 'Export PDF'}</button>
+      </ExportBar>}
       {(!grouped || link?.equipment) && <LinkStrip project={project} a={a} spaces={spaces} onChange={set} onStatus={onStatus} onOpenBuilding={onOpen && (() => onOpen('building'))} />}
       {!grouped && (
         <section className="card la-sec">

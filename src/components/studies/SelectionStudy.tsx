@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Project } from '../../types';
 import { evaluateFeeder } from '../../calc/electrical';
 import { breakerTypeOf } from '../../calc/earthing';
@@ -9,7 +9,7 @@ import { txt } from '../../util/format';
 
 /** Current vs recommended breaker (In, type, Icu) and cable for every
  * feeder, with Apply per row or for everything. */
-export default function SelectionStudy({ project, onChange, focus, onClearFocus }: { project: Project; onChange: (p: Project) => void; focus?: string | null; onClearFocus?: () => void }) {
+export default function SelectionStudy({ project, onChange, focus, onClearFocus, exportBar }: { project: Project; /** The page's export bar (StudyExport), under the title. */ exportBar?: ReactNode; onChange: (p: Project) => void; focus?: string | null; onClearFocus?: () => void }) {
   const [mode, setMode] = useState<SelectionMode>('fix');
   const rows = useMemo(
     () => { const ids = focus ? subtree(project, focus) : undefined; return project.feeders.filter((f) => !ids || ids.has(f.boardId)).map((f) => ({ rec: recommend(project, f, mode), result: evaluateFeeder(project, f) })); },
@@ -37,6 +37,7 @@ export default function SelectionStudy({ project, onChange, focus, onClearFocus 
       }
       intro="Fix only upsizes what fails and keeps anything already adequate; Optimise also downsizes oversized breakers, Icu ratings and cables. Criteria: breaker In ≥ Ib ÷ 0.85 (keeps loading under 85 %), Icu ≥ the fault level at the supply busbar, and the smallest cable with Iz ≥ In that keeps the total voltage drop within 85 % of the limit (incomers get a 1 % share). Apply all works top-down so each circuit sees the final upstream values."
     >
+      {exportBar}
       <ResultCards>
         <ResultCard label="Results" value={`${rows.length} circuit${rows.length === 1 ? '' : 's'}`} sub={<StatusCounts statuses={rows.map((r) => r.result.status)} />} />
         <ResultCard label="Failing now" value={String(rows.filter((r) => r.result.status === 'bad').length)} status={rows.some((r) => r.result.status === 'bad') ? 'bad' : rows.length ? 'ok' : undefined} sub="breaker or cable as designed" />
