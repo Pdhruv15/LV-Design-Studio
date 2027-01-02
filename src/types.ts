@@ -1305,6 +1305,8 @@ export interface Project {
   busbarData?: import('./calc/busbar').BusbarData; // manufacturer busway data (typical when absent)
   /** Tap-off cable length (m) above which Board properties and Busbar riser warn that the busway is counted separately. Default 15 m. */
   tapOffCableWarnM?: number;
+  /** Largest current (A) of a board on a single-phase supply before a warning suggests three phases. Default 40 A. */
+  singlePhaseLimitA?: number;
   /** Earth riser cable length allowance (m) per floor earth bar in the BOQ. Default 0.5 m. */
   earthRiserAllowanceM?: number;
   txGen?: Partial<import('./calc/txGen').TxGenPlan>; // transformer & generator sizing choices
