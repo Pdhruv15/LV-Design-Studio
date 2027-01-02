@@ -1,4 +1,5 @@
 import { loadTypeOf } from '../calc/summary';
+import { boardsOnGenerator, generatorBoards } from './generatorSets';
 import { sizeUps } from '../calc/ups';
 import { mvPlan } from '../diagram/mvArrangement';
 import { lvSupplied, type Project } from '../types';
@@ -89,7 +90,7 @@ function foundText(p: Project, key: SpecScopeKey): string {
     }
     case 'generators': {
       const items = [
-        ...p.boards.filter((b) => b.standby).map((b) => withRating(b.id, num(b.standby!.kva, 'kVA'))),
+        ...generatorBoards(p).map((b) => withRating(boardsOnGenerator(p, b).map((x) => x.id).join(', '), num(b.standby!.kva, 'kVA'))),
         ...p.boards.filter((b) => !b.standby && !b.upstreamId && lvSupplied(b) && b.supply?.kind === 'generator').map((b) => withRating(b.id, num(b.supply?.ratedKva, 'kVA'))),
         ...(p.mvSources ?? []).filter((s) => s.kind === 'generator').map((s) => {
           const kva = num(s.kva, 'kVA');

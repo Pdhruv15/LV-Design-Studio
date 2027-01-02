@@ -107,15 +107,24 @@ describe('bus coupler: normally open or closed', () => {
 
   it('SLD: N/O with an open breaker, or N/C with a closed one; the click edits instead of removing', () => {
     const open = coupler(tied());
-    expect(open.label).toBe('BC-1 · 1600 A | N/O');
+    expect(open.label).toBe('BC-1 · 1600 A 4P | N/O | INTERLOCK A: | 2 OF 3 CLOSED');
     expect(open.title).toBe('BC-1: bus coupler 1600 A, normally open — click to change or remove');
     const closed = coupler(updateTie(tied(), 'BC-1', { closed: true }));
-    expect(closed.label).toBe('BC-1 · 1600 A | N/C');
+    expect(closed.label).toBe('BC-1 · 1600 A 4P | N/C');
     expect(closed.title).toMatch(/normally closed — transformers in parallel/);
     // Closed breaker: the straight line across the symbol, as the outage scenario draws it.
     const bar = closed.g.querySelector('line.ln')!;
     expect(bar.getAttribute('y1')).toBe(bar.getAttribute('y2'));
     expect(open.g.querySelector('line.ln')!.getAttribute('y1')).not.toBe(open.g.querySelector('line.ln')!.getAttribute('y2'));
     expect(closed.closedClass).toBe(false); // the green "running" look stays for the outage scenario
+  });
+
+  it('SLD: the transformer incomers have the poles of their coupler and name its interlock', () => {
+    const incomer = (q: Project) => { const h = document.createElement('div'); h.innerHTML = renderToStaticMarkup(<SystemDiagram project={q} calcProject={q} results={[]} selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} onDrawing={noop} />); return h.querySelector('.bd[data-lv-id="board:MDB-1"]')!.textContent!; };
+    const p = { ...tiedPanels() }; p.boards = p.boards.map((b) => (b.id === 'MDB-1' ? { ...b, incomerDevice: 'ACB' as const } : b));
+    expect(incomer(p)).toMatch(/A 4P ACB\s*INTERLOCK A/);
+    const three = incomer(updateTie(p, 'BC-1', { poles: 3, interlock: false }));
+    expect(three).toMatch(/A TP ACB/);
+    expect(three).not.toContain('INTERLOCK');
   });
 });

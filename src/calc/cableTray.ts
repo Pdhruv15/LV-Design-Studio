@@ -18,6 +18,8 @@ import type { CableOd, Feeder, Project, TrayCable, TrayPlan, TrayRoute, TraySett
  * usable area.
  *   required width = Σ πD²/4 × (1 + spare %) / (fill % × depth)
  * The next standard width is chosen; wider than the maximum → more tiers.
+ * A cable is never split: every tier must take its own whole cables, and
+ * the tray is at least as wide as the largest one.
  *
  * Grouping: the number of loaded cables per tier, touching or spaced, and
  * the tiers give the grouping factor (IEC 60364-5-52 Table B.52.20 for
@@ -76,15 +78,16 @@ export function trayPlanOf(project: Project): TrayPlan & { settings: Required<Tr
 export const BEND_FACTOR = 8;
 
 /** Diameter, weight and bending radius of cores × size: the table's row, or
- * the nearest bigger size (a size missing from the table is never
- * under-sized). */
-export function lookupOd(ods: CableOd[], cores: number, csaMm2: number): { odMm: number; kgPerM: number; bendMm: number; bendEstimated: boolean; found: boolean } {
+ * the nearest bigger size. `tooBig`: the size is above the whole table, so
+ * the largest row is returned and is smaller than the real cable. No row
+ * for the number of cores: 0 mm. */
+export function lookupOd(ods: CableOd[], cores: number, csaMm2: number): { odMm: number; kgPerM: number; bendMm: number; bendEstimated: boolean; found: boolean; tooBig?: boolean } {
   const rows = ods.filter((o) => o.cores === cores && o.odMm > 0).sort((a, b) => a.csaMm2 - b.csaMm2);
   const exact = rows.find((o) => o.csaMm2 === csaMm2);
   const row = exact ?? rows.find((o) => o.csaMm2 > csaMm2) ?? rows[rows.length - 1];
   if (!row) return { odMm: 0, kgPerM: 0, bendMm: 0, bendEstimated: true, found: false };
   const kg = row.kgPerM || typicalKgPerM(cores, row.csaMm2);
-  return { odMm: row.odMm, kgPerM: kg, bendMm: row.bendMm ?? Math.round(row.odMm * BEND_FACTOR), bendEstimated: row.bendMm === undefined, found: !!exact };
+  return { odMm: row.odMm, kgPerM: kg, bendMm: row.bendMm ?? Math.round(row.odMm * BEND_FACTOR), bendEstimated: row.bendMm === undefined, found: !!exact, ...(csaMm2 > row.csaMm2 ? { tooBig: true } : {}) };
 }
 
 // ---- Route paths -----------------------------------------------------------
@@ -205,9 +208,17 @@ export interface TrayLine {
   path?: string; // the feeder's whole route path
   missing?: string; // why the line can't be sized
   unknownSize?: boolean; // diameter from the next size up
+  /** No usable diameter in the cable data: the size is above the table ('above': its largest row is used,
+   * which is too small), or the table has no cable with this number of cores ('none': 0 mm). */
+  noOd?: 'above' | 'none';
 }
 
 const runsOf = (f: Feeder) => Math.max(1, f.parallel ?? 1);
+
+/** Whole cables: a part of a cable is a cable. NaN when the quantity is not a number or is negative. */
+export const wholeQty = (q: number) => (Number.isFinite(q) && q >= 0 ? Math.ceil(q - 1e-9) : NaN);
+const noOdOf = (d: ReturnType<typeof lookupOd>): Pick<TrayLine, 'unknownSize' | 'noOd'> =>
+  d.found ? { unknownSize: false } : d.tooBig ? { noOd: 'above' } : d.odMm > 0 ? { unknownSize: true } : { noOd: 'none' };
 
 /** A route's cables: SLD feeders on it (in design order), then its manual
  * cables; ECCs added when the plan asks for them. */
@@ -217,29 +228,31 @@ export function trayLines(project: Project, plan: TrayPlan, route: TrayRoute): T
   const line = (c: TrayCable | undefined, f: Feeder | undefined) => {
     const cores = f ? f.cores : c?.cores ?? 4;
     const csa = f ? f.cableCsaMm2 : c?.csaMm2 ?? 0;
-    const qty = c?.qty ?? (f ? runsOf(f) : 1);
+    const whole = wholeQty(c?.qty ?? (f ? runsOf(f) : 1));
+    const qty = Number.isNaN(whole) ? 0 : whole;
     const from = c?.from ?? f?.boardId ?? '';
     const to = c?.to ?? (f ? f.feedsBoardId ?? f.name : '');
     const d = lookupOd(ods, cores, csa);
     const id = c?.id ?? `f:${f!.id}`;
+    const typedOd = c?.odMm || undefined; // 0 = blank
     out.push({
       id, cableId: c?.id, feederId: f?.id, from, to,
       description: `${cores}C × ${csa} mm²${f ? ` ${cableTypeOf(project, f).code}` : ''}`,
       fireRated: f ? !!cableTypeOf(project, f).fireRated : undefined,
       cores, csaMm2: csa, qty,
-      odMm: c?.odMm ?? d.odMm,
-      kgPerM: c?.kgPerM ?? d.kgPerM,
-      bendMm: c?.odMm ? Math.max(d.bendMm, Math.round(c.odMm * BEND_FACTOR)) : d.bendMm,
+      odMm: typedOd ?? d.odMm,
+      kgPerM: c?.kgPerM !== undefined && c.kgPerM >= 0 ? c.kgPerM : d.kgPerM,
+      bendMm: typedOd ? Math.max(d.bendMm, Math.round(typedOd * BEND_FACTOR)) : d.bendMm,
       bendEstimated: d.bendEstimated,
       ecc: false,
       path: f?.trayRoute,
-      missing: csa > 0 ? undefined : 'enter the cable size',
-      unknownSize: !c?.odMm && csa > 0 && !d.found
+      missing: !(csa > 0) ? 'enter the cable size' : typedOd && !(typedOd > 0) ? 'enter the cable diameter' : Number.isNaN(whole) ? 'enter the number of cables' : undefined,
+      ...(typedOd || !(csa > 0) ? { unknownSize: false } : noOdOf(d))
     });
     if (f && plan.settings.includeEcc) {
       const e = cpcOf(f);
       const de = lookupOd(ods, 1, e);
-      out.push({ id: `${id}:ecc`, cableId: c?.id, feederId: f.id, from, to, description: `1C × ${e} mm² ECC`, cores: 1, csaMm2: e, qty, odMm: de.odMm, kgPerM: de.kgPerM, bendMm: de.bendMm, bendEstimated: de.bendEstimated, ecc: true, unknownSize: !de.found });
+      out.push({ id: `${id}:ecc`, cableId: c?.id, feederId: f.id, from, to, description: `1C × ${e} mm² ECC`, cores: 1, csaMm2: e, qty, odMm: de.odMm, kgPerM: de.kgPerM, bendMm: de.bendMm, bendEstimated: de.bendEstimated, ecc: true, ...noOdOf(de) });
     }
   };
   for (const f of project.feeders) if (onRoute(route, f)) line(route.cables.find((c) => c.feederId === f.id), f);
@@ -337,16 +350,23 @@ export interface TrayResult {
   groupFactor: number;
   /** Every cable, largest first — the laying order of the cross-section. */
   laid: { lineId: string; odMm: number; n: number }[];
+  /** The tier of each cable of `laid` in an arrangement that fits (none when the cables do not fit). */
+  tierOf?: number[];
   status: 'ok' | 'warn' | 'bad';
   notes: string[];
 }
 
+/** The widths a tray may have, smallest first: up to the maximum width, or all when none is that small. */
+function trayWidths(widths: number[], maxWidthMm: number): number[] {
+  const ws = widths.filter((w) => Number.isFinite(w) && w > 0).sort((a, b) => a - b);
+  const allowed = ws.filter((w) => w <= maxWidthMm);
+  return allowed.length ? allowed : ws;
+}
+
 /** Next standard width ≥ need, splitting into tiers above the max width. */
 export function pickTray(needMm: number, widths: number[], maxWidthMm: number): { widthMm: number; tiers: number } {
-  const ws = [...widths].sort((a, b) => a - b);
-  const allowed = ws.filter((w) => w <= maxWidthMm);
-  const list = allowed.length ? allowed : ws;
-  if (needMm <= 0) return { widthMm: list[0] ?? 0, tiers: 1 };
+  const list = trayWidths(widths, maxWidthMm);
+  if (!list.length || !(needMm > 0)) return { widthMm: list[0] ?? 0, tiers: 1 };
   for (let tiers = 1; tiers <= 10; tiers++) {
     const w = list.find((x) => x >= needMm / tiers - 1e-9);
     if (w) return { widthMm: w, tiers };
@@ -354,9 +374,91 @@ export function pickTray(needMm: number, widths: number[], maxWidthMm: number): 
   return { widthMm: list[list.length - 1], tiers: Math.ceil(needMm / list[list.length - 1]) };
 }
 
+/** Width used on one tier once a cable is added: `used` mm so far, `prev` = the cable before it (0 = empty tier). */
+export type TierUse = (used: number, prev: number, d: number) => number;
+/** Side by side, with a clearance after each cable from its own (the larger) diameter. */
+export const sideBySide = (clearance: (d: number) => number): TierUse => (used, prev, d) => (prev > 0 ? used + clearance(prev) : 0) + d;
+/** Bunched: the width the cables' area needs at the fill limit. */
+export const byArea = (depthMm: number, fillPct: number): TierUse => (used, _prev, d) => used + (Math.PI * d * d) / 4 / (depthMm * (fillPct / 100));
+
+/** Whole cables (largest first) onto tiers of one width. `tierOf` gives each cable's tier; without it the cables
+ * do not fit, or, when `sure` is false, no arrangement was found in a limited search. */
+export function packTiers(ds: number[], tiers: number, widthMm: number, tierUse: TierUse): { tierOf?: number[]; sure: boolean } {
+  if (ds.length && !(ds[0] <= widthMm + 1e-9)) return { sure: true };
+  const room = widthMm + 1e-9;
+  const used: number[] = Array.from({ length: Math.min(tiers, Math.max(1, ds.length)) }, () => 0), prev = used.map(() => 0);
+  const tierOf: number[] = [];
+  // Each cable on the first tier with room for it: enough nearly always.
+  for (const d of ds) {
+    const t = used.findIndex((u, i) => tierUse(u, prev[i], d) <= room);
+    if (t < 0) break;
+    used[t] = tierUse(used[t], prev[t], d); prev[t] = d;
+    tierOf.push(t);
+  }
+  if (tierOf.length === ds.length) return { tierOf, sure: true };
+  if (used.length === 1) return { sure: true };
+  if (ds.length > 40) return { sure: false };
+  // Else try the other arrangements, within a limit.
+  used.fill(0); prev.fill(0); tierOf.length = 0;
+  let steps = 0;
+  const place = (i: number): boolean => {
+    if (i === ds.length) return true;
+    const tried = new Set<string>();
+    for (let t = 0; t < used.length; t++) {
+      if (++steps > 20000) return false;
+      const u = used[t], p = prev[t], next = tierUse(u, p, ds[i]);
+      if (next > room || tried.has(`${u}|${p}`)) continue;
+      tried.add(`${u}|${p}`);
+      used[t] = next; prev[t] = ds[i]; tierOf[i] = t;
+      if (place(i + 1)) return true;
+      used[t] = u; prev[t] = p;
+    }
+    return false;
+  };
+  if (place(0)) return { tierOf, sure: true };
+  return { sure: steps <= 20000 };
+}
+
+/** The tray for whole cables (largest first): the size `pickTray` gives for the width needed, or the next one
+ * (wider, then one more tier) that every cable fits. No `tierOf`: the largest cable alone is too much for the
+ * widest tray (wider than it, or over its fill limit). */
+export function fitTray(ds: number[], needMm: number, widths: number[], maxWidthMm: number, tierUse: TierUse): { widthMm: number; tiers: number; tierOf?: number[] } {
+  const first = pickTray(needMm, widths, maxWidthMm);
+  const list = trayWidths(widths, maxWidthMm);
+  if (!list.length || (ds.length && !packTiers([ds[0]], 1, list[list.length - 1], tierUse).tierOf)) return first;
+  for (let tiers = first.tiers; tiers <= Math.max(first.tiers, ds.length); tiers++) {
+    for (const widthMm of list) {
+      if (widthMm * tiers < needMm - 1e-9 * tiers) continue;
+      const { tierOf } = packTiers(ds, tiers, widthMm, tierUse);
+      if (tierOf) return { widthMm, tiers, tierOf };
+    }
+  }
+  return first;
+}
+
+const positive = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v) && v > 0;
+export const isFillPct = (v: number) => positive(v) && v <= 100;
+
+/** Settings that can't be used, each replaced by its usual value so that the figures stay readable; `problems`
+ * says what to correct (the route is then never "OK"). */
+function usableSettings(s: ReturnType<typeof routeSettings>, widths: number[]) {
+  const problems: string[] = [];
+  const out = { ...s, widths };
+  const D = TRAY_DEFAULTS;
+  if (!positive(s.depthMm)) { out.depthMm = D.depthMm; problems.push(`Tray depth is not valid — enter it (${D.depthMm} mm used here)`); }
+  if (!isFillPct(s.fillPct)) { out.fillPct = D.fillPct; if (s.method === 'fill') problems.push(`Fill limit is not valid — enter 1 to 100 % (${D.fillPct} % used here)`); }
+  if (!(Number.isFinite(s.sparePct) && s.sparePct >= 0)) { out.sparePct = D.sparePct; problems.push(`Spare is not valid — enter 0 % or more (${D.sparePct} % used here)`); }
+  if (!(Number.isFinite(s.spacingMm) && s.spacingMm >= 0)) { out.spacingMm = D.spacingMm; if (s.method === 'spacing' && s.spacing === 'mm') problems.push(`Spacing is not valid — enter 0 mm or more (${D.spacingMm} mm used here)`); }
+  if (!widths.some(positive)) { out.widths = TRAY_WIDTHS; problems.push('No tray widths are set — the standard widths are used here'); }
+  return { s: out, problems };
+}
+
+/** Notes of `sizeRoute` about the tray it picked, not about the cables: they do not apply to another width. */
+export const isTrayNote = (note: string) => /^Fill \d|^\d+ tiers? of |^Grouping for more than|is wider than the \d+ mm tray$|cable alone is over the /.test(note);
+
 export function sizeRoute(project: Project, planIn: TrayPlan, route: TrayRoute): TrayResult {
   const plan = { ...planIn, settings: { ...TRAY_DEFAULTS, ...planIn.settings } };
-  const s = routeSettings(plan, route);
+  const { s, problems } = usableSettings(routeSettings(plan, route), plan.settings.widths);
   const lines = trayLines(project, plan, route);
   const notes: string[] = [];
   // Every cable, largest first (the usual laying order), numbered by line.
@@ -371,12 +473,19 @@ export function sizeRoute(project: Project, planIn: TrayPlan, route: TrayRoute):
     ? Math.max(0, ds.length - 1) * s.spacingMm
     : ds.slice(0, -1).reduce((a, d) => a + d * SPACING_FACTOR[sp], 0);
   const area = ds.reduce((a, d) => a + (Math.PI * d * d) / 4, 0);
-  const occupied = s.method === 'fill' ? (s.depthMm > 0 && s.fillPct > 0 ? area / ((s.fillPct / 100) * s.depthMm) : 0) : sumOd + clearance;
+  const occupied = s.method === 'fill' ? area / ((s.fillPct / 100) * s.depthMm) : sumOd + clearance;
   const required = occupied * (1 + s.sparePct / 100);
-  const auto = pickTray(required, plan.settings.widths, plan.settings.maxWidthMm);
+  const tierUse = s.method === 'fill' ? byArea(s.depthMm, s.fillPct) : sideBySide((d) => (sp === 'mm' ? s.spacingMm : d * SPACING_FACTOR[sp]));
+  const auto = fitTray(ds, required, s.widths, plan.settings.maxWidthMm, tierUse);
   const manual = route.widthMm !== undefined || route.tiers !== undefined;
-  const widthMm = route.widthMm ?? auto.widthMm;
-  const tiers = route.tiers ?? (route.widthMm !== undefined ? Math.max(1, Math.ceil(required / route.widthMm - 1e-9)) : auto.tiers);
+  // A chosen width or number of tiers that can't be used is ignored, and said.
+  const ownWidth = positive(route.widthMm) ? route.widthMm : undefined;
+  const ownTiers = positive(route.tiers) && Number.isInteger(route.tiers) ? route.tiers : undefined;
+  if (route.widthMm !== undefined && ownWidth === undefined) problems.push('Chosen tray width is not valid — the automatic width is used here');
+  if (route.tiers !== undefined && ownTiers === undefined) problems.push('Chosen number of tiers is not valid — enter a whole number (the automatic number is used here)');
+  const widthMm = ownWidth ?? auto.widthMm;
+  const tiers = ownTiers ?? (ownWidth !== undefined ? fitTray(ds, required, [ownWidth], ownWidth, tierUse).tiers : auto.tiers);
+  const packed = packTiers(ds, tiers, widthMm, tierUse);
   const total = widthMm * tiers;
   const spareActual = occupied > 0 ? (total / occupied - 1) * 100 : 100;
   const fillActual = total * s.depthMm > 0 ? (area / (total * s.depthMm)) * 100 : 0;
@@ -393,11 +502,20 @@ export function sizeRoute(project: Project, planIn: TrayPlan, route: TrayRoute):
 
   let status: TrayResult['status'] = 'ok';
   if (total < occupied - 1e-6) { status = 'bad'; notes.push('The cables do not fit the selected tray'); }
+  else if (maxOd > widthMm + 1e-9) { status = 'bad'; notes.push(`The ${maxOd.toFixed(0)} mm cable is wider than the ${widthMm} mm tray`); }
+  else if (s.method === 'fill' && tierUse(0, 0, maxOd) > widthMm + 1e-9) { status = 'bad'; notes.push(`The ${maxOd.toFixed(0)} mm cable alone is over the ${s.fillPct} % fill limit of a ${widthMm} mm tray — use a deeper or wider tray`); }
+  else if (!packed.tierOf && packed.sure) { status = 'bad'; notes.push(`The cables can't be shared out whole over ${tiers} tiers of ${widthMm} mm — use a wider tray or another tier`); }
+  else if (!packed.tierOf) { status = 'warn'; notes.push(`Check that the cables can be shared out whole over ${tiers} tiers of ${widthMm} mm`); }
   else if (total < required - 1e-6) { status = 'warn'; notes.push(`Spare ${spareActual.toFixed(0)} % — less than ${s.sparePct} %`); }
   if (s.method === 'spacing' && fillActual > 50) notes.push(`Fill ${fillActual.toFixed(0)} % of the tray depth`);
+  const warn = (note: string) => { notes.push(note); if (status === 'ok') status = 'warn'; };
+  if (maxOd > s.depthMm) warn(`Largest cable (${maxOd.toFixed(0)} mm) is taller than the ${s.depthMm} mm side — use a deeper tray`);
+  if (ds.length && problems.length) { notes.push(...problems); status = 'bad'; }
   const missing = lines.filter((l) => l.missing);
   if (missing.length) { notes.push(`${missing.length} cable${missing.length === 1 ? '' : 's'} without a size`); if (status === 'ok') status = 'warn'; }
   if (lines.some((l) => l.unknownSize)) notes.push('Some sizes are not in the cable data — the next size up is used');
+  if (ok.some((l) => l.noOd === 'above')) warn('Some cables are bigger than any size in the cable data, so they are drawn too small — enter their diameter');
+  if (ok.some((l) => l.noOd === 'none')) warn('Some cables have no diameter in the cable data — enter their diameter');
   if (tiers > 1) notes.push(`${tiers} tiers of ${widthMm} mm`);
   if (ok.some((l) => l.fireRated) && ok.some((l) => !l.fireRated && !l.ecc)) {
     notes.push('Fire-rated and other cables share this route — segregate them (separate tray or a divider)');
@@ -414,7 +532,7 @@ export function sizeRoute(project: Project, planIn: TrayPlan, route: TrayRoute):
     autoWidthMm: auto.widthMm, autoTiers: auto.tiers,
     widthMm, tiers, depthMm: s.depthMm, manual,
     sparePctActual: spareActual, fillPctActual: fillActual,
-    kgPerM: kg, bendMm: bendLine?.bendMm ?? 0, bendEstimated: bendLine?.bendEstimated ?? false, loadedPerTier, arrangement, groupFactor, laid, status, notes
+    kgPerM: kg, bendMm: bendLine?.bendMm ?? 0, bendEstimated: bendLine?.bendEstimated ?? false, loadedPerTier, arrangement, groupFactor, laid, ...(packed.tierOf ? { tierOf: packed.tierOf } : {}), status, notes
   };
 }
 
@@ -483,6 +601,10 @@ export interface TrayQuantity {
  * the standard tray lengths. */
 export function trayQuantities(results: TrayResult[], settings: Partial<TraySettings> = {}): TrayQuantity[] {
   const s = { ...TRAY_DEFAULTS, ...settings };
+  // Whole steps in a length: 8.4 m at 1.2 m is 7, not 8 (the division gives 7.000000000000001).
+  const supportM = positive(s.supportSpacingM) ? s.supportSpacingM : TRAY_DEFAULTS.supportSpacingM;
+  const pieceM = positive(s.lengthM) ? s.lengthM : TRAY_DEFAULTS.lengthM;
+  const steps = (len: number, step: number) => Math.ceil(len / step - 1e-9);
   const m = new Map<string, TrayQuantity>();
   for (const r of results) {
     if (!r.cableCount) continue;
@@ -498,8 +620,8 @@ export function trayQuantities(results: TrayResult[], settings: Partial<TraySett
     q.reducers += (fit.reducers ?? 0) * t;
     q.risers += (fit.risers ?? 0) * t;
     if (len > 0) {
-      q.supports += (Math.ceil(len / s.supportSpacingM) + 1) * t;
-      q.couplers += Math.max(0, Math.ceil(len / s.lengthM) - 1) * t;
+      q.supports += (steps(len, supportM) + 1) * t;
+      q.couplers += Math.max(0, steps(len, pieceM) - 1) * t;
     }
     if (s.covers) q.coverM += len * t;
     q.routes.push(r.route.name);

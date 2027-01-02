@@ -1,4 +1,5 @@
 import { boardDemandKva, standbyBoards } from './sizing';
+import { generatorLead } from '../model/generatorSets';
 import { designCurrentA, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, standbyMaxZ, standbyXdPct } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { isMotor, motorStartDipPct, startingKva } from './motor';
@@ -61,10 +62,12 @@ export function generatorScenario(project: Project): GeneratorScenario {
     }
     return out;
   };
+  const onSet = (s: Board) => sources.filter((x) => generatorLead(project, x).id === generatorLead(project, s).id);
   const generators = sources.map((s): GeneratorRun => {
     const kva = s.standby!.kva;
-    const demandKva = boardDemandKva(scenario, s.id);
-    const zone = below(s.id);
+    // One set feeding several boards carries them all.
+    const fed = onSet(s), demandKva = fed.reduce((a, x) => a + boardDemandKva(scenario, x.id), 0);
+    const zone = new Set(fed.flatMap((x) => [...below(x.id)]));
     const motor = feeders
       .filter((f) => zone.has(f.boardId) && isMotor(f))
       .sort((a, b) => startingKva(b) - startingKva(a))[0];

@@ -1,4 +1,5 @@
 import { boardDiversity, boardOf, feedersOn, memoized } from './network';
+import { riserShare } from './riserShare';
 import { recordedPQ } from '../model/existing';
 import { switchedOnBoard } from './capSwitching';
 import { firePhasePQ, normalKw, runningKw } from './circuitDuty';
@@ -175,7 +176,7 @@ export function dominantLoadType(f: Feeder, board: Board | undefined): LoadType 
 
 /** What the board above an incomer sees on its phases: a single-phase (2-core) incomer puts everything on its one phase
  * (supplyPhaseOf), or, when that is not known, evenly on the three, as a single-phase circuit with no phase. */
-const onIncomer = (project: Project, incomer: Feeder, sub: PhasePQ): PhasePQ => {
+export const onIncomer = (project: Project, incomer: Feeder, sub: PhasePQ): PhasePQ => {
   if (incomer.cores !== 2) return sub;
   const p = sub.R.p + sub.Y.p + sub.B.p, q = sub.R.q + sub.Y.q + sub.B.q, on = supplyPhaseOf(project, incomer);
   const at = (ph: 'R' | 'Y' | 'B') => (on ? { p: ph === on ? p : 0, q: ph === on ? q : 0 } : { p: p / 3, q: q / 3 });
@@ -223,7 +224,8 @@ function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, co
   for (const f of feedersOn(project, boardId)) {
     if (f.feedsBoardId) {
       const sub = onIncomer(project, f, normalPhasePQ(project, f.feedsBoardId, seen, cov, loadsOnly));
-      for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p += sub[ph].p; out[ph].q += sub[ph].q; }
+      const k = riserShare(project, f);
+      for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p += sub[ph].p * k; out[ph].q += sub[ph].q * k; }
       continue;
     }
     if (cov && f.existing) continue;
@@ -269,9 +271,10 @@ function normalPhaseKw(project: Project, boardId: string, seen: Set<string>, cov
     if (f.generation && !f.feedsBoardId) continue;
     if (f.feedsBoardId) {
       const sub = incomerPhaseKw(project, f, normalPhaseKw(project, f.feedsBoardId, seen, cov));
-      out.R += sub.R;
-      out.Y += sub.Y;
-      out.B += sub.B;
+      const k = riserShare(project, f);
+      out.R += sub.R * k;
+      out.Y += sub.Y * k;
+      out.B += sub.B * k;
       continue;
     }
     const kw = normalKw(f);

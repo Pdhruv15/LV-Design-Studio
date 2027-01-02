@@ -1,4 +1,4 @@
-import { onRoute, pickTray, routeSettings, sizeRoute, trayPlanOf } from '../calc/cableTray';
+import { isTrayNote, onRoute, pickTray, routeSettings, sizeRoute, trayPlanOf } from '../calc/cableTray';
 import type { Project, SketchItem, TrayRoute } from '../types';
 
 /** The inspector is deliberately bounded: it is an on-demand CAD check, not a persistent route model. */
@@ -43,6 +43,7 @@ interface RouteCheck {
   method: 'spacing' | 'fill';
   sparePct: number;
   occupiedMm: number;
+  largestMm: number;
   requiredMm: number;
   recommendedWidthMm: number;
   recommendedTiers: number;
@@ -79,7 +80,9 @@ function checkedRoute(project: Project, route: TrayRoute): RouteCheck | undefine
   const fillNeedMm = settings.depthMm > 0 && settings.fillPct > 0
     ? result.cableAreaMm2 / (settings.depthMm * settings.fillPct / 100)
     : 0;
-  const recommended = pickTray(Math.max(result.requiredMm, fillNeedMm), plan.settings.widths, plan.settings.maxWidthMm);
+  // The schedule's own size (whole cables on every tier), or a bigger one where the fill limit asks for it.
+  const byFill = pickTray(Math.max(result.requiredMm, fillNeedMm), plan.settings.widths, plan.settings.maxWidthMm);
+  const recommended = byFill.widthMm * byFill.tiers > result.autoWidthMm * result.autoTiers ? byFill : { widthMm: result.autoWidthMm, tiers: result.autoTiers };
   return {
     depthMm: settings.depthMm,
     cableCount: result.cableCount,
@@ -88,12 +91,13 @@ function checkedRoute(project: Project, route: TrayRoute): RouteCheck | undefine
     method: settings.method,
     sparePct: settings.sparePct,
     occupiedMm: result.occupiedMm,
+    largestMm: result.laid[0]?.odMm ?? 0,
     requiredMm: result.requiredMm,
     recommendedWidthMm: recommended.widthMm,
     recommendedTiers: recommended.tiers,
     complete: result.lines.length > 0 && result.lines.every((line) => !line.missing),
-    // Fill and tier notes describe the automatic schedule tray. This inspector recalculates both for each installed run.
-    notes: result.notes.filter((note) => !/^Fill |^\d+ tiers? of /.test(note))
+    // Notes on the automatic schedule tray do not apply here: each installed run is checked at its own width.
+    notes: result.notes.filter((note) => !isTrayNote(note))
   };
 }
 
@@ -137,7 +141,7 @@ export function checkLvContainment(project: Project, items: readonly SketchItem[
     };
 
     const fillPct = checked.fillPct(tray.widthMm);
-    const tooNarrow = tray.widthMm + 1e-6 < checked.occupiedMm;
+    const tooNarrow = tray.widthMm + 1e-6 < Math.max(checked.occupiedMm, checked.largestMm);
     const overFill = fillPct > checked.fillLimitPct + 1e-6;
     const lowSpare = tray.widthMm + 1e-6 < checked.requiredMm;
     const notes = [...checked.notes];

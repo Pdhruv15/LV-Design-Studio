@@ -467,7 +467,7 @@ function RouteCard({ project, plan, res, boards, onProject, onRoute, onRemove, o
                   </td>
                   <td className="m">{l.ecc ? '' : manual ? `${r.name} only` : l.path ?? r.name}</td>
                   <td>{l.ecc ? l.qty : <Num value={c?.qty} placeholder={String(l.qty)} width={44} title={manual ? 'Number of cables' : 'Blank = the parallel runs of the design'} onSet={(v) => setCable(c?.id, l.feederId, { qty: v === undefined ? undefined : Math.max(1, Math.round(v)) })} />}</td>
-                  <td className={l.unknownSize ? 'warn' : undefined} title={l.unknownSize ? 'Size not in the cable data — next size up' : undefined}>
+                  <td className={l.unknownSize || l.noOd ? 'warn' : undefined} title={l.unknownSize ? 'Size not in the cable data — next size up' : l.noOd ? 'Not in the cable data — enter the diameter' : undefined}>
                     {l.ecc ? f1(l.odMm) : <Num value={c?.odMm} placeholder={f1(l.odMm)} width={52} title="Blank = from the cable data" onSet={(v) => setCable(c?.id, l.feederId, { odMm: v || undefined })} />}
                   </td>
                   <td>{txt.weight(l.kgPerM)}</td>

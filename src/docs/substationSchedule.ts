@@ -1,4 +1,5 @@
 import type { Board, Feeder, Project } from '../types';
+import { interlockGroups } from '../model/interlocks';
 import { incomerDeviceOf, settingsOf } from '../types';
 import { txRatio } from '../calc/hvSupply';
 import { dutyOf, fireLoad, normalKw } from '../calc/circuitDuty';
@@ -12,6 +13,7 @@ import { sizeGeneratorByBoards } from '../calc/txGen';
 import { groupBoardWays } from '../model/boardRiserWays';
 import type { DrawingSet } from '../model/drawingSet';
 import { genTag } from '../model/earthingPlan';
+import { generatorBoards } from '../model/generatorSets';
 import { boardLocation } from '../model/levels';
 import { refRuns } from '../model/scheduleSet';
 import { mainOf, txName } from '../model/transformers';
@@ -133,7 +135,10 @@ function outages(p: Project, mains: Board[], tag: (id: string) => string, notes:
   const over = cases.filter((c) => c.all && c.all.pct > 100 + 1e-6), shed = over.length > 0 && cooling.length > 0;
   const what = cooling.every((f) => /chiller/i.test(f.name || f.id)) ? 'Chillers' : 'HVAC loads';
   const still = over.filter((c) => !c.less || c.less.pct > 100 + 1e-6);
-  if (cases.some((c) => c.all && c.all.with !== NONE) && !(p.ties ?? []).some((t) => t.closed)) notes.push('A coupler closes only with one of its two incomers open.');
+  if (cases.some((c) => c.all && c.all.with !== NONE) && !(p.ties ?? []).some((t) => t.closed || t.interlock === false)) {
+    const locks = interlockGroups(p);
+    notes.push(`A coupler closes only with one of its two incomers open${locks.length ? ` (${locks.map((g) => `interlock ${g.id}: ${g.closed} of ${g.of} closed`).join('; ')})` : ''}.`);
+  }
   if (shed && still.length < over.length) notes.push(`With a transformer out and all loads on, the one that carries both boards is over its rating. The ${what === 'Chillers' ? 'chillers' : `HVAC loads of the main boards (${cooling.map((f) => f.id).join(', ')})`} must be off before the changeover.`);
   if (still.length) notes.push(`With ${list(still.map((c) => tag(c.b.id)))} out, the load is over the rating of the transformer in service${shed ? ` even with the ${what === 'Chillers' ? 'chillers' : 'HVAC loads'} off` : ''}: other loads must be switched off first.`);
   return {
@@ -147,7 +152,7 @@ function outages(p: Project, mains: Board[], tag: (id: string) => string, notes:
 
 /** The boards on the standby generator and its loading. */
 function generator(p: Project, notes: string[]): SheetTable | undefined {
-  const sets = boardsInSupplyOrder(p).filter((b) => b.standby);
+  const sets = generatorBoards(p);
   if (!sets.length) return undefined;
   const g = sizeGeneratorByBoards(p), on = g.picks.filter((x) => !x.within && x.pct > 0), limit = settingsOf(p).generatorMaxLoadingPct;
   const name = sets.length === 1 ? genTag(0) : `${genTag(0)} to ${genTag(sets.length - 1)}`, kva = g.installedKva ?? 0;

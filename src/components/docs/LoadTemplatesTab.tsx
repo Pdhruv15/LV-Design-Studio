@@ -73,7 +73,7 @@ export function LoadTemplatesTab({ groups, coincidence, onAdd }: { groups: LaGro
           </tbody>
         </table>
       </div>
-      <p className="lg-hint">Demand kW includes the diversity factor between units ({f2(g.df)}).{coincidence < 1 ? ` The project coincidence factor on Summary (${f2(coincidence)}) reduces the project's maximum demand once more: set it to 1 for a single home.` : ''}</p>
+      <p className="lg-hint">Demand kW includes the diversity factor of the group ({f2(g.df)}).{coincidence < 1 ? ` The diversity factor between groups on Summary (${f2(coincidence)}) reduces the project's maximum demand once more: set it to 1 for a single home.` : ''}</p>
     </div>
   );
 }

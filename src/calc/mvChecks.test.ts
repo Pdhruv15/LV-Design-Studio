@@ -197,6 +197,15 @@ describe('mvSourceChecks', () => {
     });
   });
 
+  it('fails the genset check when the island load is above the running sets', () => {
+    const [res] = mvSourceChecks(makeProject([{ ...DG, kva: 1000 }]));
+    expect(byLabel(res.checks, 'Genset minimum load')).toEqual({
+      label: 'Genset minimum load',
+      status: 'bad',
+      text: 'Gensets at 162.5 % load in an island: overloaded, shed load or add sets'
+    });
+  });
+
   it('mixed project shows generation share, min load warn, step-up pass/fail and battery hours', () => {
     const pvStepOk: MvSource = { ...PV, stepUp: { kva: 5000, zPct: 6, lvKv: 0.69 } };
     const bessStepOver: MvSource = { ...BESS, kwh: 4000, stepUp: { kva: 1600, zPct: 6, lvKv: 0.4 } };

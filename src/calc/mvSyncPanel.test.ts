@@ -182,7 +182,6 @@ describe('suggestCubicles and mergeSuggestion', () => {
       ['vt:A', 'bus-vt', 'A'],
       ['out:A', 'outgoing', 'A'],
       ['section', 'bus-section', 'A'],
-      ['riser', 'bus-riser', 'B'],
       ['gen:DG-1#3', 'generator', 'B'],
       ['vt:B', 'bus-vt', 'B'],
       ['out:B', 'outgoing', 'B'],
@@ -203,9 +202,9 @@ describe('suggestCubicles and mergeSuggestion', () => {
     ]);
   });
 
-  it('mergeSuggestion keeps stored cubicles/order and adds only missing sets, bus VTs and bus section/riser', () => {
+  it('mergeSuggestion keeps stored cubicles/order and adds only missing sets, bus VTs and the bus section', () => {
     const p = makeProject({ mvSources: [{ ...DG3, units: 4 }] });
-    // Stored panel has only G1, G2 on A, a custom outgoing on B, and is missing G3, G4, VTs, section, riser.
+    // Stored panel has only G1, G2 on A, a custom outgoing on B, and is missing G3, G4, VTs and the bus section.
     const stored: MvSyncPanel = {
       id: 'SYNC:GRID-1',
       name: 'MV-SYNC-1',
@@ -226,11 +225,20 @@ describe('suggestCubicles and mergeSuggestion', () => {
     const g4 = merged.find((c) => c.sourceId === 'DG-1' && c.setNo === 4)!;
     expect(g3.section).toBe('B');
     expect(g4.section).toBe('B');
-    // Missing VTs, bus section and bus riser added.
+    // Missing VTs and bus section added, the section between A and B.
     expect(merged.some((c) => c.type === 'bus-vt' && c.section === 'A')).toBe(true);
     expect(merged.some((c) => c.type === 'bus-vt' && c.section === 'B')).toBe(true);
     expect(merged.some((c) => c.type === 'bus-section')).toBe(true);
-    expect(merged.some((c) => c.type === 'bus-riser')).toBe(true);
+    expect(merged.map((c) => c.type === 'bus-section' ? '|' : c.section).join('')).toMatch(/^A+\|B+$/);
+  });
+
+  it('leaves the bus riser row out of a panel written down with one', () => {
+    const p = makeProject();
+    const cubicles = suggestCubicles(p, { gridSourceId: 'GRID-1', sections: 2 });
+    const old = [...cubicles.slice(0, 5), { id: 'riser', type: 'bus-riser', section: 'B' } as unknown as (typeof cubicles)[number], ...cubicles.slice(5)];
+    const panel = syncPanelsOf({ ...p, mvSyncPanels: [{ id: 'SYNC:GRID-1', name: 'MV-SYNC-1', gridSourceId: 'GRID-1', cubicles: old }] })[0];
+    expect(panel.cubicles).toEqual(cubicles);
+    expect(syncPanel(p, panel).rows.map((r) => r.no)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9']);
   });
 });
 
@@ -290,19 +298,13 @@ describe('syncPanel core electrical calculations', () => {
     expect(busSec.cableMm2).toBeUndefined();
     expect(busSec.relays).toEqual(['25', '50/51', '50N/51N']);
 
-    // Bus VT, bus riser, spare: no breaker/CT/cable except spare's breaker.
+    // Bus VT, spare: no breaker/CT/cable except spare's breaker.
     const vtA = res.rows.find((r) => r.cubicle.id === 'vt:A')!;
     expect(vtA.name).toBe('Bus VT A');
     expect(vtA.breakerA).toBeUndefined();
     expect(vtA.ctPrimaryA).toBeUndefined();
     expect(vtA.cableMm2).toBeUndefined();
     expect(vtA.relays).toEqual(['27/59', '81']);
-
-    const riser = res.rows.find((r) => r.cubicle.id === 'riser')!;
-    expect(riser.breakerA).toBeUndefined();
-    expect(riser.ctPrimaryA).toBeUndefined();
-    expect(riser.cableMm2).toBeUndefined();
-    expect(riser.relays).toEqual([]);
 
     const spare = res.rows.find((r) => r.cubicle.id === 'spare:B')!;
     expect(spare.breakerA).toBe(630);

@@ -102,13 +102,13 @@ describe('panel schedule', () => {
   });
 
   it('names the supply, the incomer and the fire-rated cables', () => {
-    expect(info('MB-1')).toMatchObject({ 'Fed from': 'TX-1, 1000 kVA, 11 / 0.415 kV', Incomer: '1600 A TP ACB, 50 kA', 'Surge protection': 'Type 1+2' });
+    expect(info('MB-1')).toMatchObject({ 'Fed from': 'TX-1, 1000 kVA, 11 / 0.415 kV', Incomer: '1600 A 4P ACB, 50 kA', 'Surge protection': 'Type 1+2' });
     expect(info('SB-F1')['Fed from']).toBe('MB-1, Riser A');
     expect(info('EB')).toMatchObject({ 'Fed from': 'MB-1; standby generator 100 kVA', Incomer: 'ATS 160 A 4P, AC-33B' });
     expect(info('EB')['Incoming cable']).toMatch(/ECC FR, 20 m$/);
     expect(row('EB', 'LIFT')[col('cable')]).toMatch(/^4C 70 mm² \+ 1C \d+ mm² ECC FR$/);
     expect(row('MB-1', 'P-1')[col('cable')]).not.toContain('FR');
-    expect(at('MB-1').notes).toContain('Coupler BC-9 to MB-2, 1000 A, is normally open.');
+    expect(at('MB-1').notes).toContainEqual(expect.stringMatching(/^Coupler BC-9 to MB-2, 1000 A 4P, is normally open\./));
     expect(at('MB-1').table.lines).toEqual(['Main board 1. Single line diagram: E-SLD-001.']);
     expect(JSON.stringify(at('MB-1'))).not.toMatch(/DEWA|authority/i);
   });
@@ -149,7 +149,7 @@ describe('panel schedule sheet', () => {
     try {
       const pages = buildSheetDxfPages(block, '', 'A3', infoFor('MB-1'));
       expect(pages).toHaveLength(1);
-      for (const s of ['LOAD SCHEDULE', 'Breaker', 'Riser A', 'TOTAL OF THE WAYS', 'BOARD MAXIMUM DEMAND', 'NOTES', '1600 A TP ACB, 50 kA']) expect(pages[0].data).toContain(s);
+      for (const s of ['LOAD SCHEDULE', 'Breaker', 'Riser A', 'TOTAL OF THE WAYS', 'BOARD MAXIMUM DEMAND', 'NOTES', '1600 A 4P ACB, 50 kA']) expect(pages[0].data).toContain(s);
     } finally { globalThis.DOMParser = had; }
   });
 });

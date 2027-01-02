@@ -1,4 +1,5 @@
 import { fireView } from './circuitDuty';
+import { generatorLead } from '../model/generatorSets';
 import { boardTotals } from './summary';
 import { STANDARD_UPS_KVA } from './sizing';
 import type { Project } from '../types';
@@ -280,8 +281,9 @@ export function checkUpsLeading(project: Project, s: UpsSystem, selectedKva?: nu
   const gen = generatorBoard(project, s.boardId);
   if (!gen) return { status: 'not checked', ...own, issue: s.boardId ? 'No standby generator above this UPS: on the mains the transformer absorbs the leading kvar.' : 'Link the UPS to its board to check its leading kvar on the standby generator.' };
   const pct = s.genLeadingPct !== undefined && Number.isFinite(s.genLeadingPct) && s.genLeadingPct > 0 ? s.genLeadingPct : GEN_LEADING_KVAR_PCT;
+  const onSet = (b?: Project['boards'][number]) => b && generatorLead(project, b).id; // one set may feed several boards
   // Other UPSs on the same generator at their SLD rating (or their own datasheet filter kvar).
-  const others = (project.upsSystems ?? []).filter((u) => u.id !== s.id && u.boardId && generatorBoard(project, u.boardId)?.id === gen.id);
+  const others = (project.upsSystems ?? []).filter((u) => u.id !== s.id && u.boardId && onSet(generatorBoard(project, u.boardId)) === onSet(gen));
   const totalKvar = own.kvar + others.reduce((a, u) => a + filterKvar(project, u).kvar, 0);
   const genKva = gen.standby!.kva, limitKvar = (genKva * pct) / 100;
   const fail = totalKvar > limitKvar + 1e-9;

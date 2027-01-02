@@ -1,3 +1,4 @@
+import { sharedGeneratorOf } from './generatorSets';
 import { incomerDeviceOf, type Board, type BoardKind, type BusTie, type Feeder, type Project } from '../types';
 import { boardsInSupplyOrder } from '../calc/summary';
 import { faultWithUnits, impedanceToBoard, runsOf, upstreamVoltageDropPct } from '../calc/electrical';
@@ -63,7 +64,7 @@ export interface DbRiserRun {
   rowMin: number; rowMax: number; letter?: string; serves: string; /** Tap-off box rating, by board. */ tapOffA: Map<string, number>
 }
 export interface DbRiserMain {
-  board: Board; row: number; runs: DbRiserRun[]; fromLocal?: string; localEntries: boolean; sourceKva?: number; standbyKva?: number; hasStandby: boolean;
+  board: Board; row: number; runs: DbRiserRun[]; fromLocal?: string; localEntries: boolean; sourceKva?: number; standbyKva?: number; /** The board whose generator it shares. */ standbyAt?: string; hasStandby: boolean;
   changeover?: 'ATS' | 'ACB'; changeoverA?: number; incomer?: string; /** Fed from another panel through the changeover. */ mainsFrom?: string;
   /** Mains cable to the changeover of this panel, from this panel's busbar, and its breaker. */ feedsChangeover: { boardId: string; breaker: string }[]
 }
@@ -360,7 +361,7 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
     const device = incomerDeviceOf(board);
     return {
       board, row, runs: own, fromLocal: parent && sameFloor(board) && !busOf(board) && !board.standby ? parent : undefined,
-      localEntries: false, sourceKva: board.sourceKva, standbyKva: board.standby?.kva, hasStandby: !!board.standby,
+      localEntries: false, sourceKva: board.sourceKva, standbyKva: board.standby?.kva, hasStandby: !!board.standby, ...(sharedGeneratorOf(project, board) ? { standbyAt: sharedGeneratorOf(project, board) } : {}),
       changeover: board.standby ? board.standby.changeover ?? 'ATS' : undefined, changeoverA: board.standby?.atsRatingA ?? board.ratedCurrentA,
       incomer: device === 'MCCB-NA' ? 'MCCB (NA)' : device === 'ISOL' ? 'Isolator' : device, mainsFrom: board.standby ? parent : undefined,
       feedsChangeover: boards.filter((c) => c.upstreamId === board.id && c.standby && mainSet.has(c.id) && sameFloor(c) && !busOf(c)).map((c) => {

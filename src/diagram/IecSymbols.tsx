@@ -73,7 +73,7 @@ export function legendEntries(whole: Project): LegendEntry[] {
   const add = (key: string, label: string, draw: LegendEntry['draw']) => out.push({ key, label, draw });
   if (shown.some((b) => b.sourceKva)) add('tx', 'Transformer', (x, y) => <Sym id="tx" x={x} y={y} s={SYM_SCALE.legend} />);
   if (!only && shown.some((b) => !b.upstreamId && !!b.rmu?.trim())) add('rmu', SYMBOLS.rmu.label, (x, y) => <Sym id="rmu" x={x} y={y} s={SYM_SCALE.legend} />);
-  if (shown.some((b) => b.standby)) add('gen', 'Standby generator', (x, y) => <Sym id="gen" x={x} y={y} s={SYM_SCALE.legend} />);
+  if (shown.some((b) => b.standby && !b.standby.sharedWith)) add('gen', 'Standby generator', (x, y) => <Sym id="gen" x={x} y={y} s={SYM_SCALE.legend} />);
   if (shown.some((b) => b.standby && b.standby.changeover !== 'ACB')) add('ats', 'Automatic transfer switch (ATS), 4P switched neutral', (x, y) => <Sym id="ats" x={x - 5} y={y} s={SYM_SCALE.legend} />);
   if (riser) {
     const own = (key: SymbolId, s: number = SYM_SCALE.legend) => add(key, SYMBOLS[key].label, (x, y) => <Sym id={key} x={x} y={y} s={s} />);

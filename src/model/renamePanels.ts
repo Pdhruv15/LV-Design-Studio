@@ -10,7 +10,7 @@ import { prefixOf, roleOf } from './emergency';
  * report scopes — and circuit / incomer ids that carry the board's name
  * follow it (DB-037-R3 → DB-L3-07-R3, INC-DB-037 → INC-DB-L3-07). */
 
-const BOARD_KEYS = new Set(['boardId', 'feedsBoardId', 'upstreamId', 'sourceBoardId', 'fromBoardId']);
+const BOARD_KEYS = new Set(['boardId', 'feedsBoardId', 'upstreamId', 'sourceBoardId', 'fromBoardId', 'sharedWith']);
 const BOARD_LIST_KEYS = new Set(['boards', 'boardIds']);
 /** Lists of circuit ids (the voltage drop selection). */
 const FEEDER_LIST_KEYS = new Set(['vdSelection']);

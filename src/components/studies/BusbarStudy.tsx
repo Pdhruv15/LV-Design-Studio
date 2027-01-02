@@ -3,7 +3,7 @@ import { ask } from '../ConfirmDialog';
 import { useMemo, useState } from 'react';
 import { boardLocation } from '../../model/levels';
 import type { Project } from '../../types';
-import { boardsInSupplyOrder, boardSummary } from '../../calc/summary';
+import { boardsInSupplyOrder, boardSummary, boardTotals } from '../../calc/summary';
 import { iecDiversity, MATERIAL_LABEL, riserFromBuilding, newRiser, runsBothWays, sizeRiser, TYPICAL_BUSBAR_DATA, type BusbarData, type BusbarType, type BusMaterial, type BusRiser, type RiserFloor, type RiserResult } from '../../calc/busbar';
 import { boardTapOffInfo, DEFAULT_TAP_OFF_CABLE_WARN_M, tapOffCableWarnM } from '../../calc/busway';
 import { downstreamSummary } from '../../diagram/riserLayout';
@@ -35,6 +35,13 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
   const data: BusbarData = project.busbarData ?? TYPICAL_BUSBAR_DATA;
   const res = useMemo(() => (riser ? sizeRiser(project, riser) : undefined), [project, riser]);
   const atOne = useMemo(() => (riser && res?.allBoards && res.diversity < 1 ? sizeRiser(project, { ...riser, diversity: 1 }) : undefined), [project, riser, res]);
+  /** The source board's demand with and without this riser's diversity, where it feeds a floor's board. */
+  const inSource = useMemo(() => {
+    const src = riser && project.boards.find((b) => b.id === riser.sourceBoardId);
+    if (!src || !riser.floors.some((f) => f.boardId && project.feeders.some((x) => x.boardId === src.id && x.feedsBoardId === f.boardId))) return undefined;
+    const kw = (on: boolean) => boardTotals({ ...project, busRisers: project.busRisers?.map((r) => (r.id === riser.id ? { ...r, diversityInSource: on } : r)) }, src.id).demandKw;
+    return { off: kw(false), on: kw(true), typed: src.mdDemandFactor !== undefined };
+  }, [project, riser]);
   const alt = useMemo(() => (riser ? sizeRiser(project, { ...riser, material: riser.material === 'cu' ? 'al' : 'cu' }) : undefined), [project, riser]);
   const warnM = tapOffCableWarnM(project);
   const boardRows = useMemo(() => {
@@ -167,6 +174,12 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
                 </select>
                 {riser.diversity !== undefined && <input inputMode="decimal" value={riser.diversity} onChange={(e) => setRiser({ diversity: num(e.target.value) })} />}
               </label>
+              {inSource && (
+                <div>
+                  <label style={{ flexDirection: 'row', alignItems: 'center' }} title="On: the source board counts these floors after the riser's diversity. Off: it counts each floor's demand in full"><input type="checkbox" checked={!!riser.diversityInSource} onChange={(e) => setRiser({ diversityInSource: e.target.checked || undefined })} /> Count this diversity in the source board too</label>
+                  <span className="m">Off: {riser.sourceBoardId} {txt.power(inSource.off)} kW · On: {riser.sourceBoardId} {txt.power(inSource.on)} kW{inSource.typed ? `. A demand factor is typed on ${riser.sourceBoardId}: make sure it does not hold this diversity already` : ''}</span>
+                </div>
+              )}
               <label>Ambient (°C)<input inputMode="decimal" value={riser.ambientC ?? ''} placeholder={String(project.ambientC)} onChange={(e) => setRiser({ ambientC: num(e.target.value) })} /></label>
               <label>Straight length (m)<input inputMode="decimal" value={riser.elementM} onChange={(e) => setRiser({ elementM: num(e.target.value) ?? 3 })} /></label>
               <label>Elbows<input inputMode="numeric" value={riser.elbows} onChange={(e) => setRiser({ elbows: Math.max(0, Math.round(num(e.target.value) ?? 0)) })} /></label>
@@ -229,7 +242,7 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
                   {atOne && (
                     <>
                       <dt /><dd>
-                        <ul className="bb-notes"><li className="warn">Applied on top of the boards' maximum demand, which already has their demand factors. {riser.sourceBoardId ? `${riser.sourceBoardId}'s` : "The source board's"} MD form counts these boards at 1.0.</li></ul>
+                        <ul className="bb-notes"><li className="warn">Applied on top of the boards' maximum demand, which already has their demand factors.{riser.diversityInSource ? '' : ` ${riser.sourceBoardId ? `${riser.sourceBoardId}'s` : "The source board's"} MD form counts these boards at 1.0.`}</li></ul>
                         At 1.0: Ib {txt.current(atOne.designA)} A · {atOne.feederBreakerA} A breaker · {atOne.type ? `${atOne.type.ratingA} A ${MATERIAL_LABEL[riser.material].toLowerCase()}` : 'above the data'}{' '}
                         <button className="chip" onClick={() => setRiser({ diversityRule: 'forms', diversity: undefined })}>Use 1.0</button>
                       </dd>

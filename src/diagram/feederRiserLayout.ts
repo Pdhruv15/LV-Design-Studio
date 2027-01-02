@@ -1,4 +1,5 @@
 import { txName } from '../model/transformers';
+import { sharedGeneratorOf } from '../model/generatorSets';
 import type { Board, Feeder, Project } from '../types';
 import { boardsInSupplyOrder, boardTotals } from '../calc/summary';
 import { floorList, levelKey } from '../model/levels';
@@ -249,7 +250,7 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
     }
     if (r.standby) {
       const gx = x + 0.5 * COL, ay = yIn + 1.1 * U;
-      sources.push({ kind: 'gen', x: gx, y: srcY, title: 'GEN', sub: r.standby.kva ? `${r.standby.kva} kVA` : '' });
+      sources.push({ kind: 'gen', x: gx, y: srcY, title: 'GEN', sub: sharedGeneratorOf(project, r) ? `at ${sharedGeneratorOf(project, r)}` : r.standby.kva ? `${r.standby.kva} kVA` : '' });
       ats.push({ x, y: ay });
       wires.push({ points: [[x, yIn], [x, ay - ATS_REACH]] });
       const turn = ay + ATS_REACH + 0.35 * U;

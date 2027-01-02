@@ -10,7 +10,7 @@ import { boardTotals } from './summary';
 import { fmtUpTo } from '../util/format';
 
 /** MV bus generation checks: N−1 firm capacity, renewable/storage share, reverse power, islanding,
- * genset minimum load, step-up loading, battery hours, and MV switchboard fault rating. */
+ * genset minimum load and overload, step-up loading, battery hours, and MV switchboard fault rating. */
 
 export type MvCheckStatus = 'ok' | 'warn' | 'bad' | 'info';
 
@@ -424,10 +424,13 @@ export function mvSourceChecks(project: Project): MvGridChecks[] {
         const minLoadPct = Math.max(...gens.map((s) => (pos(s.minLoadPct) ? s.minLoadPct : 30)));
         const minY = Number.isInteger(minLoadPct) ? String(minLoadPct) : String(+minLoadPct.toFixed(1));
         const low = loadPct < minLoadPct - 1e-9;
+        const over = loadPct > 100 + 1e-9;
         checks.push({
           label: 'Genset minimum load',
-          status: low ? 'warn' : 'ok',
-          text: low
+          status: over ? 'bad' : low ? 'warn' : 'ok',
+          text: over
+            ? `Gensets at ${loadPct.toFixed(1)} % load in an island: overloaded, shed load or add sets`
+            : low
             ? `Gensets at ${loadPct.toFixed(1)} % load in an island (minimum ${minY} %)${otherKva > 0 ? ': PV / wind / BESS must curtail' : ''}`
             : `Gensets at ${loadPct.toFixed(1)} % load in an island (minimum ${minY} %)`
         });

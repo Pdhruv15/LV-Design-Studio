@@ -1,5 +1,6 @@
 import { singlePhaseWarning } from './singlePhaseLimit';
 import { normalKw } from './circuitDuty';
+import { generatorBoards } from '../model/generatorSets';
 import { supplyMode } from '../diagram/supplyPoint';
 import { checkReferences } from '../model/integrity';
 import { ambientCheck, cableDataFindings } from './cableTable';
@@ -89,7 +90,7 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   const substations = new Set(mains.filter((b) => supplyMode(b) === 'transformer').map((b) => (b.substation || b.rmu || 'SUBSTATION-01').toUpperCase())).size;
 
   // Generators.
-  const generators = project.boards.filter((b) => b.standby).map((b) => ({ boardId: b.id, kva: b.standby!.kva }));
+  const generators = generatorBoards(project).map((b) => ({ boardId: b.id, kva: b.standby!.kva }));
   const gen = generators.length ? sizeGeneratorByBoards(project) : undefined;
   const genKva = generators.reduce((a, g) => a + g.kva, 0);
 
@@ -226,7 +227,7 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
     else if (!c.ok) todo.push({ status: 'bad', text: `${c.board.id}: busbar Icw ${fig.fault(c.icwKa)} kA (1 s) is below the ${fig.fault(c.faultKa)} kA fault level`, go: { view: 'design', boardId: c.board.id } });
   }
   if (full) for (const r of risers) {
-    if (!r.type || r.icwOk === false) todo.push({ status: 'bad', text: `${r.riser.name}: ${!r.type ? 'above the busway data' : 'Icw below the fault level'}`, go: { view: 'busbar' } });
+    if (r.invalid || !r.type || r.icwOk === false) todo.push({ status: 'bad', text: `${r.riser.name}: ${r.invalid ? 'data missing or not valid' : !r.type ? 'above the busway data' : 'Icw below the fault level'}`, go: { view: 'busbar' } });
     else if (r.icwAssumed) todo.push({ status: 'warn', text: `${r.riser.name}: Icw not verified: source fault level assumed`, go: { view: 'busbar' } });
   }
   if (full) for (const u of project.upsSystems ?? []) {

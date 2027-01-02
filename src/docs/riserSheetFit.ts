@@ -4,7 +4,7 @@ import { buildAnnotations } from '../diagram/annotations';
 import type { PanelSheetOpts } from '../diagram/panelSheetParts';
 import { riserSheetDrawing, type RiserSheet } from '../diagram/riserSheet';
 import { borderOf } from '../model/titleBlock';
-import { drawingAreaMm, drawnProject, fromSheetLabels, furnitureOf, minMmPerPx, sheetReserveMm, type DrawingSet, type DrawingSheet, type SheetSize } from '../model/drawingSet';
+import { drawingAreaMm, drawnProject, fromSheetLabels, furnitureOf, minMmPerPx, sheetReserveMm, tiesOffSheet, type DrawingSet, type DrawingSheet, type SheetSize } from '../model/drawingSet';
 import { fmtFixed } from '../util/format';
 
 /** Drawing scales (mm per unit) tried on a paper, largest first: 9-unit text at 2.25 mm on A3, 2.8 mm on larger paper, and
@@ -23,7 +23,7 @@ export function riserSheetOn(project: Project, set: DrawingSet, s: DrawingSheet,
  * holds it. `draw` lays the panel out for a drawing area. */
 export function fitPanel<T extends { fits: boolean }>(project: Project, set: DrawingSet, s: DrawingSheet, id: string, cableRefs: boolean, draw: (o: PanelSheetOpts) => T): { drawing: T; size: SheetSize } | undefined {
   const reserve = sheetReserveMm(set, s), min = minMmPerPx(furnitureOf(set, s)), area = (x: SheetSize) => borderOf(project, x)?.border.area;
-  const fedFrom = fromSheetLabels(project, set, s)[id];
+  const fedFrom = fromSheetLabels(project, set, s)[id], { tiesTo } = tiesOffSheet(project, set, s);
   const v = s.tags ?? set.tags, notes = v && buildAnnotations(project, evaluateProject(project));
   const valuesOf = v && notes ? (f: Project['feeders'][number]) => {
     const a = notes.feeders[f.id];
@@ -34,7 +34,7 @@ export function fitPanel<T extends { fits: boolean }>(project: Project, set: Dra
   } : undefined;
   const on = (size: SheetSize): T => {
     const mm = drawingAreaMm(size, reserve, 0, area), scales = SCALES[size] ?? SMALL;
-    const at = (k: number) => draw({ width: Math.floor(mm.w / k), height: Math.floor(mm.h / k), cableRefs, fedFrom, valuesOf, clouds: s.clouds, arrows: s.arrows });
+    const at = (k: number) => draw({ width: Math.floor(mm.w / k), height: Math.floor(mm.h / k), cableRefs, fedFrom, tiesTo, valuesOf, clouds: s.clouds, arrows: s.arrows });
     for (const k of scales) { const d = at(Math.max(min, k)); if (d.fits) return d; }
     return at(Math.max(min, scales[scales.length - 1]));
   };

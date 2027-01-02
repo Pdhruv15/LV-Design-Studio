@@ -548,7 +548,7 @@ export interface MvSource {
 }
 
 /** Cubicle types in an MV generator synchronising switchboard. */
-export type MvSyncCubicleType = 'generator' | 'outgoing' | 'bus-vt' | 'bus-section' | 'bus-riser' | 'spare';
+export type MvSyncCubicleType = 'generator' | 'outgoing' | 'bus-vt' | 'bus-section' | 'spare';
 
 /** One cubicle (panel) of an MV synchronising switchboard; an absent rating uses the app's suggested value. */
 export interface MvSyncCubicle {
@@ -735,6 +735,20 @@ export interface OtherBuilding {
   ref?: string;
 }
 
+/** The connection of a source to its board: a generator's breaker and cable, a transformer's link. Every size left out is
+ * calculated (calc/sourceLinks.ts). It is drawn and measured once its length is given. */
+export interface SourceConnection {
+  lengthM?: number;
+  /** Absent = busbar trunking for a transformer, fire-rated cable for a generator. */
+  type?: 'busway' | 'cable' | 'fire-cable';
+  /** Breaker at the generator, A (a transformer's is the incomer of its main board). */
+  breakerA?: number;
+  /** Own cable size and runs in parallel. */
+  cable?: { csaMm2: number; runs: number };
+  /** Own busbar trunking rating, A. */
+  buswayA?: number;
+}
+
 export interface Board {
   id: string;
   /** Permanent ID: kept through rename, move and undo; a copy gets a new one (model/stableIds). */
@@ -753,6 +767,7 @@ export interface Board {
   sourcePkKw?: number; // rated load loss Pk of the transformer at 75 °C, kW: gives R (R20 for maximum faults, R75 for minimum); absent = from the X/R
   vectorGroup?: string; // transformer vector group, e.g. "Dyn11" (default)
   sourcePrimaryKv?: number; // transformer primary voltage, kV; absent = the grid source's voltage, else 11
+  sourceLink?: SourceConnection; // the transformer's connection to this main board
   sourceTapPct?: number; // off-circuit tap on the primary winding, % (-5 to +5, absent = 0); a minus tap raises the secondary voltage
   // Descriptive / equipment data (all optional, shown in the properties panel)
   kind?: BoardKind;
@@ -776,6 +791,10 @@ export interface Board {
    * and below the board is then essential load for generator sizing. */
   standby?: {
     kva: number;
+    /** Fed by the generator of this other board: one set, several changeovers. Its rating and reactances are that set's. */
+    sharedWith?: string;
+    /** The generator's breaker and cable (kept on the board that has the set). */
+    link?: SourceConnection;
     /** The set runs in parallel with the supply (synchronised): it adds to the maximum fault level at this board. */
     parallel?: boolean;
     /** Sub-transient reactance X″d of the set, % on its rating (absent = 15): its fault current in parallel, in the scenario and for the changeover's breaking capacity. */
@@ -1252,6 +1271,8 @@ export interface Project {
   substations?: DmSubstationRoom[]; // DM-D-013 minimum substation / LV room areas
   /** The state of the plan / SLD against which the user kept the substations as they are: no notice until it changes. */
   substationsKept?: string;
+  /** The standard room sizes changed for this project, by substation type and number of transformers; absent: the guide sizes. */
+  roomStandards?: Partial<Record<import('./calc/dmSubstation').DmSubstationType, Record<number, Partial<Record<DmRoomKey, RoomSize>>>>>;
   studyReport?: StudyReportSetup; // the study report being prepared (Reports → Study reports)
   calcReportDocNo?: string; // document number on page 1 of the calculation report
   vdReportDocNo?: string; // document number on page 1 of the voltage drop report
@@ -1500,6 +1521,9 @@ export interface SpacePlan {
 }
 
 /** A substation sized to Dubai Municipality form DM-D-013. */
+export type DmRoomKey = 'substation' | 'transformer' | 'rmu' | 'lv';
+export interface RoomSize { lengthM: number; widthM: number }
+
 export interface DmSubstationRoom {
   id: string;
   name: string; // e.g. "SS-1" or the RMU name
@@ -1508,6 +1532,8 @@ export interface DmSubstationRoom {
   kva?: number; // transformer rating, for reference
   building?: string;
   remarks?: string; // consultant / contractor remarks on the form
+  /** Room sizes typed for this substation, and the type and number of transformers they were typed for (src/calc/roomSizes.ts). */
+  sizes?: Partial<Record<DmRoomKey, RoomSize & { madeFor?: string }>>;
 }
 
 /** A submission report for chosen studies on chosen boards. */
@@ -1675,6 +1701,9 @@ export interface BusTie {
   b: string;
   ratingA: number;
   closed?: boolean; // normally closed: transformers in parallel (default normally open)
+  poles?: 3; // default 4: the neutral is switched
+  /** false: no interlock with the incomers, so it can be closed with both transformers in (src/model/interlocks.ts). */
+  interlock?: false;
 }
 
 /** Standby transformer on a main LV panel: no board of its own, and no load in normal running. It has a normally open

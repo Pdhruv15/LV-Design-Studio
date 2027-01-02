@@ -154,6 +154,39 @@ export function applyBrief(p: Project, b: ProjectBrief): Project {
   return next;
 }
 
+/** The brief with the owner, consultant, contractor and the owner's phone as the project holds them now. These are
+ * edited on several screens and kept in `info`; the copy in the brief is never shown once it differs. */
+export function currentBrief(p: Pick<Project, 'brief' | 'info'>): ProjectBrief | undefined {
+  if (!p.brief) return undefined;
+  const parties = p.brief.parties.map((x) => {
+    if (x.role === 'authority') return x;
+    const name = p.info?.[x.role] ?? '';
+    return x.role === 'owner' ? { ...x, name, tel: p.info?.tel } : { ...x, name };
+  });
+  return { ...p.brief, parties };
+}
+
+/** A brief for a project that has none yet, showing the names the project already holds. */
+export function withProjectNames(b: ProjectBrief, info: Project['info']): ProjectBrief {
+  const parties = b.parties.map((x) => {
+    if (x.role === 'authority') return x;
+    const name = info?.[x.role] || x.name;
+    return x.role === 'owner' ? { ...x, name, tel: info?.tel ?? x.tel } : { ...x, name };
+  });
+  return { ...b, parties };
+}
+
+/** Saves an edited brief. The editor opens on the project's own names, so a blank one was cleared by the user. */
+export function saveBrief(p: Project, b: ProjectBrief): Project {
+  const info = { ...p.info };
+  for (const x of b.parties) {
+    if (x.role === 'authority') continue;
+    if (!x.name.trim()) delete info[x.role];
+    if (x.role === 'owner' && !x.tel?.trim()) delete info.tel;
+  }
+  return applyBrief({ ...p, info }, b);
+}
+
 /** Which parts of the scope a screen (and the findings that lead to it) belong to; a screen not listed always counts. */
 const VIEW_SCOPE: Partial<Record<MainView, ScopeId[]>> = {
   ups: ['ups'], solar: ['solar'], pfc: ['pfc'], earthing: ['earthing', 'studies'], 'earth-schematic': ['earthing'], 'cable-tray': ['containment'], boq: ['boq'],

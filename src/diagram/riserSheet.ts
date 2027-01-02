@@ -1,3 +1,4 @@
+import { transformerNote } from '../calc/sourceLinks';
 import type { Board, Project } from '../types';
 import { transformerPrimaryKv } from '../calc/transformerVoltage';
 import { boardVoltageV } from '../calc/boardVoltage';
@@ -12,8 +13,8 @@ import { incomerDeviceOf } from '../types';
 import { fmtFixed } from '../util/format';
 import { feederSwitchOf } from './IecSymbols';
 import { boardSymbolOf } from './panelBox';
-import { breakerText, busbarLines, incomerTexts, textWidth } from './panelLabels';
-import { boardWays, cable, cableText, cut, esc, head, incomer, line, n, refMark, sheetMarks, sheetSvg, text, WAY_MIN, ATS_GEN_DX, ATS_SCALE, atsSides, type AnchorBox, type PanelSheetOpts } from './panelSheetParts';
+import { breakerText, busbarLines, incomerTexts, genTexts, textWidth } from './panelLabels';
+import { boardWays, cable, couplerWays, cableText, cut, esc, generatorAt, head, incomer, line, n, refMark, sheetMarks, sheetSvg, text, WAY_MIN, ATS_GEN_DX, ATS_SCALE, atsSides, type AnchorBox, type PanelSheetOpts } from './panelSheetParts';
 import { sourceSymSvg } from './sourceSymbol';
 import { splitRows } from './separateBoards';
 import { supplyPoint } from './supplyPoint';
@@ -119,7 +120,7 @@ function supply(out: string[], project: Project, b: Board, x: number, y: number,
   if (b.sourceKva) {
     out.push(symSvg('tx', x, y + 16 * SYM_SCALE.source, SYM_SCALE.source), line(x, y + 32 * SYM_SCALE.source, x, y + 60));
     const kv = transformerPrimaryKv(project, b);
-    lines([`${txName(project, b.id) ?? 'TRANSFORMER'} · ${b.sourceKva} kVA`, `${+kv.toFixed(2)} / ${+(boardVoltageV(project, b.id) / 1000).toFixed(3)} kV · ${b.vectorGroup ?? 'Dyn11'} · ${b.sourceImpedancePct ?? '—'}% Z`, b.rmu?.trim() ? `from ${b.rmu.trim()}` : `from ${+kv.toFixed(2)} kV supply`]);
+    lines([`${txName(project, b.id) ?? 'TRANSFORMER'} · ${b.sourceKva} kVA`, `${+kv.toFixed(2)} / ${+(boardVoltageV(project, b.id) / 1000).toFixed(3)} kV · ${b.vectorGroup ?? 'Dyn11'} · ${b.sourceImpedancePct ?? '—'}% Z`, b.rmu?.trim() ? `from ${b.rmu.trim()}` : `from ${+kv.toFixed(2)} kV supply`, ...[transformerNote(project, b) ?? []].flat()]);
     return;
   }
   const sp = supplyPoint(project, b, true);
@@ -143,7 +144,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   const set = (v?: number) => (v ? ` · SET ${v.toFixed(2)}` : '');
   const icu = inc?.icu ?? (inc && b.incomerBreaker?.icuKa ? `${b.incomerBreaker.icuKa} kA` : '');
   const mains = k ? { withdrawable: k.mains.drawOut, lines: [`${k.mains.ratingA ?? '—'} A 4P ${k.mains.device}`, `${k.mains.icuKa ? `${k.mains.icuKa} kA` : ''}${set(k.mains.irSetting)}`.replace(/^ · /, '')] }
-    : inc ? { withdrawable: incomerDeviceOf(b) === 'ACB', lines: [inc.device, `${icu}${set(ir)}`.replace(/^ · /, '')] } : undefined;
+    : inc ? { withdrawable: incomerDeviceOf(b) === 'ACB', lines: [inc.device, `${icu}${set(ir)}`.replace(/^ · /, ''), inc.lock ?? ''].filter((t, i) => !i || t) } : undefined;
   let endIn = incomer(low, IN_X, B0, -1, mains, items);
   const genX = IN_X + GEN_DX;
   if (k) {
@@ -167,6 +168,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   const gap = ways.ways.some((e) => e.kind === 'feeder' && !e.toBoard && e.feeder.localIsolator) ? 20 : 0; // local isolators, outside the panel
   const floorOf = (to: Board) => floorNamed(project, to);
   const list = boardWays(project, b, ways, low, anchors, { refs, gap, valuesOf: o.valuesOf, floorOf });
+  list.push(...couplerWays(project, b, low, o.tiesTo));
 
   const frameH = Math.max(endIn + 6, B0 + Math.max(0, ...list.map((w) => w.reach)) + 6);
   const more = o.valuesOf ? Math.max(0, ...ways.ways.map((e) => (e.kind === 'feeder' ? o.valuesOf!(e.feeder).length : 0))) : 0;
@@ -330,7 +332,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   const src = foot + 8;
   low.push(line(IN_X, endIn, IN_X, src));
   supply(low, project, b, IN_X, src, o.fedFrom);
-  if (gen) low.push(line(genX, endIn, genX, src), symSvg('gen', genX, src + 21, SYM_SCALE.source), text(genX + 28, src + 19, 'STANDBY GENERATOR', 10, true), text(genX + 28, src + 31, `${gen.kva} kVA`, 9));
+  if (gen) low.push(line(genX, endIn, genX, src), ...generatorAt(genX, src + 21, genTexts(project, b), 'u'));
 
   // Low parts are drawn from the frame's top.
   for (const [key, r] of anchors) if (ways.ways.some((e) => e.kind === 'feeder' && (key === `f:${e.feeder.id}` || key === e.toBoard?.id))) anchors.set(key, { ...r, x: r.x + dx, y: r.y + F0 });

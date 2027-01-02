@@ -7,7 +7,7 @@ import { summarize } from '../../calc/spacePlan';
 import { assessmentLoads, keepPlanFigures, planLink, takeLoads, withAssessmentSettings, type PlanLinkRow } from '../../calc/spacePlanLink';
 
 const f0 = (n: number) => Math.round(n).toLocaleString('en-US');
-const FIGURE: Record<PlanLinkRow['key'], string> = { md: 'Maximum demand', tx: 'Transformers', sizes: 'Transformer sizes', settings: 'Max loading · power factor · spare · coincidence' };
+const FIGURE: Record<PlanLinkRow['key'], string> = { md: 'Maximum demand', tx: 'Transformers', sizes: 'Transformer sizes', settings: 'Max loading · power factor · spare · diversity between groups' };
 
 function Tag({ row }: { row: PlanLinkRow }) {
   if (!row.differs) return <span className="chip-lite ok">same</span>;
@@ -37,7 +37,7 @@ export function TakeLoadsDialog({ project, plan, a, onClose, onApply }: { projec
       <div className="la-take"><b>{rows.length} load rows by building</b>{replaced ? ` replace ${replaced} rows taken from the rooms or taken before` : ' are added'} <span className="m">{perBuilding}</span></div>
       {typed > 0 && <div className="la-take">{typed} rows you typed are kept.</div>}
       <div className="la-take m">Each row carries its category's diversity. A category is shared between the buildings by their floor area.</div>
-      <div className="la-take"><label><input type="checkbox" checked={settings} onChange={(e) => setSettings(e.target.checked)} /> Also use the assessment's settings (max loading, power factor, spare, coincidence)</label></div>
+      <div className="la-take"><label><input type="checkbox" checked={settings} onChange={(e) => setSettings(e.target.checked)} /> Also use the assessment's settings (max loading, power factor, spare, diversity between groups)</label></div>
       <div className="la-result"><b>Result</b> {parts.join(' · ')}</div>
       <div className="modal-actions">
         <span className="m">Panels already given to rows are kept. One undo step.</span>
@@ -79,7 +79,7 @@ export function PlanLinkStrip({ project, plan, onPlan, onStatus, onOpenAssessmen
       </table>
       <div className="bi-actions">
         <button className="chip primary" onClick={() => setOpen(true)}>Take loads from the assessment…</button>
-        <button className="chip" disabled={!settingsRow.differs} onClick={() => { onPlan({ ...plan, settings: withAssessmentSettings(plan.settings, a) }, true); onStatus('Max loading, power factor, spare and coincidence taken from the load assessment'); }}>Use the assessment's settings</button>
+        <button className="chip" disabled={!settingsRow.differs} onClick={() => { onPlan({ ...plan, settings: withAssessmentSettings(plan.settings, a) }, true); onStatus('Max loading, power factor, spare and diversity between groups taken from the load assessment'); }}>Use the assessment's settings</button>
         {link.notice && <button className="chip" onClick={() => { onPlan(keepPlanFigures(plan, a)); onStatus('Your figures are kept — the notice returns when the load assessment changes'); }}>Keep my figures</button>}
         {onOpenAssessment && <button className="chip" onClick={onOpenAssessment}>Open load assessment</button>}
         <span className="m">Nothing moves until you press a button.</span>

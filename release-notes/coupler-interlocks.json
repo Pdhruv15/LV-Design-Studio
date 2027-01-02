@@ -1,0 +1,4 @@
+{
+  "title": "Bus coupler interlocks, and couplers on separate sheets",
+  "text": "Normally open bus couplers now have an interlock with their transformer incomers, for example 2 of 3 closed. Click a coupler on the single line diagram to change its poles or interlock. Studies → Transformer & generator lists every allowed position with its transformer loading, coupler current and fault level. The drawings show the poles and the interlock, and a main board on its own sheet shows where its coupler goes."
+}

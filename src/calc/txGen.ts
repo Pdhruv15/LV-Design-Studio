@@ -1,4 +1,6 @@
+import { riserShare } from './riserShare';
 import { dutyOf, fireLoad, normalKw } from './circuitDuty';
+import { generatorBoards } from '../model/generatorSets';
 import type { Board, Feeder, Project } from '../types';
 import { lvSupplied, settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals } from './summary';
@@ -161,7 +163,7 @@ export function sizeTransformers(project: Project, plan: TxGenPlan = txGenPlanOf
     for (const f of project.feeders.filter((x) => x.boardId === b.id)) {
       if (f.feedsBoardId) {
         const t = boardTotals(project, f.feedsBoardId);
-        breakdown.push({ id: f.feedsBoardId, label: project.boards.find((x) => x.id === f.feedsBoardId)?.name ?? f.feedsBoardId, kva: Math.hypot(t.demandKw, t.demandKvar) });
+        breakdown.push({ id: f.feedsBoardId, label: project.boards.find((x) => x.id === f.feedsBoardId)?.name ?? f.feedsBoardId, kva: Math.hypot(t.demandKw, t.demandKvar) * riserShare(project, f) });
       } else if (!f.generation) {
         const kw = normalKw(f);
         ownP += kw;
@@ -279,7 +281,7 @@ export function sizeGeneratorByBoards(project: Project, plan: TxGenPlan = txGenP
   const choice = chooseGenerator(p, demandKva, loading, startDesignKva);
   const recommendedKva = any ? choice.kva : undefined;
   const baseKva = m ? Math.max(0, demandKva - m.runningKva) : 0;
-  const installed = project.boards.filter((b) => b.standby).reduce((a, b) => a + b.standby!.kva, 0) || undefined;
+  const installed = generatorBoards(project).reduce((a, b) => a + b.standby!.kva, 0) || undefined;
   const flcA = recommendedKva ? (recommendedKva * 1000) / (SQRT3 * project.voltageV) : undefined;
   return {
     picks, circuits, demandKw: p, demandKvar: q, demandKva, runningDesignKva, startDesignKva,

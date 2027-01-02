@@ -1,0 +1,4 @@
+{
+  "title": "Genset overload now fails",
+  "text": "The MV genset check now fails when the island load is above what the running sets can carry."
+}

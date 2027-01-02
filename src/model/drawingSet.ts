@@ -1,4 +1,5 @@
 import type { Board, Feeder, Project } from '../types';
+import { interlockOfTie } from './interlocks';
 import { boardsInSupplyOrder, boardSummary, boardTotals } from '../calc/summary';
 import { earthingLayout } from './earthingPlan';
 import { earthingDrawing, type EarthingSheet } from '../diagram/earthingDrawing';
@@ -530,7 +531,7 @@ export function drawnProject(whole: Project, set: DrawingSet, s: DrawingSheet): 
   // A board drawn for all the boards equal to it names the levels of all of them.
   const same = typicalSheets(p, set).get(s.id)?.ids, levels = same && typicalLevels(p, same);
   if (levels) base.boards = base.boards.map((b) => (b.id === same[0] ? { ...b, level: undefined, location: `${levels} (typical)` } : b));
-  const each: DrawnProject = { ...base, feeders: fireRatedWays(p, base.feeders), fedFrom: fromSheetLabels(p, set, s), oneWayDbs: oneWayDbs(base) };
+  const each: DrawnProject = { ...base, feeders: fireRatedWays(p, base.feeders), fedFrom: fromSheetLabels(p, set, s), oneWayDbs: oneWayDbs(base), ...tiesOffSheet(p, set, s) };
   const d = groupEqualDbs(each, p, () => failingFeeders(whole));
   const riserUp = riserBoardOf(p, set, s, d);
   // A riser sheet and a busbar in rows have drawings of their own, with every DB.
@@ -584,6 +585,15 @@ export function fromSheetLabels(p: Project, set: DrawingSet, sheet: DrawingSheet
   const where = sheetOfBoard(set);
   for (const b of p.boards) if (ids.has(b.id) && b.upstreamId && !ids.has(b.upstreamId)) { const o = where.get(b.upstreamId); if (o) out[b.id] = o.number; }
   return out;
+}
+
+/** The main boards on other sheets joined by a bus coupler to a board of this one, with their sheet numbers. */
+export function tiesOffSheet(p: Project, set: DrawingSet, sheet: DrawingSheet): { tiesTo?: Record<string, string> } {
+  const ids = new Set(sheet.boards), where = p.ties?.length ? sheetForBoard(p, set) : undefined, tiesTo: Record<string, string> = {};
+  for (const t of p.ties ?? []) for (const [here, other] of [[t.a, t.b], [t.b, t.a]]) {
+    if (ids.has(here) && !ids.has(other) && p.boards.some((b) => b.id === other)) tiesTo[other] = where!.get(other)?.number ?? '';
+  }
+  return Object.keys(tiesTo).length ? { tiesTo } : {};
 }
 
 /** The project as drawn on one system sheet: its panels only; a feeder to a
@@ -744,9 +754,9 @@ export function statusColor(status?: string): string {
  * earthing layout with pit tests; a DB's fault level, current and earthing path); 3 adds what a plan
  * sheet draws; 4 adds what a system sheet prints of the MV ring (its RMUs' tee-offs and stubs, the
  * ring's neighbours, substation titles, transformer numbers); 5 adds what a system sheet prints from the whole project (each
- * panel's fault level, loads and the busbar risers, which change with panels on other sheets); 6 adds the floors a busbar riser sheet names under its cable-fed boards. A sheet keeps the version it was
+ * panel's fault level, loads and the busbar risers, which change with panels on other sheets); 6 adds the floors a busbar riser sheet names under its cable-fed boards; 7 adds the bus couplers of a system sheet's boards, with their interlock and the sheet of a board on the other side. A sheet keeps the version it was
  * issued with, so older issues are not flagged as changed by the new fields. */
-export const SHEET_HASH_V = 6;
+export const SHEET_HASH_V = 7;
 
 /** What a plan sheet draws (fingerprint version 3), as src/docs/planLayout.ts chooses it: its scale, the level's name and
  * rooms, then the layout's own content. A wiring tag's length counts the wired circuit's points on every level. */
@@ -846,6 +856,8 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   const hv = mv || ((p.gridSources?.length || p.rmus?.length) && (d.boards as unknown[]).some((b) => !!b && typeof b === 'object' && !Array.isArray(b) && !(b as Board).upstreamId && !!(b as Board).sourceKva));
   // The floors and loads of a busbar riser drawn going up (only such sheets: the others keep their hash).
   const up = v >= 5 && s.kind === 'system' && !mv ? riserBoardOf(p, set, s, d as Project) : undefined;
+  const on = v >= 7 && s.kind === 'system' && !mv && p.ties?.length ? new Set((d as Project).boards.map((b) => b.id)) : undefined;
+  const couplers = on && p.ties!.filter((t) => on.has(t.a) || on.has(t.b)).map((t) => { const g = interlockOfTie(p, t.id); return [t, g && [g.id, g.closed, g.of]]; });
   const standbys = mv ? p.standbyTxs : s.kind === 'system' ? (d as Project).standbyTxs : undefined;
   // DBs drawn one by one that would be one symbol (only such sheets: the others keep their hash).
   const openKeys = new Set(s.kind === 'system' && !mv ? p.drawing?.openDbs : undefined);
@@ -855,7 +867,7 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   const typical = same?.map((b) => { const sm = boardSummary(p, b); return [b.id, b.level, b.upstreamId, phasesOfWays(p, b.id), p.feeders.find((f) => f.feedsBoardId === b.id)?.lengthM, +sm.faultKA.toFixed(1), +sm.voltagePct.toFixed(1)]; });
   // The equal boards a schedule names (only such sheets).
   const shared = s.kind === 'schedule' || (s.kind === 'board' && s.schedule) ? sharedSchedules(p, set).get(s.id) : undefined;
-  const txt = JSON.stringify([d.boards, d.feeders, ...(shared ? [{ shared }] : []), ...(typical ? [{ typical }] : []), ...(openDbs.length ? [{ openDbs }] : []), ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  const txt = JSON.stringify([d.boards, d.feeders, ...(shared ? [{ shared }] : []), ...(typical ? [{ typical }] : []), ...(openDbs.length ? [{ openDbs }] : []), ...(up ? [riserSheetKey(p, up), ...(v >= 6 ? [cableFedFloors(p, up)] : [])] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null, ...(p.mvLinks?.length ? [p.mvLinks, !!p.mvLinksParallel] : [])]] : []), ...(standbys?.length ? [{ standbyTxs: standbys }] : []), ...(couplers?.length ? [{ couplers, tiesTo: tiesOffSheet(p, set, s).tiesTo }] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);

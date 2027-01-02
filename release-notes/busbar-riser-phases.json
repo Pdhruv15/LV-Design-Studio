@@ -1,0 +1,4 @@
+{
+  "title": "Busbar risers: sized on the most loaded phase",
+  "text": "A busbar riser, its feeding breaker and its voltage drop are now worked on the most loaded phase, from the phases of the circuits on each board. Before, every load was taken as balanced, so a riser with many single-phase boards on one phase could come out too small. A tap-off to a single-phase board now shows its full current. A board picked on two floors counts once, a floor whose board is not in the project is named, and a riser with missing or invalid data no longer shows OK. Check risers already issued."
+}

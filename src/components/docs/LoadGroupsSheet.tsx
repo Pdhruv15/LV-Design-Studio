@@ -1,12 +1,13 @@
 import type { Project } from '../../types';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { ask } from '../ConfirmDialog';
+import { ask, askText } from '../ConfirmDialog';
 import { CheckedNum } from '../ui';
 import { LoadTransformersTab } from './LoadTransformersTab';
 import { LoadSubstationsTab } from './LoadSubstationsTab';
 import { LoadPanelsTab } from './LoadPanelsTab';
 import { LoadTemplatesTab } from './LoadTemplatesTab';
+import { diversityTwice, diversityUse, factorText, keepBothDiversities, projectDiversityOnly, sheetDiversityOnly, type DiversityChoice } from '../../calc/laDiversity';
 import { siteSummary } from '../../calc/laSiteSummary';
 import type { LaResult, LoadAssessment } from '../../calc/loadAssessment';
 import {
@@ -33,6 +34,38 @@ function Tri({ state, onClick, label }: { state: 'all' | 'none' | 'mixed'; onCli
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { if (ref.current) ref.current.indeterminate = state === 'mixed'; }, [state]);
   return <input ref={ref} type="checkbox" checked={state === 'all'} onChange={onClick} aria-label={label} />;
+}
+
+/** Diversity on the load sheets and again between the groups: the maximum demand of each way out, for the engineer to choose. */
+function DiversityWarning({ a, onChange }: { a: LoadAssessment; onChange: (a: LoadAssessment) => void }) {
+  const x = diversityTwice(a);
+  if (!x) return null;
+  const names = x.groups.map((g) => `${g.ref} · ${g.name}`).join(', '), one = x.groups.length === 1;
+  const all = x.groups.flatMap((g) => g.factors).sort((p, q) => p - q);
+  const keep = async () => {
+    const why = await askText('Keep both diversity factors', { label: 'Reason, printed in the concept design report', required: true, initial: x.kept ?? a.diversityKept?.reason ?? '', confirmLabel: 'Keep both' });
+    if (why) onChange(keepBothDiversities(a, why));
+  };
+  if (x.kept) return <p className="lg-hint">Diversity {x.both.sheets} on {names} and {f2(x.project)} between groups, both kept: {x.kept}. <button className="linkish" onClick={() => { const { diversityKept: _k, ...rest } = a; onChange(rest); }}>Choose again</button></p>;
+  const line = (label: React.ReactNode, c: DiversityChoice, action: React.ReactNode) => {
+    const more = Math.round(c.mdKva) - Math.round(x.both.mdKva);
+    return <tr><td className="l">{label}</td><td>{c.sheets}</td><td>{c.project}</td><td><b>{f0(c.mdKva)}</b></td><td>{more ? `+ ${f0(more)}` : '–'}</td><td>{action}</td></tr>;
+  };
+  return (
+    <div className="la-flag warn" role="alert" style={{ margin: '0 0 12px' }}>
+      <p style={{ margin: '0 0 8px' }}><b>Diversity is used twice.</b> {names} {one ? 'has' : 'have'} {x.both.sheets} in the load sheet{one ? '' : 's'} and the project has {f2(x.project)} again, so {one ? 'this load is' : 'these loads are'} reduced to <b>{factorText(all.map((v) => v * x.project))}</b>.</p>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="lg-table" style={{ color: 'var(--tx)' }}>
+          <thead><tr><th style={{ textAlign: 'left' }}>Choose one</th><th>Load sheet{one ? '' : 's'} {x.groups.map((g) => g.ref).join(', ')}</th><th>Project</th><th>Maximum demand (kVA)</th><th>Compared with now</th><th aria-label="Choice" /></tr></thead>
+          <tbody>
+            {line('Now: both factors', x.both, <button className="chip" onClick={() => void keep()}>Keep both…</button>)}
+            {line('Project factor only (recommended)', x.projectOnly, <button className="chip primary" aria-label="Use the project factor only" onClick={() => onChange(projectDiversityOnly(a))}>Use this</button>)}
+            {line('Load sheet factor only', x.sheetsOnly, <button className="chip" aria-label="Use the load sheet factor only" onClick={() => onChange(sheetDiversityOnly(a))}>Use this</button>)}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
 
 /** The demand factor of the whole assessment: each item's individual factor, or one factor for all. */
@@ -95,7 +128,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onOpenRooms, on
   if (tab === 'panels') return <div>{tabs}<LoadPanelsTab a={{ ...a, groups }} r={r} onChange={onChange} onAddPanels={onAddPanels} project={project} /></div>;
   const demand = <DemandSwitch groups={groups} onChange={setGroups} />;
   if (tab === 'templates') return <div>{tabs}{demand}<LoadTemplatesTab groups={groups} coincidence={a.supply.coincidence || 1} onAdd={(x) => { setGroups(x.groups); setTypeSel({ ...typeSel, [x.groupId]: x.typeId }); setTab(x.groupId); }} /></div>;
-  if (!g) return <div>{tabs}{demand}<SummaryTab a={a} r={r} groups={groups} onOpen={setTab} onChange={onChange} /></div>;
+  if (!g) return <div>{tabs}{demand}<DiversityWarning a={{ ...a, groups }} onChange={onChange} /><SummaryTab a={a} r={r} groups={groups} onOpen={setTab} onChange={onChange} /></div>;
 
   const letter = groupLetter(gi);
   const type = g.types.find((t) => t.id === typeSel[g.id]) ?? g.types[0];
@@ -106,6 +139,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onOpenRooms, on
   const tt = typeTotals(type, g), gt = groupTotals(g);
   const hiddenN = hiddenOverrides(g, hide);
   const issues = groupIssues([g]);
+  const use = diversityUse(a), twice = use && use.kept === undefined ? use.groups.find((x) => x.id === g.id)?.factors : undefined;
   const ess = essentialState(g);
   const typeList = g.types.length > 1 ? ` (${g.types.map((t) => `${f0(t.qty)} × ${t.label}`).join(', ')})` : '';
 
@@ -154,6 +188,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup, onOpenRooms, on
           </>}
         </div>
       )}
+      {twice && <div className="la-flag warn" style={{ margin: '0 0 8px' }}>Diversity {factorText(twice)} here and {f2(a.supply.coincidence)} between groups: used twice. <button className="linkish" onClick={() => setTab('summary')}>Choose on Summary</button></div>}
       {issues.length > 0 && <div className="warn" role="alert">{issues.map((x) => x.text).join('; ')}</div>}
       <div style={{ overflowX: 'auto' }}>
         <table className="lg-table lg-cells lg-items">
@@ -282,20 +317,20 @@ function SummaryTab({ a, r, groups, onOpen, onChange }: { a: LoadAssessment; r: 
         <thead><tr><th>Project maximum demand</th><th>Value</th><th>Unit</th></tr></thead>
         <tbody>
           {row('Sum of groups, diversified', f0(x.total.diversifiedKva), 'kVA')}
-          {row('Project coincidence factor', <Num value={x.coincidence} min={0} max={1} minExclusive onSet={(v) => setSupply({ coincidence: v })} title="Between 0 and 1" />, '')}
+          {row('Diversity factor (between groups)', <Num value={x.coincidence} min={0} max={1} minExclusive onSet={(v) => setSupply({ coincidence: v })} title="Between 0 and 1" />, '')}
           {row('Spare / future growth', <Num value={x.sparePct} min={0} onSet={(v) => setSupply({ sparePct: v })} />, '%')}
           {row('Spare load', f0(x.spareKva), 'kVA')}
           {row('Spare load', f0(x.spareKw), 'kW')}
-          {row('Maximum demand (sum × coincidence × (1 + spare))', f0(x.mdKva), 'kVA', true)}
+          {row('Maximum demand (sum × diversity × (1 + spare))', f0(x.mdKva), 'kVA', true)}
           {row('Maximum demand (each item at its own power factor)', f0(x.mdKw), 'kW')}
           {row('Overall power factor', f2(x.pf), '')}
           {row(`Rated current at ${f0(x.voltage)} V, three-phase`, f0(x.currentA), 'A')}
           {row('Essential load, all groups', f0(x.essentialKva), 'kVA', true)}
           {row('Essential load, all groups', f0(x.essentialKw), 'kW')}
-          {row(`Standby generator required (essential load × margin ${f2(x.genMargin)}, in kVA and kW; without spare and coincidence)`, f0(x.generatorKva), 'kVA')}
+          {row(`Standby generator required (essential load × margin ${f2(x.genMargin)}, in kVA and kW; without spare and diversity between groups)`, f0(x.generatorKva), 'kVA')}
         </tbody>
       </table>
-      <p className="lg-hint">Typed here: coincidence factor, spare % and Remarks. Qty is read from the unit types on the group tab. Per-unit figures of a group with several unit types are averages.</p>
+      <p className="lg-hint">Typed here: diversity factor between groups, spare % and Remarks. Qty is read from the unit types on the group tab. Per-unit figures of a group with several unit types are averages.</p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { transformerNote } from '../calc/sourceLinks';
 import type { Project } from '../types';
 import { boardVoltageV } from '../calc/boardVoltage';
 import { panelSummary } from '../calc/panelDemand';
@@ -11,8 +12,8 @@ import { txName } from '../model/transformers';
 import { incomerDeviceOf } from '../types';
 import { fmtFixed } from '../util/format';
 import { feedFlag } from './feedFlag';
-import { busbarLines, incomerTexts, textWidth } from './panelLabels';
-import { ATS_GEN_DX, ATS_SCALE, atsSides, boardWays, cut, esc, head, incomer, line, n, sheetMarks, sheetSvg, text, type AnchorBox, type PanelSheetOpts, type Way } from './panelSheetParts';
+import { busbarLines, incomerTexts, genTexts, textWidth } from './panelLabels';
+import { ATS_GEN_DX, ATS_SCALE, atsSides, boardWays, cut, esc, generatorAt, head, incomer, line, n, sheetMarks, sheetSvg, text, type AnchorBox, type PanelSheetOpts, type Way } from './panelSheetParts';
 import { sourceSymSvg } from './sourceSymbol';
 import { supplyPoint } from './supplyPoint';
 import { symSvg, SYM_SCALE } from './symbolLibrary';
@@ -67,7 +68,7 @@ export function boardRowsDrawing(project: Project, boardId: string, o: BoardRows
     const kv = +transformerPrimaryKv(project, b).toFixed(2);
     out.push(symSvg('tx', x, SRC_Y, SYM_SCALE.source));
     lead = SRC_Y + 16 * SYM_SCALE.source;
-    beside([`${txName(project, b.id) ?? 'TRANSFORMER'} · ${b.sourceKva} kVA`, `${kv} / ${+(boardVoltageV(project, b.id) / 1000).toFixed(3)} kV · ${b.vectorGroup ?? 'Dyn11'} · ${b.sourceImpedancePct ?? '—'}% Z`, b.rmu?.trim() ? `from ${b.rmu.trim()}` : `from ${kv} kV supply`]);
+    beside([`${txName(project, b.id) ?? 'TRANSFORMER'} · ${b.sourceKva} kVA`, `${kv} / ${+(boardVoltageV(project, b.id) / 1000).toFixed(3)} kV · ${b.vectorGroup ?? 'Dyn11'} · ${b.sourceImpedancePct ?? '—'}% Z`, b.rmu?.trim() ? `from ${b.rmu.trim()}` : `from ${kv} kV supply`, ...[transformerNote(project, b) ?? []].flat()]);
   } else {
     const sp = supplyPoint(project, b, true);
     if (sp?.mode === 'source') out.push(sourceSymSvg(sp.kind, n(x), SRC_Y, SRC_R));
@@ -106,7 +107,7 @@ export function boardRowsDrawing(project: Project, boardId: string, o: BoardRows
     out.push(`<path class="ln" d="M${n(x + 5)} ${from + 24}L${n(x + 36)} ${ly}H${n(mid - 6)}M${n(mid + 6)} ${ly}H${n(genX - 36)}L${n(genX - 5)} ${from + 24}" fill="none" stroke="#000" stroke-width="0.9"/>`,
       symSvg('interlock', mid, ly, 1), text(mid, ly + 24, 'ELECTRO-MECHANICAL', 9, true, 'middle'), text(mid, ly + 36, 'INTERLOCK', 9, true, 'middle'));
   }
-  if (gen) out.push(symSvg('gen', genX, SRC_Y, SYM_SCALE.source), text(genX + 28, SRC_Y - 2, 'STANDBY GENERATOR', 10, true), text(genX + 28, SRC_Y + 10, `${gen.kva} kVA`, 9));
+  if (gen) out.push(...generatorAt(genX, SRC_Y, genTexts(project, b), 'd'));
 
   // The rows.
   const more = o.valuesOf ? Math.max(0, ...ways.ways.map((e) => (e.kind === 'feeder' ? o.valuesOf!(e.feeder).length : 0))) : 0;

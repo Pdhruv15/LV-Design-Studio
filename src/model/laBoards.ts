@@ -1,4 +1,5 @@
 import type { Board, Feeder, LoadType, PlanPanel, PlanTransformer, Project, SpaceArea, SpacePlan } from '../types';
+import { withGeneratorInStep } from './generatorSets';
 import { assess, type LoadAssessment } from '../calc/loadAssessment';
 import { isLaBoard, LA_LV, LA_MDB, loadTypeOfName } from '../calc/loadAssessmentMdb';
 import { lvStage, type LvItem, type LvPanel, type LvStage, type LvSubstation } from '../calc/laPanels';
@@ -213,7 +214,7 @@ export function createLaBoards(project: Project, a: LoadAssessment, only?: Reado
   for (const q of panelsOn.filter((y) => y.kind === 'essential' && !detailed(y.id))) {
     const id = boardOf.get(q.id)!, kva = q.designKva > 0 ? generatorForBoard(p, id) : undefined;
     if (!kva) continue;
-    p = { ...p, boards: p.boards.map((b) => (b.id !== id || (b.standby && b.standby.kva >= kva) ? b : { ...b, standby: { changeover: 'ATS' as const, ...b.standby, kva } })) };
+    p = { ...p, boards: withGeneratorInStep(p.boards.map((b) => (b.id !== id || (b.standby && b.standby.kva >= kva) ? b : { ...b, standby: { changeover: 'ATS' as const, ...b.standby, kva } })), id) };
   }
 
   const plan = laSpacePlan(p, a, x, boardOf);

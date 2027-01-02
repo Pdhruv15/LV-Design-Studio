@@ -7,7 +7,10 @@ import { textWidth } from './panelLabels';
 /** Rows of the sync panel single line (px): incomers and bus VTs above the busbar, outgoing feeders and spares below. */
 export const SYNC_ROWS = { gen: 64, tx: 136, upCb: 235, name: 294, bus: 316, downCb: 381, downEnd: 486, to: 518, key: 538, height: 574 } as const;
 
+/** Room between the bus section cubicle's texts and its outline. */
+export const SYNC_FRAME = 10;
 const GAP = 26;
+const BETWEEN = 10;
 const EDGE = 30;
 
 /** One cubicle's column: its line at `x`, with room for its texts from x − left to x + right. */
@@ -38,7 +41,6 @@ export interface SyncBus {
 
 export interface SyncCoupler {
   breaker?: { row: SyncCubicleRow; x: number; rating: string; ct: string; position: string; half: number };
-  riser?: { row: SyncCubicleRow; x: number; half: number };
   x1: number;
   x2: number;
 }
@@ -133,7 +135,7 @@ export function syncPanelGeom(project: Pick<Project, 'gridSources' | 'mvSources'
   const buses: SyncBus[] = [];
   const lay = (section: 'A' | 'B', x1: number): number => {
     const mine = result.rows
-      .filter((r) => r.cubicle.type !== 'bus-section' && r.cubicle.type !== 'bus-riser' && (result.sectionsCount === 1 || r.cubicle.section === section))
+      .filter((r) => r.cubicle.type !== 'bus-section' && (result.sectionsCount === 1 || r.cubicle.section === section))
       .map(measure);
     let end = x1;
     const run = (list: SyncColumn[], avoid: SyncColumn[]) => {
@@ -175,7 +177,6 @@ export function syncPanelGeom(project: Pick<Project, 'gridSources' | 'mvSources'
   let coupler: SyncCoupler | undefined;
   if (result.sectionsCount === 2) {
     const cb = result.rows.find((r) => r.cubicle.type === 'bus-section');
-    const riser = result.rows.find((r) => r.cubicle.type === 'bus-riser');
     const x1 = end;
     let at = x1;
     coupler = { x1, x2: x1 };
@@ -183,15 +184,10 @@ export function syncPanelGeom(project: Pick<Project, 'gridSources' | 'mvSources'
       const rating = ratingOf(cb), ct = ctOf(cb);
       const position = result.normal === 'open' ? 'Normally open' : 'Normally closed';
       const half = Math.max(50, textWidth(`${cb.no} · ${cb.name}`, 12.5, true) / 2, textWidth(join(rating, ct), 11) / 2, textWidth(position, 11) / 2);
-      coupler.breaker = { row: cb, x: at + 14 + half, rating, ct, position, half };
-      at += 14 + 2 * half;
+      coupler.breaker = { row: cb, x: at + BETWEEN + SYNC_FRAME + half, rating, ct, position, half };
+      at += BETWEEN + 2 * (SYNC_FRAME + half);
     }
-    if (riser) {
-      const half = Math.max(40, textWidth(`${riser.no} · ${riser.name}`, 12.5, true) / 2);
-      coupler.riser = { row: riser, x: at + 14 + half, half };
-      at += 14 + 2 * half;
-    }
-    coupler.x2 = at + 14;
+    coupler.x2 = at + BETWEEN;
     end = lay('B', Math.max(coupler.x2, x1 + 60));
     coupler.x2 = buses[1].x1;
   }

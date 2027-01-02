@@ -1,4 +1,5 @@
 import type { Board, Feeder, Project } from '../types';
+import { couplerLines } from '../model/interlocks';
 import { cpcOf } from '../calc/cableTable';
 import { runsOf } from '../calc/electrical';
 import { isScheduleCircuit } from '../calc/loadSchedule';
@@ -30,6 +31,8 @@ export interface PanelSheetOpts {
   cableRefs?: boolean;
   /** Sheet number of the board that feeds this one. */
   fedFrom?: string;
+  /** Sheet numbers of the main boards joined to this one by a bus coupler. */
+  tiesTo?: Record<string, string>;
   /** Extra values printed after a board's or load's figures (the sheet's own choice of values). */
   valuesOf?: (f: Feeder) => string[];
   clouds?: { boards: string[]; feeders?: string[]; rev: string }[];
@@ -139,6 +142,18 @@ export function incomer(out: string[], x: number, B: number, side: 1 | -1, devic
   return end;
 }
 
+/** A board's generator at (x, y) with its texts, its line leaving down or up; an arrow in when the set is drawn at the
+ * board that has it (genTexts). */
+export function generatorAt(x: number, y: number, t: { title: string; lines: string[]; shared: boolean }, side: 'd' | 'u'): string[] {
+  const r = 14 * SYM_SCALE.source;
+  // Under the frame the texts run down from the symbol; over it they end level with it.
+  const y0 = side === 'u' ? y - 2 : y - 2 - 11 * (t.lines.length - 1);
+  return [
+    t.shared ? line(x, y - r, x, y + r) + head(x, side === 'd' ? y + r : y - r, side) : symSvg('gen', x, y, SYM_SCALE.source),
+    text(x + 28, y0, t.title, 10, true), ...t.lines.map((s, i) => text(x + 28, y0 + 12 + 11 * i, s, 9))
+  ];
+}
+
 /** The changeover switch as the sheets draw it, and its generator terminal from the mains line. */
 export const ATS_SCALE = 1.6, ATS_GEN_DX = 18 * ATS_SCALE;
 /** The names of the two supplies on their lines, over (or under) a changeover switch at x. */
@@ -203,6 +218,22 @@ export function boardWays(project: Project, b: Board, ways: BoardWays, low: stri
   const finals = feedersOn(project, b.id).filter(isScheduleCircuit).length;
   if (finals) list.push({ w: WAY_MIN + 30, reach: 40, draw: (x, _foot, B0) => { low.push(line(x, B0, x, B0 + 14), head(x, B0 + 24, 'd'), text(x + 9, B0 + 18, `${finals} FINAL CIRCUITS`, 9, true), text(x + 9, B0 + 29, 'SEE LOAD SCHEDULE', 9)); } });
   return list;
+}
+
+/** The bus couplers from a board to main boards on other sheets, each as a way at the busbar's end: the coupler, then where it goes. */
+export function couplerWays(project: Project, b: Board, low: string[], tiesTo: Record<string, string> = {}): Way[] {
+  return (project.ties ?? []).filter((t) => t.a === b.id || t.b === b.id).map((t): Way => {
+    const other = t.a === b.id ? t.b : t.a, lines = couplerLines(project, t, other, tiesTo[other]);
+    const w = Math.max(...lines.map((s, i) => textWidth(s, 9, !i)));
+    return {
+      w: Math.max(WAY_MIN, 34 + w), right: 15 + w, reach: 64,
+      draw: (x, _foot, B0) => {
+        low.push(line(x, B0, x, B0 + 14, 3), `<rect data-tie="${esc(t.id)}" x="${n(x - 9)}" y="${n(B0 + 14)}" width="18" height="18" fill="#fff" stroke="#000" stroke-width="1.2"/>`,
+          t.closed ? line(x, B0 + 14, x, B0 + 32) : line(x - 6, B0 + 29, x + 6, B0 + 17), line(x, B0 + 32, x, B0 + 50, 3), `<circle cx="${n(x)}" cy="${n(B0 + 52)}" r="2.2" fill="#fff" stroke="#000" stroke-width="1"/>`);
+        lines.forEach((s, i) => low.push(text(x + 15, B0 + 20 + i * 12, s, 9, !i)));
+      }
+    };
+  });
 }
 
 export interface AnchorBox { x: number; y: number; w: number; h: number }
