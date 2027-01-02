@@ -105,6 +105,22 @@ const pos = (v: number | undefined): v is number => v !== undefined && Number.is
 /** Whole steps needed to span a length; a hair over a whole number (floating point) does not add one. */
 const steps = (lengthM: number, stepM: number) => Math.max(1, Math.ceil(lengthM / stepM - 1e-9));
 
+/** The fewest equal bays that cover a roof with one circle of `radiusM` at the centre of each: a bay is covered
+ * when its diagonal is no more than two radii, so a longer bay may be narrower. Of equal counts, the one with the
+ * shortest runs through the centres, both ways. */
+function fewestBays(lengthM: number, widthM: number, radiusM: number): [number, number] {
+  const d = 2 * radiusM, least = steps(widthM, d);
+  let best: [number, number] = [steps(lengthM, radiusM * Math.SQRT2), steps(widthM, radiusM * Math.SQRT2)];
+  const runs = ([nx, ny]: [number, number]) => ny * lengthM + nx * widthM;
+  for (let nx = Math.max(1, Math.floor(lengthM / d)); nx * least <= best[0] * best[1]; nx++) {
+    if (lengthM / nx >= d) continue;
+    const at: [number, number] = [nx, steps(widthM, Math.sqrt(d * d - (lengthM / nx) ** 2))];
+    const more = at[0] * at[1] - best[0] * best[1];
+    if (more < 0 || (more === 0 && runs(at) < runs(best) - 1e-9)) best = at;
+  }
+  return best;
+}
+
 function need(method: AirMethod, missing: string[]): AirResult {
   return { method, status: 'data', missing, terminals: 0, roofConductorM: 0, working: `DATA REQUIRED: ${missing.join(', ')}` };
 }
@@ -131,8 +147,7 @@ function angle(i: LpsInputs, perimeterM: number): AirResult {
   const missing = [!pos(i.rodHeightM) && 'rod height', !(pos(i.angleDeg) && i.angleDeg < 90) && 'protection angle (under 90°)'].filter((m): m is string => !!m);
   if (missing.length) return need('angle', missing);
   const radius = i.rodHeightM! * Math.tan((i.angleDeg! * Math.PI) / 180);
-  // A circle of that radius covers a square of side r·√2, so rods at the centres of such squares cover the roof.
-  const nx = steps(i.lengthM, radius * Math.SQRT2), ny = steps(i.widthM, radius * Math.SQRT2);
+  const [nx, ny] = fewestBays(i.lengthM, i.widthM, radius);
   return {
     method: 'angle', status: 'ok', missing: [], terminals: nx * ny, radiusM: r2(radius), gridM: [r2(i.lengthM / nx), r2(i.widthM / ny)], bays: [nx, ny],
     // The runs through the rods end at the roof edge; the edge conductor joins them to the down conductors.
@@ -230,7 +245,7 @@ function ese(i: LpsInputs, halfDiagonalM: number): AirResult {
   const rp = eseRadiusM(i.eseMastM!, i.sphereRadiusM!, i.eseDeltaTUs!);
   if (!(rp > 0)) return need('ese', ['terminal height below the rolling sphere radius']);
   const one = rp >= halfDiagonalM;
-  const nx = one ? 1 : steps(i.lengthM, rp * Math.SQRT2), ny = one ? 1 : steps(i.widthM, rp * Math.SQRT2);
+  const [nx, ny] = one ? [1, 1] : fewestBays(i.lengthM, i.widthM, rp);
   const each = pos(i.eseDownPerTerminal) ? Math.ceil(i.eseDownPerTerminal) : 0;
   const roofM = each ? eseRoofConductorM(bayCentres(i.lengthM, i.widthM, [nx, ny]), downPlaces(i, 'ese', nx * ny * each).places) : 0;
   return {
@@ -257,6 +272,9 @@ export function lightningProtection(i: LpsInputs): LpsResult {
   checks.push(i.riskRef?.trim() ? { status: 'ok', text: `Risk assessment reference: ${i.riskRef.trim()}` } : { status: 'warn', text: 'No risk assessment reference given for the protection class' });
   checks.push(selected.status === 'data' ? { status: 'bad', text: `Air termination: DATA REQUIRED — ${selected.missing.join(', ')}` }
     : { status: selected.note ? 'warn' : 'ok', text: selected.note ?? 'Air termination covers the whole roof' });
+  if (selected.status !== 'data' && pos(i.sphereRadiusM) && i.heightM > i.sphereRadiusM) {
+    checks.push({ status: 'warn', text: `The building (${r2(i.heightM)} m) is taller than the rolling sphere radius (${r2(i.sphereRadiusM)} m), so lightning can strike its sides. The air termination here is for the roof only: check whether the upper part of the sides needs protection` });
+  }
 
   let downConductors = 0;
   if (selected.status !== 'data') {

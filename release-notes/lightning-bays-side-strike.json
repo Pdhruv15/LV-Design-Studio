@@ -1,0 +1,4 @@
+{
+  "title": "Lightning protection: fewer rods and ESE terminals where the roof allows, and a tall building warning",
+  "text": "For vertical rods by protection angle and for ESE terminals, the app now looks for the fewest equal bays that still cover the whole roof, instead of keeping the bays nearly square. A 150 × 60 m roof can go from 8 ESE terminals to 6, with fewer down conductors and earth pits. BOQ quantities can change on existing projects, so compare a bill already issued with the new one. The Excel workbook shows the options on a new Bay options sheet. A building taller than the rolling sphere radius entered now gives a warning that lightning can strike its sides."
+}

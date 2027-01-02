@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { AIR_METHODS, lightningProtection, type LpsInputs } from '../calc/lightningProtection';
+import { AIR_METHODS, eseRadiusM, lightningProtection, type LpsInputs } from '../calc/lightningProtection';
 import { revisionStamp } from '../model/revisions';
 import type { Project } from '../types';
 import { lightningRisk, RISK_LEVELS, RISK_NOTE, riskLevelLabel, riskScope, riskStarted, studyRiskInputs } from '../calc/lightningRisk';
@@ -59,6 +59,33 @@ export function buildLightningWorkbook(project: Project): ExcelJS.Workbook {
   };
   const head = (t: string) => { calc.addRow([]); calc.addRow([t]).font = { bold: true }; at += 2; };
 
+  // Every number of bays along the length, with the bays across that keep the diagonal within two radii.
+  const opt = wb.addWorksheet('Bay options');
+  opt.columns = [{ width: 18 }, ...Array.from({ length: 6 }, () => ({ width: 20 }))];
+  opt.addRow(['Bay options — fewest rods or terminals that cover the roof']).font = { bold: true, size: 14 };
+  opt.addRow(['Of the options with the fewest, the one with the shortest roof runs is used.']);
+  opt.addRow(['Bays along length', 'Rods: bays across', 'Rods: number', 'Rods: roof runs (m)', 'ESE: bays across', 'ESE: number', 'ESE: roof runs (m)']).font = { bold: true };
+  const FIRST = 4, options = Math.min(2000, Math.max(200, ...r.methods.map((x) => 2 * (x.bays?.[0] ?? 0)))), last = FIRST + options - 1;
+  for (let k = 1; k <= options; k++) opt.addRow([k]);
+  /** Fills three columns for one method; gives formulas for the count and the bays each way of the option used. */
+  const bayOptions = (cols: [string, string, string], radius: string, radiusM: number, bays: [number, number] | undefined) => {
+    const [across, count, runs] = cols, rad = `Calculation!${radius}`, L = b('length'), W = b('width'), d = 2 * radiusM;
+    const put = (at: string, formula: string, result: number | string) => { opt.getCell(at).value = { formula, result }; };
+    for (let nx = 1; nx <= options; nx++) {
+      const row = FIRST + nx - 1, fits = bays !== undefined && i.lengthM / nx < d;
+      const ny = !fits ? '' : Math.max(1, Math.ceil(i.widthM / Math.sqrt(d * d - (i.lengthM / nx) ** 2) - 1e-9));
+      const fewest = fits && nx * Number(ny) === bays[0] * bays[1];
+      put(`${across}${row}`, `IFERROR(IF(${L}/$A${row}>=2*${rad},"",MAX(1,ROUNDUP(${W}/SQRT((2*${rad})^2-(${L}/$A${row})^2)-0.000000001,0))),"")`, ny);
+      put(`${count}${row}`, `IF(${across}${row}="","",$A${row}*${across}${row})`, fits ? nx * Number(ny) : '');
+      put(`${runs}${row}`, `IF(${count}${row}="","",IF(${count}${row}=MIN(${count}$${FIRST}:${count}$${last}),ROUND(${across}${row}*${L}+$A${row}*${W},6),""))`, fewest ? r2(Number(ny) * i.lengthM + nx * i.widthM) : '');
+    }
+    const range = (col: string) => `'Bay options'!$${col}$${FIRST}:$${col}$${last}`;
+    const pick = (col: string) => `INDEX(${range(col)},MATCH(MIN(${range(runs)}),${range(runs)},0))`;
+    // Past the last row there may be a better option, so no figure is given.
+    const inRange = (f: string) => `IF(OR(${L}="",${W}="",${L}/(${radius}*SQRT(2))>${options}),NA(),${f})`;
+    return { count: inRange(`MIN(${range(count)})`), along: inRange(pick('A')), across: inRange(pick(across)) };
+  };
+
   head('Building');
   const per = line('Perimeter', need(['length', 'width'], `2*(${b('length')}+${b('width')})`), r.invalid ? dr : r.perimeterM, 'm', '2 × (length + width)');
   line('Roof area', need(['length', 'width'], `${b('length')}*${b('width')}`), r.invalid ? dr : r.roofAreaM2, 'm²', 'length × width');
@@ -73,9 +100,9 @@ export function buildLightningWorkbook(project: Project): ExcelJS.Workbook {
   head('Vertical rods — protection angle');
   const ang = m('angle');
   const ra = line('Radius protected at roof level', need(['rod', 'angle'], `${b('rod')}*TAN(RADIANS(${b('angle')}))`), ok('angle') ? ang!.radiusM! : dr, 'm', 'rod height × tan(protection angle)');
-  line('Rods', need(['length', 'width'], `ROUNDUP(${b('length')}/(${ra}*SQRT(2)),0)*ROUNDUP(${b('width')}/(${ra}*SQRT(2)),0)`), ok('angle') ? ang!.terminals : dr, 'no.', 'one rod per bay no larger than radius × √2');
-
-  line('Roof conductor', need(['length', 'width'], `${per}+ROUNDUP(${b('width')}/(${ra}*SQRT(2)),0)*${b('length')}+ROUNDUP(${b('length')}/(${ra}*SQRT(2)),0)*${b('width')}`), ok('angle') ? ang!.roofConductorM : dr, 'm', 'roof edge + a run through each row of rods, both ways');
+  const rodBays = bayOptions(['B', 'C', 'D'], ra, ok('angle') ? i.rodHeightM! * Math.tan((i.angleDeg! * Math.PI) / 180) : 0, ang?.bays);
+  line('Rods', guard(rodBays.count), ok('angle') ? ang!.terminals : dr, 'no.', 'fewest equal bays with a diagonal no more than 2 × radius, one rod in each (Bay options sheet)');
+  line('Roof conductor', guard(`${per}+${rodBays.across}*${b('length')}+${rodBays.along}*${b('width')}`), ok('angle') ? ang!.roofConductorM : dr, 'm', 'roof edge + a run through each row of rods, both ways');
 
   head('Vertical rods — rolling sphere');
   const sph = m('sphere');
@@ -87,7 +114,8 @@ export function buildLightningWorkbook(project: Project): ExcelJS.Workbook {
   const at5 = `SQRT(2*${b('sphere')}*5-25+${b('eseDt')}*(2*${b('sphere')}+${b('eseDt')}))`;
   const rp = line('Protection radius Rp', need(['sphere', 'eseH', 'eseDt'], `IF(${b('eseH')}<2,NA(),IF(${b('eseH')}>=5,SQRT(2*${b('sphere')}*${b('eseH')}-${b('eseH')}^2+${b('eseDt')}*(2*${b('sphere')}+${b('eseDt')})),${b('eseH')}*${at5}/5))`),
     ok('ese') ? es!.radiusM! : dr, 'm', '√(2rh − h² + ΔL(2r + ΔL)), ΔL = ΔT × 1 m/µs; in proportion to h below 5 m; not below 2 m');
-  const eseN = line('Terminals', guard(`IF(${rp}>=${half},1,ROUNDUP(${b('length')}/(${rp}*SQRT(2)),0)*ROUNDUP(${b('width')}/(${rp}*SQRT(2)),0))`), ok('ese') ? es!.terminals : dr, 'no.', 'one if Rp reaches the far corner, else one per bay no larger than Rp × √2');
+  const eseBays = bayOptions(['E', 'F', 'G'], rp, ok('ese') ? eseRadiusM(i.eseMastM!, i.sphereRadiusM!, i.eseDeltaTUs!) : 0, es?.bays);
+  const eseN = line('Terminals', guard(`IF(${rp}>=${half},1,${eseBays.count})`), ok('ese') ? es!.terminals : dr, 'no.', 'one if Rp reaches the far corner, else the fewest equal bays with a diagonal no more than 2 × Rp (Bay options sheet)');
 
   // The runs from one mast to corner down conductors are live; other arrangements carry the app's own figure.
   const eseEach = `ROUNDUP(${b('eseDown')},0)`;

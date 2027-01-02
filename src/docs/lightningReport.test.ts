@@ -7,7 +7,8 @@ import type { Project } from '../types';
 import { buildLightningReportHtml, lightningLayoutSvg, lightningReportBlocks, LPS_SECTIONS } from './lightningReport';
 import { buildLightningDocx } from './lightningWord';
 import { buildLightningWorkbook } from './lightningWorkbook';
-import { lightningProtection } from '../calc/lightningProtection';
+import { eseRadiusM, lightningProtection } from '../calc/lightningProtection';
+import { evaluateSheet } from '../calc/sheetFormula';
 import { RISK_NOTE, type RiskInputs } from '../calc/lightningRisk';
 
 const lightning: LpsInputs = {
@@ -111,8 +112,36 @@ describe('lightning protection workbook', () => {
     const rows: [ExcelJS.CellValue, ExcelJS.CellValue][] = [];
     buildLightningWorkbook(project).getWorksheet('Calculation')!.eachRow((row) => rows.push([row.getCell(1).value, row.getCell(2).value]));
     const roofs = rows.filter(([a]) => a === 'Roof conductor').map(([, v]) => v);
-    expect(roofs[1]).toMatchObject({ result: 620, formula: expect.stringContaining('ROUNDUP') });
+    expect(roofs[1]).toMatchObject({ result: 620, formula: expect.stringContaining('Bay options') });
     expect(roofs[2]).toMatchObject({ result: 65, formula: expect.stringContaining('(Inputs!$B$5+Inputs!$B$6)/2') });
+  });
+
+  it('the Bay options sheet works out the same rods and terminals as the app', () => {
+    for (const change of [{}, { lengthM: 150, widthM: 60, eseMastM: 3, sphereRadiusM: 28, eseDeltaTUs: 30 }, { lengthM: 30, widthM: 18, angleDeg: 62, eseDeltaTUs: 1, sphereRadiusM: 20 }, { lengthM: 12, widthM: 90, rodHeightM: 1.5, eseMastM: 2, eseDeltaTUs: 5 }]) {
+      const i = { ...lightning, ...change }, wb = buildLightningWorkbook({ ...sampleProject, lightning: i }), calc = wb.getWorksheet('Calculation')!;
+      const radius: Record<string, number> = {
+        [cell(calc, 'Radius protected at roof level').address]: i.rodHeightM! * Math.tan((i.angleDeg! * Math.PI) / 180),
+        [cell(calc, 'Protection radius Rp').address]: eseRadiusM(i.eseMastM!, i.sphereRadiusM!, i.eseDeltaTUs!)
+      };
+      // On one sheet, with the inputs and the two radii as numbers, for the app's own formula engine.
+      const flat = (f: string) => '=' + f.replace(/'Bay options'!/g, '').replace(/Inputs!\$B\$5/g, `${i.lengthM}`).replace(/Inputs!\$B\$6/g, `${i.widthM}`)
+        .replace(/(?:Calculation!)?\$B\$(\d+)(?![\d:])/g, (all, n) => (radius[`B${n}`] === undefined ? all : `${radius[`B${n}`]}`)).replace(/NA\(\)/g, '1/0');
+      const cells: Record<string, string> = {}, saved: Record<string, ExcelJS.CellValue> = {};
+      wb.getWorksheet('Bay options')!.eachRow((row, n) => { if (n > 3) row.eachCell((c) => {
+        const v = c.value as ExcelJS.CellFormulaValue | number;
+        cells[c.address] = typeof v === 'number' ? `${v}` : flat(v.formula);
+        if (typeof v !== 'number') saved[c.address] = v.result as ExcelJS.CellValue;
+      }); });
+      const rods: ExcelJS.Row[] = [];
+      calc.eachRow((row) => { if (row.getCell(1).value === 'Rods') rods.push(row); });
+      cells.J1 = flat((rods[0].getCell(2).value as ExcelJS.CellFormulaValue).formula);
+      cells.J2 = flat((cell(calc, 'Terminals').value as ExcelJS.CellFormulaValue).formula.replace(/^IFERROR\(IF\([^,]*,1,(.*)\),"DATA REQUIRED"\)$/, '$1'));
+      const got = evaluateSheet(cells), r = lightningProtection(i), of = (id: string) => r.methods.find((m) => m.method === id)!.terminals;
+      expect([got.J1.value, got.J2.value]).toEqual([of('angle'), of('ese')]);
+      for (const [k, v] of Object.entries(saved)) {
+        if (typeof v === 'number') expect(got[k].value, k).toBeCloseTo(v, 1); else expect(got[k].value ?? '', k).toBe('');
+      }
+    }
   });
 
   it('later formulas point at the right cells', () => {
