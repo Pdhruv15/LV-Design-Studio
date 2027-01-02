@@ -5,6 +5,7 @@ import { dmType } from '../calc/dmSubstation';
 import { roomChecks, SIZE_FROM, substationRooms, type SizedRoom, type SizeFrom } from '../calc/roomSizes';
 import { lvStage, type LvItem, type LvStage } from '../calc/laPanels';
 import { rowFigures, type LaGroup, type LaUnitType } from '../calc/loadGroups';
+import { diversityUse, factorText, sheetDiversity } from '../calc/laDiversity';
 import { chooseGenerator, type GeneratorChoice } from '../calc/sizing';
 import { esc } from './report';
 
@@ -26,7 +27,7 @@ export interface ConceptPanels {
   subs: SubstationRow[];
   boards: EssentialBoard[];
   txKva?: number;
-  diversity: number; sparePct: number; loadingPct: number; genLoadingPct: number; voltage: number; frequency: number;
+  diversity: number; /** Both diversity factors with the engineer's reason, when diversity is used twice and kept so. */ diversityKept?: string; sparePct: number; loadingPct: number; genLoadingPct: number; voltage: number; frequency: number;
   /** The authority whose guide gives the room sizes, when the project is set to it. */
   roomGuide?: string;
   notes: string[];
@@ -124,19 +125,20 @@ export function conceptPanels(p: Pick<Project, 'loadAssessment' | 'substations' 
     if (!saved.length) notes.push('Type of each substation');
     notes.push(...subs.flatMap((s) => s.checks));
   }
-  if ((sup.coincidence || 1) < 1 && groups.some(itemDiversity)) notes.push('Diversity is used on items of the load sheets and again at the main panel');
+  const twice = diversityUse(a);
+  if (twice && twice.kept === undefined) notes.push('Diversity is used on items of the load sheets and again at the main panel');
   if (groups.some((g) => g.kind === 'services')) notes.push('Equipment ratings of pumps and other services, with the mechanical design');
   if (boards.length) notes.push(`Generator rooms${boards.some((b) => b.motor) ? ' and the starting of the largest motors' : ''}`);
   notes.push('Location of each substation and its access from the road');
   return {
-    groups, units, total: sumLoads(units), subs, boards, txKva: x?.txKva, diversity: sup.coincidence || 1, sparePct: sup.sparePct || 0,
+    groups, units, total: sumLoads(units), subs, boards, txKva: x?.txKva, diversity: sup.coincidence || 1, diversityKept: twice?.kept === undefined ? undefined : `${twice.groups.map((g) => `${factorText(g.factors)} within ${g.name}`).join(', ')}, and ${num(twice.project, 2)} between groups at the main panel: ${twice.kept}`, sparePct: sup.sparePct || 0,
     loadingPct: sup.maxLoadingPct || 100, genLoadingPct, voltage: sup.voltage || 400, frequency: p.frequencyHz || 50,
     roomGuide: /dubai/i.test(p.designReference?.name ?? '') ? 'Dubai Municipality' : undefined, notes
   };
 }
 
 /** An item with a diversity factor of its own (0 is load on the generator only). */
-const itemDiversity = (g: LaGroup) => g.types.some((t) => t.rows.some((r) => { const { df } = rowFigures(r, g); return df !== 0 && !near(df, 1); }));
+const itemDiversity = (g: LaGroup) => sheetDiversity(g).length > 0;
 
 // ---- Print ----
 
@@ -255,7 +257,7 @@ export function conceptPanelsBody(c: ConceptPanels): string {
   const assumptions = kv([
     ['LV system', `${num(c.voltage)} / ${PHASE_V[c.voltage] ?? Math.round(c.voltage / Math.sqrt(3))} V, 3-phase, ${c.frequency} Hz`],
     ['Load densities', 'Typical values per m² for each use (Appendix A)'], ['Demand factor', 'Applied to each load, includes utilisation'],
-    ['Diversity factor', `${num(c.diversity, 2)} between units and services, at the main panel`],
+    ['Diversity factor', c.diversityKept ? esc(c.diversityKept) : `${num(c.diversity, 2)} between units and services, at the main panel`],
     ['Future load', F ? `${num(c.sparePct)} % of the aggregate MD, included in the transformer rating` : 'None included'],
     ['Transformer loading', `${num(c.loadingPct)} % maximum`], ...(E ? [['Generator loading', `${num(c.genLoadingPct)} % maximum, in kVA and kW`] as [string, string]] : [])
   ]);

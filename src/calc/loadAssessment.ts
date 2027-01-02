@@ -215,6 +215,8 @@ export interface LoadAssessment {
   groups?: LaGroup[];
   /** Columns hidden on the group sheets (a view choice; hidden columns still apply). */
   groupHide?: import('./loadGroups').LaColumnKey[];
+  /** Why diversity is used on the load sheets and again between the groups, and the factors it was said for (src/calc/laDiversity.ts). */
+  diversityKept?: { for: string; reason: string };
 }
 
 /** The link of an assessment to Building information. */

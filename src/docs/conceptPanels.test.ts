@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TYPES, newAssessment, withGroups, type LoadAssessment } from '../calc/loadAssessment';
+import { keepBothDiversities } from '../calc/laDiversity';
 import type { LaGroup, LaGroupRow } from '../calc/loadGroups';
 import { newProject, type Project } from '../types';
 import { conceptPanels, sumLoads } from './conceptPanels';
@@ -75,6 +76,14 @@ describe('concept report by main panel', () => {
     const t = text(buildConceptReportHtml(site(g)));
     expect(t).toContain('× the diversity factor of the item');
     expect(t).toContain('Diversity is used on items of the load sheets and again at the main panel');
+  });
+
+  it('prints both diversity factors with the reason when they are kept', () => {
+    const g = villas();
+    g[0].df = 0.85;
+    const p = site(g), t = text(buildConceptReportHtml({ ...p, loadAssessment: keepBothDiversities(p.loadAssessment!, 'Agreed with the client') }));
+    expect(t).toContain('0.85 within 2-bedroom villas, and 0.90 between groups at the main panel: Agreed with the client');
+    expect(t).not.toContain('Diversity is used on items');
   });
 
   it('uses the substations of the assessment, not other saved ones, and says so', () => {
