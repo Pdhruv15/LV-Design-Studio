@@ -1,4 +1,5 @@
 import { panelItems } from '../model/incomerItems';
+import { isLocked, joinsTx, mainIncomerPoles, tiePoles } from '../model/interlocks';
 import { generatorLead } from '../model/generatorSets';
 import { linkGiven, sourceItems } from './sourceLinks';
 import type { Board, Feeder, PointType, Project, Rmu } from '../types';
@@ -143,7 +144,8 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     const incomerRating = b.supply?.ratingA ?? rating;
     if (!b.upstreamId && incomerRating) {
       const dev = b.supply?.device ?? (incomerRating > 630 ? 'ACB' : 'MCCB');
-      add('B', `incomer:${dev}:${incomerRating}`, `Incomer ${dev} ${incomerRating} A 4P${dev === 'ACB' ? ', withdrawable, electronic trip unit' : ''}`, 'no', 1, b.id);
+      const poles = b.sourceKva ? mainIncomerPoles(p, b.id) : '4P';
+      add('B', `incomer:${dev}:${incomerRating}${poles === 'TP' ? ':TP' : ''}`, `Incomer ${dev} ${incomerRating} A ${poles}${dev === 'ACB' ? ', withdrawable, electronic trip unit' : ''}`, 'no', 1, b.id);
     }
     // Incomer device of a board fed from another board, as the diagram draws it (a changeover board has its changeover line).
     const incDev = b.upstreamId && !b.standby ? incomerDeviceOf(b) : undefined, incA = inc?.breakerRatingA ?? b.ratedCurrentA;
@@ -313,7 +315,8 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
   // Bus couplers between main boards (normally open, or closed for transformers in parallel)
   for (const t of p.ties ?? []) {
     const dev = t.ratingA > 630 ? 'ACB' : 'MCCB';
-    add('B', `tie:${dev}:${t.ratingA}${t.closed ? ':nc' : ''}`, `Bus coupler ${dev} ${t.ratingA} A 4P, ${t.closed ? 'normally closed, transformers in parallel' : 'normally open, interlocked with the incomers'}${brandRef(dev, 3, t.ratingA)}`, 'no', 1, `${t.a} – ${t.b}`);
+    const free = !t.closed && joinsTx(p, t) && !isLocked(p, t), poles = tiePoles(t);
+    add('B', `tie:${dev}:${t.ratingA}${t.closed ? ':nc' : ''}${free ? ':free' : ''}${poles === 'TP' ? ':TP' : ''}`, `Bus coupler ${dev} ${t.ratingA} A ${poles}, ${t.closed ? 'normally closed, transformers in parallel' : `normally open${free ? '' : ', interlocked with the incomers'}`}${brandRef(dev, 3, t.ratingA)}`, 'no', 1, `${t.a} – ${t.b}`);
   }
 
   // Standby transformers, each with its normally open breakers on the panel

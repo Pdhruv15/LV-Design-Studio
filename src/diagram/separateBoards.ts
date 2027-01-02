@@ -22,6 +22,8 @@ export interface DrawnProject extends Project {
   boardRows?: string[][];
   /** The sheet number of the board that feeds a board of this sheet, by the fed board's id (printed in its flag). */
   fedFrom?: Record<string, string>;
+  /** Main boards on other sheets that a bus coupler joins to a board of this sheet: their sheet numbers (blank: on no sheet). */
+  tiesTo?: Record<string, string>;
   /** DBs with one outgoing way drawn as their symbol, with that way written under it. */
   oneWayDbs?: string[];
   /** Equal DBs drawn as one symbol, by the board that stands for them, and the way numbers beside them by feeder (src/diagram/dbGroups.ts). */
@@ -38,6 +40,7 @@ export interface DrawnProject extends Project {
 }
 export const elsewhereOf = (p: Project) => (p as DrawnProject).elsewhere;
 export const boardRowsOf = (p: Project) => (p as DrawnProject).boardRows;
+export const tiesToOf = (p: Project) => (p as DrawnProject).tiesTo;
 export const fedFromOf = (p: Project) => (p as DrawnProject).fedFrom;
 
 /** A feeder to a board drawn elsewhere, as an outgoing way with the board's load: "To X — sheet N", "To X — see below". */

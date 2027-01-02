@@ -14,7 +14,7 @@ import { fmtFixed } from '../util/format';
 import { feederSwitchOf } from './IecSymbols';
 import { boardSymbolOf } from './panelBox';
 import { breakerText, busbarLines, incomerTexts, genTexts, textWidth } from './panelLabels';
-import { boardWays, cable, cableText, cut, esc, generatorAt, head, incomer, line, n, refMark, sheetMarks, sheetSvg, text, WAY_MIN, ATS_GEN_DX, ATS_SCALE, atsSides, type AnchorBox, type PanelSheetOpts } from './panelSheetParts';
+import { boardWays, cable, couplerWays, cableText, cut, esc, generatorAt, head, incomer, line, n, refMark, sheetMarks, sheetSvg, text, WAY_MIN, ATS_GEN_DX, ATS_SCALE, atsSides, type AnchorBox, type PanelSheetOpts } from './panelSheetParts';
 import { sourceSymSvg } from './sourceSymbol';
 import { splitRows } from './separateBoards';
 import { supplyPoint } from './supplyPoint';
@@ -144,7 +144,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   const set = (v?: number) => (v ? ` · SET ${v.toFixed(2)}` : '');
   const icu = inc?.icu ?? (inc && b.incomerBreaker?.icuKa ? `${b.incomerBreaker.icuKa} kA` : '');
   const mains = k ? { withdrawable: k.mains.drawOut, lines: [`${k.mains.ratingA ?? '—'} A 4P ${k.mains.device}`, `${k.mains.icuKa ? `${k.mains.icuKa} kA` : ''}${set(k.mains.irSetting)}`.replace(/^ · /, '')] }
-    : inc ? { withdrawable: incomerDeviceOf(b) === 'ACB', lines: [inc.device, `${icu}${set(ir)}`.replace(/^ · /, '')] } : undefined;
+    : inc ? { withdrawable: incomerDeviceOf(b) === 'ACB', lines: [inc.device, `${icu}${set(ir)}`.replace(/^ · /, ''), inc.lock ?? ''].filter((t, i) => !i || t) } : undefined;
   let endIn = incomer(low, IN_X, B0, -1, mains, items);
   const genX = IN_X + GEN_DX;
   if (k) {
@@ -168,6 +168,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   const gap = ways.ways.some((e) => e.kind === 'feeder' && !e.toBoard && e.feeder.localIsolator) ? 20 : 0; // local isolators, outside the panel
   const floorOf = (to: Board) => floorNamed(project, to);
   const list = boardWays(project, b, ways, low, anchors, { refs, gap, valuesOf: o.valuesOf, floorOf });
+  list.push(...couplerWays(project, b, low, o.tiesTo));
 
   const frameH = Math.max(endIn + 6, B0 + Math.max(0, ...list.map((w) => w.reach)) + 6);
   const more = o.valuesOf ? Math.max(0, ...ways.ways.map((e) => (e.kind === 'feeder' ? o.valuesOf!(e.feeder).length : 0))) : 0;
