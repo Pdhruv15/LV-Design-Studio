@@ -148,7 +148,7 @@ export function LoadPanelsTab({ a, r, onChange, onAddPanels, project }: { a: Loa
         </tbody>
       </table>
       <div className="bi-actions" style={{ margin: '6px 0 0' }}><button className="chip" onClick={() => onChange(addPanel(a, x).a)}>+ Add panel</button><button className="chip" disabled={detailed} title={detailed ? 'A panel is in detailed design on the SLD: a new suggestion could put its load on another panel too' : undefined} onClick={() => void again()}>Suggest again</button></div>
-      <p className="lg-hint">Design kVA: an LV panel is the sum of its lines; main boards, substations and the site add the coincidence ({(a.supply.coincidence || 1).toFixed(2)}) and spare ({+(a.supply.sparePct || 0).toFixed(1)} %). An LV panel’s incomer is loaded to 85 % at most. LV bus fault level {f1(x.faultKa)} kA, board rating {+x.ss.boardKa.toFixed(1)} kA (from Substations).</p>
+      <p className="lg-hint">Design kVA: an LV panel is the sum of its lines; main boards, substations and the site add the diversity between groups ({(a.supply.coincidence || 1).toFixed(2)}) and spare ({+(a.supply.sparePct || 0).toFixed(1)} %). An LV panel’s incomer is loaded to 85 % at most. LV bus fault level {f1(x.faultKa)} kA, board rating {+x.ss.boardKa.toFixed(1)} kA (from Substations).</p>
       {project?.boards.some((b) => b.generated?.startsWith(LA_LV)) && <><div className="lv-h">Load assessment and SLD</div><LaCompareTable project={project} /></>}
       <div className="lv-h">Load lines to place <span className="m">grouped by substation, open and close the same way; pick the panel for each part</span></div>
       <table className="lg-table lg-sum lg-cells">

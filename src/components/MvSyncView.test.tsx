@@ -143,18 +143,18 @@ describe('MV side → Sync panel view', () => {
     expect(last.mvSyncPanels![0].neutralEarthing).toBe('Resistor 300 A 10 s');
   });
 
-  it('adds panels from the action bar, deletes from the row bin, and leaves bus section and riser without a bin', () => {
+  it('adds panels from the action bar, deletes from the row bin, and leaves the bus section without a bin', () => {
     draw();
-    // 10 cubicles total, 2 are fixed (bus section + riser) -> 8 delete buttons.
+    // 9 cubicles in all, the bus section is fixed -> 8 delete buttons.
     expect(host.querySelectorAll('button[aria-label^="Delete "]')).toHaveLength(8);
     act(() => button('Spare').click());
     expect(changes).toHaveBeenCalledTimes(1);
-    expect(last.mvSyncPanels![0].cubicles).toHaveLength(11);
+    expect(last.mvSyncPanels![0].cubicles).toHaveLength(10);
     expect(status).toHaveBeenLastCalledWith('Added spare panel (undo with ⌘Z)');
 
-    // Delete P10 Spare via row action.
-    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Delete P10 Spare"]')!.click());
-    expect(last.mvSyncPanels![0].cubicles).toHaveLength(10);
+    // Delete P9 Spare via row action.
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Delete P9 Spare"]')!.click());
+    expect(last.mvSyncPanels![0].cubicles).toHaveLength(9);
     expect(changes).toHaveBeenCalledTimes(2);
   });
 
@@ -174,7 +174,7 @@ describe('MV side → Sync panel view', () => {
     // Duplicate P2 (now row 1).
     right(cell(0, 1, 1));
     act(() => item('Duplicate').click());
-    expect(last.mvSyncPanels![0].cubicles).toHaveLength(11);
+    expect(last.mvSyncPanels![0].cubicles).toHaveLength(10);
 
     // Move to section B.
     right(cell(0, 1, 1));
@@ -192,9 +192,9 @@ describe('MV side → Sync panel view', () => {
 
   it('double-click opens the edit window: saving without changes does nothing; saving edits applies in one onChange', () => {
     draw();
-    // Row 12 is P9 (Feeder 2 to MV switchboard).
-    dbl(cell(0, 12, 1));
-    expect(dialog()!.querySelector('h3')!.textContent).toBe('Edit panel P9: Feeder 2 to MV switchboard');
+    // Row 11 is P8 (Feeder 2 to MV switchboard).
+    dbl(cell(0, 11, 1));
+    expect(dialog()!.querySelector('h3')!.textContent).toBe('Edit panel P8: Feeder 2 to MV switchboard');
     // Save unchanged: does nothing (does not even write down the suggested panel).
     act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click());
     expect(dialog()).toBeNull();
@@ -202,7 +202,7 @@ describe('MV side → Sync panel view', () => {
     expect(last.mvSyncPanels).toBeUndefined();
 
     // Open again, change multiple fields and save once.
-    dbl(cell(0, 12, 1));
+    dbl(cell(0, 11, 1));
     const dlg = dialog()!;
     const field = (label: string) => [...dlg.querySelectorAll('label')].find((l) => l.firstChild?.textContent?.trim() === label)!;
     type(field('Name').querySelector('input')!, 'Main feeder B');
@@ -235,13 +235,13 @@ describe('MV side → Sync panel view', () => {
     const save = () => act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click());
     const tick = (code: string) => [...dialog()!.querySelectorAll('[aria-label="Relay functions"] label')].find((l) => l.querySelector('b')!.textContent === code)!.querySelector('input')!;
     const relays = () => last.mvSyncPanels![0].cubicles!.find((c) => c.id === 'out:B')!.relays;
-    dbl(cell(0, 12, 1));
+    dbl(cell(0, 11, 1));
     expect(tick('25').checked).toBe(true);
     expect(tick('32R').checked).toBe(false);
     act(() => tick('32R').click());
     save();
     expect(relays()).toEqual(['25', '32R', '50/51', '50N/51N']);
-    dbl(cell(0, 12, 1));
+    dbl(cell(0, 11, 1));
     act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Suggested')!.click());
     save();
     expect(relays()).toBeUndefined();
@@ -250,7 +250,7 @@ describe('MV side → Sync panel view', () => {
   it('a new type in the edit window takes out the fields it does not have', () => {
     const at = applyLength(base);
     draw(at);
-    dbl(cell(0, 12, 1));
+    dbl(cell(0, 11, 1));
     const field = (label: string) => [...dialog()!.querySelectorAll('label')].find((l) => l.firstChild?.textContent?.trim() === label);
     setSelect(field('Type')!.querySelector('select')!, 'spare');
     expect(field('Cable size')).toBeUndefined();
@@ -263,12 +263,12 @@ describe('MV side → Sync panel view', () => {
   it('draws the single line under the tables, and Show on diagram frames the row on it', () => {
     draw();
     const svg = host.querySelector('svg[aria-label="Single line of MV-SYNC-1"]')!;
-    expect(svg.querySelectorAll('[data-cubicle]')).toHaveLength(10);
+    expect(svg.querySelectorAll('[data-cubicle]')).toHaveLength(9);
     expect(svg.querySelector('[data-shown]')).toBeNull();
     // The library's breaker symbol: 3 incomers, 2 feeders, spare and bus section, and one in the key.
     expect(svg.querySelectorAll('[data-sym="cb"]')).toHaveLength(8);
-    expect(svg.querySelectorAll('[data-cubicle="section"] [data-sym="cb"], [data-cubicle="riser"] rect')).toHaveLength(2);
-    right(cell(0, 12, 1));
+    expect(svg.querySelectorAll('[data-cubicle="section"] [data-sym="cb"]')).toHaveLength(1);
+    right(cell(0, 11, 1));
     act(() => item('Show on diagram').click());
     expect(svg.querySelectorAll('[data-shown]')).toHaveLength(1);
     expect(svg.querySelector('[data-cubicle="out:B"] [data-shown]')).not.toBeNull();

@@ -1,0 +1,4 @@
+{
+  "title": "Safer cable tray and containment sizing",
+  "text": "Tray sizes now keep every cable whole on its tier, and warn when a cable is taller than the tray side, bigger than the cable data or too big for a duct. Mixed cables spaced one diameter apart use the larger cable for the gap, and values that cannot be used are named instead of passing."
+}

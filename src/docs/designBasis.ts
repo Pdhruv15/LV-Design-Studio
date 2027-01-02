@@ -360,7 +360,7 @@ function loadAssessmentHtml(l: LoadAssessmentBasis): string {
   <table><thead><tr><th>Category</th><th class="n">Connected (kW)</th><th class="n">Diversity</th><th class="n">Demand (kW)</th><th class="n">On generator (%)</th></tr></thead><tbody>${l.categories.map((c) =>
     `<tr><td>${esc(c.label)}</td><td class="n">${fig.power(c.connectedKw)}</td><td class="n">${fig.ratio(c.diversity)}</td><td class="n">${fig.power(c.demandKw)}</td><td class="n">${c.generatorPct === undefined ? '—' : fig.loading(c.generatorPct)}</td></tr>`).join('')}
     <tr class="total"><td>Sum of demands</td><td class="n">${fig.power(l.connectedKw)}</td><td></td><td class="n">${fig.power(l.sumDemandKw)}</td><td></td></tr>
-    <tr><td colspan="3">× coincidence ${fig.ratio(l.coincidence)}${spare} = maximum demand</td><td class="n"><b>${fig.power(l.mdKw)} kW</b></td><td></td></tr>
+    <tr><td colspan="3">× diversity between groups ${fig.ratio(l.coincidence)}${spare} = maximum demand</td><td class="n"><b>${fig.power(l.mdKw)} kW</b></td><td></td></tr>
     <tr><td colspan="3">÷ power factor ${fig.ratio(l.pf)}</td><td class="n"><b>${fig.power(l.mdKva)} kVA</b></td><td></td></tr></tbody></table>
   <h3>Supply</h3>
   ${(() => {

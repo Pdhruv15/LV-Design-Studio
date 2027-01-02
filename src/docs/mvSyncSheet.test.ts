@@ -94,8 +94,8 @@ describe('MV sync panel main sheet', () => {
     expect(sheet.form.title).toBe('SCHEDULE OF MV SYNCHRONISING PANEL');
     expect(sheet.rows.map((r) => (r.type === 'cubicle' ? r.row.no : r.type === 'label' ? `label:${r.section}` : r.type === 'subtotal' ? `sub:${r.section}` : r.type))).toEqual([
       'label:A', 'P1', 'P2', 'P3', 'P4', 'sub:A',
-      'label:bus', 'P5', 'P6',
-      'label:B', 'P7', 'P8', 'P9', 'P10', 'sub:B',
+      'label:bus', 'P5',
+      'label:B', 'P6', 'P7', 'P8', 'P9', 'sub:B',
       'total', 'blank'
     ]);
 
@@ -104,12 +104,12 @@ describe('MV sync panel main sheet', () => {
     expect(sheet.data[5][4]).toBe('4,000');
     expect(sheet.data[5][5]).toBe('1,700');
     expect(sheet.data[6][0]).toBe('BUS SECTION A–B');
-    expect(sheet.data[9][0]).toBe('SECTION B — 630 A BUSBAR · G3');
-    expect(sheet.data[14][0]).toBe('SECTION B · 1 SET');
-    expect(sheet.data[14][4]).toBe('2,000');
-    expect(sheet.data[14][5]).toBe('1,220');
-    expect(sheet.data[15][0]).toBe('WHOLE PANEL · 3 SETS · 4,000 kVA FIRM');
-    expect(sheet.data[15].slice(4, 7)).toEqual(['6,000', '2,920', '153.3']);
+    expect(sheet.data[8][0]).toBe('SECTION B — 630 A BUSBAR · G3');
+    expect(sheet.data[13][0]).toBe('SECTION B · 1 SET');
+    expect(sheet.data[13][4]).toBe('2,000');
+    expect(sheet.data[13][5]).toBe('1,220');
+    expect(sheet.data[14][0]).toBe('WHOLE PANEL · 3 SETS · 4,000 kVA FIRM');
+    expect(sheet.data[14].slice(4, 7)).toEqual(['6,000', '2,920', '153.3']);
 
     // Suggested ratings are styled muted; spare status is blank; generator status is tick.
     expect(sheet.styles[cellName(7, 1)]).toBe(STYLE.muted);
@@ -117,7 +117,7 @@ describe('MV sync panel main sheet', () => {
     expect(sheet.styles[cellName(9, 1)]).toBe(STYLE.muted);
     expect(sheet.styles[cellName(11, 1)]).toBe(STYLE.muted);
     expect(sheet.data[1][16]).toBe('✓');
-    expect(sheet.data[13][16]).toBe('');
+    expect(sheet.data[12][16]).toBe('');
   });
 
   it('supports one-section layout and section A / B filters', () => {
@@ -138,29 +138,25 @@ describe('MV sync panel main sheet', () => {
 
     const { sheet: secB } = build(p, { section: 'B' });
     expect(secB.rows.map((r) => (r.type === 'cubicle' ? r.row.no : r.type))).toEqual([
-      'label', 'P7', 'P8', 'P9', 'P10', 'subtotal', 'blank'
+      'label', 'P6', 'P7', 'P8', 'P9', 'subtotal', 'blank'
     ]);
     expect(secB.data[0][0]).toBe('SECTION B — 630 A BUSBAR · G3');
     expect(secB.lastSection).toBe('B');
   });
 
-  it('enforces editability rules by cubicle type, including bus-section, bus-riser and choicesAt', () => {
+  it('enforces editability rules by cubicle type, including the bus section and choicesAt', () => {
     const p = makeProject();
     const { sheet } = build(p);
 
     // Labels, subtotals, total not editable.
-    expect([0, 5, 6, 9, 14, 15].some((y) => sheet.editable(y, 1))).toBe(false);
+    expect([0, 5, 6, 8, 13, 14].some((y) => sheet.editable(y, 1))).toBe(false);
     // Blank row edits only NAME (col 1).
-    expect(sheet.editable(16, 1)).toBe(true);
-    expect(sheet.editable(16, 2)).toBe(false);
+    expect(sheet.editable(15, 1)).toBe(true);
+    expect(sheet.editable(15, 2)).toBe(false);
     // Bus section (row 7): TYPE not editable; BREAKER/kA/CT/VT/RELAYS/SYNC/INTERLOCK/REMARKS editable; CABLE/LENGTH not.
     expect(sheet.editable(7, 2)).toBe(false);
     expect([1, 7, 8, 9, 10, 13, 14, 15, 17].every((x) => sheet.editable(7, x))).toBe(true);
     expect([3, 11, 12].some((x) => sheet.editable(7, x))).toBe(false);
-    // Bus riser (row 8): only NAME (1) and REMARKS (17) editable.
-    expect(sheet.editable(8, 1)).toBe(true);
-    expect(sheet.editable(8, 17)).toBe(true);
-    expect([2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15].some((x) => sheet.editable(8, x))).toBe(false);
     // Bus VT (row 3): no breaker, kA, CT, cable, length or sync check.
     expect([7, 8, 9, 11, 12, 14].some((x) => sheet.editable(3, x))).toBe(false);
     expect(sheet.editable(3, 10)).toBe(true);
@@ -307,7 +303,7 @@ describe('MV sync panel main sheet', () => {
 
   it('typing a name in the blank row adds a spare cubicle in the last shown section', () => {
     const p = makeProject();
-    const r = edit(p, [{ y: 16, x: 1, value: 'Future feeder' }]);
+    const r = edit(p, [{ y: 15, x: 1, value: 'Future feeder' }]);
     expect(r.rejected).toEqual([]);
     const list = r.project.mvSyncPanels![0].cubicles!;
     const added = list[list.length - 1];

@@ -91,7 +91,7 @@ describe('MV side page', () => {
     act(() => tab('Sync').click());
     expect(host.textContent).toContain('No sync panel yet.');
     act(() => root.render(<Harness key="grid" withGrid />));
-    expect(tab('Sync').textContent).toBe('Sync panel (10)');
+    expect(tab('Sync').textContent).toBe('Sync panel (9)');
     act(() => tab('Sync').click());
     expect(host.querySelector('.md-title')!.textContent).toBe('SCHEDULE OF MV SYNCHRONISING PANEL');
   });

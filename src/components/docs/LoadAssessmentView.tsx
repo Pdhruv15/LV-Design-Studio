@@ -129,7 +129,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
     const over = res.loading.filter((x) => x.pct > a.supply.maxLoadingPct);
     onStatus(`${[made, updated.length ? `Updated ${updated.join(', ')}` : ''].filter(Boolean).join('; ')}: ${res.added} feeders from the load assessment${res.designedKw > 0 ? `, ${Math.round(res.designedKw).toLocaleString('en-US')} kW already designed left out` : ''}${res.boardIds.length > 1 ? `, demand balanced over ${res.boardIds.length} transformers` : ''}${res.replaced ? ` (replaced ${res.replaced})` : ''} — check the cable lengths`
       + (res.loading.length ? `. Transformer loading ${res.loading.map((x) => `${x.boardId} ${txt.loading(x.pct)} %`).join(', ')}` : '')
-      + (over.length ? ` — over the ${a.supply.maxLoadingPct} % limit: the boards add the feeders' demand without the assessment's coincidence factor` : '')
+      + (over.length ? ` — over the ${a.supply.maxLoadingPct} % limit: the boards add the feeders' demand without the assessment's diversity factor between groups` : '')
       + (res.unused.length ? `. ${res.unused.join(', ')} no longer needed by the assessment: its assessment feeders were removed — delete it if it is empty` : '')
       + (to && r?.tx && r.tx.duty > 1 ? `. The assessment needs ${r.tx.duty} duty transformers: pick “New MDBs” to spread the feeders over them` : ''));
   };
@@ -437,7 +437,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
               </tbody>
               <tfoot>
                 <tr><td><b>Sum of demands</b></td><td><b>{txt.power(r.connectedKw)}</b></td><td /><td><b>{txt.power(r.sumDemandKw)}</b></td><td /></tr>
-                <tr><td colSpan={3}>× coincidence {a.supply.coincidence}{a.supply.sparePct ? ` × spare ${1 + a.supply.sparePct / 100}` : ''} → MD</td><td><b>{txt.power(r.mdKw)} kW</b></td><td /></tr>
+                <tr><td colSpan={3}>× diversity between groups {a.supply.coincidence}{a.supply.sparePct ? ` × spare ${1 + a.supply.sparePct / 100}` : ''} → MD</td><td><b>{txt.power(r.mdKw)} kW</b></td><td /></tr>
               </tfoot>
             </table>
             <div className={`la-flag ${r.inBand ? 'ok' : 'warn'}`}>
@@ -466,7 +466,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
             <h4 style={{ marginTop: 14 }}>Supply settings</h4>
             <div className="la-box">
               <div className="bi-grid">
-                <label title="Not every category peaks at the same time">Coincidence<Num value={a.supply.coincidence} onSet={(v) => setSup({ coincidence: v })} step={0.05} /></label>
+                <label title="Not every category peaks at the same time">Diversity between groups<Num value={a.supply.coincidence} onSet={(v) => setSup({ coincidence: v })} step={0.05} /></label>
                 {!grouped && <label>Power factor<Num value={a.supply.pf} onSet={(v) => setSup({ pf: v })} step={0.01} /></label>}
                 <label>LV voltage (V)<Num value={a.supply.voltage} onSet={(v) => setSup({ voltage: v })} /></label>
                 <label>Future spare %<Num value={a.supply.sparePct} onSet={(v) => setSup({ sparePct: v })} /></label>

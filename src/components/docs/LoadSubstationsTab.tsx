@@ -93,7 +93,7 @@ export function LoadSubstationsTab({ a, r, onChange }: { a: LoadAssessment; r: L
                 </tr>
               ))}
               <tr className="lg-gv"><td>Σ</td><td className="l">Per substation</td><td>{fk(x.diversifiedKva)}</td><td colSpan={n} /><td className={x.allOk ? 'ok' : 'warn'}>{x.allOk ? '✓' : 'check'}</td>{x.rooms.map((s) => <td key={s.ref}>{fk(s.diversifiedKva)}</td>)}{x.rooms.map((s) => <td key={s.ref}>{fk(s.essentialKva)}</td>)}<td colSpan={2} /></tr>
-              {foot('Maximum demand after coincidence and spare (kVA)', (i) => <b>{fk(x.rooms[i].mdKva)}</b>, x.allOk ? `adds up to the site maximum demand ${f1(x.mdKva)} kVA` : 'does not add up to the site: a row above is not 100 %')}
+              {foot('Maximum demand after diversity and spare (kVA)', (i) => <b>{fk(x.rooms[i].mdKva)}</b>, x.allOk ? `adds up to the site maximum demand ${f1(x.mdKva)} kVA` : 'does not add up to the site: a row above is not 100 %')}
               {foot(`Capacity of the duty units at ${+x.loadingPct.toFixed(1)} % (kVA)`, (i) => f0(x.rooms[i].capacityKva), `duty units × ${f0(x.tx.kva)} kVA × ${+x.loadingPct.toFixed(1)} %`)}
               {foot('Loading of the allowed capacity', (i) => { const v = x.rooms[i].loading; return <span className={v > 1.0005 ? 'bad' : v >= 0.95 ? 'warn' : undefined}>{pct(v)}</span>; }, 'amber from 95 %, red above 100 %')}
             </tbody>

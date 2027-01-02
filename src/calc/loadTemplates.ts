@@ -45,7 +45,7 @@ const villa = (h: Home & { garden: number; kitchenHeaters: number; fridges: numb
   ]
 });
 const flat = (h: Home & { cookerKw: number; kitchenHeater: boolean; dishwasher: boolean; dryer: boolean }): LoadTemplate => ({
-  id: `AP-0${h.beds}`, category: 'Apartments', label: bedrooms(h.beds), size: h.size, factors: 'home', df: 0.9,
+  id: `AP-0${h.beds}`, category: 'Apartments', label: bedrooms(h.beds), size: h.size, factors: 'home', df: 1,
   rows: [
     area('LTG', 'Lighting', h.m2, h.ltg), area('SKT', 'Socket-outlets', h.m2, h.skt), area('AC', 'Air conditioning, cooled rooms', h.acM2, h.ac),
     each('WH', 'Water heaters, bathrooms', h.baths, 1.5), ...(h.kitchenHeater ? [each('WH', 'Water heater, kitchen', 1, 1.5)] : []),

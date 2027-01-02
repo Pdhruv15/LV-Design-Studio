@@ -1,3 +1,4 @@
+import { singlePhaseWarning } from './singlePhaseLimit';
 import { normalKw } from './circuitDuty';
 import { generatorBoards } from '../model/generatorSets';
 import { supplyMode } from '../diagram/supplyPoint';
@@ -209,6 +210,10 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
     const s = supplyAllowedA(project, b) !== undefined ? boardSummary(project, b) : undefined;
     if (s?.allowedLoadingPct !== undefined && s.allowedLoadingPct > 100) todo.push({ status: 'bad', text: `${b.id}: demand ${fig.current(s.currentA)} A is above the ${fig.current(s.allowedA)} A the supply can give (${fig.loading(s.allowedLoadingPct)} %)`, go: { view: 'design', boardId: b.id } });
   }
+  if (full) for (const b of project.boards) {
+    const text = singlePhaseWarning(project, b);
+    if (text) todo.push({ status: 'warn', text: `${b.id}: ${text}`, go: { view: 'design', boardId: b.id } });
+  }
   if (full) for (const f of fireRatingIssues(project)) todo.push({ status: 'bad', text: `${f.id} (${f.name}) is life safety but not on fire-rated cable`, go: { view: 'design', feederId: f.id } });
   if (full) for (const t of transformers) if (t.status !== 'ok') todo.push({ status: t.status, text: `${t.boardId} transformer ${fig.loading(t.loadingPct)} % loaded (limit ${t.limitPct} %)`, go: { view: 'sizing' } });
   if (full) for (const r of sizeTransformers(project)) if (r.checks?.icuOk === false) todo.push({ status: 'bad', text: `${r.board.id}: a breaker's Icu (${r.checks.minIcuKa} kA) is below the ${fig.fault(r.checks.faultKa)} kA fault level`, go: { view: 'sizing' } });
@@ -222,7 +227,7 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
     else if (!c.ok) todo.push({ status: 'bad', text: `${c.board.id}: busbar Icw ${fig.fault(c.icwKa)} kA (1 s) is below the ${fig.fault(c.faultKa)} kA fault level`, go: { view: 'design', boardId: c.board.id } });
   }
   if (full) for (const r of risers) {
-    if (!r.type || r.icwOk === false) todo.push({ status: 'bad', text: `${r.riser.name}: ${!r.type ? 'above the busway data' : 'Icw below the fault level'}`, go: { view: 'busbar' } });
+    if (r.invalid || !r.type || r.icwOk === false) todo.push({ status: 'bad', text: `${r.riser.name}: ${r.invalid ? 'data missing or not valid' : !r.type ? 'above the busway data' : 'Icw below the fault level'}`, go: { view: 'busbar' } });
     else if (r.icwAssumed) todo.push({ status: 'warn', text: `${r.riser.name}: Icw not verified: source fault level assumed`, go: { view: 'busbar' } });
   }
   if (full) for (const u of project.upsSystems ?? []) {

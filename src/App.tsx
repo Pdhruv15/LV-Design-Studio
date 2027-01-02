@@ -152,6 +152,7 @@ import { isScheduleCircuit } from './calc/loadSchedule';
 import { CABLE_TYPE_DEFS, cableTypeDef } from './model/cableTypes';
 import { safeFileName, savePdf, saveText } from './util/files';
 import { MvReportDialog } from './components/MvReportDialog';
+import { syncPanelsOf } from './calc/mvSyncPanel';
 const AnonymizedSampleDialog = onDemand(() => import('./components/AnonymizedSampleDialog'));
 const SldExportDialog = lazy(() => import('./components/SldExportDialog'));
 const CadLoadsDialog = lazy(() => import('./components/CadLoadsDialog'));
@@ -188,7 +189,7 @@ const PlaceElvDialog = lazy(() => import('./components/elv/PlaceElvDialog'));
 import type { InboxItem } from './components/elv/InboxView';
 const SubmissionsView = lazy(() => import('./components/docs/SubmissionsView'));
 const ExportCentre = lazy(() => import('./components/docs/ExportCentre'));
-import { applyBrief, type ProjectBrief } from './model/brief';
+import { applyBrief, currentBrief, saveBrief, type ProjectBrief } from './model/brief';
 import { defaultsPreview } from './model/setupPreview';
 import { copyProject, isFutureSchema, migrateProject } from './model/projectMigrate';
 import { planLinkOf, planMissingNote } from './model/planLink';
@@ -2036,6 +2037,7 @@ export default function App() {
           onRoute: (r) => setProject(setTenderRoute(project, r), { step: true }),
           onMvReport: async () => { const m = await savePdf(`${safeFileName(project.name)} - MV network design report.pdf`, (await import('./docs/mvDesignReport')).mvDesignReportHtml(project), { pageSize: 'A4', landscape: false, cssPages: true }, { output: 'mvDesignReport', project }); if (m) setStatus(m); },
           onMvReportDetails: () => setShowMvReport(true),
+          onMvSyncPrint: syncPanelsOf(project).length ? async () => { const m = await savePdf(`${safeFileName(project.name)} - MV sync panel schedule.pdf`, (await import('./docs/mvSyncPrint')).mvSyncScheduleHtml(project), { pageSize: 'A3', landscape: true, cssPages: true }, { output: 'mvSyncSchedule', project }); if (m) setStatus(m); } : undefined,
           onConceptReport: async () => { const c = await import('./docs/conceptReport'); const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, c.buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: c.conceptReportLandscape(project), cssPages: true }, { output: 'conceptReport', project }); if (m) setStatus(m); }
         });
 
@@ -2820,10 +2822,10 @@ export default function App() {
           onCancel={() => setWizard(false)} onQuick={(n) => createProject(n)} onCreate={createProject} />
       )}
       {briefDialog && (
-        <BriefDialog initial={project.brief} company={prefs.profile.company}
+        <BriefDialog initial={currentBrief(project)} info={project.info} company={prefs.profile.company}
           onSaveTemplate={async (b) => { const n = await askText('Save as a setup template', { label: 'Template name', placeholder: 'e.g. Villa, authority consultant', required: true }); if (!n) return; const t = templateFrom(applyBrief(project, b), n); setStatus(saveTemplates([...loadTemplates(), t]) ? `Saved setup template “${n}”: scope, deliverables and system defaults. No party names or project data are kept.` : 'Could not save the template in this browser'); }}
           onCancel={() => setBriefDialog(false)}
-          onSave={(b) => { setBriefDialog(false); setProject(applyBrief(project, b), { step: true }); setStatus('Scope and deliverables updated — save the project to keep them'); }} />
+          onSave={(b) => { setBriefDialog(false); setProject(saveBrief(project, b), { step: true }); setStatus('Scope and deliverables updated — save the project to keep them'); }} />
       )}
       {detailsFor && (
         <ProjectDetailsDialog file={detailsFor.file} project={detailsFor.project} onCancel={() => setDetailsFor(null)}

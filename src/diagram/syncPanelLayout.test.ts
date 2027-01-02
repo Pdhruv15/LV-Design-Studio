@@ -37,10 +37,9 @@ describe('MV sync panel single line', () => {
     expect(g.coupler!.breaker!.position).toBe('Normally closed');
     expect(g.coupler!.x1).toBe(g.buses[0].x2);
     expect(g.coupler!.x2).toBe(g.buses[1].x1);
-    const { breaker, riser, x1, x2 } = g.coupler!;
+    const { breaker, x1, x2 } = g.coupler!;
     expect(breaker!.x - breaker!.half - SYNC_FRAME).toBeGreaterThan(x1);
-    expect(riser!.x - riser!.half - SYNC_FRAME).toBeGreaterThan(breaker!.x + breaker!.half + SYNC_FRAME);
-    expect(riser!.x + riser!.half + SYNC_FRAME).toBeLessThan(x2);
+    expect(breaker!.x + breaker!.half + SYNC_FRAME).toBeLessThan(x2);
     expectClear(g);
   });
 

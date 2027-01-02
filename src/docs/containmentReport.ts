@@ -26,6 +26,6 @@ export function containmentReportHtml(project: Project, i: ContainmentInput, r: 
   ${r.soil ? `<h2>Derating for buried cables</h2><table><tbody><tr><th class="k">Ground temperature ${i.groundTempC} °C</th><td>× ${r.soil.temp.toFixed(2)}</td></tr><tr><th class="k">Soil ${i.soilResistivity} K·m/W</th><td>× ${r.soil.resistivity.toFixed(2)}</td></tr><tr><th class="k">Grouping, ${r.count} circuits</th><td>× ${r.soil.group.toFixed(2)}</td></tr><tr><th class="k">Total</th><td><b>× ${r.soil.total.toFixed(2)}</b> on each cable's buried current rating</td></tr></tbody></table>` : ''}
   ${r.groupFactor !== undefined ? `<p>Grouping factor for the cables on the tray: <b>${r.groupFactor.toFixed(2)}</b> (IEC 60364-5-52 Table B.52.20).</p>` : ''}
   ${r.notes.length ? `<h2>Notes</h2><ul>${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-  <p class="m">Factors are typical IEC 60364-5-52 values; confirm with the cable manufacturer's data. * diameter from the next size in the cable data.</p>`;
+  <p class="m">Factors are typical IEC 60364-5-52 values; confirm with the cable manufacturer's data. * size not in the cable data (see the notes).</p>`;
   return printDoc(project, { title: `${project.name} — ${CONTAINMENT_LABEL[r.type]}${i.title ? ` — ${i.title}` : ''}`, headRight: CONTAINMENT_LABEL[r.type], footer: docFooter(project), body });
 }

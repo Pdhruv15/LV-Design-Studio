@@ -1,4 +1,4 @@
-import { DEFAULT_CABLE_ODS, groupingFactor, lookupOd, pickTray, TRAY_WIDTHS } from './cableTray';
+import { byArea, DEFAULT_CABLE_ODS, fitTray, groupingFactor, isFillPct, lookupOd, sideBySide, TRAY_WIDTHS, wholeQty } from './cableTray';
 
 /** Custom containment calculation (no design needed): a list of cables →
  * the tray / ladder / basket width, the trunking or conduit size by fill,
@@ -106,32 +106,60 @@ function allocate(laid: number[], n: number, fits: (run: number[], d: number) =>
 const circle = (d: number) => (Math.PI * d * d) / 4;
 const runArea = (run: number[]) => run.reduce((s, d) => s + circle(d), 0);
 
+/** Why the inputs can't be used (each type checks only its own), or undefined. */
+function badInput(i: ContainmentInput): string | undefined {
+  const above0 = (v: number) => Number.isFinite(v) && v > 0;
+  const tray = i.type === 'tray' || i.type === 'ladder' || i.type === 'basket', buried = i.type === 'trench' || i.type === 'ducts';
+  if (tray && !above0(i.depthMm)) return 'Enter a side height above 0 mm';
+  if (tray && i.layout === 'fill' && !isFillPct(i.fillPct)) return 'Enter a fill limit from 1 to 100 %';
+  if (i.type === 'trunking' && i.fillPct && !isFillPct(i.fillPct)) return 'Enter a space factor from 1 to 100 %';
+  if (i.type === 'conduit' && i.conduitFillPct !== undefined && !isFillPct(i.conduitFillPct)) return 'Enter a conduit fill limit from 1 to 100 %, or leave it blank';
+  if (i.type !== 'conduit' && i.type !== 'trench' && !(Number.isFinite(i.sparePct) && i.sparePct >= 0)) return 'Enter a spare of 0 % or more';
+  if (buried && !above0(i.burialDepthM)) return 'Enter a burial depth above 0 m';
+  if (buried && !above0(i.soilResistivity)) return 'Enter a soil thermal resistivity above 0 K·m/W';
+  if (buried && !Number.isFinite(i.groundTempC)) return 'Enter the ground temperature';
+  return undefined;
+}
+
 export function calcContainment(i: ContainmentInput): ContainmentResult {
-  const lines: ContainmentLine[] = i.cables.filter((c) => c.qty > 0 && (c.odMm || c.csaMm2)).map((c) => {
+  const lines: ContainmentLine[] = i.cables.filter((c) => c.qty !== 0 && (c.odMm || c.csaMm2)).map((c) => {
     const l = lookupOd(DEFAULT_CABLE_ODS, c.cores, c.csaMm2);
-    return { ...c, od: c.odMm || l.odMm, kg: c.kgPerM || l.kgPerM, estimated: !c.odMm && !l.found };
+    return { ...c, qty: wholeQty(c.qty), od: c.odMm || l.odMm, kg: c.kgPerM && c.kgPerM > 0 ? c.kgPerM : l.kgPerM, estimated: !c.odMm && !l.found };
   });
-  const laid = lines.flatMap((l) => Array.from({ length: Math.round(l.qty) }, () => l.od)).sort((a, b) => b - a);
+  const badLine = lines.find((l) => Number.isNaN(l.qty) || !(l.od > 0));
+  const usable = lines.filter((l) => !Number.isNaN(l.qty) && l.od > 0);
+  const laid = usable.flatMap((l) => Array.from({ length: l.qty }, () => l.od)).sort((a, b) => b - a);
   const count = laid.length;
   const sumOdMm = laid.reduce((s, d) => s + d, 0);
   const areaMm2 = laid.reduce((s, d) => s + (Math.PI * d * d) / 4, 0);
-  const kgPerM = lines.reduce((s, l) => s + l.kg * l.qty, 0);
+  const kgPerM = usable.reduce((s, l) => s + l.kg * l.qty, 0);
   const notes: string[] = [];
-  if (lines.some((l) => l.estimated)) notes.push('Some diameters are from the next size in the cable data — type the OD if you have the datasheet');
-  const base = { type: i.type, lines, count, sumOdMm, areaMm2, kgPerM, laid, notes };
+  const tooBig = lines.find((l) => l.estimated && lookupOd(DEFAULT_CABLE_ODS, l.cores, l.csaMm2).tooBig);
+  if (lines.some((l) => l.estimated && l !== tooBig)) notes.push('Some diameters are from the next size in the cable data — type the OD if you have the datasheet');
+  if (tooBig) notes.push(`${tooBig.cores}C × ${tooBig.csaMm2} mm² is bigger than any size in the cable data, so its diameter here is too small — type its OD`);
+  const base = { type: i.type, lines, count: count || (badLine ? 1 : 0), sumOdMm, areaMm2, kgPerM, laid, notes };
+  /** The status when nothing about the size itself is wrong. */
+  const fine: ContainmentResult['status'] = tooBig ? 'warn' : 'ok';
   const spare = 1 + i.sparePct / 100;
+  if (badLine) return noFit(base, `Enter the ${Number.isNaN(badLine.qty) ? 'number of cables' : 'outside diameter'} of ${badLine.name || 'the cable'} (${badLine.cores}C × ${badLine.csaMm2} mm²)${!badLine.odMm ? ' — it is not in the cable data' : ''}`);
   if (!count) return { ...base, size: '—', widthMm: 0, heightMm: 0, runs: 0, fillPct: 0, status: 'ok' };
+  const bad = badInput(i);
+  if (bad) return noFit(base, bad);
 
   if (i.type === 'tray' || i.type === 'ladder' || i.type === 'basket') {
     const maxD = laid[0];
-    const need = i.layout === 'fill' ? areaMm2 / (i.depthMm * (i.fillPct / 100)) : i.layout === 'touching' ? sumOdMm : sumOdMm + laid.slice(1).reduce((s, d) => s + d, 0);
+    const need = i.layout === 'fill' ? areaMm2 / (i.depthMm * (i.fillPct / 100)) : i.layout === 'touching' ? sumOdMm : sumOdMm + laid.slice(0, -1).reduce((s, d) => s + d, 0); // the gap after a cable is its own (the larger) diameter
     const widths = i.type === 'basket' ? TRAY_WIDTHS.filter((w) => w <= 600) : TRAY_WIDTHS;
-    const t = pickTray(need * spare, widths, i.maxWidthMm);
+    const t = fitTray(laid, need * spare, widths, i.maxWidthMm, i.layout === 'fill' ? byArea(i.depthMm, i.fillPct) : sideBySide((d) => (i.layout === 'spaced' ? d : 0)));
+    if (!t.tierOf) {
+      const widest = Math.max(...widths.filter((w) => w <= i.maxWidthMm), widths[0]);
+      return noFit(base, maxD > widest ? `The ${maxD.toFixed(0)} mm cable is wider than the widest tray allowed (${widest} mm)` : `The ${maxD.toFixed(0)} mm cable alone is over the ${i.fillPct} % fill limit of the widest tray allowed (${widest} mm) — use a deeper tray`);
+    }
     const fillPct = (areaMm2 / (t.widthMm * i.depthMm * t.tiers)) * 100;
     const g = groupingFactor(i.type === 'ladder' ? 'ladder' : 'perforated', i.layout === 'spaced' ? 'spaced' : 'touching', Math.ceil(count / t.tiers), t.tiers);
     if (maxD > i.depthMm) notes.push(`Largest cable (${maxD.toFixed(0)} mm) is taller than the ${i.depthMm} mm side — use a deeper tray`);
     if (i.layout === 'spaced') notes.push('Spaced one diameter apart: the grouping factor is the better (spaced) one');
-    return { ...base, size: `${t.tiers > 1 ? `${t.tiers} tiers × ` : ''}${t.widthMm} × ${i.depthMm} mm`, widthMm: t.widthMm, heightMm: i.depthMm, runs: t.tiers, fillPct, sparePct: ((t.widthMm * t.tiers) / Math.max(need, 1) - 1) * 100, groupFactor: g, status: maxD > i.depthMm ? 'warn' : 'ok' };
+    return { ...base, size: `${t.tiers > 1 ? `${t.tiers} tiers × ` : ''}${t.widthMm} × ${i.depthMm} mm`, widthMm: t.widthMm, heightMm: i.depthMm, runs: t.tiers, fillPct, sparePct: ((t.widthMm * t.tiers) / Math.max(need, 1) - 1) * 100, groupFactor: g, status: maxD > i.depthMm ? 'warn' : fine };
   }
 
   if (i.type === 'trunking') {
@@ -147,7 +175,7 @@ export function calcContainment(i: ContainmentInput): ContainmentResult {
         if (!alloc || alloc.some((r) => !r.length)) continue;
         const fillPct = Math.max(...alloc.map((r) => (runArea(r) / (w * h)) * 100));
         if (runs > 1) notes.push(`${runs} runs, cables allocated whole: ${alloc.map((r) => r.length).join(' + ')} cables; the fill shown is the fullest run`);
-        return { ...base, size: `${runs > 1 ? `${runs} × ` : ''}${w} × ${h} mm`, widthMm: w, heightMm: h, runs, fillPct, sparePct: (limit / fillPct - 1) * 100, allocation: alloc, status: 'ok' };
+        return { ...base, size: `${runs > 1 ? `${runs} × ` : ''}${w} × ${h} mm`, widthMm: w, heightMm: h, runs, fillPct, sparePct: (limit / fillPct - 1) * 100, allocation: alloc, status: fine };
       }
     }
     return noFit(base, `No arrangement of up to 6 runs of standard trunking (to ${maxW} × ${maxH} mm) keeps every run within ${limit} % — use tray or ladder`);
@@ -164,11 +192,16 @@ export function calcContainment(i: ContainmentInput): ContainmentResult {
     for (let runs = 1; runs <= Math.min(10, count); runs++) {
       for (const [nom, id] of CONDUIT_SIZES) {
         const ok = (run: number[]) => run.every((d) => id >= d * 1.1) && runArea(run) / circle(id) <= rule(run.length) / 100 + 1e-9;
-        const alloc = allocate(laid, runs, (run, d) => ok([...run, d]));
-        if (!alloc || alloc.some((r) => !r.length) || !alloc.every(ok)) continue;
+        // The limit goes up from 31 % (2 cables) to 40 % (3 or more), so a full pair may still take a third:
+        // when the strict arrangement fails, only the finished conduits are held to their own limit.
+        const most = (n: number) => Math.max(rule(n), rule(3));
+        const loose = (run: number[]) => run.every((d) => id >= d * 1.1) && runArea(run) / circle(id) <= most(run.length) / 100 + 1e-9;
+        const tryFit = (fits: (run: number[]) => boolean) => { const a = allocate(laid, runs, (run, d) => fits([...run, d])); return a?.every((r) => r.length > 0 && ok(r)) ? a : undefined; };
+        const alloc = tryFit(ok) ?? tryFit(loose);
+        if (!alloc) continue;
         const fills = alloc.map((r) => (runArea(r) / circle(id)) * 100);
         if (runs > 1) notes.push(`${runs} conduits, cables allocated whole: ${alloc.map((r, k) => `${r.length} (${fills[k].toFixed(0)} % of ${rule(r.length)} %)`).join(', ')}`);
-        return { ...base, size: `${runs > 1 ? `${runs} × ` : ''}Ø ${nom} mm conduit`, widthMm: id, heightMm: id, runs, fillPct: Math.max(...fills), allocation: alloc, status: 'ok' };
+        return { ...base, size: `${runs > 1 ? `${runs} × ` : ''}Ø ${nom} mm conduit`, widthMm: id, heightMm: id, runs, fillPct: Math.max(...fills), allocation: alloc, status: fine };
       }
     }
     return noFit(base, `No arrangement of up to 10 standard conduits (to Ø ${maxNom} mm) keeps every conduit within its fill limit — use trunking or tray`);
@@ -177,16 +210,24 @@ export function calcContainment(i: ContainmentInput): ContainmentResult {
   // Buried: a trench with the cables in one layer, or one cable per duct.
   const temp = interp(GROUND_TEMP, i.groundTempC);
   const resistivity = interp(i.type === 'trench' ? SOIL_DIRECT : SOIL_DUCTS, i.soilResistivity);
+  // Outside the tables their end value is used: too good a factor for hotter ground or drier soil.
+  const outside = i.groundTempC > GROUND_TEMP_RANGE_C.max || i.soilResistivity > SOIL_RANGE_KMW.max;
+  if (i.groundTempC > GROUND_TEMP_RANGE_C.max) notes.push(`Ground temperature ${i.groundTempC} °C is above the ${GROUND_TEMP_RANGE_C.max} °C the factors cover — the real factor is lower than shown`);
+  if (i.soilResistivity > SOIL_RANGE_KMW.max) notes.push(`Soil ${i.soilResistivity} K·m/W is above the ${SOIL_RANGE_KMW.max} K·m/W the factors cover — the real factor is lower than shown`);
   if (i.type === 'trench') {
     const gap = i.spacing === 'touching' ? 0 : i.spacing === 'one-d' ? null : 250;
-    const inner = gap === null ? sumOdMm + laid.slice(1).reduce((s, d) => s + d, 0) : sumOdMm + gap * (count - 1);
+    const inner = gap === null ? sumOdMm + laid.slice(0, -1).reduce((s, d) => s + d, 0) : sumOdMm + gap * (count - 1);
     const widthMm = Math.max(300, Math.ceil((inner + 2 * 75) / 50) * 50); // 75 mm each side, to 50 mm
     const group = GROUP_DIRECT[i.spacing][Math.min(count, 6) - 1];
     const total = temp * resistivity * group;
     notes.push(`Trench ${widthMm} mm wide × ${(i.burialDepthM + 0.1).toFixed(2)} m deep: cables ${i.burialDepthM} m down on 75 mm sand bedding, 100 mm sand cover, cable tiles and warning tape above`);
-    return { ...base, size: `${widthMm} mm wide trench`, widthMm, heightMm: i.burialDepthM * 1000, runs: 1, fillPct: 0, soil: { temp, resistivity, group, total, depthM: i.burialDepthM }, status: total < 0.6 ? 'warn' : 'ok' };
+    return { ...base, size: `${widthMm} mm wide trench`, widthMm, heightMm: i.burialDepthM * 1000, runs: 1, fillPct: 0, soil: { temp, resistivity, group, total, depthM: i.burialDepthM }, status: total < 0.6 || outside ? 'warn' : fine };
   }
-  const ductMm = DUCT_SIZES_MM.find((d) => d >= laid[0] * 1.5) ?? DUCT_SIZES_MM[DUCT_SIZES_MM.length - 1];
+  const maxDuct = DUCT_SIZES_MM[DUCT_SIZES_MM.length - 1];
+  if (laid[0] > maxDuct) return noFit(base, `The ${laid[0].toFixed(0)} mm cable is larger than the biggest duct (Ø ${maxDuct} mm)`);
+  const ductMm = DUCT_SIZES_MM.find((d) => d >= laid[0] * 1.5) ?? maxDuct;
+  const tight = ductMm < laid[0] * 1.5;
+  if (tight) notes.push(`The ${laid[0].toFixed(0)} mm cable needs a duct of at least ${Math.ceil(laid[0] * 1.5)} mm (1.5 × its diameter); the biggest here is Ø ${maxDuct} mm`);
   const spareDucts = Math.max(1, Math.ceil(count * (i.sparePct / 100)));
   const ducts = count + spareDucts;
   const cols = Math.min(ducts, 4), rows = Math.ceil(ducts / cols);
@@ -195,7 +236,7 @@ export function calcContainment(i: ContainmentInput): ContainmentResult {
   const group = GROUP_DUCTS[Math.min(count, 6) - 1];
   const total = temp * resistivity * group;
   notes.push(`${ducts} ducts Ø ${ductMm} mm (${count} cables + ${spareDucts} spare), ${rows} × ${cols}, 50 mm between ducts, concrete surround; draw pits at changes of direction`);
-  return { ...base, size: `${ducts} × Ø ${ductMm} mm duct bank`, widthMm, heightMm, runs: ducts, fillPct: 0, soil: { temp, resistivity, group, total, ductMm, rows, cols, depthM: i.burialDepthM }, status: total < 0.6 ? 'warn' : 'ok' };
+  return { ...base, size: `${ducts} × Ø ${ductMm} mm duct bank`, widthMm, heightMm, runs: ducts, fillPct: 0, soil: { temp, resistivity, group, total, ductMm, rows, cols, depthM: i.burialDepthM }, status: total < 0.6 || outside || tight ? 'warn' : fine };
 }
 
 function noFit(base: Omit<ContainmentResult, 'size' | 'widthMm' | 'heightMm' | 'runs' | 'fillPct' | 'status'>, reason: string): ContainmentResult {

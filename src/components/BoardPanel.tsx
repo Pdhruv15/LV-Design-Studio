@@ -7,6 +7,7 @@ import { boardTapOffInfo } from '../calc/busway';
 import { boardRatedA, boardSummary } from '../calc/summary';
 import { isSinglePhaseBoard, nominalU0 } from '../calc/boardPhases';
 import { boardVoltageV } from '../calc/boardVoltage';
+import { singlePhaseWarning } from '../calc/singlePhaseLimit';
 import BoardFields from './BoardFields';
 import SupplyFields from './SupplyFields';
 import { supplyPoint } from '../diagram/supplyPoint';
@@ -56,6 +57,7 @@ export default function BoardPanel({
   const tab = tabProp ?? localTab;
   const setTab = onTab ?? setLocalTab;
   const s = useMemo(() => boardSummary(project, board), [project, board]);
+  const onePhase = useMemo(() => singlePhaseWarning(project, board), [project, board]);
   const tapOff = useMemo(() => boardTapOffInfo(project, board), [project, board]);
   const incomerResult = s.incomer ? results.find((r) => r.feeder.id === s.incomer!.id) : undefined;
   const isMain = !board.upstreamId;
@@ -119,6 +121,7 @@ export default function BoardPanel({
               )
             ) : <p className="m">No main board found above {board.id}.</p>}
             <h4>At this board</h4>
+            {onePhase && <p className="m warn">{onePhase}</p>}
             {tapOff && (
               <>
                 <p className="m">Fed from {tapOff.sourceBoardId} through {tapOff.riser.name}, tap-off at {tapOff.floor}</p>

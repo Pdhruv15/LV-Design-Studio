@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { sampleProject } from '../../data/sampleProject';
 import { emptyPlan } from '../../calc/spacePlan';
@@ -46,5 +46,44 @@ describe('Substation area: the plan link notice', () => {
     await act(async () => { root = createRoot(host); root.render(<SubstationAreaView project={p} onChange={() => {}} onStatus={() => {}} />); });
     await until('the page', () => text().includes('Substations'));
     expect(text()).not.toContain('now gives');
+  });
+});
+
+describe('Substation area: typed room sizes', () => {
+  let latest: Project;
+  function Page({ start }: { start: Project }) {
+    const [p, setP] = useState(start);
+    latest = p;
+    return <SubstationAreaView project={p} onChange={setP} onStatus={() => {}} />;
+  }
+  const input = (label: string) => document.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;
+  const type = async (label: string, value: string) => { const x = input(label); await act(async () => { x.focus(); x.value = value; x.blur(); }); };
+  const start: Project = { ...sampleProject, spacePlan: undefined, substations: [{ id: 'a', name: 'SS-1', type: 'conventional', transformers: 2 }] };
+
+  it('types a smaller room, warns and resets it', async () => {
+    await act(async () => { root = createRoot(host); root.render(<Page start={start} />); });
+    await type('SS-1 LV electrical room length', '8');
+    expect(latest.substations![0].sizes?.lv).toMatchObject({ lengthM: 8, widthM: 4.6 });
+    expect(text()).toContain('length 8.00 m is less than the standard 8.85 m');
+    await act(async () => { button('Reset')!.click(); });
+    expect(latest.substations![0]).not.toHaveProperty('sizes');
+    expect(text()).not.toContain('is less than the standard');
+  });
+
+  it('changes a standard size for the whole project and puts it back', async () => {
+    await act(async () => { root = createRoot(host); root.render(<Page start={start} />); });
+    await type('Standard LV electrical room width, 2 transformers', '5');
+    expect(input('SS-1 LV electrical room width').value).toBe('5.00');
+    expect(text()).toContain('Project standard');
+    expect(text()).toContain('guide LV electrical room 8.85 × 4.60');
+    await act(async () => { [...document.querySelectorAll<HTMLElement>('.dm-table .linkish')][0].click(); });
+    expect(latest).not.toHaveProperty('roomStandards');
+  });
+
+  it('refuses a length that is not a room', async () => {
+    await act(async () => { root = createRoot(host); root.render(<Page start={start} />); });
+    await type('SS-1 LV electrical room length', '0');
+    expect(latest).toEqual(start);
+    expect(document.querySelector('[role="alert"]')).toBeTruthy();
   });
 });

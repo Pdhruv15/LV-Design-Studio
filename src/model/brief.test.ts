@@ -3,7 +3,7 @@ import { newProject } from '../types';
 import { sampleProject } from '../data/sampleProject';
 import { buildDashboard } from '../calc/dashboard';
 import { projectReadiness } from '../calc/projectReadiness';
-import { applyBrief, defaultScope, deliverableCatalog, deliverableProgress, inScope, newBrief, OPTIONAL_SCOPE, SCOPE_ITEMS, withRole, withScope } from './brief';
+import { applyBrief, currentBrief, saveBrief, withProjectNames, defaultScope, deliverableCatalog, deliverableProgress, inScope, newBrief, OPTIONAL_SCOPE, SCOPE_ITEMS, withRole, withScope, type ProjectBrief } from './brief';
 
 describe('project brief', () => {
   it('starts each role with its own scope, deliverables and the right parties', () => {
@@ -170,5 +170,38 @@ describe('readiness ignores findings from systems outside the scope, but keeps t
     expect(viewInScope(p, undefined)).toBe(true);
     expect(viewInScope(p, 'dashboard')).toBe(true);
     expect(viewInScope(p, 'selection')).toBe(false);
+  });
+});
+
+describe('one stored value for the parties', () => {
+  const named = (b: ProjectBrief, role: 'owner' | 'consultant', name: string, tel?: string): ProjectBrief =>
+    ({ ...b, parties: b.parties.map((x) => (x.role === role ? { ...x, name, tel } : x)) });
+  const base = () => applyBrief(newProject('Villa'), named(newBrief('consultant'), 'owner', 'First owner', '111'));
+
+  it('shows a name changed on another screen, and saving keeps it', () => {
+    const p = base();
+    const edited = { ...p, info: { ...p.info, owner: 'Second owner', tel: '222' } };
+    const b = currentBrief(edited)!;
+    expect(b.parties.find((x) => x.role === 'owner')).toMatchObject({ name: 'Second owner', tel: '222' });
+    expect(saveBrief(edited, b).info).toMatchObject({ owner: 'Second owner', tel: '222' });
+  });
+
+  it('does not bring back a name cleared on another screen', () => {
+    const p = base();
+    const cleared = { ...p, info: {} };
+    expect(saveBrief(cleared, currentBrief(cleared)!).info?.owner).toBeUndefined();
+  });
+
+  it('clears a name and phone cleared in the brief', () => {
+    const p = base();
+    const info = saveBrief(p, named(currentBrief(p)!, 'owner', '')).info!;
+    expect(info.owner).toBeUndefined();
+    expect(info.tel).toBeUndefined();
+  });
+
+  it('opens a project without a brief on the names it already has', () => {
+    const b = withProjectNames(newBrief('consultant', { company: 'My firm' }), { owner: 'Held owner' });
+    expect(b.parties.find((x) => x.role === 'owner')?.name).toBe('Held owner');
+    expect(b.parties.find((x) => x.role === 'consultant')?.name).toBe('My firm');
   });
 });

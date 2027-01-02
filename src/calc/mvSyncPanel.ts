@@ -180,9 +180,15 @@ export function syncSets(project: Pick<Project, 'gridSources' | 'mvSources'>, gr
   return out;
 }
 
+/** A panel written down while the schedule still had a bus riser row: the row is left out. */
+function withoutRiser(panel: MvSyncPanel): MvSyncPanel {
+  const isRiser = (c: MvSyncCubicle) => (c.type as string) === 'bus-riser';
+  return panel.cubicles?.some(isRiser) ? { ...panel, cubicles: panel.cubicles.filter((c) => !isRiser(c)) } : panel;
+}
+
 /** All synchronising panels: stored ones, plus an unstored suggestion for each grid source with 2+ sets and no stored panel. */
 export function syncPanelsOf(project: Pick<Project, 'gridSources' | 'mvSources' | 'mvSyncPanels'>): MvSyncPanel[] {
-  const stored = project.mvSyncPanels ?? [];
+  const stored = (project.mvSyncPanels ?? []).map(withoutRiser);
   const covered = new Set(stored.map((p) => p.gridSourceId));
   const usedNames = new Set(stored.map((p) => p.name.trim().toLowerCase()));
   const auto: MvSyncPanel[] = [];
@@ -226,7 +232,6 @@ export function suggestCubicles(project: Pick<Project, 'gridSources' | 'mvSource
     { id: 'vt:A', type: 'bus-vt', section: 'A' },
     { id: 'out:A', type: 'outgoing', section: 'A', toSection: 'A' },
     { id: 'section', type: 'bus-section', section: 'A' },
-    { id: 'riser', type: 'bus-riser', section: 'B' },
     ...setsB.map((s) => gen(s, 'B')),
     { id: 'vt:B', type: 'bus-vt', section: 'B' },
     { id: 'out:B', type: 'outgoing', section: 'B', toSection: 'B' },
@@ -272,13 +277,8 @@ export function mergeSuggestion(project: Pick<Project, 'gridSources' | 'mvSource
     } else if (sec === 'A') {
       list.splice(0, 0, added);
     } else {
-      const riserIdx = list.findIndex((c) => c.type === 'bus-riser');
-      if (riserIdx >= 0) {
-        list.splice(riserIdx + 1, 0, added);
-      } else {
-        const firstB = list.findIndex((c) => c.section === 'B');
-        list.splice(firstB >= 0 ? firstB : list.length, 0, added);
-      }
+      const firstB = list.findIndex((c) => c.section === 'B');
+      list.splice(firstB >= 0 ? firstB : list.length, 0, added);
     }
     presentKeys.add(s.key);
   }
@@ -295,32 +295,16 @@ export function mergeSuggestion(project: Pick<Project, 'gridSources' | 'mvSource
       const before = list.findIndex((c) => c.type === 'bus-section' || c.section === 'B');
       list.splice(before >= 0 ? before : list.length, 0, vt);
     } else {
-      const riserIdx = list.findIndex((c) => c.type === 'bus-riser');
-      if (riserIdx >= 0) {
-        list.splice(riserIdx + 1, 0, vt);
-      } else {
-        const firstB = list.findIndex((c) => c.section === 'B');
-        list.splice(firstB >= 0 ? firstB : list.length, 0, vt);
-      }
+      const firstB = list.findIndex((c) => c.section === 'B');
+      list.splice(firstB >= 0 ? firstB : list.length, 0, vt);
     }
   }
 
-  // Add missing bus section breaker and bus riser when the panel has two sections.
-  if (sections === 2) {
-    const hasSec = list.some((c) => c.type === 'bus-section');
-    const hasRiser = list.some((c) => c.type === 'bus-riser');
-    if (!hasSec && !hasRiser) {
-      const lastA = lastIndex(list, (c) => c.section === 'A');
-      const firstB = list.findIndex((c) => c.section === 'B');
-      const at = lastA >= 0 ? lastA + 1 : (firstB >= 0 ? firstB : list.length);
-      list.splice(at, 0, { id: uniqueId('section'), type: 'bus-section', section: 'A' }, { id: uniqueId('riser'), type: 'bus-riser', section: 'B' });
-    } else if (!hasSec) {
-      const riserIdx = list.findIndex((c) => c.type === 'bus-riser');
-      list.splice(riserIdx, 0, { id: uniqueId('section'), type: 'bus-section', section: 'A' });
-    } else if (!hasRiser) {
-      const secIdx = list.findIndex((c) => c.type === 'bus-section');
-      list.splice(secIdx + 1, 0, { id: uniqueId('riser'), type: 'bus-riser', section: 'B' });
-    }
+  // Add a missing bus section breaker when the panel has two sections.
+  if (sections === 2 && !list.some((c) => c.type === 'bus-section')) {
+    const lastA = lastIndex(list, (c) => c.section === 'A');
+    const firstB = list.findIndex((c) => c.section === 'B');
+    list.splice(lastA >= 0 ? lastA + 1 : firstB >= 0 ? firstB : list.length, 0, { id: uniqueId('section'), type: 'bus-section', section: 'A' });
   }
 
   return list;
@@ -404,7 +388,6 @@ function defaultCubicleName(
     case 'bus-vt': return sectionsCount === 1 ? 'Bus VT' : `Bus VT ${c.section}`;
     case 'outgoing': return c.toSection ? `Feeder ${swbFeederOrd} to MV switchboard` : (c.toName?.trim() || `Outgoing ${otherOutOrd}`);
     case 'bus-section': return 'Bus section breaker';
-    case 'bus-riser': return 'Bus riser';
     case 'spare': return 'Spare';
   }
 }
@@ -560,8 +543,6 @@ export function syncPanel(project: Project, panel: MvSyncPanel): SyncPanelResult
     } else if (c.type === 'bus-section') {
       connectedTo = 'Section A to section B';
       designA = allSetsA;
-    } else if (c.type === 'bus-riser') {
-      connectedTo = 'Section B busbar';
     }
 
     const hasBreaker = c.type === 'generator' || c.type === 'outgoing' || c.type === 'bus-section' || c.type === 'spare';

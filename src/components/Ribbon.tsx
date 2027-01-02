@@ -223,6 +223,8 @@ export interface RibbonActions {
   /** MV design report: save it as a PDF, and the details it prints. */
   onMvReport?: () => void;
   onMvReportDetails?: () => void;
+  /** The sync panel schedule as a PDF; absent when the project has no sync panel. */
+  onMvSyncPrint?: () => void;
   // Home: projects
   onNew: () => void;
   onSave: () => void;
@@ -990,6 +992,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
       view('substation-area', 'Substation area', Building2, 'Minimum substation, RMU and LV room areas (Dubai Municipality DM-D-013)')
     ], ...mvGroups, [
       { label: 'Design report', icon: FileText, title: 'MV network design report (PDF, A4)', onClick: () => a.onMvReport?.() },
+      { label: 'Sync schedule', icon: Printer, title: a.onMvSyncPrint ? 'MV synchronising panel schedule (PDF, A3)' : 'Needs a grid source with two or more generator sets', onClick: () => a.onMvSyncPrint?.(), disabled: !a.onMvSyncPrint },
       { label: 'Report details', icon: Pencil, title: 'Project, document and sign-off details printed on the MV design report', onClick: () => a.onMvReportDetails?.() }
     ]],
     sheets: [],

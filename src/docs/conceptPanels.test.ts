@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TYPES, newAssessment, withGroups, type LoadAssessment } from '../calc/loadAssessment';
+import { keepBothDiversities } from '../calc/laDiversity';
 import type { LaGroup, LaGroupRow } from '../calc/loadGroups';
 import { newProject, type Project } from '../types';
 import { conceptPanels, sumLoads } from './conceptPanels';
@@ -77,6 +78,14 @@ describe('concept report by main panel', () => {
     expect(t).toContain('Diversity is used on items of the load sheets and again at the main panel');
   });
 
+  it('prints both diversity factors with the reason when they are kept', () => {
+    const g = villas();
+    g[0].df = 0.85;
+    const p = site(g), t = text(buildConceptReportHtml({ ...p, loadAssessment: keepBothDiversities(p.loadAssessment!, 'Agreed with the client') }));
+    expect(t).toContain('0.85 within 2-bedroom villas, and 0.90 between groups at the main panel: Agreed with the client');
+    expect(t).not.toContain('Diversity is used on items');
+  });
+
   it('uses the substations of the assessment, not other saved ones, and says so', () => {
     const p = site(undefined, { substations: [1, 2, 3].map((i) => ({ id: `s${i}`, name: `S-${i}`, type: 'detached-ground' as const, transformers: 1 })) });
     expect(conceptPanels(p)!.subs.map((s) => s.ref)).toEqual(['SS-1', 'SS-2']);
@@ -87,6 +96,18 @@ describe('concept report by main panel', () => {
     const p = site(undefined, { substations: ['SS-1', 'SS-2'].map((name) => ({ id: name, name, type: 'detached-ground' as const, transformers: 2 })) }), s = conceptPanels(p)!.subs[0];
     expect(s.rooms.reduce((x, r) => x + r.areaM2, 0)).toBeCloseTo(s.totalM2!, 1);
     expect(text(buildConceptReportHtml(p))).toContain('RMU room (m)');
+  });
+
+  it('shows where the room sizes come from, and asks to agree a smaller one', () => {
+    const units = c.subs[0].units, plain = text(buildConceptReportHtml(site()));
+    expect(plain).toContain('Size from');
+    expect(plain).toContain('Standard sizes');
+    expect(plain).not.toContain('Project: size set');
+    const own = site(undefined, { substations: c.subs.map((s, i) => ({ id: s.ref, name: s.ref, type: 'conventional', transformers: s.units, ...(i ? {} : { sizes: { lv: { lengthM: 3, widthM: 3, madeFor: `conventional|${units}` } } }) })) });
+    const t = text(buildConceptReportHtml(own));
+    expect(t).toMatch(/3(\.00)? × 3(\.00)? 9(\.0)?/);
+    expect(t).toContain('Project: size set for this substation.');
+    expect(t).toContain('SS-1: smaller than the standard size, to be agreed with the electricity authority (LV electrical room)');
   });
 
   it('says what is missing before the transformers are chosen', () => {

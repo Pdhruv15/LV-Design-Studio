@@ -2,14 +2,17 @@ import { rmuWays } from '../calc/hvSupply';
 import { gradingChartSvg, mvGradingChart } from '../calc/mvGradingChart';
 import { pageFrameCss } from './printDoc';
 import { buildMvLinkSheet } from './mvMeshSheet';
-import { PRINT } from './printStyles';
+import { SYNC_PRINT_CSS, syncPanelPrint, syncPrintPanels } from './mvSyncPrint';
+import { centreFigures } from './figureColumns';
+import { CELL_CSS, PRINT } from './printStyles';
 import { mvSourcesOf } from '../calc/mvSources';
 import { currentRevision } from '../model/revisions';
 import type { Project } from '../types';
 import { fmtDate } from '../util/format';
 import { reportData, type ReportLoop, type ReportTx } from './mvReportData';
 
-/** The MV network design report (black and white, A4). Text is set left, figures right and verdicts centred. */
+/** The MV network design report (black and white, A4), set as the other reports are: headings, figures, short codes and
+ * verdicts centred (figures in line on their decimal points), text left. */
 
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const num = (v: number | undefined, d = 0) => (v === undefined || !Number.isFinite(v) ? '–' : v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -17,9 +20,9 @@ const text = (v: unknown) => (v === undefined || v === '' ? '–' : String(v));
 
 type Col = [string, ('n' | 'c')?];
 interface Row { cells: unknown[]; total?: boolean }
-const table = (cols: Col[], rows: (unknown[] | Row)[]) => {
+const table = (cols: Col[], rows: (unknown[] | Row)[], name?: string) => {
   const cls = cols.map(([, k]) => (k ? ` class="${k}"` : ''));
-  return `<table><thead><tr>${cols.map(([h], i) => `<th${cls[i]}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => {
+  return `<table${name ? ` class="${name}"` : ''}><thead><tr>${cols.map(([h], i) => `<th${cls[i]}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => {
     const row = Array.isArray(r) ? { cells: r } : r;
     return `<tr${row.total ? ' class="tot"' : ''}>${row.cells.map((c, i) => `<td${cls[i]}>${esc(c)}</td>`).join('')}</tr>`;
   }).join('')}</tbody></table>`;
@@ -65,7 +68,12 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
   const belowGrade = grading.filter((k) => k.status === 'bad' || k.status === 'warn');
   const verdict = (ok: boolean) => (ok ? 'Pass' : 'Review');
 
+  const sync = syncPrintPanels(project);
   const attention = [
+    ...sync.flatMap(({ result }) => [
+      ...(result.withstandCheck.status === 'bad' ? [`${result.panel.name}: ${result.withstandCheck.text}`] : []),
+      ...result.rows.flatMap((r) => r.checks.filter((c) => c.status === 'bad' || c.status === 'warn').map((c) => `${result.panel.name} ${r.no} ${r.name}: ${c.text}`))
+    ]),
     ...d.loops.flatMap((l) => l.summary.checks.filter((c) => c.status === 'bad' || c.status === 'warn').map((c) => `${l.name}: ${c.text}`)),
     ...d.loops.filter((l) => (l.maxDropPct ?? 0) > dropLimit).map((l) => `${l.name}: voltage drop ${num(l.maxDropPct, 1)} % is above ${num(dropLimit, 1)} %`),
     ...d.rmuChecks.flatMap((r) => r.checks.filter((c) => c.status === 'bad' || c.status === 'warn').map((c) => `${r.rmu}: ${c.label.toLowerCase()}: ${c.text}`)),
@@ -75,8 +83,8 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
     ...d.offLoop.filter(() => d.loops.length > 0).map((t) => `${t.tag} is not on a loop`)
   ];
 
-  const sections: { title: string; html: string }[] = [];
-  const add = (title: string, html: string) => sections.push({ title, html });
+  const sections: { title: string; html: string; page?: string }[] = [];
+  const add = (title: string, html: string, page?: string) => sections.push({ title, html, page });
 
   add('Design summary', table(
     [['Loop'], ['S/S', 'n'], ['TX', 'n'], ['Installed kVA', 'n'], ['Demand kVA', 'n'], ['Current A', 'n'], ['Cable loading %', 'n'], ['Max VD %', 'n'], ['Status', 'c']],
@@ -109,20 +117,20 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
       if (ss && own.length > 1) rows.push({ cells: [`${ss} total`, `${own.length} no.`, num(sum(own, (t) => t.kva)), num(demand(own)), num(loading(own))], total: true });
     }
     rows.push({ cells: [`${g.name} total`, `${g.txs.length} no.`, num(sum(g.txs, (t) => t.kva)), num(demand(g.txs)), num(loading(g.txs))], total: true });
-    return `<h3>${esc(g.name)}</h3>${table([['Substation'], ['TX'], ['kVA', 'n'], ['Demand kVA', 'n'], ['Loading %', 'n']], rows)}`;
-  }).join('') + table([['Network total'], ['TX', 'n'], ['kVA', 'n'], ['Demand kVA', 'n'], ['Loading %', 'n']], [{ cells: ['All transformers', d.txs.length, num(sum(d.txs, (t) => t.kva)), num(demand(d.txs)), num(loading(d.txs))], total: true }]));
+    return `<h3>${esc(g.name)}</h3>${table([['Substation'], ['TX', 'c'], ['kVA', 'n'], ['Demand kVA', 'n'], ['Loading %', 'n']], rows, 'load')}`;
+  }).join('') + table([['Network total'], ['TX', 'c'], ['kVA', 'n'], ['Demand kVA', 'n'], ['Loading %', 'n']], [{ cells: ['All transformers', `${d.txs.length} no.`, num(sum(d.txs, (t) => t.kva)), num(demand(d.txs)), num(loading(d.txs))], total: true }], 'load'));
 
   add('Loops', d.loops.map((l) => `<div class="loop"><h3>${esc(l.name)}</h3>${schematic(l)}${l.sections.length ? table(
     [['Section'], ['Length m', 'n'], ['Normal A', 'n'], ['Worst A', 'n'], ['Loading %', 'n'], ['VD %', 'n']],
     l.sections.map((s) => [`${s.from} – ${s.to}`, num(s.lengthM), num(s.normalA), num(s.worstA), num(s.pct), num(s.dropPct, 2)])
   ) : '<p>No cable sections entered.</p>'}</div>`).join('') + '<p class="note">Voltage drop is in normal running, added from the supply to the far end of each section, at the loop’s power factor.</p>');
 
-  if (d.rmus.length) add('Ring main units', table([['Loop'], ['RMU'], ['S/S'], ['Ways'], ['Rating A', 'n'], ['Short-time'], ['Tee-off']], d.rmus.map((r) => [
+  if (d.rmus.length) add('Ring main units', table([['Loop'], ['RMU'], ['S/S'], ['Ways', 'c'], ['Rating A', 'n'], ['Short-time', 'c'], ['Tee-off']], d.rmus.map((r) => [
     r.loop, r.name, text(r.substation), text(r.record?.config), num(r.record?.ratedA), r.record?.ikKa ? `${r.record.ikKa} kA ${r.record.ikDurationS ?? 1} s` : '–',
     r.record?.config ? (rmuWays(r.record.config).breakers ? 'Circuit breaker' : 'Switch-fuse') : '–'
   ])));
 
-  add('Fault levels and switchgear', table([['Location'], ['Fault kA', 'n'], ['Rating kA', 'n'], ['Status', 'c']], [
+  if (d.switchboards.length || d.rmuChecks.length) add('Fault levels and switchgear', table([['Location'], ['Fault kA', 'n'], ['Rating kA', 'n'], ['Status', 'c']], [
     ...d.switchboards.map((s) => [`${s.grid.name} switchboard`, num(s.check.worstIkKa, 1), num(s.check.ratedKa, 1), verdict(s.check.status === 'ok')]),
     ...d.rmuChecks.map((r) => {
       const c = r.checks.find((x) => x.label === 'Short-time rating');
@@ -140,11 +148,13 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
     same.set(cells.join('|'), row);
   }
   if (grading.length) add('Protection grading', table([['RMU'], ['Device'], ['Check'], ['At'], ['Value', 'n'], ['Limit', 'n'], ['Status', 'c']],
-    [...same.values()].map((r) => [r.rmus.join(', '), ...r.cells])));
+    [...same.values()].map((r) => [d.rmus.length > 3 && r.rmus.length === d.rmus.length ? 'All RMUs' : r.rmus.join(', '), ...r.cells])));
 
   const sources = mvSourcesOf(project);
-  if (sources.length) add('Generators and other MV sources', table([['Source'], ['Kind'], ['kVA each', 'n'], ['Units', 'n']], sources.map((s) => [s.name, s.kind, num(s.kva), s.units ?? 1]))
+  if (sources.length) add('Generators and other MV sources', table([['Source'], ['Kind', 'c'], ['kVA each', 'n'], ['Units', 'n']], sources.map((s) => [s.name, s.kind.replace(/^./, (c) => c.toUpperCase()), num(s.kva), s.units ?? 1]))
     + d.sourceChecks.map((g) => `<h3>${esc(g.gridName)}</h3>${table([['Check'], ['Result'], ['Status', 'c']], g.checks.map((c) => [c.label, c.text, c.status === 'ok' ? 'Pass' : c.status === 'info' ? '–' : 'Review']))}`).join(''));
+
+  if (sync.length) add('Generator synchronising panel', sync.map(({ result, sheet }) => syncPanelPrint(project, result, sheet)).join(''), 'sync-page');
 
   if (project.mvLinks?.length) {
     const sheet = buildMvLinkSheet(project);
@@ -157,20 +167,20 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
     return [l.name, num(rated), num(l.currentA), num(spare), num(spare === undefined ? undefined : Math.sqrt(3) * l.summary.sourceKv * spare)];
   })));
 
-  add('Transformer data', table([['TX'], ['Substation'], ['Ratio'], ['Vector group'], ['Impedance %', 'n'], ['kVA', 'n']], d.txs.map((t) => [t.tag, text(t.substation), t.ratio, t.vector, num(t.z, 1), num(t.kva)])));
+  add('Transformer data', table([['TX', 'c'], ['Substation'], ['Ratio', 'c'], ['Vector group', 'c'], ['Impedance %', 'n'], ['kVA', 'n']], d.txs.map((t) => [t.tag, text(t.substation), t.ratio, t.vector, num(t.z, 1), num(t.kva)])));
 
   const cableM = new Map<string, number>();
   for (const s of d.loops.flatMap((l) => l.sections)) if (s.cable && s.lengthM) cableM.set(s.cable, (cableM.get(s.cable) ?? 0) + s.lengthM);
-  add('Main quantities', table([['Item'], ['Unit'], ['Quantity', 'n']], [
+  add('Main quantities', table([['Item'], ['Unit', 'c'], ['Quantity', 'n']], [
     ...[...new Set(d.txs.map((t) => t.kva))].sort((a, b) => a - b).map((kva) => [`Transformers ${num(kva)} kVA`, 'no.', d.txs.filter((t) => t.kva === kva).length]),
     ...(d.rmus.length ? [['Ring main units', 'no.', d.rmus.length]] : []),
     ...[...cableM].map(([c, m]) => [`MV cable ${c} (route)`, 'm', num(m)])
   ]));
 
-  add('Assumptions and exclusions', `<p>Demands are those held in the project on the date of this report, typed. Cable lengths are design route lengths and exclude terminations and site allowances. Civil works, substation earthing and authority approvals are not covered by this report.</p>${meta.notes ? `<p>${esc(meta.notes)}</p>` : ''}`);
+  add('Assumptions and exclusions', `<p>Demands are those held in the project on the date of this report. Cable lengths are design route lengths and exclude terminations and site allowances. Civil works, substation earthing and authority approvals are not covered by this report.</p>${meta.notes ? `<p>${esc(meta.notes)}</p>` : ''}`);
 
   const revisions = project.revisions ?? [];
-  add('Revision history', table([['Rev'], ['Date'], ['Description'], ['By']], revisions.length
+  add('Revision history', table([['Rev', 'c'], ['Date', 'c'], ['Description'], ['By']], revisions.length
     ? revisions.map((r) => [r.id, fmtDate(r.date), r.description, r.by ?? ''])
     : [[rev, date, `Issued ${status.toLowerCase()}`, params.designedBy ?? '']]));
 
@@ -196,14 +206,15 @@ export function mvDesignReportHtml(project: Project, today: Date = new Date()): 
     ['Document no.', meta.docNo], ['Status', status], ['Revision', `${rev} · ${date}`]
   ];
   const kvs = [...new Set(d.loops.map((l) => l.summary.sourceKv))];
-  const cover = `<section class="cover"><h1>MV network design report</h1><p class="name">${esc(project.name)}</p><p>${kvs.length ? `${kvs.join(' / ')} kV · ` : ''}${d.loops.length} loop${d.loops.length === 1 ? '' : 's'} · ${d.txs.length} transformers</p>
+  const cover = `<section class="cover"><h1>MV network design report</h1><p class="name">${esc(project.name)}</p><p>${kvs.length ? `${kvs.join(' / ')} kV · ` : ''}${d.loops.length} loop${d.loops.length === 1 ? '' : 's'} · ${d.txs.length} transformer${d.txs.length === 1 ? '' : 's'}</p>
 <table class="kv">${detail.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v?.trim() || 'Not defined')}</td></tr>`).join('')}</table>
 <table class="sign"><thead><tr><th></th><th>Prepared</th><th>Checked</th><th>Approved</th></tr></thead><tbody><tr><th>Name</th>${[params.designedBy, params.checkedBy, params.approvedBy].map((n) => `<td>${esc(n)}</td>`).join('')}</tr><tr><th>Signature</th><td></td><td></td><td></td></tr><tr><th>Date</th><td></td><td></td><td></td></tr></tbody></table></section>`;
   const contents = `<section class="page"><h2>Contents</h2><ul class="toc">${sections.map((s, i) => `<li>${i + 1}  ${esc(s.title)}</li>`).join('')}${appendices.map((a, i) => `<li>${letter(i)}  ${esc(a.title)}</li>`).join('')}</ul></section>`;
 
   const frame = pageFrameCss({ company: info.consultant, projectName: project.name, title: 'MV network design report', footer: [meta.docNo, `Rev ${rev}`, date].filter(Boolean).join(' · ') });
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} – MV design report</title><style>
+  return centreFigures(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} – MV design report</title><style>
 ${frame}
+${SYNC_PRINT_CSS}
 @page cover { @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
 * { box-sizing: border-box; } body { font: 8.5pt/1.4 ${PRINT.font}; color: #000; margin: 0; }
 h1 { font-size: 22pt; margin: 40mm 0 3mm; } h2 { font-size: 11pt; margin: 6mm 0 3mm; border-bottom: .8pt solid #000; padding-bottom: 1mm; break-after: avoid; } h3 { font-size: 9pt; margin: 4mm 0 2mm; break-after: avoid; }
@@ -211,9 +222,11 @@ p { margin: 1.5mm 0; text-align: justify; } .note { font-size: 7.6pt; font-style
 .cover { page: cover; break-after: page; } .cover .name { font-size: 13pt; } .page { break-after: page; }
 table { width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; font-size: 8pt; } thead { display: table-header-group; } tr { break-inside: avoid; }
 th, td { border: .5pt solid #000; padding: 1mm 1.5mm; text-align: left; vertical-align: middle; }
-.n { text-align: right; font-variant-numeric: tabular-nums; } .c { text-align: center; } .tot td { font-weight: 700; }
+.tot td { font-weight: 700; }
+${CELL_CSS}
+table.load { table-layout: fixed; } table.load th:first-child { width: 32%; }
 .kv { margin-top: 12mm; } .kv th { width: 40mm; } .sign { margin-top: 10mm; } .sign td { height: 9mm; }
 .toc { list-style: none; padding: 0; white-space: pre-wrap; } .toc li { padding: 1mm 0; border-bottom: .3pt dotted #000; }
 .loop { break-inside: avoid-page; } svg { display: block; max-width: 100%; height: auto; margin: 2mm 0; } figure { margin: 0 0 5mm; break-inside: avoid; }
-</style></head><body>${cover}${contents}${sections.map((s, i) => `<h2>${i + 1}  ${esc(s.title)}</h2>${s.html}`).join('')}${appendices.map((a, i) => `<h2>${letter(i)}  ${esc(a.title)}</h2>${a.html}`).join('')}</body></html>`;
+</style></head><body>${cover}${contents}${sections.map((s, i) => { const body = `<h2>${i + 1}  ${esc(s.title)}</h2>${s.html}`; return s.page ? `<div class="${s.page}">${body}</div>` : body; }).join('')}${appendices.map((a, i) => `<h2>${letter(i)}  ${esc(a.title)}</h2>${a.html}`).join('')}</body></html>`);
 }

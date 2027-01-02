@@ -35,7 +35,7 @@ import MvMenu, { type MvMenuItem } from './MvMenu';
 import MvSyncDialog from './MvSyncDialog';
 import { useMvRibbon, type MvRibbonTools } from './mvRibbon';
 
-const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section', 'bus-riser']);
+const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section']);
 const RATED_KVS = [12, 24, 36] as const;
 const OPERATIONS: readonly { value: NonNullable<MvSyncPanel['operation']>; label: string }[] = [
   { value: 'island', label: 'Island' },

@@ -28,7 +28,7 @@ describe('load templates against the approved plan', () => {
     expect(LOAD_TEMPLATES.map((t) => t.id)).toEqual(Object.keys(PLAN));
   });
   it.each(LOAD_TEMPLATES.map((t) => [t.id, t] as const))('%s adds up to the plan with both factor settings', (id, t) => {
-    const g = addTemplate([], t, { to: 'new' }).groups[0], p = PLAN[id];
+    const g = addTemplate([], t, { to: 'new' }).groups[0], p = PLAN[id].map((v, i) => (id.startsWith('AP') && i > 1 ? v / 0.9 : v)); // the plan's flats had 0.9 between units; now 1, see laDiversity.ts
     const one = typeTotals(g.types[0], g), flat = setFlatDemand([g], 0.8)[0], all = typeTotals(flat.types[0], flat);
     // The areas and densities are kept to two decimals, so a total may differ from the plan by a few watts.
     const got = [one.connectedKw, one.connectedKva, one.diversifiedKva, one.demandKw, all.diversifiedKva, all.demandKw];

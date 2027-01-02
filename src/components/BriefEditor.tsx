@@ -1,3 +1,4 @@
+import type { Project } from '../types';
 import { X } from 'lucide-react';
 import { ask } from './ConfirmDialog';
 import { useMemo, useState } from 'react';
@@ -14,7 +15,7 @@ import { STUDY_DEFAULTS } from '../types';
 import { DEFAULT_START, startIsShortCircuit, startLevelText, type StartChoice } from '../model/startLevel';
 import { StartLevelPicker } from './StartLevelPicker';
 import {
-  deliverableCatalog, newBrief, PARTY_LABEL, resetToRole, ROLE_LABEL, SCOPE_ITEMS, withRole, withScope,
+  deliverableCatalog, newBrief, withProjectNames, PARTY_LABEL, resetToRole, ROLE_LABEL, SCOPE_ITEMS, withRole, withScope,
   type Deliverable, type Party, type ProjectBrief, type ProjectRole, type ScopeId
 } from '../model/brief';
 
@@ -323,8 +324,8 @@ export function NewProjectWizard({ initialName, company, taken, templates = [], 
 }
 
 /** Change a project's role, parties, scope and deliverables from its Overview. */
-export function BriefDialog({ initial, company, onSave, onSaveTemplate, onCancel }: { initial?: ProjectBrief; company?: string; onSave: (b: ProjectBrief) => void; /** Keep this setup (scope, deliverables, system defaults) as a template for new projects. */ onSaveTemplate?: (b: ProjectBrief) => void; onCancel: () => void }) {
-  const [brief, setBrief] = useState<ProjectBrief>(initial ?? newBrief('consultant', { company }));
+export function BriefDialog({ initial, info, company, onSave, onSaveTemplate, onCancel }: { initial?: ProjectBrief; /** Names the project already holds, shown when it has no brief yet. */ info?: Project['info']; company?: string; onSave: (b: ProjectBrief) => void; /** Keep this setup (scope, deliverables, system defaults) as a template for new projects. */ onSaveTemplate?: (b: ProjectBrief) => void; onCancel: () => void }) {
+  const [brief, setBrief] = useState<ProjectBrief>(() => initial ?? withProjectNames(newBrief('consultant', { company }), info));
   const [tab, setTab] = useState<'scope' | 'parties' | 'deliverables'>(initial ? 'deliverables' : 'scope');
   return (
     <Modal onClose={onCancel} style={{ maxWidth: 680 }} onSubmit={(e) => { e.preventDefault(); onSave(brief); }}>

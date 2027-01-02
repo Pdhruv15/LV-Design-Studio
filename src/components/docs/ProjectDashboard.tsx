@@ -10,7 +10,7 @@ import { safeFileName, savePdf } from '../../util/files';
 import { splitTodo, stageChecklist } from '../../calc/projectReadiness';
 import { nextStep } from '../../calc/nextStep';
 import { ifcIssued, nextStage as nextDesignStage, prevStage as prevDesignStage, splitByStage, STAGE_INFO, stageOf, tenderRoute } from '../../model/designStage';
-import { deliverableProgress, PARTY_LABEL, ROLE_LABEL, SCOPE_ITEMS, viewInScope } from '../../model/brief';
+import { currentBrief, deliverableProgress, PARTY_LABEL, ROLE_LABEL, SCOPE_ITEMS, viewInScope } from '../../model/brief';
 
 import { viewName, type MainView } from '../../views';
 import { isOverdue, submissionCounts, submissionsOf, timeText } from '../../model/submissions';
@@ -106,7 +106,7 @@ export default function ProjectDashboard({ project, run, stale, saved = false, o
   const cards = stageChecklist(project, d, run, stale, saved);
   const { counted: inScope, outside: todoOutside } = splitTodo(project, d.todo);
   const { counted: todoCounted, later: todoLater } = splitByStage(project, inScope);
-  const brief = project.brief;
+  const brief = currentBrief(project);
   const progress = deliverableProgress(brief);
   const step = nextStep(project, cards, todoCounted, run, d.stale);
   const act = step && (step.act.kind === 'run' ? onRun : step.act.kind === 'issue' ? onIssueStage : () => { if (step.act.kind === 'open') onGo(step.act.go); });
