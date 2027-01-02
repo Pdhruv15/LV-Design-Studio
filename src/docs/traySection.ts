@@ -57,6 +57,16 @@ export function traySectionSvg(res: TrayResult, plan: TrayPlan, maxPx = 560, mon
     }
   }
 
+  // Shared evenly, a tier can overflow although the cables do fit: draw the arrangement that fits.
+  if (s.method !== 'fill' && res.tierOf) {
+    const gap = (d: number) => (s.spacing === 'mm' ? s.spacingMm : d * ({ touching: 0, quarter: 0.25, half: 0.5, one: 1, two: 2 } as const)[s.spacing]);
+    const over = perTier.some((list) => list.reduce((a, c, i) => a + c.d + (i < list.length - 1 ? gap(c.d) : 0), 0) > W + 1e-6);
+    if (over) {
+      for (const list of perTier) list.length = 0;
+      cables.forEach((c, i) => perTier[res.tierOf![i]].push(c));
+    }
+  }
+
   // Place each tier's cables (mm, origin at the tray's inside bottom-left, y up).
   const placedTiers: { cables: Placed[]; used: number; height: number }[] = perTier.map((list) => {
     const out: Placed[] = [];
