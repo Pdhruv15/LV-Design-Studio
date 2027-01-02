@@ -221,7 +221,7 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
     else if (!c.ok) todo.push({ status: 'bad', text: `${c.board.id}: busbar Icw ${fig.fault(c.icwKa)} kA (1 s) is below the ${fig.fault(c.faultKa)} kA fault level`, go: { view: 'design', boardId: c.board.id } });
   }
   if (full) for (const r of risers) {
-    if (!r.type || r.icwOk === false) todo.push({ status: 'bad', text: `${r.riser.name}: ${!r.type ? 'above the busway data' : 'Icw below the fault level'}`, go: { view: 'busbar' } });
+    if (r.invalid || !r.type || r.icwOk === false) todo.push({ status: 'bad', text: `${r.riser.name}: ${r.invalid ? 'data missing or not valid' : !r.type ? 'above the busway data' : 'Icw below the fault level'}`, go: { view: 'busbar' } });
     else if (r.icwAssumed) todo.push({ status: 'warn', text: `${r.riser.name}: Icw not verified: source fault level assumed`, go: { view: 'busbar' } });
   }
   if (full) for (const u of project.upsSystems ?? []) {

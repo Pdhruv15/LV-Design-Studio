@@ -72,6 +72,40 @@ describe('diversity between the floors of a busbar riser in its source board', (
     all(project({ ...on, sourceBoardId: 'MDB' }), 'MP', 210); // the boards are not fed from there
   });
 
+  it('is the diversity and the phases of the riser itself, whatever its floors are', () => {
+    const PH = ['R', 'Y', 'B'] as const, floor = (id: string, boardId?: string, more = {}) => ({ id, name: id, boardId, ...more });
+    const own = FLOORS.map((n) => floor(`${n}`, `F${n}`));
+    const cases: [string, BusRiser['floors'], number][] = [
+      ['four boards', own, 0.8],
+      ['a board again on another floor', [...own, floor('5', 'F1'), floor('6', 'F2')], 0.8], // not 0.7 for six
+      ['a floor whose board is gone', [...own, floor('5', 'GONE'), floor('6', 'GONE')], 0.8],
+      ['a board gone, with kW typed', [...own, floor('5', 'GONE', { kw: 10 }), floor('6', 'GONE', { kw: 10 })], 0.7],
+      ['floors with typed loads', [...own, floor('5', undefined, { kw: 10 }), floor('6', undefined, { kw: 10 })], 0.7],
+      ['a repeated floor', [...own.slice(1), floor('1', 'F1', { count: 3 })], 0.7]
+    ];
+    for (const phases of [[], ['R', 'R', 'R', 'R'], ['R', 'Y', 'B', 'R']] as const) for (const [name, floors, want] of cases) {
+      const p = project({ ...on, diversity: undefined, diversityRule: 'iec', floors });
+      if (phases.length) p.feeders = p.feeders.map((f) => (/^[TL]\d$/.test(f.id) ? { ...f, cores: 2, phase: phases[+f.id[1] - 1] } : f));
+      const s = sizeRiser(p, p.busRisers![0]);
+      expect(s.diversity, name).toBe(want);
+      all(p, 'MP', 50 + want * 160);
+      // The most loaded phase of the source board, less its own balanced load, is that of the riser (same loads on both).
+      if (floors.every((f) => f.boardId && !('kw' in f) && !('count' in f))) {
+        const pq = boardPhasePQ(p, 'MP');
+        const worst = Math.max(...PH.map((ph) => Math.hypot(pq[ph].p - 50 / 3, pq[ph].q - (50 * 0.75) / 3)));
+        expect((worst * 1000) / (p.voltageV / Math.sqrt(3)), `${name} ${phases.join()}`).toBeCloseTo(s.designA, 6);
+      }
+    }
+  });
+
+  it('is left out where the riser cannot be calculated for its diversity', () => {
+    const floors = FLOORS.map((n) => ({ id: `${n}`, name: `L${n}`, boardId: `F${n}`, ...(n === 1 ? { count: NaN } : {}) }));
+    const p = project({ ...on, diversity: undefined, diversityRule: 'iec', floors });
+    expect(sizeRiser(p, p.busRisers![0]).invalid).toBe(true);
+    all(p, 'MP', 210);
+    all(project({ ...on, diversity: NaN }), 'MP', 210);
+  });
+
   it('counts with the factor typed on the board where that is in use, each once', () => {
     const p = project(on, { panelDiversityInIb: true });
     p.boards[1].mdDemandFactor = 0.9;

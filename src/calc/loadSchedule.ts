@@ -176,7 +176,7 @@ export function dominantLoadType(f: Feeder, board: Board | undefined): LoadType 
 
 /** What the board above an incomer sees on its phases: a single-phase (2-core) incomer puts everything on its one phase
  * (supplyPhaseOf), or, when that is not known, evenly on the three, as a single-phase circuit with no phase. */
-const onIncomer = (project: Project, incomer: Feeder, sub: PhasePQ): PhasePQ => {
+export const onIncomer = (project: Project, incomer: Feeder, sub: PhasePQ): PhasePQ => {
   if (incomer.cores !== 2) return sub;
   const p = sub.R.p + sub.Y.p + sub.B.p, q = sub.R.q + sub.Y.q + sub.B.q, on = supplyPhaseOf(project, incomer);
   const at = (ph: 'R' | 'Y' | 'B') => (on ? { p: ph === on ? p : 0, q: ph === on ? q : 0 } : { p: p / 3, q: q / 3 });
