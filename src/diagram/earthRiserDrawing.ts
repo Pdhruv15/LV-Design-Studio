@@ -1,7 +1,7 @@
 import type { Project } from '../types';
 import { plainNotes } from './legendLayout';
 import type { DrawnFurniture } from './dbRiserDrawing';
-import { earthRiserLayout, floorGroups, floorIndex, floorRuns, formatPanelConductors, riserLaneVerticalM, riserPages, typicalNames, type EarthRiserBoard, type EarthRiserFloor, type EarthRiserLayout, type RiserRow } from '../model/earthRiser';
+import { earthRiserLayout, floorGroups, floorIndex, extraPanels, floorRuns, formatPanelConductors, riserLaneVerticalM, riserPages, typicalNames, type EarthRiserBoard, type EarthRiserFloor, type ExtraPanels, type EarthRiserLayout, type RiserRow } from '../model/earthRiser';
 import { fmtUpTo } from '../util/format';
 import { runsOf } from '../calc/electrical';
 import { earthSheetNo } from '../model/boardEarth';
@@ -70,7 +70,7 @@ const shortOf = (L: EarthRiserLayout, i: number) => { const t = L.floors[i]?.flo
 function riserOfBoard(f: EarthRiserFloor, b: EarthRiserBoard): string | undefined {
   const seen = new Set<string>();
   let x: EarthRiserBoard | undefined = b;
-  while (x && x.toBoard && !seen.has(x.board.id)) { seen.add(x.board.id); const up: string = x.toBoard; x = f.boards.find((c) => c.board.id === up); }
+  while (x && x.toBoard && !seen.has(x.board.id)) { seen.add(x.board.id); const up: string = x.toBoard; x = f.boards.find((c) => c.board.id === up) ?? f.extra?.find((c) => c.board.id === up); }
   return x?.riser;
 }
 
@@ -280,10 +280,10 @@ export function earthRiserDrawing(project: Project, buildingId: string, opts: Ea
     for (const r of [...page].reverse()) {
       const fno = r.floors.map((f) => opts.floorNo?.(f.floor.key)).find(Boolean);
       r.bars.forEach((bar, n) => {
-        const panels = r.floors.reduce((s, f) => s + f.boards.filter((b) => riserOfBoard(f, b) === bar.riser).length, 0);
-        const landingOnBar = r.floors[0].boards.filter((b) => !b.toBoard && b.riser === bar.riser);
-        const cond = formatPanelConductors(landingOnBar);
-        const conductors = r.typical && cond !== '—' ? `${cond} / level` : cond;
+        const panels = r.floors.reduce((s, f) => s + [...f.boards, ...(f.extra ?? [])].filter((b) => riserOfBoard(f, b) === bar.riser).length, 0);
+        const onBar = (b: EarthRiserBoard) => !b.toBoard && b.riser === bar.riser;
+        const cond = formatPanelConductors(r.floors[0].boards.filter(onBar)), some = formatPanelConductors(r.floors.flatMap((f) => f.extra ?? []).filter(onBar));
+        const conductors = [r.typical && cond !== '—' ? `${cond} / level` : cond, ...(some === '—' ? [] : [`${some} on some levels`])].join(' + ');
         rows.push([n ? '' : r.typical ? r.label.replace(/^TYPICAL /, '') : r.label, bar.tag, r.typical ? `${panels} (${r.floors.length} levels)` : String(panels), conductors, panels ? fno ?? '—' : '—']);
       });
       if (!r.bars.length) rows.push([r.typical ? r.label.replace(/^TYPICAL /, '') : r.label, '— no riser', '—', '—', '—']);
@@ -296,10 +296,18 @@ export function earthRiserDrawing(project: Project, buildingId: string, opts: Ea
   return { ...svgOf(`EARTHING RISER DIAGRAM — ${L.buildingName.toUpperCase()}`, sub, W, h, out, opts.mono), pages: pages.length, ...furniture };
 }
 
+/** "L1–L4, L6–L9". */
+const floorsText = (L: EarthRiserLayout, fs: EarthRiserFloor[]) => {
+  const short = (x: EarthRiserFloor) => x.floor.tag.replace(/^([A-Z])0+(?=\d)/, '$1');
+  return floorRuns(L, fs).map((r) => (r.length > 1 ? `${short(r[0])}–${short(r[r.length - 1])}` : short(r[0]))).join(', ');
+};
+/** One name for the panels that some floors of a group have: DB-COR-Lxx, or the first and last. */
+const extraName = (x: ExtraPanels) => x.boards.length === 1 ? x.boards[0].board.id
+  : typicalNames(x.floors.map((f, i) => ({ ...f, boards: [x.boards[i]] })))?.[0] ?? `${x.boards[0].board.id} … ${x.boards[x.boards.length - 1].board.id}`;
+
 /** Panel earthing schedule of floors with the same earthing: once for all of them, panels in a row with the same conductor on one line. */
 function typicalRows(L: EarthRiserLayout, g: RiserRow, names: string[], frText: (b: EarthRiserBoard) => string): string[][] {
-  const f = g.floors[0], short = (x: EarthRiserFloor) => x.floor.tag.replace(/^([A-Z])0+(?=\d)/, '$1');
-  const floors = floorRuns(L, g.floors).map((r) => (r.length > 1 ? `${short(r[0])}–${short(r[r.length - 1])}` : short(r[0]))).join(', ');
+  const f = g.floors[0], floors = floorsText(L, g.floors);
   const nameOf = new Map(f.boards.map((b, i) => [b.board.id, names[i]]));
   const lines: { first: string; last: string; conductor: string; to: string }[] = [];
   const next = (n: string) => n.replace(/(\d+)$/, (d) => String(Number(d) + 1).padStart(d.length, '0'));
@@ -311,9 +319,16 @@ function typicalRows(L: EarthRiserLayout, g: RiserRow, names: string[], frText: 
     if (last && last.conductor === conductor && last.to === to && /\d$/.test(last.last) && next(last.last) === names[i]) last.last = names[i];
     else lines.push({ first: names[i], last: names[i], conductor, to });
   }
+  const extras = extraPanels(g.floors);
+  const extraRow = (x: ExtraPanels): string[] => {
+    const b = x.boards[0], n = x.floors.length, bar = f.febs.find((y) => y.riser === b.riser)?.tag ?? f.feb;
+    const parent = x.to && (/^x\d+$/.test(x.to) ? extraName(extras[Number(x.to.slice(1))]) : nameOf.get(x.to) ?? x.to);
+    return [`${floorsText(L, x.floors)} only (${n} floor${n > 1 ? 's' : ''})`, extraName(x), b.cpcMm2 ? `${runsText(b)}1C ${b.cpcMm2} mm²${frText(b)}` : '—', parent ? `${parent} earth bar` : `Floor earth bar ${bar.replace(/\d+$/, 'xx')}`];
+  };
   return [
     ['Floors', 'Board', 'Earth conductor', 'Connected to'],
-    ...lines.map((l, i) => [i ? '' : `${floors} (${g.floors.length} floors)`, l.first === l.last ? l.first : `${l.first} to ${l.last}`, l.first === l.last || l.conductor === '—' ? l.conductor : `${l.conductor} each`, l.to])
+    ...lines.map((l, i) => [i ? '' : `${floors} (${g.floors.length} floors)`, l.first === l.last ? l.first : `${l.first} to ${l.last}`, l.first === l.last || l.conductor === '—' ? l.conductor : `${l.conductor} each`, l.to]),
+    ...extras.map(extraRow)
   ];
 }
 
@@ -325,7 +340,18 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
   const out: string[] = [];
   const BOX_W = 150, BOX_H = 44, PITCH = 186, BX0 = 330, TOP = 80;
   const f: EarthRiserFloor | undefined = g?.floors[0];
-  const boards = f?.boards ?? [];
+  // Panels of some floors only, with the floors over them: each after the panel it is earthed through, so no lines cross.
+  const extras = g ? extraPanels(g.floors) : [], only = new Map<string, string[]>(), nameOn = new Map<string, string>();
+  const all = [...(f?.boards ?? []), ...extras.map((x, i): EarthRiserBoard => {
+    const b = x.boards[0], id = `x${i}`, n = x.boards.length;
+    only.set(id, wrap([`ON ${floorsText(L, x.floors)} ONLY`], 30));
+    nameOn.set(id, n > 1 ? extraName(x) : b.board.id);
+    return { ...b, board: { ...b.board, id }, toBoard: x.to };
+  })];
+  const boards = extras.length ? [] as EarthRiserBoard[] : all;
+  const put = (b: EarthRiserBoard) => { boards.push(b); all.filter((c) => c.toBoard === b.board.id).forEach(put); };
+  if (extras.length) all.filter((b) => !b.toBoard).forEach(put);
+  const onlyLines = Math.max(0, ...[...only.values()].map((t) => t.length));
   // Marks a fire-rated incoming feeder, and its earth conductor with it.
   const isFr = (b: EarthRiserBoard) => !!b.fireRated;
   const frText = (b: EarthRiserBoard) => (isFr(b) ? ' FR' : '');
@@ -335,16 +361,17 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
     return { ...svgOf(`FLOOR EARTHING — ${L.buildingName.toUpperCase()}`, 'SMDB / DB earth bars to the floor earth bar', W, TOP + 80, out, opts.mono), groups: 0 };
   }
   out.push(text(40, TOP, g.label, 'font-weight="bold" font-size="12"'));
-  if (g.typical) out.push(text(40, TOP + 16, `${g.floors.length} LEVELS WITH THE SAME EARTHING — DRAWN FOR ${f.feb}; PANELS OF EACH LEVEL IN THE SCHEDULE`, `font-size="8.5" fill="${MUT}"`));
+  if (g.typical) out.push(text(40, TOP + 16, `${g.floors.length} LEVELS WITH THE SAME EARTHING${extras.length ? ', THE DASHED PANELS ASIDE' : ''} — DRAWN FOR ${f.feb}; PANELS OF EACH LEVEL IN THE SCHEDULE`, `font-size="8.5" fill="${MUT}"`));
   // Panels in a row, each with its earth bar.
-  const by = TOP + 40, barY = by + BOX_H + 4;
+  const by = TOP + 40 + Math.max(0, onlyLines - 2) * 10, barY = by + BOX_H + 4;
   const xOf = new Map(boards.map((b, k) => [b.board.id, BX0 + k * PITCH]));
   const kidsOf = (id: string) => boards.filter((c) => c.toBoard === id);
   const kidLanes = Math.max(0, ...boards.map((b) => kidsOf(b.board.id).length));
   boards.forEach((b) => {
     const x = xOf.get(b.board.id)!;
-    out.push(`<rect x="${x}" y="${by}" width="${BOX_W}" height="${BOX_H}" fill="#fff" stroke="#111" stroke-width="1.3"/>`);
-    out.push(text(x + BOX_W / 2, by + 15, b.board.id, 'text-anchor="middle" font-weight="bold"'));
+    out.push(`<rect x="${x}" y="${by}" width="${BOX_W}" height="${BOX_H}" fill="#fff" stroke="#111" stroke-width="1.3"${only.has(b.board.id) ? ' stroke-dasharray="6 3"' : ''}/>`);
+    only.get(b.board.id)?.forEach((t, i, all) => out.push(text(x + BOX_W / 2, by - 6 - (all.length - 1 - i) * 10, t, 'text-anchor="middle" font-size="8.5" font-weight="bold"')));
+    out.push(text(x + BOX_W / 2, by + 15, nameOn.get(b.board.id) ?? b.board.id, 'text-anchor="middle" font-weight="bold"'));
     out.push(text(x + BOX_W / 2, by + 27, [b.board.kind ?? 'DB', b.board.ratedCurrentA ? `${b.board.ratedCurrentA} A` : ''].filter(Boolean).join(' · '), `text-anchor="middle" font-size="8.5" fill="${MUT}"`));
     out.push(text(x + BOX_W / 2, by + 39, 'EARTH BAR', 'text-anchor="middle" font-size="8"'));
     out.push(panelBar(x + BOX_W / 2 - 30, barY, 60));
@@ -387,8 +414,8 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
       '1. EACH SMDB / DB EARTH BAR CONNECTED TO THE FLOOR EARTH BAR WITH A SEPARATE CONDUCTOR, SIZE AS ITS INCOMING CPC (Cu/PVC G/Y).',
       '2. A PANEL FED FROM ANOTHER PANEL ON THE SAME FLOOR CONNECTS TO THAT PANEL\'S EARTH BAR.',
       `3. FLOOR EARTH BAR ON THE RISER EARTH CABLE (${L.tape.toUpperCase()}) THROUGH ITS TEST LINKS — SEE THE EARTHING RISER DIAGRAM.`,
-      ...(g.typical ? [`4. TYPICAL: EACH LEVEL OF THE GROUP IS EARTHED AS DRAWN, WITH ITS OWN PANELS AND FLOOR EARTH BAR (SCHEDULE).${names ? ' xx = LEVEL NUMBER.' : ''}`] : []),
-      ...(g.floors.some((fl) => fl.boards.some(isFr)) ? [`${g.typical ? 5 : 4}. FR = FIRE-RATED FEEDER, WITH ITS EARTH CONDUCTOR FIRE-RATED INSTEAD OF PVC.`] : [])
+      ...(g.typical ? [`4. TYPICAL: EACH LEVEL OF THE GROUP IS EARTHED AS DRAWN, WITH ITS OWN PANELS AND FLOOR EARTH BAR (SCHEDULE).${names ? ' xx = LEVEL NUMBER.' : ''}${extras.length ? ' A PANEL WITH A DASHED OUTLINE IS ON THE LEVELS NAMED OVER IT ONLY.' : ''}`] : []),
+      ...(g.floors.some((fl) => [...fl.boards, ...(fl.extra ?? [])].some(isFr)) ? [`${g.typical ? 5 : 4}. FR = FIRE-RATED FEEDER, WITH ITS EARTH CONDUCTOR FIRE-RATED INSTEAD OF PVC.`] : [])
     ];
     if (opts.furniture === 'column') floorNotes = plainNotes(notes);
     else {
@@ -408,7 +435,7 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
       y = table(out, 40, y, [0.3, 0.24, 0.2, 0.26].map((x) => x * (W - 80)), typicalRows(L, g, names, frText)) + 10;
     } else {
       // Typical levels whose panel names do not follow the level number: one row per level, its panels and conductors in one line; long lists in side-by-side columns.
-      const body = g.floors.map((fl) => [lv(fl), fl.febs.map((x) => x.tag).join(', '), fl.boards.map((b) => `${b.board.id} ${runsText(b)}${b.cpcMm2 ?? '—'} mm²${frText(b)}${b.toBoard ? ` → ${b.toBoard}` : ''}`).join(', ')]);
+      const body = g.floors.map((fl) => [lv(fl), fl.febs.map((x) => x.tag).join(', '), [...fl.boards, ...(fl.extra ?? [])].map((b) => `${b.board.id} ${runsText(b)}${b.cpcMm2 ?? '—'} mm²${frText(b)}${b.toBoard ? ` → ${b.toBoard}` : ''}`).join(', ')]);
       const per = 50, n = Math.min(2, Math.max(1, Math.ceil(body.length / per))), rowsPer = Math.ceil(body.length / n);
       const colW = (W - 80 - (n - 1) * 20) / n, cols = [0.1, 0.24, 0.66].map((x) => x * colW);
       let yEnd = y;

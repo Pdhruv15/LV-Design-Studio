@@ -67,12 +67,11 @@ describe('DB riser by level', () => {
     expect(countTotal(t)).toBe(tower().boards.length);
   });
 
-  it('gives a typical floor with a different board its own row, so ×n stays true', () => {
-    const p = tower(5, (boards, feeders) => { boards.push({ id: 'DB-X', name: 'X', kind: 'DB', upstreamId: 'SMDB-2', level: lv('Y', 2) }); feeders.push(feeder('SMDB-2', 'DB-X')); });
-    const L = dbRiserLayout(p, B);
-    expect(L.rows.filter((r) => r.counts.db === 3).map((r) => r.floors.length)).toEqual([1]);
-    expect(L.rows.filter((r) => r.counts.smdb === 1 && r.counts.db === 2).map((r) => r.floors.length)).toEqual([2, 2]);
-    expect(countTotal(rowsTotal(L.rows))).toBe(p.boards.length);
+  it('gives a typical floor with a larger board its own row, so ×n stays true', () => {
+    const p = tower(5), q = { ...p, feeders: p.feeders.map((f) => (f.feedsBoardId === 'SMDB-2' ? { ...f, cableCsaMm2: 120 } : f)) };
+    const L = dbRiserLayout(q, B);
+    expect(L.rows.filter((r) => r.floors[0].ref.level === 'Y').map((r) => r.floors.length)).toEqual([2, 1, 2]);
+    expect(L.rows.some((r) => r.entries.some((e) => e.on))).toBe(false);
   });
 
   it('is offered from G+2 up: basements and the roof do not count', () => {

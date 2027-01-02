@@ -5,6 +5,7 @@ import { runsOf } from '../calc/electrical';
 import { cableTypeOf } from './cableTypes';
 import { floorList, levelKey, type Floor } from './levels';
 import { earthingLayout, metName, type EarthLayout } from './earthingPlan';
+import { floorExtras, levelNames, levelNo } from './typicalExtras';
 
 /** Earth riser of one building: a floor earth bar (FEB, two test links) on
  * every floor of the electrical riser, one earth cable looping bar to bar up
@@ -53,6 +54,10 @@ export interface EarthRiserFloor {
   /** One bar per riser serving this floor, in riser order. */
   febs: FloorBar[];
   boards: EarthRiserBoard[];
+  /** In a typical group: the panels of this floor that the group's other floors do not have (`boards` is without them). */
+  extra?: EarthRiserBoard[];
+  /** This floor with every panel, where `extra` is set. */
+  whole?: EarthRiserFloor;
 }
 /** A riser of the building: floors lo..hi (indexes into floors) and the floor the LV room cable lands on. */
 export interface RiserLane { id: string; name: string; lo: number; hi: number; lvFloor: string }
@@ -209,6 +214,55 @@ function floorSignature(r: EarthRiserFloor): string {
   return JSON.stringify([r.floor.ref.level, r.febs.map((x) => x.riser), r.boards.map((b) => [b.board.kind ?? 'DB', b.cpcMm2 ?? 0, b.toBoard ? pos.get(b.toBoard) ?? -1 : -1, b.riser ?? ''])]);
 }
 
+/** What the floor sheet prints for the whole group: the earthing, the runs and the fire rating of each feeder. */
+const sheetSignature = (f: EarthRiserFloor) => JSON.stringify([(JSON.parse(floorSignature(f)) as unknown[]).slice(1), f.boards.map((b) => [b.feeder ? runsOf(b.feeder) : 1, !!b.fireRated])]);
+
+/** The floors with the panels that only some numbered levels have set apart as `extra`, so that the rest can be one group. */
+function withExtras(floors: EarthRiserFloor[]): EarthRiserFloor[] {
+  const out = [...floors], byLetter = new Map<string, number[]>();
+  floors.forEach((f, i) => { const l = levelNo(f.floor)?.letter; if (l) byLetter.set(l, [...(byLetter.get(l) ?? []), i]); });
+  for (const at of byLetter.values()) {
+    const items = at.map((i) => {
+      const f = floors[i], of = new Map(f.boards.map((b) => [b.board.id, b]));
+      const key = (b: EarthRiserBoard): string => JSON.stringify([b.board.kind ?? 'DB', b.cpcMm2 ?? 0, b.feeder ? runsOf(b.feeder) : 1, !!b.fireRated, b.riser ?? '', b.toBoard && of.has(b.toBoard) ? key(of.get(b.toBoard)!) : '']);
+      return f.boards.map((b) => ({ id: b.board.id, key: key(b), names: levelNames(b.board.id, f.floor) }));
+    });
+    floorExtras(items).forEach((x, k) => {
+      if (!x) return;
+      const f = floors[at[k]], like = floors[at[x.like]], off = new Set(x.ids), boards = f.boards.filter((b) => !off.has(b.board.id));
+      const cut: EarthRiserFloor = { ...f, boards, extra: f.boards.filter((b) => off.has(b.board.id)), whole: f };
+      // Only when nothing that stays is earthed through a panel set apart, and the rest really is the common floor.
+      if (!boards.some((b) => b.toBoard && off.has(b.toBoard)) && sheetSignature(cut) === sheetSignature(like)) out[at[k]] = cut;
+    });
+  }
+  return out;
+}
+/** A group's floors as drawn: whole again when every floor has the same panels after all. */
+function groupFloors(fs: EarthRiserFloor[]): EarthRiserFloor[] {
+  const whole = fs.map((f) => f.whole ?? f);
+  return new Set(whole.map(sheetSignature)).size === 1 ? whole : fs;
+}
+/** The panels that only some floors of a group have: one entry for those earthed the same way, with the floors they are on. */
+export interface ExtraPanels { boards: EarthRiserBoard[]; floors: EarthRiserFloor[]; /** As drawn on the group's first floor: the panel or the entry (`x0`, `x1` …) it is earthed through. */ to?: string }
+export function extraPanels(fs: EarthRiserFloor[]): ExtraPanels[] {
+  const out: ExtraPanels[] = [], keys: string[] = [];
+  for (const f of fs) {
+    const at = new Map<string, string>(), used = new Set<number>();
+    f.boards.forEach((b, i) => at.set(b.board.id, fs[0].boards[i]?.board.id ?? b.board.id));
+    for (const b of f.extra ?? []) {
+      const to = b.toBoard && (at.get(b.toBoard) ?? b.toBoard);
+      const key = JSON.stringify([b.board.kind, b.board.ratedCurrentA, b.cpcMm2, b.feeder ? runsOf(b.feeder) : 1, !!b.fireRated, b.riser, to]);
+      let i = keys.findIndex((k, n) => k === key && !used.has(n));
+      if (i < 0) { i = keys.length; keys.push(key); out.push({ boards: [], floors: [], ...(to ? { to } : {}) }); }
+      used.add(i);
+      out[i].boards.push(b);
+      out[i].floors.push(f);
+      at.set(b.board.id, `x${i}`);
+    }
+  }
+  return out;
+}
+
 /** Runs of consecutive floors with the same earthing (bottom to top). */
 function runs(L: EarthRiserLayout): EarthRiserFloor[][] {
   const out: EarthRiserFloor[][] = [];
@@ -228,7 +282,8 @@ export interface RiserRow { floors: EarthRiserFloor[]; typical: boolean; label: 
 /** Position of a floor in the building, bottom to top: the riser cable alternates sides from floor to floor. */
 export const floorIndex = (L: EarthRiserLayout, key: string) => L.floors.findIndex((f) => f.floor.key === key);
 
-const rowOf = (_L: EarthRiserLayout, fs: EarthRiserFloor[]): RiserRow => {
+const rowOf = (_L: EarthRiserLayout, given: EarthRiserFloor[]): RiserRow => {
+  const fs = groupFloors(given);
   if (fs.length === 1) return { floors: fs, typical: false, label: levelLabel(fs[0].floor), bar: fs[0].feb, bars: fs[0].febs };
   const a = fs[0].floor, b = fs[fs.length - 1].floor;
   const bars = fs[0].febs.map((x) => ({ riser: x.riser, tag: `${x.tag} TO ${shortTag(b)}` }));
@@ -239,7 +294,7 @@ const rowOf = (_L: EarthRiserLayout, fs: EarthRiserFloor[]): RiserRow => {
  * floors with the same earthing collapse to one row, keeping the first and last floor of the run. */
 export function riserRows(L: EarthRiserLayout): RiserRow[] {
   if (L.style !== 'typical') return L.floors.map((f) => rowOf(L, [f]));
-  return runs(L).flatMap((r) => (r.length >= TYPICAL_MIN + 2 ? [rowOf(L, [r[0]]), rowOf(L, r.slice(1, -1)), rowOf(L, [r[r.length - 1]])] : r.map((f) => rowOf(L, [f]))));
+  return runs({ ...L, floors: withExtras(L.floors) }).flatMap((r) => (r.length >= TYPICAL_MIN + 2 ? [rowOf(L, [r[0]]), rowOf(L, r.slice(1, -1)), rowOf(L, [r[r.length - 1]])] : r.map((f) => rowOf(L, [f]))));
 }
 
 /** The riser split over sheets, bottom to top: LEVELS_PER_SHEET rows each (one sheet in style 'typical'). */
@@ -251,17 +306,6 @@ export function riserPages(L: EarthRiserLayout): RiserRow[][] {
   return out;
 }
 
-/** Letter and number of a numbered level: L03 → L, 3; undefined for GF, RF and the like. */
-const levelNo = (f: Floor) => { const m = /^([A-Z])0*(\d+)$/.exec(f.tag); return m ? { letter: m[1], n: m[2] } : undefined; };
-/** A name with one number that is the level's written as xx: SMDB-L03 → SMDB-Lxx, DB-3-3 → DB-xx-3 or DB-3-xx. The level's own tag first. */
-function levelNames(name: string, f: Floor): string[] {
-  const no = levelNo(f);
-  if (!no) return [];
-  const out: string[] = [];
-  for (const re of [new RegExp(`(?<=${no.letter})0*${no.n}(?!\\d)`, 'g'), new RegExp(`(?<!\\d)0*${no.n}(?!\\d)`, 'g')])
-    for (const m of name.matchAll(re)) out.push(`${name.slice(0, m.index)}xx${name.slice(m.index + m[0].length)}`);
-  return out;
-}
 /** The panels of floors with the same earthing under one name each, xx for the level number (SMDB-Lxx, DB-Lxx-1);
  * undefined when the names do not follow the level number, or the levels are of different kinds (B1 and L01). */
 export function typicalNames(floors: EarthRiserFloor[]): string[] | undefined {
@@ -290,12 +334,9 @@ export function floorRuns(L: EarthRiserLayout, floors: EarthRiserFloor[]): Earth
 export function floorGroups(L: EarthRiserLayout): RiserRow[] {
   const withPanels = L.floors.filter((f) => f.boards.length);
   if (L.style !== 'typical') return withPanels.map((f) => rowOf(L, [f]));
-  // Also the runs and the fire rating of each feeder: the sheet prints them for the whole group.
-  const same = (f: EarthRiserFloor) => JSON.stringify([
-    (JSON.parse(floorSignature(f)) as unknown[]).slice(1), f.boards.map((b) => [b.feeder ? runsOf(b.feeder) : 1, !!b.fireRated])
-  ]);
+  const same = sheetSignature;
   const groups: { sig: string; floors: EarthRiserFloor[] }[] = [];
-  for (const r of runs({ ...L, lvFloor: undefined, risers: [], floors: withPanels })) {
+  for (const r of runs({ ...L, lvFloor: undefined, risers: [], floors: withExtras(withPanels) })) {
     let part: { sig: string; floors: EarthRiserFloor[] } | undefined;
     for (const f of r) { // a run splits where the feeders differ
       const sig = same(f);

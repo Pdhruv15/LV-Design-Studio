@@ -7,6 +7,8 @@ import { sizeRiser } from '../calc/busbar';
 import { downstreamSummary } from '../diagram/riserLayout';
 import { cableTypeOf } from './cableTypes';
 import { floorList, type Floor } from './levels';
+import { typicalLevels } from './typicalBoards';
+import { floorExtras, levelNames } from './typicalExtras';
 
 /** "Boards by level" riser of one building, for tall buildings: identical floors
  * share a row, every row counts its boards by kind, and the risers (busbar or
@@ -33,7 +35,8 @@ const zero = (): RowCounts => ({ mdb: 0, smdb: 0, db: 0, edb: 0, mcc: 0, ups: 0 
 export const countTotal = (c: RowCounts) => COUNT_COLS.reduce((s, k) => s + c[k], 0);
 
 /** Boards of one kind (with matching breaker and cable) on a row, by reference: `ids` on the row's first floor, `lastIds` on its last when it has several floors. */
-export interface KindCount { kind: string; ids: string[]; lastIds?: string[]; ratings: number[]; breaker?: string; cable?: string; branchLabel?: string }
+export interface KindCount { kind: string; ids: string[]; lastIds?: string[]; ratings: number[]; breaker?: string; cable?: string; branchLabel?: string;
+  /** Boards that only these floors of a typical row have: "L3, L6, L9". */ on?: string }
 /** One box (with what it feeds on the same floor) of a row, on a run of a main. tapOffA: it hangs on a busbar riser through a tap-off box. */
 export interface RowEntry extends KindCount { board: Board; kids: KindCount[]; runId?: string; tapOff: boolean; tapOffA?: number }
 /** One floor row of a cable riser's feeder schedule (E1), mirroring RiserScheduleRow for busbar risers. */
@@ -55,7 +58,8 @@ export interface DbFeederSchedule {
 }
 export interface DbRiserRow {
   index: number; label: string; sub: string; floors: Floor[]; counts: RowCounts; entries: RowEntry[];
-  mainIds: string[]; page: number; /** Tap-off boxes on each of its floors. */ tapOffs: number
+  mainIds: string[]; page: number; /** Tap-off boxes on each of its floors. */ tapOffs: number;
+  /** Boards, and tap-off boxes, that only some of its floors have: in all, not per floor. */ extra?: RowCounts; extraTapOffs?: number
 }
 export interface DbRiserRun {
   id: string; kind: 'bus' | 'cable'; mainId: string; heavy: boolean; name: string; type: string; breaker: string; verticalM: number;
@@ -85,8 +89,11 @@ export const ROW_MIN_H = 84, ENTRY_H = 42, MAIN_H = 92, SOURCE_H = 74;
 /** Under a panel: its transformer, generator and changeover. */
 export const hasSourceBand = (b: Board) => !!b.sourceKva || !!b.standby;
 
+/** Further room of a box that names its floors. */
+export const ON_H = 14;
+export const kidHeight = (k: KindCount) => ENTRY_H + (k.on ? ON_H : 0);
 /** A box stack's height of one row entry. */
-export const entryHeight = (e: RowEntry) => Math.max(1, e.kids.length) * ENTRY_H;
+export const entryHeight = (e: RowEntry) => Math.max(ENTRY_H, e.kids.reduce((h, k) => h + kidHeight(k), 0)) + (e.on ? ON_H : 0);
 
 const ratingsOf = (list: Board[]) => [...new Set(list.map((b) => b.ratedCurrentA).filter((a): a is number => !!a))].sort((a, b) => a - b);
 
@@ -171,10 +178,14 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
     if (bus) return `bus:${bus}`;
     return sameFloor(b) ? `local:${b.upstreamId}` : `cable:${b.upstreamId}:${isFr(b) ? 'fr' : ''}`;
   };
-  const sameFloorKids = (b: Board): Board[] => (kids.get(b.id) ?? []).filter((c) => !mainSet.has(c.id)).flatMap((c) => [c, ...sameFloorKids(c)]);
+  const allKids = (b: Board): Board[] => (kids.get(b.id) ?? []).filter((c) => !mainSet.has(c.id)).flatMap((c) => [c, ...allKids(c)]);
+  /** Boards that only some floors of a typical row have: listed apart under it. */
+  const extras = new Set<string>();
+  const sameFloorKids = (b: Board): Board[] => allKids(b).filter((c) => !extras.has(c.id));
   const onFloor = new Map<number, Board[]>();
   for (const b of boards) onFloor.set(place.get(b.id)!, [...(onFloor.get(place.get(b.id)!) ?? []), b]);
-  const headsOf = (i: number) => (onFloor.get(i) ?? []).filter((b) => !mainSet.has(b.id) && mainSet.has(b.upstreamId ?? ''));
+  const allHeads = (i: number) => (onFloor.get(i) ?? []).filter((b) => !mainSet.has(b.id) && mainSet.has(b.upstreamId ?? ''));
+  const headsOf = (i: number) => allHeads(i).filter((b) => !extras.has(b.id));
   const kindCounts = (list: Board[]): KindCount[] => {
     const m = new Map<string, { kind: string; boards: Board[]; f?: Feeder }>();
     for (const b of list) {
@@ -202,6 +213,21 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
 
   // Rows: runs of floors of one typical group with matching boards.
   const levelKind = (f: Floor) => building?.levels.find((l) => l.id === f.ref.level)?.kind;
+  // A floor that only has boards more than the other typical floors stays with them, those boards apart.
+  const whole = floors.map((_, i) => signature(i)), extrasOf = new Map<number, string[]>();
+  const numbered = floors.flatMap((f, i) => (levelKind(f) === 'typical' && !(onFloor.get(i) ?? []).some((b) => mainSet.has(b.id)) ? [i] : []));
+  floorExtras(numbered.map((i) => allHeads(i).flatMap((h) => {
+    const key = `${kindOf(h)}|${feedKey(h)}|${feederMatchKey(feederTo(h))}`, item = (b: Board, k: string) => ({ id: b.id, key: k, names: levelNames(b.id, floors[i]) });
+    return [item(h, key), ...allKids(h).map((c) => item(c, `${key}>${kindOf(c)}|${feederMatchKey(feederTo(c))}`))];
+  }))).forEach((x, k) => {
+    if (!x) return;
+    const i = numbered[k];
+    for (const id of x.ids) extras.add(id);
+    // Only when the rest really is the common floor, and each board's own supply is one box there.
+    const heads = headsOf(i), box = (h: Board) => `${kindOf(h)}|${feedKey(h)}|${feederMatchKey(feederTo(h))}`;
+    const clear = heads.every((h) => !allKids(h).some((c) => extras.has(c.id)) || (!sameFloorKids(h).some((c) => allKids(c).some((d) => extras.has(d.id))) && heads.filter((o) => box(o) === box(h)).length === 1));
+    if (clear && signature(i) === whole[numbered[x.like]]) extrasOf.set(i, x.ids); else for (const id of x.ids) extras.delete(id);
+  });
   const rows: DbRiserRow[] = [];
   let lastSig = '';
   floors.forEach((f, i) => {
@@ -211,6 +237,12 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
     else rows.push({ index: rows.length, label: '', sub: '', floors: [f], counts: zero(), entries: [], mainIds: [], page: 0, tapOffs: 0 });
     lastSig = sig;
   });
+  // Floors of a row that are the same after all (one floor, or all with the board) keep their boards together.
+  for (const r of rows) {
+    const at = r.floors.map((f) => floorIx.get(f.key)!);
+    if (new Set(at.map((i) => whole[i])).size === 1) for (const i of at) { for (const id of extrasOf.get(i) ?? []) extras.delete(id); extrasOf.delete(i); }
+  }
+  const onText = (ids: string[]) => typicalLevels(project, ids).replace(/([A-Z])0+(?=\d)/g, '$1');
   const rowOfFloor = new Map<number, number>();
   rows.forEach((r) => r.floors.forEach((f) => rowOfFloor.set(floorIx.get(f.key)!, r.index)));
   const rowOf = (b: Board) => rowOfFloor.get(place.get(b.id)!) ?? 0;
@@ -220,16 +252,34 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
     r.label = r.floors.length > 1 ? `${f.tag}–${last.tag}` : f.name.includes('(') ? f.tag : f.name;
     r.sub = r.floors.length > 1 ? `typical ×${r.floors.length}` : `${e >= 0 ? (e === 0 ? '±' : '+') : '−'}${Math.abs(e).toFixed(2)}`;
     const first = floorIx.get(f.key)!;
-    for (const b of onFloor.get(first) ?? []) r.counts[countCol(kindOf(b))]++;
+    const here = (onFloor.get(first) ?? []).filter((b) => !extras.has(b.id));
+    for (const b of here) r.counts[countCol(kindOf(b))]++;
+    const more = r.floors.flatMap((x) => extrasOf.get(floorIx.get(x.key)!) ?? []).map((id) => byId.get(id)!);
+    if (more.length) { r.extra = zero(); for (const b of more) r.extra[countCol(kindOf(b))]++; r.extraTapOffs = more.filter((b) => busOf(b)).length; }
     r.mainIds = (onFloor.get(first) ?? []).filter((b) => mainSet.has(b.id)).map((b) => b.id);
-    r.tapOffs = (onFloor.get(first) ?? []).filter((b) => busOf(b)).length;
+    r.tapOffs = here.filter((b) => busOf(b)).length;
   });
 
+  /** The boxes for boards that only some floors of a row have: alike ones share a box. `under`: the board whose box they belong beside, if any. */
+  const extraGroups = (r: DbRiserRow): { under?: Board; boards: Board[] }[] => {
+    const out: { key: string; under?: Board; boards: Board[]; floors: number[] }[] = [];
+    for (const f of r.floors) {
+      const i = floorIx.get(f.key)!, ids = extrasOf.get(i) ?? [];
+      for (const h of allHeads(i)) for (const b of extras.has(h.id) ? [h] : allKids(h).filter((c) => ids.includes(c.id))) {
+        const under = b === h ? undefined : h, key = `${under ? `${kindOf(h)}|${feedKey(h)}|${feederMatchKey(feederTo(h))}>` : feedKey(b)}|${kindOf(b)}|${feederMatchKey(feederTo(b))}|${kindCounts(under ? [] : allKids(b)).map(kidSig).join()}`;
+        // A box that feeds others gives one board's reference a floor, so a second one on the floor has its own box.
+        const had = out.find((x) => x.key === key && (under || !allKids(b).length || !x.floors.includes(i)));
+        if (had) { had.boards.push(b); had.floors.push(i); } else out.push({ key, boards: [b], floors: [i], ...(under ? { under } : {}) });
+      }
+    }
+    return out;
+  };
   // Pages, bottom first: never inside a row; a chosen break starts a new sheet at its row.
   const breaks = new Set(project.drawingSet?.riserBreaks?.[buildingId] ?? []);
   const rowHeight = (r: DbRiserRow) => {
     const stack = new Map<string, number>();
     for (const h of headsOf(floorIx.get(r.floors[0].key)!)) stack.set(h.upstreamId!, (stack.get(h.upstreamId!) ?? 0) + Math.max(1, kindCounts(sameFloorKids(h)).length) * ENTRY_H);
+    for (const x of extraGroups(r)) { const m = (x.under ?? x.boards[0]).upstreamId!; stack.set(m, (stack.get(m) ?? 0) + (x.under ? 1 : Math.max(1, kindCounts(allKids(x.boards[0])).length)) * ENTRY_H + ON_H); }
     const band = r.mainIds.some((id) => hasSourceBand(byId.get(id)!)) ? SOURCE_H : 0;
     return Math.max(ROW_MIN_H, Math.max(0, ...stack.values()) + (r.mainIds.length ? MAIN_H : 0) + band + 16);
   };
@@ -328,6 +378,17 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
       });
     }
     r.entries = first.map((x) => x.entry);
+    for (const { under, boards: list } of extraGroups(r)) {
+      const on = onText(list.map((b) => b.id)), [count] = kindCounts(list);
+      if (under) {
+        const f = feederTo(under), at = r.entries.find((e) => e.kind === shortKind(kindOf(under)) && e.board.upstreamId === under.upstreamId && e.branchLabel === (branchLabelOf(f) || undefined) && feedKey(e.board) === feedKey(under));
+        at?.kids.push({ ...count, on });
+        continue;
+      }
+      const h = list[0], tapOff = !!busOf(h), ks = kindCounts(allKids(h)), last = list[list.length - 1];
+      const lastKs = kindCounts(allKids(last));
+      r.entries.push({ ...count, ids: ks.length ? [h.id] : count.ids, ...(ks.length && last !== h ? { lastIds: [last.id] } : {}), board: h, kids: ks.map((k, j) => (last !== h && lastKs[j] ? { ...k, lastIds: lastKs[j].ids } : k)), runId: !tapOff && sameFloor(h) ? undefined : runIdOf(h), tapOff, on });
+    }
   });
 
   const ordered: DbRiserRun[] = [];
@@ -378,8 +439,10 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
     const fed = fedBoards.get(run.id) ?? [];
     const main = byId.get(run.mainId)!;
     const rowsFed = [...run.fed.keys()].sort((a, b) => a - b);
-    run.serves = rowsFed.map((r) => (rows[r].floors.length > 1 ? `${rows[r].label} ×${rows[r].floors.length}` : rows[r].label)).join(', ');
-    const reach = Math.max(...rowsFed.map((r) => Math.abs(topElevation(r) - rows[rowOf(main)].floors[0].elevationM)));
+    // A row it feeds on some floors only: those floors.
+    const some = new Map(rowsFed.flatMap((r): [number, Board[]][] => { const here = fed.filter((b) => rowOf(b) === r); return here.every((b) => extras.has(b.id)) && here.length ? [[r, here]] : []; }));
+    run.serves = rowsFed.map((r) => (some.has(r) ? onText(some.get(r)!.map((b) => b.id)) : rows[r].floors.length > 1 ? `${rows[r].label} ×${rows[r].floors.length}` : rows[r].label)).join(', ');
+    const reach = Math.max(...rowsFed.map((r) => Math.abs((some.has(r) ? Math.max(...some.get(r)!.map((b) => floors[place.get(b.id)!].elevationM)) : topElevation(r)) - rows[rowOf(main)].floors[0].elevationM)));
     run.verticalM = reach;
     if (run.kind === 'bus') {
       const r = risers.find((x) => x.id === run.id)!;
@@ -462,7 +525,7 @@ export function flagLetter(i: number): string {
 /** Boards of a set of rows, per kind (floors counted). */
 export function rowsTotal(rows: DbRiserRow[]): RowCounts {
   const t = zero();
-  for (const r of rows) for (const k of COUNT_COLS) t[k] += r.counts[k] * r.floors.length;
+  for (const r of rows) for (const k of COUNT_COLS) t[k] += r.counts[k] * r.floors.length + (r.extra?.[k] ?? 0);
   return t;
 }
 
@@ -470,7 +533,7 @@ export function rowsTotal(rows: DbRiserRow[]): RowCounts {
 export function dbRiserSummary(L: DbRiserLayout): { title: string; rows: [string, string][] } {
   const t = rowsTotal(L.rows);
   const labels: Record<CountCol, string> = { mdb: 'MDB / EMDB', smdb: 'SMDB', db: 'DB', edb: 'EDB', mcc: 'MCC', ups: 'UPS' };
-  const taps = L.rows.reduce((s, r) => s + r.tapOffs * r.floors.length, 0);
+  const taps = L.rows.reduce((s, r) => s + r.tapOffs * r.floors.length + (r.extraTapOffs ?? 0), 0);
   return {
     title: `BOARD SUMMARY — ${L.buildingName.toUpperCase()}`,
     rows: [...COUNT_COLS.filter((k) => t[k]).map((k): [string, string] => [labels[k], String(t[k])]), ['Total boards', String(countTotal(t))], ...(taps ? [['Tap-off boxes (TOB)', String(taps)] as [string, string]] : [])]

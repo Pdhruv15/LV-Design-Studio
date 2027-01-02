@@ -5,7 +5,7 @@ import { plainNotes, stringLegendSvg, type LegendItem } from './legendLayout';
 import { truncateScheduleText } from './riserLayout';
 import { symSvg } from './symbolLibrary';
 import { fmtFixed } from '../util/format';
-import { cablesAtGap, dbRiserLayout, entryHeight, ENTRY_H, hasSourceBand, MAIN_H, refLines, ROW_MIN_H, SOURCE_H, type DbRiserLayout, type DbRiserMain, type DbRiserRun, type KindCount, type RowEntry } from '../model/dbRiser';
+import { cablesAtGap, dbRiserLayout, entryHeight, ENTRY_H, hasSourceBand, kidHeight, MAIN_H, ON_H, refLines, ROW_MIN_H, SOURCE_H, type DbRiserLayout, type DbRiserMain, type DbRiserRun, type KindCount, type RowEntry } from '../model/dbRiser';
 
 /** One sheet of a building's "Boards by level" riser (printable SVG, black and white).
  * Levels top to bottom, one column group per main panel with its busbar and one
@@ -45,12 +45,16 @@ const ampsText = (r: number[], each: boolean) => (!r.length ? '' : `${each ? 'ea
 
 const LEFT = 110, RUN_W = 58, GROUP_GAP = 22, TIE_GAP = 104, AREA_MIN = 120, TOB_W = 44, BOX_GAP = 14, MIN_HEAD_W = 76, MIN_KID_W = 88, FEED_W = 44, GEN_DX = 124;
 const textW = (lines: string[], size = 9) => Math.max(0, ...lines.map((l) => l.length)) * size * 0.56 + 12;
+/** The floors of a box that only some floors of a typical row have, under it; its outline is dashed. */
+const onLine = (on: string) => `On ${on} only`;
+const onNote = (cx: number, bottom: number, on: string) => text(cx, bottom + 9, onLine(on), 'text-anchor="middle" font-size="8" font-weight="bold"');
+const outline = (on?: string) => (on ? ' stroke-dasharray="6 3"' : '');
 /** A box with its references. */
-const refBox = (x: number, y: number, w: number, lines: string[], sub = '') => {
+const refBox = (x: number, y: number, w: number, lines: string[], sub = '', on = '') => {
   const tight = lines.length > 1 && !!sub;
   const pitch = tight ? 11 : 12;
   const h = Math.max(30, (tight ? 8 : 10) + lines.length * pitch + (sub ? 10 : 0)), top = y - h / 2, first = y - ((lines.length - 1) * pitch + (sub ? 10 : 0)) / 2 + 3;
-  return `<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.2"/>` +
+  return `<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.2"${outline(on)}/>` + (on ? onNote(x + w / 2, top + h, on) : '') +
     lines.map((l, i) => text(x + w / 2, first + i * pitch, l, 'text-anchor="middle" font-size="9" font-weight="bold"')).join('') +
     (sub ? text(x + w / 2, first + lines.length * pitch - 2, sub, 'text-anchor="middle" font-size="8"') : '');
 };
@@ -80,9 +84,10 @@ function groupsOf(L: DbRiserLayout): { groups: Group[]; right: number } {
     const headW = Math.max(
       MIN_HEAD_W,
       textW(entries.flatMap((e) => (e.kids.length ? [headTitle(e)] : refLines(e))), 10),
-      textW(entries.map((e) => (e.kids.length ? ampsText(e.ratings, false) : entrySub(e))).filter(Boolean), 8)
+      textW(entries.map((e) => (e.kids.length ? ampsText(e.ratings, false) : entrySub(e))).filter(Boolean), 8),
+      textW(entries.flatMap((e) => (e.on ? [onLine(e.on)] : [])), 8)
     );
-    const kidW = kids.length ? Math.max(MIN_KID_W, textW(kids.flatMap((k) => refLines(k)), 9), textW(kids.map(kidSub).filter(Boolean), 8)) : 0;
+    const kidW = kids.length ? Math.max(MIN_KID_W, textW(kids.flatMap((k) => refLines(k)), 9), textW(kids.map(kidSub).filter(Boolean), 8), textW(kids.flatMap((k) => (k.on ? [onLine(k.on)] : [])), 8)) : 0;
     const kidLabels = kids.map((k) => k.branchLabel).filter((s): s is string => !!s);
     const kidGap = kids.length ? (kidLabels.length ? Math.max(BOX_GAP, 24 + textW(kidLabels, 7.5)) : BOX_GAP) : 0;
     const tapEntries = entries.filter((e) => e.tapOff);
@@ -124,7 +129,7 @@ function rowGeometry(L: DbRiserLayout, page: number[], y0: number): { geom: Map<
       const hasMain = r.mainIds.includes(m), total = stack.get(m)!;
       const start = hasMain ? y + 6 : y + (h - total) / 2;
       const at = used.get(m) ?? 0;
-      g.entryY.set(e, start + at + entryHeight(e) / 2);
+      g.entryY.set(e, start + at + (entryHeight(e) - (e.on ? ON_H : 0)) / 2);
       used.set(m, at + entryHeight(e));
     }
     for (const id of r.mainIds) { const y2 = y + h - 6 - (hasBand ? SOURCE_H : 0); g.encl!.set(id, { y1: y2 - MAIN_H + 8, y2 }); }
@@ -141,11 +146,13 @@ function entryBoxes(e: RowEntry, g: Group, y: number): string {
     if (e.branchLabel) s += text(x + TOB_W + g.tobGap / 2, y - 5, e.branchLabel, 'text-anchor="middle" font-size="7.5"');
     x += g.tobW;
   } else x += g.tobW;
-  const kidY = (i: number) => y - entryHeight(e) / 2 + ENTRY_H * (i + 0.5);
-  if (!e.kids.length) return s + refBox(x, y, g.headW, refLines(e), entrySub(e));
-  s += box(x, y - 18, g.headW, 36, headTitle(e), ampsText(e.ratings, false));
+  const kidsTop = y - (entryHeight(e) - (e.on ? ON_H : 0)) / 2;
+  const kidY = (i: number) => kidsTop + e.kids.slice(0, i).reduce((h, k) => h + kidHeight(k), 0) + ENTRY_H / 2;
+  if (!e.kids.length) return s + refBox(x, y, g.headW, refLines(e), entrySub(e), e.on);
+  const head = box(x, y - 18, g.headW, 36, headTitle(e), ampsText(e.ratings, false));
+  s += e.on ? head.replace('/>', `${outline(e.on)}/>`) + onNote(x + g.headW / 2, y + 18, e.on) : head;
   const kx = x + g.headW + g.kidGap;
-  const kid = (k: KindCount, i: number) => refBox(kx, kidY(i), g.kidW, refLines(k), kidSub(k));
+  const kid = (k: KindCount, i: number) => refBox(kx, kidY(i), g.kidW, refLines(k), kidSub(k), k.on);
   const branch = (fromX: number, ky: number, k: KindCount) => {
     let b = ln(fromX, ky, kx, ky);
     if (k.branchLabel) {
@@ -469,6 +476,7 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
 
   const notes = [
     'Boxes give the board references: a typical row shows its first and last floors; a long list shortens to first … last.',
+    ...(page.some((i) => L.rows[i].extra) ? ['A box with a dashed outline is on the levels named under it only; the other boxes of a typical row are on every level of the row.'] : []),
     'A riser line that crosses a floor without a dot passes that floor and does not feed it.',
     crossRefNote(project, L, buildingId, opts.drawingSet),
     ...(L.pages.length > 1 ? ['Flags with the same letter are the same riser on another sheet; the riser table gives the sheet.'] : []),
