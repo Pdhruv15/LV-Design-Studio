@@ -1,3 +1,4 @@
+import { transformerNote } from '../calc/sourceLinks';
 import type { Board, Project } from '../types';
 import { transformerPrimaryKv } from '../calc/transformerVoltage';
 import { boardVoltageV } from '../calc/boardVoltage';
@@ -12,8 +13,8 @@ import { incomerDeviceOf } from '../types';
 import { fmtFixed } from '../util/format';
 import { feederSwitchOf } from './IecSymbols';
 import { boardSymbolOf } from './panelBox';
-import { breakerText, busbarLines, incomerTexts, textWidth } from './panelLabels';
-import { boardWays, cable, cableText, cut, esc, head, incomer, line, n, refMark, sheetMarks, sheetSvg, text, WAY_MIN, ATS_GEN_DX, ATS_SCALE, atsSides, type AnchorBox, type PanelSheetOpts } from './panelSheetParts';
+import { breakerText, busbarLines, incomerTexts, genTexts, textWidth } from './panelLabels';
+import { boardWays, cable, cableText, cut, esc, generatorAt, head, incomer, line, n, refMark, sheetMarks, sheetSvg, text, WAY_MIN, ATS_GEN_DX, ATS_SCALE, atsSides, type AnchorBox, type PanelSheetOpts } from './panelSheetParts';
 import { sourceSymSvg } from './sourceSymbol';
 import { splitRows } from './separateBoards';
 import { supplyPoint } from './supplyPoint';
@@ -119,7 +120,7 @@ function supply(out: string[], project: Project, b: Board, x: number, y: number,
   if (b.sourceKva) {
     out.push(symSvg('tx', x, y + 16 * SYM_SCALE.source, SYM_SCALE.source), line(x, y + 32 * SYM_SCALE.source, x, y + 60));
     const kv = transformerPrimaryKv(project, b);
-    lines([`${txName(project, b.id) ?? 'TRANSFORMER'} · ${b.sourceKva} kVA`, `${+kv.toFixed(2)} / ${+(boardVoltageV(project, b.id) / 1000).toFixed(3)} kV · ${b.vectorGroup ?? 'Dyn11'} · ${b.sourceImpedancePct ?? '—'}% Z`, b.rmu?.trim() ? `from ${b.rmu.trim()}` : `from ${+kv.toFixed(2)} kV supply`]);
+    lines([`${txName(project, b.id) ?? 'TRANSFORMER'} · ${b.sourceKva} kVA`, `${+kv.toFixed(2)} / ${+(boardVoltageV(project, b.id) / 1000).toFixed(3)} kV · ${b.vectorGroup ?? 'Dyn11'} · ${b.sourceImpedancePct ?? '—'}% Z`, b.rmu?.trim() ? `from ${b.rmu.trim()}` : `from ${+kv.toFixed(2)} kV supply`, ...[transformerNote(project, b) ?? []].flat()]);
     return;
   }
   const sp = supplyPoint(project, b, true);
@@ -330,7 +331,7 @@ export function riserSheetDrawing(project: Project, boardId: string, o: PanelShe
   const src = foot + 8;
   low.push(line(IN_X, endIn, IN_X, src));
   supply(low, project, b, IN_X, src, o.fedFrom);
-  if (gen) low.push(line(genX, endIn, genX, src), symSvg('gen', genX, src + 21, SYM_SCALE.source), text(genX + 28, src + 19, 'STANDBY GENERATOR', 10, true), text(genX + 28, src + 31, `${gen.kva} kVA`, 9));
+  if (gen) low.push(line(genX, endIn, genX, src), ...generatorAt(genX, src + 21, genTexts(project, b), 'u'));
 
   // Low parts are drawn from the frame's top.
   for (const [key, r] of anchors) if (ways.ways.some((e) => e.kind === 'feeder' && (key === `f:${e.feeder.id}` || key === e.toBoard?.id))) anchors.set(key, { ...r, x: r.x + dx, y: r.y + F0 });

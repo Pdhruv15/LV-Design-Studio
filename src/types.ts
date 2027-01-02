@@ -735,6 +735,20 @@ export interface OtherBuilding {
   ref?: string;
 }
 
+/** The connection of a source to its board: a generator's breaker and cable, a transformer's link. Every size left out is
+ * calculated (calc/sourceLinks.ts). It is drawn and measured once its length is given. */
+export interface SourceConnection {
+  lengthM?: number;
+  /** Absent = busbar trunking for a transformer, fire-rated cable for a generator. */
+  type?: 'busway' | 'cable' | 'fire-cable';
+  /** Breaker at the generator, A (a transformer's is the incomer of its main board). */
+  breakerA?: number;
+  /** Own cable size and runs in parallel. */
+  cable?: { csaMm2: number; runs: number };
+  /** Own busbar trunking rating, A. */
+  buswayA?: number;
+}
+
 export interface Board {
   id: string;
   /** Permanent ID: kept through rename, move and undo; a copy gets a new one (model/stableIds). */
@@ -753,6 +767,7 @@ export interface Board {
   sourcePkKw?: number; // rated load loss Pk of the transformer at 75 °C, kW: gives R (R20 for maximum faults, R75 for minimum); absent = from the X/R
   vectorGroup?: string; // transformer vector group, e.g. "Dyn11" (default)
   sourcePrimaryKv?: number; // transformer primary voltage, kV; absent = the grid source's voltage, else 11
+  sourceLink?: SourceConnection; // the transformer's connection to this main board
   sourceTapPct?: number; // off-circuit tap on the primary winding, % (-5 to +5, absent = 0); a minus tap raises the secondary voltage
   // Descriptive / equipment data (all optional, shown in the properties panel)
   kind?: BoardKind;
@@ -776,6 +791,10 @@ export interface Board {
    * and below the board is then essential load for generator sizing. */
   standby?: {
     kva: number;
+    /** Fed by the generator of this other board: one set, several changeovers. Its rating and reactances are that set's. */
+    sharedWith?: string;
+    /** The generator's breaker and cable (kept on the board that has the set). */
+    link?: SourceConnection;
     /** The set runs in parallel with the supply (synchronised): it adds to the maximum fault level at this board. */
     parallel?: boolean;
     /** Sub-transient reactance X″d of the set, % on its rating (absent = 15): its fault current in parallel, in the scenario and for the changeover's breaking capacity. */

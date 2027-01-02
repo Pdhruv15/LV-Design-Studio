@@ -1,4 +1,5 @@
 import { calculatedSourceText, type Status } from '../calc/electrical';
+import { generatorLead } from '../model/generatorSets';
 import { systemSummary } from '../calc/summary';
 import { boardVoltageV } from '../calc/boardVoltage';
 import { sizeGeneratorByBoards, sizeTransformers, txGenPlanOf } from '../calc/txGen';
@@ -167,7 +168,7 @@ export function buildDesignBasis(project: Project, studies: { key: StudyReportKi
     ...(project.standbyTxs ?? []).map((s) => `Standby transformer ${s.id}: ${s.sourceKva} kVA for ${s.boards.join(', ')}, ${s.boards.length} × ${s.ratingA} A breaker${s.boards.length > 1 ? 's' : ''}, normally open, interlocked with the section incomers.`)
   ];
   const emergency = [
-    ...project.boards.filter((b) => b.standby).map((b) => `${b.id}: standby generator ${b.standby!.kva} kVA through ${b.standby!.changeover ?? 'ATS'}; everything on and below ${b.id} is essential load.`),
+    ...project.boards.filter((b) => b.standby).map((b) => `${b.id}: standby generator ${b.standby!.kva} kVA ${generatorLead(project, b) === b ? '' : `, the set of ${b.standby!.sharedWith},`} through ${b.standby!.changeover ?? 'ATS'}; everything on and below ${b.id} is essential load.`),
     ...kinds('EMDB').filter((b) => !b.standby).map((b) => `${b.id}: emergency board${b.upstreamId ? ` fed from ${b.upstreamId}` : ''}.`)
   ];
   const ups = [

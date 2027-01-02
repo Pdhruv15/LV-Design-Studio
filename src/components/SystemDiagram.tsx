@@ -1,4 +1,5 @@
 import { normalKw, runningKw } from '../calc/circuitDuty';
+import { generatorLink, linkGiven, transformerNote } from '../calc/sourceLinks';
 import { Grid3x3, Grip, Maximize2, Minimize2, Scan, Square, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { withNetwork } from '../calc/network';
 import { txName } from '../model/transformers';
@@ -39,7 +40,7 @@ import { sldDevices } from '../diagram/sldDevices';
 import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, flagReach, placeLines, wayPlace, type FeedFlag } from '../diagram/feedFlag';
 import { elsewhereOf, type DrawnProject } from '../diagram/separateBoards';
 import { drawnFor, groupEqualDbs } from '../diagram/dbGroups';
-import { ATS_GEN_DX, ATS_GEN_GAP, breakerText, GEN_NAME, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, busbarReach, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, aggregateLines, aggregateText, demandLines } from '../diagram/panelLabels';
+import { ATS_GEN_DX, ATS_GEN_GAP, breakerText, coGenReach, genTexts, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, busbarReach, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, aggregateLines, aggregateText, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { drawnIncomers, hasInstruments, panelItems } from '../model/incomerItems';
 import { cloudPath } from '../diagram/cloudPath';
@@ -60,7 +61,7 @@ import { standbyAsBoard, withStandbyUnits } from '../model/standbyTx';
 import { dropTargetAt, getArmedItem, getDragItem, setArmedItem, setDragItem, subscribeArmedItem } from '../diagram/dragItem';
 import { recordedKva, recordedText } from '../model/existing';
 import { fmtDate, fmtFixed, txt } from '../util/format';
-import { CO_GEN_REACH, ChangeoverIncomers } from '../diagram/ChangeoverSym';
+import { ChangeoverIncomers } from '../diagram/ChangeoverSym';
 import { atsLines, atsOf, changeoverBreakers, isInterlocked } from '../model/changeover';
 import { isFitClick, KEY_STEP, PAN_STEP, useSpaceHeld, viewKey, wheelAction, ZoomChip } from './drawingView';
 import { gridLabel, rmuLabel, rmuRatings, txRatio } from '../calc/hvSupply';
@@ -216,7 +217,7 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
   const rootLead = new Map(earthLead);
   for (const r of base.roots) {
     const b = r.board;
-    const reach = Math.max(supplyReach(whole, b, dewa), r.terminal ? boardSymbolReach(whole, b) + (dewa ? BOARD_FRAME_PAD : 0) : 0);
+    const reach = Math.max(supplyReach(whole, b, dewa), transformerNote(whole, b) && !b.existing ? txLabelReach(whole, b) + 8 : 0, r.terminal ? boardSymbolReach(whole, b) + (dewa ? BOARD_FRAME_PAD : 0) : 0);
     if (reach > 0) rootReach.set(b.id, reach);
     const pits = hasEarthPits(b) ? lvPitCount(b, planned) : 0;
     if (pits > 0 && !(dewa && !r.terminal)) rootLead.set(b.id, earthDetailWidth(whole, b, pits, planned.get(`lv:${b.id}`)) + EARTH_DETAIL_GAP - 62);
@@ -948,7 +949,7 @@ export default function SystemDiagram({
     const ns = layout.boards.filter((n) => ids.includes(n.board.id));
     if (!ns.length) return null;
     const x1 = Math.min(...ns.map((n) => (n.terminal ? n.x - BOARD_FRAME_IN - 4 : n.busX1 - 12))) - pad;
-    const x2 = Math.max(...ns.map((n) => (n.terminal ? n.x + 135 : Math.max(n.busX2 + 12, n.x + 135, n.genX !== undefined ? n.genX + CO_GEN_REACH + 5 : -Infinity)))) + pad;
+    const x2 = Math.max(...ns.map((n) => (n.terminal ? n.x + 135 : Math.max(n.busX2 + 12, n.x + 135, n.genX !== undefined ? n.genX + coGenReach(whole, n.board) + 5 : -Infinity)))) + pad;
     const y1 = Math.min(...ns.map((n) => n.headY - 165)) - pad;
     const y2 = Math.max(...ns.map((n) => {
       const hasRiser = layout.risers.some((r) => r.boardId === n.board.id);
@@ -1894,16 +1895,20 @@ export default function SystemDiagram({
               <text className="m" {...voltsAt(r, 72)} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
             </g>
           );
-        })() : (
+        })() : (() => {
+          // The connection to its board on a line of its own, the others one up: clear of the earths under the symbol.
+          const txNote = r.board.existing || scenario?.outage ? undefined : transformerNote(whole, r.board), noteDy = mvDy - (txNote ? 13 : 0);
+          return (
           <g key={`tx-${r.board.id}`} className={`tx${r.board.existing ? ' existing' : ''}`} data-lv-id={`board:${r.board.id}`} data-drop={mvRing ? `tx:${r.board.id}` : undefined} onDoubleClick={edit(onEditBoard, r.board.id)}>
             <title>Double-click to edit the transformer</title>
             {!mvRing && !sharedFeed.has(r.board.id) && <line x1={r.x} y1={50 + swbDy} x2={r.x} y2={78 + mvDy} className="ln mv" />}
             <Sym id="tx" x={r.x} y={102 + mvDy} s={SYM_SCALE.source} />
-            <text className="b" x={r.x + 24} y={86 + mvDy}>{`${txName(whole, r.board.id) ?? 'Transformer'}${r.board.existing ? ' — EXISTING' : ''}`}</text>
-            <text className="m" x={r.x + 24} y={100 + mvDy}>
+            <text className="b" x={r.x + 24} y={86 + noteDy}>{`${txName(whole, r.board.id) ?? 'Transformer'}${r.board.existing ? ' — EXISTING' : ''}`}</text>
+            <text className="m" x={r.x + 24} y={100 + noteDy}>
               {r.board.sourceKva ? `${r.board.sourceKva} kVA · ${r.board.sourceImpedancePct ?? '—'}% Z` : 'no source data'}
             </text>
-            {r.board.sourceKva && <text className="m" x={r.x + 24} y={113 + mvDy}>{`${r.board.vectorGroup ?? 'Dyn11'} · ${txRatio(whole, r.board)}`}</text>}
+            {r.board.sourceKva && <text className="m" x={r.x + 24} y={113 + noteDy}>{`${r.board.vectorGroup ?? 'Dyn11'} · ${txRatio(whole, r.board)}`}</text>}
+            {txNote && <text className="m" x={r.x + 24} y={113 + mvDy}>{txNote}</text>}
             {r.board.existing && recordedText(whole, r.board) && <text className="m" x={r.x + 24} y={127 + mvDy}>{recordedText(whole, r.board)}</text>}
             <line x1={r.x} y1={126 + mvDy} x2={r.x} y2={r.headY - 58} className="ln" />
             <text className="m" {...voltsAt(r, 96)} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
@@ -1920,7 +1925,8 @@ export default function SystemDiagram({
               return <text x={r.x + 24} y={114 + mvDy} className={`res ${t.loadingPct > 100 ? 'bad' : t.loadingPct > 80 ? 'warn' : 'ok'}`}>{fmtFixed(t.loadingPct, 0)}% loaded ({fmtFixed(t.demandKva, 0)} kVA)</text>;
             })()}
           </g>
-        ))}
+          );
+        })())}
 
         {/* The LV tab: a tag over each transformer names what feeds it; transformers on one RMU share the tag, each on its own cable from it. */}
         {feedGroups.map(({ text, roots }) => {
@@ -2693,14 +2699,14 @@ export default function SystemDiagram({
                 const g = scenario?.generators.find((x) => x.boardId === b.id);
                 return (
                   <>
-                    <ChangeoverIncomers x={n.x} genX={real.genX} headY={real.headY} busY={real.busY} kva={b.standby.kva}
+                    <ChangeoverIncomers x={n.x} genX={real.genX} headY={real.headY} busY={real.busY} kva={b.standby.kva} text={genTexts(whole, b)}
                       mains={k.mains} generator={k.generator} items={panelItems(b)} pmu={!!b.pmu} spd={b.spd} />
                     {g && (
                       <>
                         <circle cx={real.genX} cy={real.headY - 40} r={14 * SYM_SCALE.source + 2} className="gen-live" />
-                        <text x={real.genX + 25} y={real.headY - 56} className={`res ${g.loadingPct > 100 ? 'bad' : g.loadingPct > 80 ? 'warn' : 'ok'}`}>ON · {fmtFixed(g.loadingPct, 0)}% loaded</text>
+                        <text x={real.genX + 25} y={real.headY - 56 - 13 * (genTexts(whole, b).lines.length - 1)} className={`res ${g.loadingPct > 100 ? 'bad' : g.loadingPct > 80 ? 'warn' : 'ok'}`}>ON · {fmtFixed(g.loadingPct, 0)}% loaded</text>
                         {g.largestMotor && (
-                          <text x={real.genX + 25} y={real.headY - 70} className={`res ${g.largestMotor.dipPct > MOTOR_START_DIP_LIMIT_PCT ? 'bad' : 'ok'}`}>
+                          <text x={real.genX + 25} y={real.headY - 70 - 13 * (genTexts(whole, b).lines.length - 1)} className={`res ${g.largestMotor.dipPct > MOTOR_START_DIP_LIMIT_PCT ? 'bad' : 'ok'}`}>
                             {g.largestMotor.feeder.name || g.largestMotor.feeder.id} start: dip {fmtFixed(g.largestMotor.dipPct, 0)}%
                           </text>
                         )}
@@ -2720,10 +2726,10 @@ export default function SystemDiagram({
                 const g = scenario?.generators.find((x) => x.boardId === b.id);
                 const cls = g ? (g.loadingPct > 100 ? 'bad' : g.loadingPct > 80 ? 'warn' : 'ok') : '';
                 const m = g?.largestMotor;
-                const ats = atsOf(whole, b)!;
+                const ats = atsOf(whole, b)!, gt = genTexts(whole, b), more = 12 * (gt.lines.length - 1);
                 return (
                   <g className="standby">
-                    <title>{`Standby generator ${b.standby.kva} kVA through an ${atsLines(ats).join(', ')} — everything on ${b.id} is essential load`}</title>
+                    <title>{`${gt.shared ? `The generator at ${b.standby.sharedWith},` : 'Standby generator'} ${b.standby.kva} kVA through an ${atsLines(ats).join(', ')} — everything on ${b.id} is essential load`}</title>
                     {/* Changeover switch (library ats): the mains straight down the line, the generator to its right side.
                         The incoming line is masked over the mains contact. */}
                     <g className="acc"><rect x={n.x - 2} y={ay - 16} width="4" height="21" className="bg-fill" /></g>
@@ -2738,15 +2744,20 @@ export default function SystemDiagram({
                       <text key={t} x={n.x + 35} y={ay - 4 + i * 11} className={i ? 'dev-k' : 'dev'}>{t}</text>
                     ))}
                     <path d={box ? `M${gx} ${gy + gr} V${n.busY - 133} H${ex} V${ay - 16}` : `M${gx - gr} ${gy} H${ex} V${ay - 16}`} className="ln" />
-                    <Sym id="gen" x={gx} y={gy} s={SYM_SCALE.source} />
-                    {box && <text x={tx} y={gy - 2} className="b">{GEN_NAME}</text>}
-                    <text x={tx} y={gy + (box ? 11 : 3)} className="m">{b.standby.kva} kVA</text>
+                    {/* The breaker at the generator, once its connection is given. */}
+                    {!gt.shared && gt.lines.length > 1 && linkGiven(generatorLink(whole, b)) && (
+                      <g className="acc" transform={`rotate(-90 ${n.x + 56} ${n.busY - 133})`}><rect x={n.x + 54} y={n.busY - 133 - 16 * SYM_SCALE.device} width="4" height={32 * SYM_SCALE.device} className="bg-fill" /><SwitchSym x={n.x + 56} y={n.busY - 133 - 16 * SYM_SCALE.device} kind="breaker" /></g>
+                    )}
+                    {/* Its generator, or an arrow in when the set is drawn at the board that has it. */}
+                    {gt.shared ? <path d={box ? `M${gx} ${gy - gr} V${gy + gr} m-4 -8 l4 8 l4 -8` : `M${gx + gr} ${gy} H${gx - gr} m8 -4 l-8 4 l8 4`} className="ln" /> : <Sym id="gen" x={gx} y={gy} s={SYM_SCALE.source} />}
+                    {(box || gt.shared) && <text x={tx} y={gy - 2} className="b">{gt.title}</text>}
+                    {gt.lines.map((t, i) => <text key={t} x={tx} y={gy + (box || gt.shared ? 11 : 3) + 12 * i} className="m">{t}</text>)}
                     {g && (
                       <>
                         <circle cx={gx} cy={gy} r={gr + 2} className="gen-live" />
                         <text x={tx} y={gy - (box ? 16 : 10)} className={`res ${cls}`}>ON · {fmtFixed(g.loadingPct, 0)}% loaded</text>
                         {m && (
-                          <text x={tx} y={gy + (box ? 25 : 16)} className={`res ${m.dipPct > MOTOR_START_DIP_LIMIT_PCT ? 'bad' : 'ok'}`}>
+                          <text x={tx} y={gy + (box ? 25 : 16) + more} className={`res ${m.dipPct > MOTOR_START_DIP_LIMIT_PCT ? 'bad' : 'ok'}`}>
                             {m.feeder.name || m.feeder.id} start: dip {fmtFixed(m.dipPct, 0)}%
                           </text>
                         )}

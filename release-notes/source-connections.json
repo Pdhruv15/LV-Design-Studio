@@ -1,0 +1,4 @@
+{
+  "title": "Generator and transformer connections",
+  "text": "Studies → Transformer & generator has a new table, Sources and their connections: the breaker, busbar trunking or cable, size and length of each source. Sizes are calculated unless you choose them. With a length typed, the connection is written on the single line diagram and measured in the BOQ. One generator can now feed several boards and is counted once."
+}

@@ -139,6 +139,18 @@ export function incomer(out: string[], x: number, B: number, side: 1 | -1, devic
   return end;
 }
 
+/** A board's generator at (x, y) with its texts, its line leaving down or up; an arrow in when the set is drawn at the
+ * board that has it (genTexts). */
+export function generatorAt(x: number, y: number, t: { title: string; lines: string[]; shared: boolean }, side: 'd' | 'u'): string[] {
+  const r = 14 * SYM_SCALE.source;
+  // Under the frame the texts run down from the symbol; over it they end level with it.
+  const y0 = side === 'u' ? y - 2 : y - 2 - 11 * (t.lines.length - 1);
+  return [
+    t.shared ? line(x, y - r, x, y + r) + head(x, side === 'd' ? y + r : y - r, side) : symSvg('gen', x, y, SYM_SCALE.source),
+    text(x + 28, y0, t.title, 10, true), ...t.lines.map((s, i) => text(x + 28, y0 + 12 + 11 * i, s, 9))
+  ];
+}
+
 /** The changeover switch as the sheets draw it, and its generator terminal from the mains line. */
 export const ATS_SCALE = 1.6, ATS_GEN_DX = 18 * ATS_SCALE;
 /** The names of the two supplies on their lines, over (or under) a changeover switch at x. */

@@ -340,7 +340,7 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
       };
       const gen = (x: number, y: number) => {
         over.push(generator(x, y), text(x + 15, y - 2, 'GEN', 'font-size="9" font-weight="bold"'));
-        if (main.standbyKva) over.push(text(x + 15, y + 9, `${main.standbyKva} kVA`, 'font-size="8"'));
+        if (main.standbyKva) over.push(text(x + 15, y + 9, main.standbyAt ? `at ${main.standbyAt}` : `${main.standbyKva} kVA`, 'font-size="8"'));
       };
       if (main.changeover === 'ATS') {
         // Load side up, the mains straight under it, the generator's side on the right.

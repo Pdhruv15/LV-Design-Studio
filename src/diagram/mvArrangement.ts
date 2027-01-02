@@ -1,4 +1,5 @@
 import { standbyAsBoard, standbysOn, withStandbyUnits } from '../model/standbyTx';
+import { transformerNote } from '../calc/sourceLinks';
 import { meshRmuNames, meshWays } from '../calc/mvMeshLevels';
 import { intakeInner, intakeReach, meshGeometry, meshWarnings, MESH_CLEAR, meshPlan, meshRoom, meshWayList, MESH_FOOT, MESH_SPACING, type MeshGeom, type MeshIntakeAt, type MeshPlan, type MeshRmuAt } from './mvMeshGeom';
 import { lvSupplied, type Board, type GridSource, type MvLoop, type Project, type Rmu } from '../types';
@@ -319,7 +320,8 @@ export function txLabelReach(project: Project, b: Board): number {
     `${txName(project, b.id) ?? 'Transformer'}${b.existing ? ' — EXISTING' : ''}`,
     b.sourceKva ? `${b.sourceKva} kVA · ${b.sourceImpedancePct ?? '—'}% Z` : 'no source data',
     ...(b.sourceKva ? [`${b.vectorGroup ?? 'Dyn11'} · ${txRatio(project, b)}`] : []),
-    ...(b.existing ? [recordedText(project, b) ?? ''] : [])
+    ...(b.existing ? [recordedText(project, b) ?? ''] : []),
+    ...(!b.existing ? [transformerNote(project, b) ?? ''] : [])
   ];
   return 24 + Math.max(...rows.map((t, i) => textWidth(t, i ? M : B, !i)));
 }

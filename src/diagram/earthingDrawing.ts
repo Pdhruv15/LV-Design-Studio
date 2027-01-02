@@ -1,4 +1,5 @@
 import { AIR_METHODS } from '../calc/lightningProtection';
+import { boardsOnGenerator, generatorBoards } from '../model/generatorSets';
 import { feederPe, peText, STAR_PE_K, STAR_PE_TIME_S, starPointPe } from '../calc/protectiveConductor';
 import type { Board, Project } from '../types';
 import { plainNotes, type LegendItem } from './legendLayout';
@@ -116,7 +117,7 @@ function earthBarIds(project: Project, L: EarthLayout): Map<string, string> {
   const barId = new Map<string, string>();
   L.items.filter((i) => i.kind === 'rmu').forEach((i, n) => barId.set(i.key, `EB-RMU-${two(n + 1)}`));
   transformerUnits(project).forEach(({ b, u }, i) => { barId.set(unitKey(`txn:${b.id}`, u), `EB-TX(N)-${two(i + 1)}`); barId.set(unitKey(`txb:${b.id}`, u), `EB-TX(B)-${two(i + 1)}`); });
-  project.boards.filter((b) => b.standby).forEach((b, n) => { barId.set(`gn:${b.id}`, `EB-GEN(N)-${two(n + 1)}`); barId.set(`gb:${b.id}`, `EB-GEN(B)-${two(n + 1)}`); });
+  generatorBoards(project).forEach((b, n) => { barId.set(`gn:${b.id}`, `EB-GEN(N)-${two(n + 1)}`); barId.set(`gb:${b.id}`, `EB-GEN(B)-${two(n + 1)}`); });
   return barId;
 }
 
@@ -200,7 +201,7 @@ function drawRows(project: Project, L: EarthLayout, includeSchedule: boolean, op
   };
   const barId = earthBarIds(project, L);
   const txUnitList = transformerUnits(project);
-  const genBoards = project.boards.filter((b) => b.standby);
+  const genBoards = generatorBoards(project);
   /** Equipment → earth bar → test link → pits; the size called out on the conductor to the pits. */
   const BAR_Y = 190;
   /** Each RMU's earth bar (centre x, top y): its studs take the transformer tank / body cables from above
@@ -390,7 +391,7 @@ function drawRows(project: Project, L: EarthLayout, includeSchedule: boolean, op
         const cx = (nx + bx) / 2, cy = GT + 90;
         // Generator: circle with G and 3~, its name, rating and the board it supplies through the ATS.
         out.push(`<circle cx="${cx}" cy="${cy}" r="20" fill="#fff" stroke="#111" stroke-width="1.4"/><text x="${cx}" y="${cy + 2}" text-anchor="middle" font-weight="bold" font-size="13">G</text><text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="7">3~</text>`);
-        out.push(`<text x="${cx}" y="${cy - 40}" text-anchor="middle" font-size="8">${b.standby!.kva} kVA · ATS to ${esc(b.id)}</text><text x="${cx}" y="${cy - 28}" text-anchor="middle" font-weight="bold">${esc(genTag(genBoards.indexOf(b)))}</text>`);
+        out.push(`<text x="${cx}" y="${cy - 40}" text-anchor="middle" font-size="8">${b.standby!.kva} kVA · ATS to ${esc(boardsOnGenerator(project, b).map((x) => x.id).join(', '))}</text><text x="${cx}" y="${cy - 28}" text-anchor="middle" font-weight="bold">${esc(genTag(genBoards.indexOf(b)))}</text>`);
         out.push(`<text x="${nx - 5}" y="${cy + 16}" text-anchor="end" font-size="8" fill="#5b6b82">star point (N)</text><text x="${bx + 5}" y="${cy + 16}" font-size="8" fill="#5b6b82">frame / body</text>`);
         out.push(`<circle cx="${cx - 20}" cy="${cy}" r="3" fill="${GREEN}"/><circle cx="${cx + 20}" cy="${cy}" r="3" fill="${GREEN}"/>`);
         viaBar(n, nx, `M${cx - 20} ${cy} H${nx}`, GT, GP);

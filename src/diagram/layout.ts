@@ -1,11 +1,11 @@
 import type { Board, Feeder, Project, SpareWay } from '../types';
 import { isDbBoard, spareWaysOf } from '../model/spareWays';
 import { isScheduleCircuit } from '../calc/loadSchedule';
-import { CO_GEN_REACH, isInterlocked } from '../model/changeover';
+import { isInterlocked } from '../model/changeover';
 import { boxedBoardIds, onlyWayOf } from './panelBox';
 import { elcbUnitOf } from './sldDevices';
 import { changeoverHeight, hasInstruments } from '../model/incomerItems';
-import { busbarReach, flagGenReach, LEAF_W, onlyWayLines, hasBusSpd, incomerReach, SPD_LABEL_END, spareReach, spdReach, textWidth, wayReach } from './panelLabels';
+import { busbarReach, coGenReach, flagGenReach, LEAF_W, onlyWayLines, hasBusSpd, incomerReach, SPD_LABEL_END, spareReach, spdReach, textWidth, wayReach } from './panelLabels';
 import { FLAG_LINE, feedFlag, flagReach, placeLines, wayPlace } from './feedFlag';
 import { boardRowsOf, fedFromOf, type DrawnProject } from './separateBoards';
 import { groupBoardWays, type RiserTapOffItem, type RiserWayGroup } from '../model/boardRiserWays';
@@ -368,9 +368,9 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     };
     boards.push(node);
     // Its slots (more when a sub-board below took more), and with a frame, room for the frame before the next panel.
-    let right = Math.max(left + units(board.id, new Set()) * LEAF_W, cursor, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, node.busX2 + LEAF_W / 2 - half);
+    let right = Math.max(left + units(board.id, new Set()) * LEAF_W, cursor, genX !== undefined ? genX + coGenReach(opts.whole ?? project, board) : -Infinity, node.busX2 + LEAF_W / 2 - half);
     if (opts.frames && !node.terminal) {
-      const x2 = Math.max(node.busX2 + FRAME_OUT, hasBusSpd(board) ? node.busX2 + spdReach(board) + FRAME_PAD : -Infinity, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD, nameBoxRight(node) ? x + nameBoxDx(whole, board) + nameBoxNeed(board) + FRAME_PAD : -Infinity);
+      const x2 = Math.max(node.busX2 + FRAME_OUT, hasBusSpd(board) ? node.busX2 + spdReach(board) + FRAME_PAD : -Infinity, genX !== undefined ? genX + coGenReach(opts.whole ?? project, board) : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD, nameBoxRight(node) ? x + nameBoxDx(whole, board) + nameBoxNeed(board) + FRAME_PAD : -Infinity);
       node.frame = { x1: node.busX1 - FRAME_OUT, x2 };
       // The busbar runs the panel's full width, as far from the frame on the right as on the left; a surge device on its
       // end keeps room for its text.
@@ -391,7 +391,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     const flag = b.upstreamId ? feedFlag(whole, b, false, fedFromOf(project)?.[b.id]) : undefined;
     const { node, right } = place(b, from + (opts.rootLeadX?.get(b.id) ?? 0), depth);
     roots.push(node);
-    const reach = Math.max(opts.rootReachX?.get(b.id) ?? -Infinity, flag ? flagReach(flag) + (b.standby && !isInterlocked(b) ? flagGenReach(b.standby.kva) : 0) : -Infinity);
+    const reach = Math.max(opts.rootReachX?.get(b.id) ?? -Infinity, flag ? flagReach(flag) + (b.standby && !isInterlocked(b) ? flagGenReach(opts.whole ?? project, b) : 0) : -Infinity);
     return reach === -Infinity ? right : Math.max(right, node.x + reach + ROOT_LABEL_GAP);
   };
   // Separate boards: each row of boards on a level of its own, centred under one another.

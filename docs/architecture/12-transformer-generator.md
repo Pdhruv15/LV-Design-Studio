@@ -103,6 +103,12 @@
 1. `buildTxSummary` builds the rows. Typing in a cell writes to `board.supply.*`, `summaryLoad`, `summaryMeters` or `mdDemandFactor`. Double-clicking a row opens `TxRowEditDialog`, whose `onSave` sends a patch.
 2. "+ Transformer" → `addTransformerRow`; "+ Substation" → `nextSubstationName`.
 
+**Sources and their connections (`SourcesTable`)**
+1. `sourceItems` (`src/calc/sourceLinks.ts`) lists each generator and transformer with its rated current, breaker, link (busbar trunking, cable or fire-rated cable), size and length. A size is calculated until one is typed or picked.
+2. A length writes `Board.standby.link` or `Board.sourceLink`. Only then is the connection drawn (`generatorNotes`, `transformerNote`) and measured in the BOQ.
+3. The "Feeds" ticks call `shareGenerator` (`src/model/generatorSets.ts`): the other boards keep a copy of the set with `sharedWith` naming the board that has it. Everything that counts generators skips those copies.
+4. The connection is not part of the fault level or voltage drop of the boards.
+
 ## 6. Linked to (working connections)
 
 - **06-network-sld-editor.** Sizes are written into the board fields that `impedanceToBoard` reads. Fault levels and Icu checks on every feeder follow after a recalculation.

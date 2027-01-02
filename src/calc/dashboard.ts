@@ -1,4 +1,5 @@
 import { normalKw } from './circuitDuty';
+import { generatorBoards } from '../model/generatorSets';
 import { supplyMode } from '../diagram/supplyPoint';
 import { checkReferences } from '../model/integrity';
 import { ambientCheck, cableDataFindings } from './cableTable';
@@ -88,7 +89,7 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   const substations = new Set(mains.filter((b) => supplyMode(b) === 'transformer').map((b) => (b.substation || b.rmu || 'SUBSTATION-01').toUpperCase())).size;
 
   // Generators.
-  const generators = project.boards.filter((b) => b.standby).map((b) => ({ boardId: b.id, kva: b.standby!.kva }));
+  const generators = generatorBoards(project).map((b) => ({ boardId: b.id, kva: b.standby!.kva }));
   const gen = generators.length ? sizeGeneratorByBoards(project) : undefined;
   const genKva = generators.reduce((a, g) => a + g.kva, 0);
 

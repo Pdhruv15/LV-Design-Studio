@@ -1,4 +1,6 @@
 import { panelItems } from '../model/incomerItems';
+import { generatorLead } from '../model/generatorSets';
+import { linkGiven, sourceItems } from './sourceLinks';
 import type { Board, Feeder, PointType, Project, Rmu } from '../types';
 import { form4SizeText } from './form4';
 import { BOARD_KINDS, incomerDeviceOf, POINT_TYPES } from '../types';
@@ -188,7 +190,7 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
         add('B', `ats:${ats.ratingA ?? '-'}:${ats.transition}:${ats.category}`,
           `Automatic transfer switch ${ats.ratingA ?? ''} A 4P, switched neutral, ${ats.transition} transition, ${ats.category} (IEC 60947-6-1)`, 'no', 1, b.id);
       }
-      add('D', `gen:${b.standby.kva}`, `Standby diesel generator ${b.standby.kva} kVA, 400/230 V, with AMF panel, fuel tank and canopy`, 'no', 1, b.id);
+      if (generatorLead(p, b) === b) add('D', `gen:${b.standby.kva}`, `Standby diesel generator ${b.standby.kva} kVA, 400/230 V, with AMF panel, fuel tank and canopy`, 'no', 1, b.id);
     }
     if (p.feeders.some((f) => f.boardId === b.id)) {
       const has = panelItems(b);
@@ -255,6 +257,25 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
       for (const pc of q.panelConductors) {
         add('I', `earth-panel-cpc${pc.fireRated ? '-fr' : ''}:${pc.mm2}`, `Panel earth conductor 1C × ${pc.mm2} mm² Cu${pc.fireRated ? ', fire-rated,' : '/PVC'} G/Y, panel earth bar to floor earth bar (length to site)`, 'no', pc.count, where, { quantitySource: 'Earth riser' });
       }
+    }
+  }
+
+  // Connections of the generators and transformers, once their length is given (Transformer & generator sizing → Sources)
+  for (const s of sourceItems(p)) {
+    if (s.board.existing || !linkGiven(s)) continue;
+    const len = s.given.lengthM! * s.units, basis = { quantitySource: 'Source connections' }, to = s.kind === 'gen' ? 'generator to boards' : 'transformer to main board';
+    if (s.kind === 'gen' && s.breakerA) {
+      const dev = s.breakerA >= 630 ? 'ACB' : 'MCCB';
+      add('B', `gen-brk:${dev}:${s.breakerA}`, `Generator breaker ${dev} ${s.breakerA} A 4P, with enclosure${brandRef(dev, 4, s.breakerA)}`, 'no', 1, s.board.id, basis);
+    }
+    if (s.type === 'busway' && s.buswayA) {
+      add('G', `src-busway:${s.kind}:${s.buswayA}`, `Busbar trunking ${s.buswayA} A Cu, ${to}`, 'm', len, s.board.id, basis);
+      add('G', `src-busway-end:${s.buswayA}`, `Busbar trunking ${s.buswayA} A Cu, flanged end / flexible connection, source connections`, 'no', 2 * s.units, s.board.id, basis);
+    } else if (s.cable) {
+      const { csaMm2, runs } = s.cable, fr = s.type === 'fire-cable', n = 2 * runs * s.units;
+      add('E', `src-cable:${s.kind}:${s.type}:${csaMm2}`, `4C × ${csaMm2} mm² Cu ${fr ? 'fire-rated cable' : 'XLPE/SWA/PVC'}, ${to}`, 'm', len * runs, s.board.id, basis);
+      add('F', `gland:${glandSize(csaMm2, 4)}:CW`, `Cable gland size ${glandSize(csaMm2, 4)}, CW (armoured) with shroud`, 'no', n, s.board.id);
+      add('F', `lug:${csaMm2}`, `Crimp lug ${csaMm2} mm² Cu`, 'no', n * 4, s.board.id);
     }
   }
 

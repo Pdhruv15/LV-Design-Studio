@@ -1,4 +1,5 @@
 import type { Board, Project } from '../types';
+import { generatorBoards } from './generatorSets';
 import { mainBoards, txTag } from './transformers';
 import { sizesOf, sizeTransformers, txGenPlanOf } from '../calc/txGen';
 import { STAR_PE_TIME_S, starPointPe } from '../calc/protectiveConductor';
@@ -129,7 +130,7 @@ function equipmentOf(project: Project): Omit<EarthItem, 'pits' | 'linked'>[] {
   }
   // Standby generators (a board fed through an ATS): neutral and frame earths, each to its own pit, never joined.
   // Listed after everything else, so adding a generator never renumbers pits that already have IDs.
-  project.boards.filter((b) => b.standby).forEach((b, n) => {
+  generatorBoards(project).forEach((b, n) => {
     const main = mains.find((m) => m.id === mainOfId(project, b.id));
     const g = main ? subOf(main) : 'SUBSTATION';
     const name = `${genTag(n)} ${b.standby!.kva} kVA`;
@@ -269,7 +270,7 @@ export function earthingLayout(project: Project): EarthLayout {
       : { level: 'warn', text: 'Lightning protection earth is not bonded to the main earth bar — confirm that this is intended' });
   }
   // A typed star point conductor smaller than its source's earth fault needs.
-  for (const [source, boards] of [['tx', mainBoards(project).filter((b) => b.sourceKva)], ['gen', project.boards.filter((b) => b.standby)]] as const) for (const b of boards) {
+  for (const [source, boards] of [['tx', mainBoards(project).filter((b) => b.sourceKva)], ['gen', generatorBoards(project)]] as const) for (const b of boards) {
     const pe = starPointPe(project, b, source);
     if (pe?.typed && pe.mm2 < pe.requiredMm2) checks.push({ level: 'bad', text: `Protective conductor to ${metName(b.id)}: ${pe.mm2} mm² entered, ${Math.ceil(pe.requiredMm2)} mm² needed for ${pe.faultKa.toFixed(1)} kA, ${STAR_PE_TIME_S} s` });
   }

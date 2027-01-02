@@ -1,4 +1,5 @@
 import { gridFaultKa, rmuRecord, txKv, txRatio } from '../calc/hvSupply';
+import { generatorBoards } from './generatorSets';
 import { boardVoltageV } from '../calc/boardVoltage';
 import { peText, starPointPe } from '../calc/protectiveConductor';
 import { sizeUps } from '../calc/ups';
@@ -72,7 +73,7 @@ export function upsOf(p: Project): { label: string; rating?: number }[] {
 export function generatorsOf(p: Project): { label: string; rating?: number; units: number; kind: 'standby' | 'supply' | 'mv' }[] {
   const mains = mainBoards(p);
   return [
-    ...p.boards.filter((b) => b.standby).map((b) => ({ label: b.id, rating: b.standby!.kva, units: 1, kind: 'standby' as const })),
+    ...generatorBoards(p).map((b) => ({ label: b.id, rating: b.standby!.kva, units: 1, kind: 'standby' as const })),
     ...mains.filter((b) => lvSupplied(b) && b.supply?.kind === 'generator').map((b) => ({ label: b.id, rating: b.supply?.ratedKva, units: 1, kind: 'supply' as const })),
     ...(p.mvSources ?? []).filter((s) => s.kind === 'generator').map((s) => ({ label: s.name?.trim() || s.id, rating: s.kva, units: s.units ?? 1, kind: 'mv' as const }))
   ];
@@ -142,7 +143,7 @@ export function equipmentFields(p: Project): SpecField[] {
     ]),
     ...group('Generators', [
       ['gen.count', 'Number of standby generators', count(standby.length)],
-      ['gen.ratings', 'Standby generator ratings', ratings(standby.map((b) => ({ rating: b.standby!.kva })), 'kVA')],
+      ['gen.ratings', 'Standby generator ratings', ratings(generatorBoards(p).map((b) => ({ rating: b.standby!.kva })), 'kVA')],
       ['gen.changeover', 'Changeover', each(standby.map((b) => (isInterlocked(b) ? 'interlocked mains and generator breakers' : 'automatic transfer switch (ATS)')))],
       ['gen.ats', 'ATS ratings', ratings(ats.map((a) => ({ rating: a.ratingA })), 'A')],
       ['gen.transition', 'ATS transition', each(ats.map((a) => `${a.transition} transition`))],

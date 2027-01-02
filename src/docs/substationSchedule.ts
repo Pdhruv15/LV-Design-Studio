@@ -12,6 +12,7 @@ import { sizeGeneratorByBoards } from '../calc/txGen';
 import { groupBoardWays } from '../model/boardRiserWays';
 import type { DrawingSet } from '../model/drawingSet';
 import { genTag } from '../model/earthingPlan';
+import { generatorBoards } from '../model/generatorSets';
 import { boardLocation } from '../model/levels';
 import { refRuns } from '../model/scheduleSet';
 import { mainOf, txName } from '../model/transformers';
@@ -147,7 +148,7 @@ function outages(p: Project, mains: Board[], tag: (id: string) => string, notes:
 
 /** The boards on the standby generator and its loading. */
 function generator(p: Project, notes: string[]): SheetTable | undefined {
-  const sets = boardsInSupplyOrder(p).filter((b) => b.standby);
+  const sets = generatorBoards(p);
   if (!sets.length) return undefined;
   const g = sizeGeneratorByBoards(p), on = g.picks.filter((x) => !x.within && x.pct > 0), limit = settingsOf(p).generatorMaxLoadingPct;
   const name = sets.length === 1 ? genTag(0) : `${genTag(0)} to ${genTag(sets.length - 1)}`, kva = g.installedKva ?? 0;

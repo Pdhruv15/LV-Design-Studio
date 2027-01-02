@@ -1,4 +1,5 @@
 import { breakerLines, CO_GEN_REACH, type IncomerBreaker } from '../model/changeover';
+import type { genTexts } from './panelLabels';
 import type { panelItems } from '../model/incomerItems';
 import type { SpdType } from '../types';
 import { SwitchSym } from './IecSymbols';
@@ -94,8 +95,8 @@ function Incomer({ x, top, busY, side, breaker, items, pmu, spd }: {
 
 /** Mains / generator changeover into one busbar: two incomers with their instruments,
  * kept apart by an electro-mechanical interlock between the two breakers. */
-export function ChangeoverIncomers({ x, genX, headY, busY, kva, mains, generator, items, pmu, spd }: {
-  x: number; genX: number; headY: number; busY: number; kva: number;
+export function ChangeoverIncomers({ x, genX, headY, busY, kva, text = { title: 'STANDBY GENERATOR', lines: [`${kva} kVA`], shared: false }, mains, generator, items, pmu, spd }: {
+  x: number; genX: number; headY: number; busY: number; kva: number; text?: ReturnType<typeof genTexts>;
   mains: IncomerBreaker; generator: IncomerBreaker; items: Items; pmu: boolean; spd?: SpdType;
 }) {
   const by = busY - CO_ROWS.breaker + 9; // mid-breaker, where the interlock links
@@ -108,9 +109,8 @@ export function ChangeoverIncomers({ x, genX, headY, busY, kva, mains, generator
       <Incomer x={genX} top={gy + 14 * SYM_SCALE.source} busY={busY} side={1} breaker={generator} items={items} pmu={pmu} spd={spd} />
       <text x={x - 6} y={headY - 8} textAnchor="end" className="acc-t b">NORMAL SUPPLY</text>
       <text x={genX + 6} y={headY - 8} className="acc-t b">EMERGENCY SUPPLY</text>
-      <Sym id="gen" x={genX} y={gy} s={SYM_SCALE.source} />
-      <text x={genX + 25} y={gy - 2} className="m">STANDBY GENERATOR</text>
-      <text x={genX + 25} y={gy + 11} className="m">{kva} kVA</text>
+      {text.shared ? <path d={`M${genX} ${gy - 14 * SYM_SCALE.source} V${gy + 14 * SYM_SCALE.source} m-4 -8 l4 8 l4 -8`} className="ln" /> : <Sym id="gen" x={genX} y={gy} s={SYM_SCALE.source} />}
+      {[text.title, ...text.lines].map((t, i, all) => <text key={t} x={genX + 25} y={gy + 11 - 13 * (all.length - 1 - i)} className="m">{t}</text>)}
       <path d={`M${x + 5} ${by} L${x + 28} ${ly} H${genX - 28} L${genX - 5} ${by}`} className="ln" />
       <path d={`M${mid - 7} ${ly} l7 7 l7 -7 z`} className="sym-ln" />
       <text x={mid} y={ly - 18} textAnchor="middle" className="acc-t b" style={{ fontSize: 9 }}>ELECTRO MECHANICAL</text>

@@ -1,4 +1,5 @@
 import { txName } from '../model/transformers';
+import { sharedGeneratorOf } from '../model/generatorSets';
 import type { Board, Feeder, Project } from '../types';
 import { boardsInSupplyOrder, boardSummary } from '../calc/summary';
 import { floorList, type Floor } from '../model/levels';
@@ -444,7 +445,7 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
     if (root.standby) {
       // The generator stands straight under its side of the changeover.
       const gx = atsX - ATS_REACH, gy = n.y + 1.6 * U;
-      sources.push({ kind: 'gen', x: gx, y: gy, title: 'GEN', sub: root.standby.kva ? `${root.standby.kva} kVA` : '' });
+      sources.push({ kind: 'gen', x: gx, y: gy, title: 'GEN', sub: sharedGeneratorOf(project, root) ? `at ${sharedGeneratorOf(project, root)}` : root.standby.kva ? `${root.standby.kva} kVA` : '' });
       ats.push({ x: atsX, y: n.y });
       links.push({ points: [[atsX + ATS_REACH, n.y], [x - 0.75 * U, n.y]], label: '', labelAt: [0, 0], vertical: false });
       links.push({ points: [[gx, gy - GEN_REACH], [gx, n.y + ATS_GEN]], label: '', labelAt: [0, 0], vertical: false, standby: true });

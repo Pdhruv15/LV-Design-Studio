@@ -184,7 +184,7 @@ export default function BoardFields({ board, onChange, section, building, groups
           <label>Standby generator (kVA)
             <input inputMode="decimal" value={board.standby?.kva ?? ''} placeholder="none"
               title="Leave blank for no generator. Everything on and below this board then counts as essential load."
-              onChange={(e) => set('standby', e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : { kva: +e.target.value })} />
+              onChange={(e) => set('standby', e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : { ...board.standby, kva: +e.target.value })} />
           </label>
           {board.standby && !shortCircuit && (
             <label>Changeover
@@ -195,7 +195,7 @@ export default function BoardFields({ board, onChange, section, building, groups
               </select>
             </label>
           )}
-          {board.standby && (
+          {board.standby && !board.standby.sharedWith && (
             <label className="row" title="A set that is synchronised with the supply feeds a fault together with it. Leave unticked for a standby set behind a changeover: only one source is connected at a time.">
               <input type="checkbox" checked={!!board.standby.parallel} onChange={(e) => set('standby', { ...board.standby!, parallel: e.target.checked || undefined })} />
               Runs in parallel with the supply (adds to the fault level)

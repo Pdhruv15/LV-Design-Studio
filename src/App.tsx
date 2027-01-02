@@ -1,4 +1,5 @@
 import { setProjectCables } from './calc/cableTable';
+import { withGeneratorInStep } from './model/generatorSets';
 import { meshLevelNote } from './calc/mvMeshLevels';
 import { pickProject } from './model/projectStore';
 import { autoCheckpoint } from './model/checkpoints';
@@ -1035,7 +1036,7 @@ export default function App() {
   }
 
   function updateBoard(b: Board) {
-    setProject((prev) => ({ ...prev, boards: prev.boards.map((x) => (x.id === b.id ? b : x)) }));
+    setProject((prev) => ({ ...prev, boards: withGeneratorInStep(prev.boards.map((x) => (x.id === b.id ? b : x)), b.id) }));
   }
 
   function refreshList() {
