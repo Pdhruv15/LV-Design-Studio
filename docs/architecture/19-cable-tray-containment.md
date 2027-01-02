@@ -22,7 +22,7 @@ Terms used below: a *store* is the place the app keeps the project in memory. A 
 
 | File | Kind | Key functions or components | What they do |
 |---|---|---|---|
-| `src/components/docs/Documents.tsx` | screen | `CableScheduleView` (:50), `ScheduleTable`, `ExportCsvButton` | Cable schedule page; optional focus on a board subtree (`subtree` from `src/calc/pfc`) |
+| `src/components/docs/Documents.tsx` | screen | `CableScheduleView` (:50), `ScheduleTable`, `ScheduleExport` | Cable schedule page; optional focus on a board subtree (`subtree` from `src/calc/pfc`) |
 | `src/docs/schedules.ts` | report | `cableSchedule` (:23), `csvRows`, `equipmentSchedule` | Builds the cable schedule rows from `evaluateFeeder` results |
 | `src/model/cableRefs.ts` | model | `BUILT_IN_CABLES`, `standardCables`, `feederBuild`, `withCableRefs`, `cableRefOf`, `cableRefsUsed`, `FIRE_NOTE` | Fixed cable reference numbers ("34" = the same build-up on every project), with project-own numbers added after them |
 | `src/components/docs/TrayScheduleView.tsx` | screen | `TrayScheduleView` (:59), `TrayDesignView` (:72), `RouteCard` (:330), `Num` | Cable trays page: switches between design and custom mode; plan settings, routing grid, route cards, summary, BOQ, exports |

@@ -37,7 +37,7 @@ export const PALETTE_PAGES: [MainView, string][] = [
   ['coordination', 'Protection coordination'], ['selection', 'Breaker & cable selection'], ['sizing', 'Transformer & generator sizing'], ['pfc', 'Power factor'],
   ['ups', 'UPS & battery'], ['solar', 'Solar PV'], ['lightning', 'Lightning protection'], ['drawings', 'Drawings'], ['drawing-register', 'Drawing register'],
   ['cable-schedule', 'Cable schedule'], ['cable-tray', 'Cable trays'], ['equipment', 'Equipment schedule'], ['boq', 'Bill of quantities (BOQ)'],
-  ['study-reports', 'Study reports'], ['report', 'Calculation report'], ['revisions', 'Revisions'], ['modifications', 'Changes'], ['review', 'Review'],
+  ['study-reports', 'Study reports'], ['report', 'Calculation report'], ['export-centre', 'Export centre'], ['revisions', 'Revisions'], ['modifications', 'Changes'], ['review', 'Review'],
   ['elv', 'ELV systems'], ['inbox', 'Inbox'],
   ['received-docs', 'Received documents'], ['submissions', 'Submissions'], ['parameters', 'Parameters'], ['titleblock', 'Title block'], ['database', 'Database'],
   ['design-references', 'Design references'], ['help', 'Help']

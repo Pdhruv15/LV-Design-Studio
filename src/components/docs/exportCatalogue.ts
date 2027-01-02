@@ -1,5 +1,5 @@
 import type { Project } from '../../types';
-import type { CalcRun, StudyKey } from '../../calc/runs';
+import { resultsBlocked, type CalcRun, type StudyKey } from '../../calc/runs';
 import type { PdfPage } from '../../util/files';
 import { safeFileName } from '../../util/files';
 import { buildDashboard } from '../../calc/dashboard';
@@ -103,10 +103,10 @@ const calc = (c: ExportContext) => (c.run && !c.stale.length ? c.run.project : c
 export const CATALOGUE: CatalogueEntry[] = [
   // 1. Engineering design reports
   { key: 'calc-report', category: 'Engineering design reports', title: 'Calculation report', needsRun: true,
-    description: 'Results summary, design basis and every calculation section — the same as Reports → Calc report.',
+    description: 'Results summary, design basis and every calculation section — the same as Documents → Calc report.',
     build: (c) => one('Calculation report', name(c, 'calculation report'), buildReportHtml({ ...calc(c), calcReportDocNo: c.project.calcReportDocNo }), A4(true, SELF)) },
   { key: 'study-report', category: 'Engineering design reports', title: 'Study report (as set up)', needsRun: true,
-    description: 'The study report with the studies, scope and document details chosen on Reports → Study reports. Single line diagrams are left out here — export from that page to include them.',
+    description: 'The study report with the studies, scope and document details chosen on Documents → Study reports. Single line diagrams are left out here — export from that page to include them.',
     build: (c) => {
       const p = calc(c), run = c.run!;
       const setup = setupOf(c.project);
@@ -131,7 +131,7 @@ export const CATALOGUE: CatalogueEntry[] = [
       return one('Voltage drop calculation', name(c, 'voltage drop system'), buildVdReportHtml({ ...p, vdReportDocNo: c.project.vdReportDocNo }, rows, 'Entire system', risers), A4(true, SELF));
     } },
   { key: 'pfc-calc', category: 'Electrical calculations', title: 'Power factor correction calculation',
-    description: 'The standalone PFC calculator (Calculate → PFC calculator) as last entered.',
+    description: 'The custom calculation (Stages → 2 Schematic → Power factor → Custom calculation) as last entered.',
     missing: (c) => (c.project.pfcCalc ? undefined : 'No PFC calculation entered'),
     build: (c) => one('Power factor correction', name(c, 'power factor correction'), pfcReportHtml(c.project, c.project.pfcCalc!, calcPfc(c.project.pfcCalc!)), A4(false, SELF)) },
   { key: 'ups', category: 'Electrical calculations', title: 'UPS and battery sizing',
@@ -183,7 +183,7 @@ export const CATALOGUE: CatalogueEntry[] = [
 
   // 5. Electrical drawings
   { key: 'drawing-register', category: 'Electrical drawings', title: 'Drawing register',
-    description: 'Every sheet with revision, date and status, and the issue history. The sheets themselves are exported from Reports → Drawings.',
+    description: 'Every sheet with revision, date and status, and the issue history. The sheets themselves are exported from Documents → Drawings.',
     missing: (c) => (c.project.drawingSet?.sheets.length ? undefined : 'No drawing sheets set up'),
     build: (c) => {
       const set = c.project.drawingSet!, rev = currentRevision(c.project);
@@ -225,7 +225,5 @@ export const CATALOGUE: CatalogueEntry[] = [
 
 /** Why an entry cannot be exported now, or undefined when it can. */
 export function unavailable(e: CatalogueEntry, c: ExportContext): string | undefined {
-  if (e.needsRun && !c.run) return 'Run the calculations first (F5)';
-  if (e.needsRun && c.stale.length) return 'Results out of date — run the calculations (F5)';
-  return e.missing?.(c);
+  return (e.needsRun && resultsBlocked(c.run, c.stale)) || e.missing?.(c);
 }

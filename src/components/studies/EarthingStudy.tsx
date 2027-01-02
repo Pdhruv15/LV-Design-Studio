@@ -1,11 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { Project } from '../../types';
 import { evaluateEarthingAll, evaluateStandbyEarthingAll, breakerTypeOf, C_MIN, disconnectionLabel, K_CPC_XLPE_CU, loopFigures } from '../../calc/earthing';
 import { FocusChip, Page, ResultCard, ResultCards, StatusCell, StatusCounts } from '../ui';
 import { subtree } from '../../calc/pfc';
 import { txt } from '../../util/format';
 
-export default function EarthingStudy({ project, onSelectFeeder, focus, onClearFocus }: { project: Project; onSelectFeeder: (id: string) => void; focus?: string | null; onClearFocus?: () => void }) {
+export default function EarthingStudy({ project, onSelectFeeder, focus, onClearFocus, exportBar }: { project: Project; /** The page's export bar (StudyExport), under the title. */ exportBar?: ReactNode; onSelectFeeder: (id: string) => void; focus?: string | null; onClearFocus?: () => void }) {
   const all = useMemo(() => evaluateEarthingAll(project), [project]);
   const results = useMemo(() => { if (!focus) return all; const ids = subtree(project, focus); return all.filter((r) => ids.has(r.feeder.boardId)); }, [all, project, focus]);
   const standby = useMemo(() => { const all = evaluateStandbyEarthingAll(project); if (!focus) return all; const ids = subtree(project, focus); return all.filter((r) => ids.has(r.feeder.boardId)); }, [project, focus]);
@@ -51,6 +51,7 @@ export default function EarthingStudy({ project, onSelectFeeder, focus, onClearF
         </>
       }
     >
+      {exportBar}
       <ResultCards>
         <ResultCard label="Worst loop impedance" value={worst && share(worst) >= 0 ? `${worst.zsOhm.toFixed(4)} Ω` : '—'} status={worst?.disconnection}
           sub={worst && share(worst) >= 0 ? `${worst.feeder.id} · max Zs ${worst.maxZsOhm.toFixed(4)} Ω` : 'No circuits'} onClick={worst ? () => onSelectFeeder(worst.feeder.id) : undefined} />

@@ -119,7 +119,7 @@ import type { StudyResults } from './engines/types';
 import { deleteBoard } from './model/edit';
 import { stepLabel, useHistory } from './model/history';
 import { syncTypical } from './model/typicalDbs';
-import { autoRunDelayMs, runCalculations, staleStudies, STUDY_LABEL, type CalcRun } from './calc/runs';
+import { autoRunDelayMs, resultsBlocked, runCalculations, staleStudies, STUDY_LABEL, type CalcRun } from './calc/runs';
 import { StaleBanner } from './components/ui';
 import { generatorScenario, transformerOutage, type SupplyMode } from './calc/scenario';
 import { removeTie, TIE_NO_INTERLOCK, TIE_OPERATION, TIE_POLES, tieInterlockText, tieRatings, updateTie, type TiePatch } from './model/sldEdit';
@@ -188,6 +188,7 @@ const InboxView = lazy(() => import('./components/elv/InboxView'));
 const PlaceElvDialog = lazy(() => import('./components/elv/PlaceElvDialog'));
 import type { InboxItem } from './components/elv/InboxView';
 const SubmissionsView = lazy(() => import('./components/docs/SubmissionsView'));
+const StudyExport = lazy(() => import('./components/docs/StudyExport'));
 const ExportCentre = lazy(() => import('./components/docs/ExportCentre'));
 import { applyBrief, currentBrief, saveBrief, type ProjectBrief } from './model/brief';
 import { defaultsPreview } from './model/setupPreview';
@@ -204,7 +205,7 @@ import MvTree from './components/MvTree';
 import { moveBoard, moveSummary, reorderBoard } from './model/moveBoard';
 const ProjectsDashboard = lazy(() => import('./components/ProjectsDashboard'));
 import { NameDialog, UnsavedDialog } from './components/FileDialogs';
-import type { BoardKind, ProjectStatus } from './types';
+import type { BoardKind, ProjectStatus, StudyReportKind } from './types';
 import { MAIN_SLOT, PLAN_SLOT, rememberedDrawing, useCad, useCadDocs, type CadActions } from './components/cad/cadState';
 import { draftSettings } from './model/cadDraft';
 import { ownAliases, ownKeys } from './components/cad/cadShortcuts';
@@ -711,6 +712,11 @@ export default function App() {
   // What the studies show: the project as last run while out of date,
   // otherwise the live one (same results, current names).
   const calcProject = staleKeys.length && run ? run.project : project;
+  // Why calculated results cannot be exported now: the same rule on every page and in the Export centre.
+  const exportBlocked = resultsBlocked(run, staleKeys);
+  /** The concept design report as a PDF (the Concept ribbon and the Load assessment page). */
+  const exportConceptReport = async () => { const c = await import('./docs/conceptReport'); const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, c.buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: c.conceptReportLandscape(project), cssPages: true }, { output: 'conceptReport', project }); if (m) setStatus(m); };
+  const studyExport = (study: StudyReportKind, board?: string | null) => <StudyExport study={study} project={project} run={run} stale={stale} focus={board} onStatus={setStatus} />;
   const runNow = () => {
     const r = runCalculations(project);
     setRun(r);
@@ -2038,7 +2044,7 @@ export default function App() {
           onMvReport: async () => { const m = await savePdf(`${safeFileName(project.name)} - MV network design report.pdf`, (await import('./docs/mvDesignReport')).mvDesignReportHtml(project), { pageSize: 'A4', landscape: false, cssPages: true }, { output: 'mvDesignReport', project }); if (m) setStatus(m); },
           onMvReportDetails: () => setShowMvReport(true),
           onMvSyncPrint: syncPanelsOf(project).length ? async () => { const m = await savePdf(`${safeFileName(project.name)} - MV sync panel schedule.pdf`, (await import('./docs/mvSyncPrint')).mvSyncScheduleHtml(project), { pageSize: 'A3', landscape: true, cssPages: true }, { output: 'mvSyncSchedule', project }); if (m) setStatus(m); } : undefined,
-          onConceptReport: async () => { const c = await import('./docs/conceptReport'); const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, c.buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: c.conceptReportLandscape(project), cssPages: true }, { output: 'conceptReport', project }); if (m) setStatus(m); }
+          onConceptReport: exportConceptReport
         });
 
   // The Design CAD page, drawn in this window or in its own (`dock`: it is in its own, so it offers Put back).
@@ -2503,16 +2509,17 @@ export default function App() {
             {view === 'engines' && (
               <>
                 <section className="stage"><h3>Load flow — engine comparison</h3></section>
+                <div className="tw">{studyExport('lf')}</div>
                 <EngineCompare project={project} />
               </>
             )}
             {STUDY_VIEWS.includes(view) && <StaleBanner stale={stale} onRun={runNow} what="the results on this page" />}
             {view === 'voltage-drop' && <VoltageDropStudy project={project} calcProject={calcProject} stale={staleKeys.length > 0} onChange={setProject} onStatus={setStatus} />}
-            {view === 'earthing' && <EarthingStudy project={calcProject} focus={focus} onClearFocus={() => setFocus(null)} onSelectFeeder={(id) => { setView('design'); selectFeeder(id); }} />}
+            {view === 'earthing' && <EarthingStudy exportBar={studyExport('earth', focus)} project={calcProject} focus={focus} onClearFocus={() => setFocus(null)} onSelectFeeder={(id) => { setView('design'); selectFeeder(id); }} />}
             {/* Pages that also change the design act on the live project, so
                 they only apply changes while their results are up to date. */}
-            {view === 'selection' && <SelectionStudy project={calcProject} focus={focus} onClearFocus={() => setFocus(null)} onChange={staleKeys.length ? blocked : setProject} />}
-            {view === 'coordination' && <CoordinationStudy project={calcProject} board={board?.id} onBoard={setActiveBoardId} />}
+            {view === 'selection' && <SelectionStudy exportBar={studyExport('cable', focus)} project={calcProject} focus={focus} onClearFocus={() => setFocus(null)} onChange={staleKeys.length ? blocked : setProject} />}
+            {view === 'coordination' && <CoordinationStudy exportBar={studyExport('disc')} project={calcProject} board={board?.id} onBoard={setActiveBoardId} />}
             {view === 'sizing' && <TransformerGeneratorStudy project={project} onStatus={setStatus} onOpen={(v, kva) => { if (v === 'panels') setEmgKva(kva); setView(v); }} onChange={(p) => setProject(p, { step: true })} />}
             {(view === 'drawings' || view === 'drawing-register') && (
               <CadSheets project={project} calcProject={calcProject} results={allResults} annotations={annotations} run={run} sheetId={sheetTab} tab={drawingsTab} ui={sheetUi}
@@ -2562,11 +2569,11 @@ export default function App() {
               </div>
             )}
             {view === 'building' && <BuildingView project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpen={(v) => setView(v)} />}
-            {view === 'load-assessment' && <LoadAssessmentView project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpen={(v) => { if (v === 'database') setDbTab('spaceDensities'); setView(v); }} />}
+            {view === 'load-assessment' && <LoadAssessmentView onExportPdf={exportConceptReport} project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpen={(v) => { if (v === 'database') setDbTab('spaceDensities'); setView(v); }} />}
             {view === 'busbar' && <BusbarStudy project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} />}
             {view === 'pfc' && <PfcStudy project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} />}
-            {view === 'cable-schedule' && <CableScheduleView project={calcProject} focus={focus} onClearFocus={() => setFocus(null)} onStatus={setStatus} />}
-            {view === 'equipment' && <EquipmentScheduleView project={calcProject} onStatus={setStatus} />}
+            {view === 'cable-schedule' && <CableScheduleView blocked={exportBlocked} project={calcProject} focus={focus} onClearFocus={() => setFocus(null)} onStatus={setStatus} />}
+            {view === 'equipment' && <EquipmentScheduleView blocked={exportBlocked} project={calcProject} onStatus={setStatus} />}
             {view === 'report' && <ReportView project={calcProject} stale={staleKeys.length > 0} onRun={runNow} onStatus={setStatus}
               docNo={project.calcReportDocNo} onDocNo={(v) => setProject((p) => ({ ...p, calcReportDocNo: v || undefined }))} />}
             {view === 'space-planning' && (

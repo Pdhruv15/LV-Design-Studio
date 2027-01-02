@@ -34,20 +34,21 @@ function ScheduleTable({ schedule }: { schedule: Schedule }) {
 
 type Status = (msg: string) => void;
 
-function ExportCsvButton({ name, schedule, onStatus, project, output }: { name: string; schedule: Schedule; onStatus: Status; project?: Project; output: 'cableSchedule' | 'equipmentSchedule' }) {
+/** The export bar of a schedule. `blocked`: why it cannot be exported now (not calculated, or out of date), in words. */
+function ScheduleExport({ name, schedule, onStatus, project, output, scope, blocked }: { name: string; schedule: Schedule; onStatus: Status; project: Project; output: 'cableSchedule' | 'equipmentSchedule'; scope: string; blocked?: string }) {
   return (
-    <>
-      <button className="chip" onClick={async () => { const m = await saveCsv(name, schedule.headers, csvRows(schedule), { output, project }); if (m) onStatus(m); }}>
+    <ExportBar scope={scope} revision={revisionStamp(project)} blocked={blocked}>
+      <button className="chip" disabled={!!blocked} title={blocked} onClick={async () => { const m = await saveCsv(name, schedule.headers, csvRows(schedule), { output, project }); if (m) onStatus(m); }}>
         Export CSV (Excel)
       </button>
-      {project && <button className="chip" onClick={async () => { const m = await savePdf(`${safeFileName(name)}.pdf`, scheduleHtml(project, schedule, name), { pageSize: 'A4', landscape: true, cssPages: true }, { output, project }); if (m) onStatus(m); }}>
+      <button className="chip primary" disabled={!!blocked} title={blocked} onClick={async () => { const m = await savePdf(`${safeFileName(name)}.pdf`, scheduleHtml(project, schedule, name), { pageSize: 'A4', landscape: true, cssPages: true }, { output, project }); if (m) onStatus(m); }}>
         Export PDF
-      </button>}
-    </>
+      </button>
+    </ExportBar>
   );
 }
 
-export function CableScheduleView({ project, onStatus, focus, onClearFocus }: { project: Project; onStatus: Status; focus?: string | null; onClearFocus?: () => void }) {
+export function CableScheduleView({ project, onStatus, focus, onClearFocus, blocked }: { project: Project; blocked?: string; onStatus: Status; focus?: string | null; onClearFocus?: () => void }) {
   const schedule = useMemo(() => {
     const s = cableSchedule(project);
     if (!focus) return s;
@@ -55,20 +56,21 @@ export function CableScheduleView({ project, onStatus, focus, onClearFocus }: { 
     return { ...s, rows: s.rows.filter((r) => ids.has(String(r[1]))) };
   }, [project, focus]);
   return (
-    <Page title="Cable schedule" actions={<><FocusChip id={focus} onClear={onClearFocus} /><ExportCsvButton output="cableSchedule" project={project} name={`${project.name} cable schedule${focus ? ` ${focus}` : ''}`} schedule={schedule} onStatus={onStatus} /></>}>
+    <Page title="Cable schedule" actions={<FocusChip id={focus} onClear={onClearFocus} />}>
+      <ScheduleExport output="cableSchedule" project={project} name={`${project.name} cable schedule${focus ? ` ${focus}` : ''}`} scope={focus ? `${focus} and the boards below it` : 'Every cable in the installation'} schedule={schedule} onStatus={onStatus} blocked={blocked} />
       <ScheduleTable schedule={schedule} />
     </Page>
   );
 }
 
-export function EquipmentScheduleView({ project, onStatus }: { project: Project; onStatus: Status }) {
+export function EquipmentScheduleView({ project, onStatus, blocked }: { project: Project; blocked?: string; onStatus: Status }) {
   const schedule = useMemo(() => equipmentSchedule(project), [project]);
   return (
     <Page
       title="Equipment schedule"
       intro="Transformers and boards. Edit board equipment data in the board's properties panel (select the board in the diagram)."
-      actions={<ExportCsvButton output="equipmentSchedule" project={project} name={`${project.name} equipment schedule`} schedule={schedule} onStatus={onStatus} />}
     >
+      <ScheduleExport output="equipmentSchedule" project={project} name={`${project.name} equipment schedule`} scope="Transformers and boards of the whole installation" schedule={schedule} onStatus={onStatus} blocked={blocked} />
       <ScheduleTable schedule={schedule} />
     </Page>
   );
