@@ -57,6 +57,7 @@ export const OUTPUTS = {
   cableSchedule: { role: 'cableSchedule', docType: 'SCH', seqKey: 'CS' },
   cableTraySchedule: { role: 'cableSchedule', docType: 'SCH', seqKey: 'TRAY' },
   equipmentSchedule: { role: 'equipmentSchedule', docType: 'SCH', seqKey: 'EQ' },
+  mvSyncSchedule: { role: 'equipmentSchedule', docType: 'SCH', seqKey: 'MVSY' },
   elvSchedules: { role: 'equipmentSchedule', docType: 'SCH', seqKey: 'ELV' },
 
   // Cost and specification
@@ -91,7 +92,7 @@ export const outputRole = (key: OutputKey): OutputRole => OUTPUTS[key];
  * two kinds of report get different numbers. A number the save call gives wins. */
 export const SEQUENCE: Partial<Record<DocType, readonly string[]>> = {
   CAL: ['CON', 'BLD', 'CALC', 'VD', 'BB', 'CONT', 'PFC', 'ENC', 'TXG', 'UPS', 'PV', 'LP', 'STUDY', 'MV'],
-  SCH: ['LS', 'CS', 'TRAY', 'EQ', 'ELV'],
+  SCH: ['LS', 'CS', 'TRAY', 'EQ', 'ELV', 'MVSY'],
   BOQ: ['BOQ'],
   SPC: ['SPEC']
 };
