@@ -1,4 +1,4 @@
-import type { DmSubstationRoom, Project } from '../types';
+import type { DmRoomKey, DmSubstationRoom, Project } from '../types';
 
 /** Dubai Municipality form DM-D-013: minimum area required for the
  * electrical substation (transformer room) and the LV room, by substation
@@ -69,7 +69,7 @@ const NOTES_BY_TYPE: Record<DmSubstationType, (keyof typeof DM_NOTES)[]> = {
 export const DM_TITLE = 'Minimum Room Sizes: Substation and LV Room';
 
 export interface DmRoom {
-  key: 'substation' | 'transformer' | 'rmu' | 'lv';
+  key: DmRoomKey;
   label: string;
   lengthM: number;
   widthM: number;

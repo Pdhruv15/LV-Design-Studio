@@ -1,7 +1,8 @@
 import type { DmSubstationRoom, Project } from '../types';
 import { assess, type LoadAssessment } from '../calc/loadAssessment';
 import { loadTypeOfName } from '../calc/loadAssessmentMdb';
-import { dmSubstationAreas, dmType, type DmRoom } from '../calc/dmSubstation';
+import { dmType } from '../calc/dmSubstation';
+import { roomChecks, SIZE_FROM, substationRooms, type SizedRoom, type SizeFrom } from '../calc/roomSizes';
 import { lvStage, type LvItem, type LvStage } from '../calc/laPanels';
 import { rowFigures, type LaGroup, type LaUnitType } from '../calc/loadGroups';
 import { chooseGenerator, type GeneratorChoice } from '../calc/sizing';
@@ -17,7 +18,7 @@ export interface PanelRow extends PanelLoad { panel: string; load: string; qty?:
 export interface MainRow extends PanelLoad { id: string; ss: string; tx: string; rows: PanelRow[] }
 export interface EssentialItem { label: string; kw: number; demandFactor: number; pct: number; essKw: number; pf: number; ess: number; life: boolean }
 export interface EssentialBoard { id: string; ss: string; main: string; items: EssentialItem[]; essKw: number; ess: number; generator: GeneratorChoice; motor?: { label: string; kw: number } }
-export interface SubstationRow { ref: string; name: string; mains: MainRow[]; duty: number; units: number; openKva: number; standby?: string; type: string; rooms: DmRoom[]; totalM2?: number; error?: string }
+export interface SubstationRow { ref: string; name: string; mains: MainRow[]; duty: number; units: number; openKva: number; standby?: string; type: string; rooms: SizedRoom[]; sizeFrom: SizeFrom; checks: string[]; totalM2?: number; error?: string }
 export interface ConceptPanels {
   groups: LaGroup[];
   units: { load: string; qty?: number; tcl: number; mdKw: number; md: number; ess: number }[];
@@ -98,7 +99,7 @@ function essentialBoards(x: LvStage, groups: LaGroup[], loadingPct: number): Ess
 }
 
 /** Undefined for an assessment that is not on group sheets. */
-export function conceptPanels(p: Pick<Project, 'loadAssessment' | 'substations' | 'designReference' | 'frequencyHz'>): ConceptPanels | undefined {
+export function conceptPanels(p: Pick<Project, 'loadAssessment' | 'substations' | 'designReference' | 'frequencyHz' | 'roomStandards'>): ConceptPanels | undefined {
   const a: LoadAssessment | undefined = p.loadAssessment, groups = a?.groups;
   if (!a || !groups?.length) return undefined;
   const x = lvStage(a, assess(a)), sup = a.supply, saved: DmSubstationRoom[] = p.substations ?? [], genLoadingPct = 100 / (sup.genMargin || 1);
@@ -109,8 +110,8 @@ export function conceptPanels(p: Pick<Project, 'loadAssessment' | 'substations' 
   const mains = x ? mainRows(x, groups) : [], boards = x ? essentialBoards(x, groups, genLoadingPct) : [], notes: string[] = [];
   const subs = (x?.subs ?? []).map((s, i): SubstationRow => {
     const own = saved.find((y) => [s.ref, s.name].filter(Boolean).includes(y.name)) ?? (saved.length === x!.subs.length ? saved[i] : undefined);
-    const type = own?.type ?? 'conventional', r = dmSubstationAreas(type, s.units);
-    return { ref: s.ref, name: s.name, mains: mains.filter((m) => m.ss === s.ref), duty: s.duty, units: s.units, openKva: s.openKva, standby: s.standby?.id, type: dmType(type).label, rooms: r.rooms, totalM2: r.error ? undefined : r.totalAreaM2, error: r.error };
+    const type = own?.type ?? 'conventional', r = substationRooms(p, { type, transformers: s.units, sizes: own?.sizes });
+    return { ref: s.ref, name: s.name, mains: mains.filter((m) => m.ss === s.ref), duty: s.duty, units: s.units, openKva: s.openKva, standby: s.standby?.id, type: dmType(type).label, rooms: r.rooms, sizeFrom: r.from, checks: roomChecks(s.ref, r), totalM2: r.error ? undefined : r.totalAreaM2, error: r.error };
   });
   if (!x) notes.push('Substations, transformers and panels: choose the transformers and substations in the load assessment');
   else {
@@ -121,6 +122,7 @@ export function conceptPanels(p: Pick<Project, 'loadAssessment' | 'substations' 
     const same = saved.length === subs.length && subs.every((s) => saved.some((y) => y.transformers === s.units && (y.name === s.ref || y.name === s.name)));
     if (saved.length && !same) notes.push('The substations saved on the Substation area page differ from the load assessment. This report uses the load assessment');
     if (!saved.length) notes.push('Type of each substation');
+    notes.push(...subs.flatMap((s) => s.checks));
   }
   if ((sup.coincidence || 1) < 1 && groups.some(itemDiversity)) notes.push('Diversity is used on items of the load sheets and again at the main panel');
   if (groups.some((g) => g.kind === 'services')) notes.push('Equipment ratings of pumps and other services, with the mechanical design');
@@ -209,14 +211,14 @@ function essential(c: ConceptPanels): string {
 }
 
 function space(c: ConceptPanels): string {
-  const R = c.subs.some((s) => s.rooms.some((r) => r.key === 'rmu')), G = c.boards.length > 0;
-  const size = (r: DmRoom | undefined) => (r ? [`${num(r.lengthM, 2)} × ${num(r.widthM, 2)}`, num(r.areaM2, 1)] : ['–', '–']);
+  const R = c.subs.some((s) => s.rooms.some((r) => r.key === 'rmu')), G = c.boards.length > 0, froms = new Set(c.subs.filter((s) => !s.error).map((s) => s.sizeFrom));
+  const size = (r: SizedRoom | undefined) => (r ? [`${num(r.lengthM, 2)} × ${num(r.widthM, 2)}`, num(r.areaM2, 1)] : ['–', '–']);
   const rows = c.subs.map((s) => {
     const of = (...k: string[]) => s.rooms.find((r) => k.includes(r.key)), gen = c.boards.filter((b) => b.ss === s.ref);
-    return `<tr><td>${esc(s.ref)}</td><td>${esc(s.type)}</td>${td(`${s.units} × ${num(c.txKva!)} kVA`)}${s.error ? `<td colspan="${R ? 7 : 5}">${esc(s.error)}</td>` : td(...size(of('substation', 'transformer')), ...(R ? size(of('rmu')) : []), ...size(of('lv')), `<b>${num(s.totalM2!, 1)}</b>`)}${G ? `<td>${gen.length ? `${gen.map((b) => (b.generator.kva ? `1 × ${num(b.generator.kva)} kVA` : 'Generator')).join(', ')}, to confirm` : '–'}</td>` : ''}</tr>`;
+    return `<tr><td>${esc(s.ref)}</td><td>${esc(s.type)}</td>${td(`${s.units} × ${num(c.txKva!)} kVA`)}${s.error ? `<td colspan="${R ? 8 : 6}">${esc(s.error)}</td>` : td(...size(of('substation', 'transformer')), ...(R ? size(of('rmu')) : []), ...size(of('lv')), `<b>${num(s.totalM2!, 1)}</b>`)}${s.error ? '' : `<td>${SIZE_FROM[s.sizeFrom]}</td>`}${G ? `<td>${gen.length ? `${gen.map((b) => (b.generator.kva ? `1 × ${num(b.generator.kva)} kVA` : 'Generator')).join(', ')}, to confirm` : '–'}</td>` : ''}</tr>`;
   }).join('');
-  return `<table class="sh"><thead><tr><th>Substation</th><th>Type</th>${['Transformers', 'Substation or transformer room (m)', 'Area (m²)', ...(R ? ['RMU room (m)', 'Area (m²)'] : []), 'LV room (m)', 'Area (m²)', 'Total (m²)'].map((h) => `<th class="n">${h}</th>`).join('')}${G ? '<th>Generator room</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>
-  <p class="note">Minimum clear length × width for the substation type and number of transformers${c.roomGuide ? `, to the ${c.roomGuide} guide` : ''}. Room sizes, access and ventilation to be agreed with the electricity authority.</p>`;
+  return `<table class="sh"><thead><tr><th>Substation</th><th>Type</th>${['Transformers', 'Substation or transformer room (m)', 'Area (m²)', ...(R ? ['RMU room (m)', 'Area (m²)'] : []), 'LV room (m)', 'Area (m²)', 'Total (m²)'].map((h) => `<th class="n">${h}</th>`).join('')}<th>Size from</th>${G ? '<th>Generator room</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>
+  <p class="note">Clear length × width. ${[...(froms.has('guide') ? [`Standard sizes: the minimum for the substation type and number of transformers${c.roomGuide ? `, to the ${c.roomGuide} guide` : ''}.`] : []), ...(froms.has('standard') ? ['Project standard: the standard sizes as changed for this project.'] : []), ...(froms.has('project') ? ['Project: size set for this substation.'] : [])].join(' ')} Room sizes, access and ventilation to be agreed with the electricity authority.</p>`;
 }
 
 function sheets(c: ConceptPanels): string {
@@ -247,7 +249,7 @@ export function conceptPanelsBody(c: ConceptPanels): string {
     ['Design demand', `<b>${num(design)} kVA</b>${F ? ` (with ${num(c.sparePct)} % future load)` : ''}`],
     ['Substations and transformers', ready ? `<b>${c.subs.length} substation${c.subs.length === 1 ? '' : 's'}, ${duty} × ${num(c.txKva!)} kVA</b>${extra ? ` and ${extra} standby` : ''}, loaded to ${num((design / (duty * c.txKva!)) * 100)} % on average` : 'To confirm'],
     ...(c.boards.length ? [['Standby generators', c.boards.map((b) => `${b.generator.kva ? `1 × ${num(b.generator.kva)} kVA` : 'to confirm'} (${esc(b.ss)})`).join(', ')] as [string, string]] : []),
-    ...(ready && area !== undefined ? [['Substation and LV rooms', `${num(area, 1)} m² minimum${c.boards.length ? ', without generator rooms' : ''}`] as [string, string]] : [])
+    ...(ready && area !== undefined ? [['Substation and LV rooms', `${num(area, 1)} m²${c.subs.every((s) => s.sizeFrom === 'guide') ? ' minimum' : ''}${c.boards.length ? ', without generator rooms' : ''}`] as [string, string]] : [])
   ]);
   const units = `<table class="sh">${th(['Load', 'Quantity', 'TCL per unit (kW)', 'MD per unit (kVA)', 'TCL (kW)', 'MD (kW)', 'MD (kVA)', ...(E ? ['Essential (kVA)'] : [])])}<tbody>${c.units.map((u) => `<tr><td>${esc(u.load)}</td>${td(count(u.qty), u.qty ? num(u.tcl / u.qty, 1) : '–', u.qty ? num(u.md / u.qty, 1) : '–', num(u.tcl), num(u.mdKw), num(u.md), ...(E ? [some(u.ess)] : []))}</tr>`).join('')}<tr class="total"><td>Total project</td>${td('', '', '', num(c.total.tcl), num(c.total.mdKw), num(c.total.md), ...(E ? [num(c.total.ess)] : []))}</tr></tbody></table>`;
   const assumptions = kv([

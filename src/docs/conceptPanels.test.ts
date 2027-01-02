@@ -89,6 +89,18 @@ describe('concept report by main panel', () => {
     expect(text(buildConceptReportHtml(p))).toContain('RMU room (m)');
   });
 
+  it('shows where the room sizes come from, and asks to agree a smaller one', () => {
+    const units = c.subs[0].units, plain = text(buildConceptReportHtml(site()));
+    expect(plain).toContain('Size from');
+    expect(plain).toContain('Standard sizes');
+    expect(plain).not.toContain('Project: size set');
+    const own = site(undefined, { substations: c.subs.map((s, i) => ({ id: s.ref, name: s.ref, type: 'conventional', transformers: s.units, ...(i ? {} : { sizes: { lv: { lengthM: 3, widthM: 3, madeFor: `conventional|${units}` } } }) })) });
+    const t = text(buildConceptReportHtml(own));
+    expect(t).toMatch(/3(\.00)? × 3(\.00)? 9(\.0)?/);
+    expect(t).toContain('Project: size set for this substation.');
+    expect(t).toContain('SS-1: smaller than the standard size, to be agreed with the electricity authority (LV electrical room)');
+  });
+
   it('says what is missing before the transformers are chosen', () => {
     const t = text(buildConceptReportHtml(site([group('a', 'Villas', 'units', 1, [])])));
     expect(t).toContain('no transformers and substations in the load assessment yet');
