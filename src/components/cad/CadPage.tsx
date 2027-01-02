@@ -93,7 +93,7 @@ import LevelCheckPanel from './LevelCheckPanel';
 import { checkLevel, type LevelFinding } from '../../model/levelCheck';
 import RoomLightingPanel, { lightingOf, LUX_START, type LuxSettings } from './RoomLightingPanel';
 import SocketRoomPanel, { SOCK_START, socketItemOf, type SockSettings } from './SocketRoomPanel';
-import { placeRoomLights } from '../../model/roomLights';
+import { lightsInRoom, placeRoomLights } from '../../model/roomLights';
 import RoomDeviceTemplatePanel from './RoomDeviceTemplatePanel';
 import { approveLvRoomTemplate, proposeLvRoomTemplate, type RoomDeviceTemplateKind, type RoomDeviceTemplateScope } from '../../model/roomDeviceTemplate';
 import ContainmentSegmentPanel from './ContainmentSegmentPanel';
@@ -1396,7 +1396,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const luxPlan = useMemo(() => (luxOf && roomScope !== 'room' ? planRoomLights(circuits, cad.feederId, roomsInScope(project, luxOf, roomScope).rooms, (room) => {
     const r = lightingOf(project, room, room.id === luxOf.id ? luxSet : { ...luxSet, lux: undefined, ceil: undefined, wp: undefined });
     return r.result.invalid || !r.result.count ? undefined : { points: r.result.points, lux: r.result.achievedLux };
-  }) : undefined), [project, luxOf?.id, luxSet, roomScope, circuits, cad.feederId]); // eslint-disable-line react-hooks/exhaustive-deps -- follows the room, not every pointer move
+  }, luxSet.replace ? (room) => lightsInRoom(project, room) : undefined) : undefined), [project, luxOf?.id, luxSet, roomScope, circuits, cad.feederId]); // eslint-disable-line react-hooks/exhaustive-deps -- follows the room, not every pointer move
   // Socket room: the room kept, else the one under the pointer, with its sockets along the walls and the circuits they use.
   const sockHover = tool === 'sockroom' && !sockRoom && cursor.at && floor ? roomAtPointOf(project, floor, cursor.at, units.factor)?.id : undefined;
   const sockOf = tool === 'sockroom' ? buildingInfoOf(project).rooms.find((r) => r.id === (sockRoom ?? sockHover)) : undefined;
@@ -1426,7 +1426,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const x = rdtSets.find((y) => y.room.id === room.id);
     if (!x || (roomTemplateScope !== 'elv' && !x.lv) || (roomTemplateScope !== 'lv' && !x.elv)) return undefined;
     return { lights: x.lv?.lights ?? [], sockets: x.lv?.sockets.length ?? 0, elv: x.elv ? x.elv.dataOutlets.length + x.elv.accessPoints.length + x.elv.smokeDetectors.length : 0, limited: !!x.lv?.limited || !!x.elv?.limited };
-  }, roomTemplateScope !== 'elv') : undefined), [rdtSets, circuits, roomTemplateLighting, roomTemplateScope]);
+  }, roomTemplateScope !== 'elv', roomTemplateReplace ? (room) => lightsInRoom(project, room) : undefined) : undefined), [project, rdtSets, circuits, roomTemplateLighting, roomTemplateScope, roomTemplateReplace]);
   const containmentCheck = useMemo(() => tool === 'containment'
     ? checkLvContainment(project, sketch)
     : { segments: [], truncated: false, checkedRoutes: 0, issues: 0 }, [tool, project, sketch]);

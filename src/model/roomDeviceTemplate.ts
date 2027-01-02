@@ -71,7 +71,7 @@ export function proposeLvRoomTemplate(p: Project, room: BuildingRoom, kind: Room
   const defaults = roomLightingDefaults(p, room);
   const lighting = roomLighting(outline, { ...defaults, lumens: selected.lumens, watts: selected.watts, shrMax: selected.shrMax, maxPoints: ROOM_TEMPLATE_LIMITS.lights });
   const sockets = roomPerimeterPoints(outline, socketCount(kind, lighting.areaM2));
-  const limited = Math.ceil(lighting.required) > ROOM_TEMPLATE_LIMITS.lights || lighting.points.length + sockets.length > ROOM_TEMPLATE_LIMITS.total;
+  const limited = !!lighting.limited || lighting.points.length + sockets.length > ROOM_TEMPLATE_LIMITS.total;
   const luminaire: PointLuminaire = { id: selected.id, label: selected.label, watts: selected.watts, lumens: selected.lumens, ...(selected.manufacturer ? { manufacturer: selected.manufacturer } : {}) };
   return { roomId: room.id, kind, lights: lighting.points, sockets, luminaire, lighting, limited, warnings: [...lighting.warnings] };
 }

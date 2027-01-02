@@ -79,6 +79,12 @@ describe('Room devices over several rooms', () => {
     expect(plan.rows[0].why).toBe('no lighting circuit with room');
     expect(plan.devices).toBe(0);
   });
+  it('with Replace, the lights that leave the room make place for the new ones', () => {
+    const old = () => [{ id: 'P1', feederId: 'X' }, { id: 'P2', feederId: 'X' }];
+    const plan = planRoomSets([f('X', max)], 'X', rooms.slice(0, 1), of(2), true, old);
+    expect(plan.rows[0].feederId).toBe('X');
+    expect(plan.circuits.map((c) => [c.added, c.after])).toEqual([[2, max]]);
+  });
   it('stops at the devices of a run and works the circuits out from the rooms kept', () => {
     const many = Array.from({ length: 3 }, (_, i) => room(`R${i}`, 'office'));
     const plan = planRoomSets([f('X'), f('Y'), f('Z')], 'X', many, of(max, 100, 50), true);

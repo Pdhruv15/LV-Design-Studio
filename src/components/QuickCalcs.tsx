@@ -4,7 +4,7 @@ import {
   awgLabel, awgToMm2, cableCandidates, cableFor, cableSizes, currentFromPower, energy, faultAtCableEnd, faultFromTransformer, HP_KW, kcmilToMm2, mm2ToAwg,
   motor, nextBreaker, ohm, pfCorrection, powerFromCurrent, transformer, triangle, pfcBank, startingDip, TX_RATINGS_KVA, voltageDrop, type Phases, type PowerUnit, type Triangle
 } from '../calc/quick';
-import { LUX_TARGETS, lumenMethod, REFLECTANCES } from '../calc/lighting';
+import { LUX_TARGETS, lumenMethod, REFLECTANCES, UF_MIN_K } from '../calc/lighting';
 import { STARTERS } from '../calc/motor';
 import type { Project, StarterType } from '../types';
 import LuxLayoutPlan from './LuxLayoutPlan';
@@ -573,6 +573,7 @@ export default function QuickCalcs({ project }: { project: Project }) {
             <Out label="Spacing ÷ Hm" value={fmt(xRes.shr)} />
             <Out label="Lighting load" value={`${fmt(xRes.totalW / 1000)} kW · ${fmt(xRes.wPerM2, 1)} W/m²`} />
             <Out label="W/m² per 100 lx" value={fmt(xRes.wPerM2Per100Lux)} />
+            {xRes.ufEstimated && xRes.k < UF_MIN_K && <Warn>Room index is below {UF_MIN_K}, the lowest the UF estimate covers: the real UF, and so the lux, will be lower.</Warn>}
             {xRes.shr > 1.5 && <Warn>Spacing is more than 1.5 × Hm — check the luminaire's maximum spacing-to-height ratio; uniformity may be poor.</Warn>}
           </> : null}>
           <Pick field="room" label="Space" value={x.room} options={[...LUX_TARGETS.map((r) => [r.key, `${r.label} (${r.lux} lx)`] as [string, string]), ['custom', 'Custom target']]}

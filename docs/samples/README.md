@@ -20,9 +20,9 @@ MV networks (radial, open ring, secondary selective) are in [`mv-networks`](mv-n
 | Solar PV | On grid, no batteries: 15.4 kWp (28 modules of 550 W), one 15 kW three-phase inverter, 32 A way on MDB-1, about 25,500 kWh a year |
 | Lightning | Risk 3.99 × 10⁻⁷ against 1 × 10⁻⁵: no protection needed. Physical damage from a direct strike only. 18 × 14 m, 8.6 m high, 10 thunderstorm days a year; an engineer must verify the factors |
 
-Connected load 68.27 kW: roof SMDB 24.50, ground floor DB 29.19, first floor DB 14.58. Bathroom water heaters are 3 kW, the kitchen one 1.5 kW.
+Connected load 67.72 kW: roof SMDB 24.50, ground floor DB 29.13, first floor DB 14.09. Bathroom water heaters are 3 kW, the kitchen one 1.5 kW.
 
-The PV is the smaller of two limits. Roof: 154 m² of upper roof, half of it kept for the air conditioning units, water tank, access and shading, gives 15.4 kWp. Connected load: 68.27 kW. The utility's own limit and its interface protection, metering and approval rules are not checked here: confirm them before use.
+The PV is the smaller of two limits. Roof: 154 m² of upper roof, half of it kept for the air conditioning units, water tank, access and shading, gives 15.4 kWp. Connected load: 67.72 kW. The utility's own limit and its interface protection, metering and approval rules are not checked here: confirm them before use.
 
 ## Villa: floor plans and lighting
 
@@ -38,7 +38,7 @@ Average lux by the lumen method, maintenance factor 0.8. The utilisation factor 
 | Powder room | 2.8 | 150 | 2 × 10 W | 211 |
 | Entrance hall | 10.4 | 100 | 4 × 10 W | 114 |
 | Majlis | 30.2 | 150 | 6 × 18 W | 153 |
-| Ground floor corridor | 28.5 | 100 | 11 × 10 W | 114 |
+| Ground floor corridor | 28.5 | 100 | 10 × 10 W | 104 |
 | Maid's room | 9.6 | 100 | 4 × 10 W | 124 |
 | Maid's bathroom | 4.5 | 150 | 3 × 10 W | 198 |
 | Pump room | 5.8 | 200 | 3 × 18 W | 278 |
@@ -52,7 +52,7 @@ Average lux by the lumen method, maintenance factor 0.8. The utilisation factor 
 | Stair | 10.4 | 100 | 4 × 10 W | 114 |
 | Bedroom 1 | 34.3 | 100 | 9 × 10 W | 123 |
 | Bathroom 1 | 6.2 | 150 | 4 × 10 W | 190 |
-| Bedroom 2 | 31.7 | 100 | 12 × 10 W | 175 |
+| Bedroom 2 | 31.7 | 100 | 8 × 10 W | 117 |
 | Bathroom 2 | 7.3 | 150 | 4 × 10 W | 168 |
 
 ## Villa: specification
