@@ -130,7 +130,7 @@ function Spare({ c }: { c: SyncColumn }) {
 const DRAW = { generator: Incomer, 'bus-vt': BusVt, outgoing: Outgoing, spare: Spare } as const;
 
 /** Single line of an MV synchronising panel, drawn from the rows of its schedule: the sets and their step-up
- * transformers above the busbar, bus section breaker and riser between the two sections, feeders below.
+ * transformers above the busbar, bus section breaker between the two sections, feeders below.
  * `shown` is the cubicle picked with "Show on diagram": framed, and brought into view on each new pick. */
 export default function SyncPanelDiagram({ project, result, shown }: {
   project: Project;
@@ -149,8 +149,8 @@ export default function SyncPanelDiagram({ project, result, shown }: {
   const frame = (id: string, x1: number, x2: number, y1: number, y2: number) => shown?.id === id && (
     <rect data-shown="" x={x1 - 8} y={y1} width={x2 - x1 + 16} height={y2 - y1} rx={6} fill={ACC} fillOpacity={0.08} stroke={ACC} strokeWidth={1.4} />
   );
-  const { breaker, riser } = g.coupler ?? {};
-  /** The outline of a cubicle between the sections; the picked one is framed like any other. */
+  const { breaker } = g.coupler ?? {};
+  /** The outline of the bus section cubicle; when picked it is framed like any other. */
   const cubicle = (c: { row: { cubicle: { id: string } }; x: number; half: number }) => {
     const w = c.half + SYNC_FRAME, y1 = R.name - 24, y2 = R.bus + 56;
     return frame(c.row.cubicle.id, c.x - w + 8, c.x + w - 8, y1, y2)
@@ -192,12 +192,6 @@ export default function SyncPanelDiagram({ project, result, shown }: {
                 <Tag no={breaker.row.no} name={breaker.row.name} x={breaker.x} y={R.name} anchor="middle" />
                 <text x={breaker.x} y={R.bus + 28} textAnchor="middle" style={{ fill: MUT, fontSize: 11 }}>{breaker.rating}{breaker.rating && breaker.ct && ' · '}<tspan style={{ fill: CUR }}>{breaker.ct}</tspan></text>
                 <text x={breaker.x} y={R.bus + 43} textAnchor="middle" style={{ fill: result.normal === 'open' ? LOCK : INK, fontSize: 11 }}>{breaker.position}</text>
-              </g>
-            )}
-            {riser && (
-              <g data-cubicle={riser.row.cubicle.id}>
-                {cubicle(riser)}
-                <Tag no={riser.row.no} name={riser.row.name} x={riser.x} y={R.name} anchor="middle" />
               </g>
             )}
           </g>

@@ -4,7 +4,7 @@ import { mergeSuggestion, suggestCubicles, syncPanelsOf } from '../calc/mvSyncPa
 /** Pure edit operations on MV synchronising panels. Every function returns a new Project
  * without mutating the input; an unknown panel or cubicle id returns the same Project object. */
 
-const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section', 'bus-riser']);
+const FIXED_TYPES: ReadonlySet<MvSyncCubicleType> = new Set(['bus-section']);
 
 function applyPatch<T extends object>(obj: T, patch: NoInfer<Partial<T>>): T {
   const next = { ...obj } as Record<string, unknown>;
@@ -54,7 +54,7 @@ export function writeDown(project: Project, panelId: string): Project {
 
 /** Patch panel-level settings; a field patched to `undefined` is deleted (reverting to the suggested value).
  * A panel still on its suggested cubicles stays so. On a written-down panel a change to one section takes out the bus section
- * and riser and puts every cubicle on section A; a change to two adds what is missing. */
+ * breaker and puts every cubicle on section A; a change to two adds what is missing. */
 export function patchSyncPanel(project: Project, panelId: string, patch: Partial<Omit<MvSyncPanel, 'id'>>): Project {
   const found = findPanel(project, panelId);
   if (!found) return project;
@@ -82,14 +82,6 @@ function insertIndexFor(cubicles: readonly MvSyncCubicle[], type: MvSyncCubicleT
   if (type === 'bus-section') {
     const lastA = lastIndex(cubicles, (c) => c.section === 'A' && !FIXED_TYPES.has(c.type));
     if (lastA >= 0) return lastA + 1;
-    const riser = cubicles.findIndex((c) => c.type === 'bus-riser');
-    if (riser >= 0) return riser;
-    const firstB = cubicles.findIndex((c) => c.section === 'B');
-    return firstB >= 0 ? firstB : cubicles.length;
-  }
-  if (type === 'bus-riser') {
-    const sec = cubicles.findIndex((c) => c.type === 'bus-section');
-    if (sec >= 0) return sec + 1;
     const firstB = cubicles.findIndex((c) => c.section === 'B');
     return firstB >= 0 ? firstB : cubicles.length;
   }
@@ -97,8 +89,6 @@ function insertIndexFor(cubicles: readonly MvSyncCubicle[], type: MvSyncCubicleT
     const lastGen = lastIndex(cubicles, (c) => c.type === 'generator' && c.section === section);
     if (lastGen >= 0) return lastGen + 1;
     if (section === 'A') return 0;
-    const riser = cubicles.findIndex((c) => c.type === 'bus-riser');
-    if (riser >= 0) return riser + 1;
     const firstB = cubicles.findIndex((c) => c.section === 'B');
     return firstB >= 0 ? firstB : cubicles.length;
   }
@@ -129,7 +119,6 @@ export function addCubicle(project: Project, panelId: string, type: MvSyncCubicl
     : type === 'outgoing' ? 'out'
       : type === 'bus-vt' ? 'vt'
         : type === 'bus-section' ? 'section'
-          : type === 'bus-riser' ? 'riser'
             : 'spare';
   const base = FIXED_TYPES.has(type) ? prefix : `${prefix}:${section}`;
   const id = uniqueId(new Set(cubicles.map((c) => c.id)), base);
@@ -139,7 +128,7 @@ export function addCubicle(project: Project, panelId: string, type: MvSyncCubicl
 }
 
 /** Duplicate a cubicle right after itself. A duplicated generator loses its `sourceId` and `setNo`;
- * `bus-section` and `bus-riser` cannot be duplicated. */
+ * a `bus-section` cannot be duplicated. */
 export function duplicateCubicle(project: Project, panelId: string, cubicleId: string): Project {
   const found = findPanel(project, panelId);
   if (!found) return project;
@@ -188,7 +177,7 @@ export function moveCubicle(project: Project, panelId: string, cubicleId: string
   return savePanel(project, { ...found, cubicles });
 }
 
-/** Move a cubicle to the other bus section. `bus-section` and `bus-riser` cannot be moved. */
+/** Move a cubicle to the other bus section. a `bus-section` cannot be moved. */
 export function moveToSection(project: Project, panelId: string, cubicleId: string, section: 'A' | 'B'): Project {
   const found = findPanel(project, panelId);
   if (!found) return project;
@@ -204,7 +193,7 @@ export function moveToSection(project: Project, panelId: string, cubicleId: stri
   return savePanel(project, { ...found, cubicles });
 }
 
-/** Merge suggested missing cubicles (sets, bus VTs, bus section/riser) into the panel without removing or altering stored ones. */
+/** Merge suggested missing cubicles (sets, bus VTs, bus section) into the panel without removing or altering stored ones. */
 export function suggestPanels(project: Project, panelId: string): Project {
   const found = findPanel(project, panelId);
   if (!found) return project;
