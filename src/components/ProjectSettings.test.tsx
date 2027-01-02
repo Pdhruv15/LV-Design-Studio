@@ -29,7 +29,7 @@ describe('Project settings: six tabs', () => {
     const all = ['General', 'Cables', 'Faults & motors', 'Sizing', 'Forms', 'Load schedule'].flatMap((name) => { openTab(name); return labels(); });
     expect(all).toEqual([
       'Project name', 'System voltage (V, phase-phase)', 'Frequency', 'Per-unit base power (MVA)', 'Auto-run calculations on every change',
-      'Design ambient (°C)', 'Ground temperature (°C)', 'Soil resistivity (K·m/W)', 'Voltage drop limit (%)', 'Conductor temperature for voltage drop', 'Cable data by type', 'Final design: require manufacturer cable data',
+      'Design ambient (°C)', 'Ground temperature (°C)', 'Soil resistivity (K·m/W)', 'Voltage drop limit (%)', 'Single-phase limit (A)', 'Conductor temperature for voltage drop', 'Cable data by type', 'Final design: require manufacturer cable data',
       'Earth fault trip margin (If ÷ Ia)', 'Motor dip limit, terminals (%)', 'Motor dip limit, busbar (%)', 'Grading margin, relays (s)', 'Grading margin, fuse / LV breaker (s)', 'Transformer inrush (× FLC)', 'Inrush time (s)', 'Include running motors in fault levels',
       'Power factor target', 'Future load growth (%)', 'Transformer max loading (%)', 'Generator max loading (%)', 'Transformer size list', "Use each panel's diversity factor for its incomer current",
       'Owner', 'Consultant', 'Consultant / contractor (footer)', 'Project number', 'Plot no.', 'Area', 'Tel', 'Fax', 'Planned completion date', 'Total built-up area (m²)', 'Demand factor for maximum demand',

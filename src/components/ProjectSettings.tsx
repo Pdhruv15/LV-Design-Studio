@@ -1,3 +1,4 @@
+import { DEFAULT_SINGLE_PHASE_LIMIT_A } from '../calc/singlePhaseLimit';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { builtUpAreaOf } from '../calc/building';
 import { txGenPlanOf, txGenSizeList } from '../calc/txGen';
@@ -118,6 +119,7 @@ export default function ProjectSettings({ project, onSave, onClose, onKeepCopy }
             <label title="Buried cables (installation D1 / D2). Blank = IEC reference 20 °C, flagged in To do">Ground temperature (°C)<input type="number" step="1" min="10" max="50" placeholder="20 (IEC reference)" value={p.groundTempC ?? ''} onChange={(e) => set('groundTempC', e.target.value === '' ? undefined : +e.target.value)} /></label>
             <label title="Buried cables (installation D1 / D2). Blank = IEC reference 2.5 K·m/W, flagged in To do">Soil resistivity (K·m/W)<input type="number" step="0.1" min="0.5" max="3" placeholder="2.5 (IEC reference)" value={p.soilResistivityKmW ?? ''} onChange={(e) => set('soilResistivityKmW', e.target.value === '' ? undefined : +e.target.value)} /></label>
             <label title="From the source to the load. Set it to your authority's requirement">Voltage drop limit (%)<input type="number" step="0.5" min="1" max="10" value={p.vdLimitPct} onChange={(e) => set('vdLimitPct', num(e.target.value, p.vdLimitPct))} /></label>
+            <label title="A board on a single-phase supply above this current gets a warning to consider three-phase. Set it to your authority's requirement">Single-phase limit (A)<input type="number" step="1" min="1" placeholder={String(DEFAULT_SINGLE_PHASE_LIMIT_A)} value={p.singlePhaseLimitA ?? ''} onChange={(e) => set('singlePhaseLimitA', e.target.value === '' ? undefined : num(e.target.value, p.singlePhaseLimitA ?? DEFAULT_SINGLE_PHASE_LIMIT_A))} /></label>
             <label className="wide">Conductor temperature for voltage drop
               <select value={p.vdTempC ?? ''} onChange={(e) => set('vdTempC', e.target.value === '' ? undefined : +e.target.value)}>
                 <option value="">Standard (R20 × 1.2)</option><option value={20}>20 °C</option><option value={70}>70 °C — PVC</option><option value={90}>90 °C — XLPE</option>

@@ -1,0 +1,4 @@
+{
+  "title": "Warning for a single-phase board above 40 A",
+  "text": "A board on a single-phase (2-core) supply that carries more than 40 A now gets a warning to consider three-phase, in To do and in Board properties. It changes no calculation. Set another limit in Project settings, Cables, to suit your supply authority."
+}
