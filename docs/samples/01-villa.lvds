@@ -334,9 +334,9 @@
       "name": "Living room, hall and corridor lighting",
       "room": "Living room, hall and corridor lighting",
       "points": {
-        "ltg": 24
+        "ltg": 23
       },
-      "loadKw": 1.44,
+      "loadKw": 1.38,
       "demandFactor": 1,
       "powerFactor": 0.9,
       "lengthM": 18,
@@ -721,9 +721,9 @@
       "room": "Bedroom 2 and bathroom lighting",
       "points": {
         "exfan": 1,
-        "ltg": 16
+        "ltg": 12
       },
-      "loadKw": 1,
+      "loadKw": 0.76,
       "demandFactor": 1,
       "powerFactor": 0.9,
       "lengthM": 20,
@@ -897,9 +897,9 @@
       "name": "Family lounge sockets",
       "room": "Family lounge sockets",
       "points": {
-        "s13": 6
+        "s13": 5
       },
-      "loadKw": 1.5,
+      "loadKw": 1.25,
       "demandFactor": 1,
       "powerFactor": 0.9,
       "lengthM": 16,
@@ -2000,7 +2000,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 0.91,
+      "x": 0.99,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2015,7 +2015,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 2.53,
+      "x": 2.77,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2030,7 +2030,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 4.15,
+      "x": 4.55,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2045,7 +2045,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 5.76,
+      "x": 6.33,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2060,7 +2060,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 7.38,
+      "x": 8.11,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2075,7 +2075,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 9,
+      "x": 9.89,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2090,7 +2090,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 10.62,
+      "x": 11.67,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2105,7 +2105,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 12.24,
+      "x": 13.45,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2120,7 +2120,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 13.85,
+      "x": 15.23,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2135,7 +2135,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 15.47,
+      "x": 17.01,
       "y": 6.3,
       "luminaire": {
         "id": "dl10",
@@ -2147,11 +2147,11 @@
     {
       "id": "P33",
       "type": "ltg",
-      "feederId": "DB-GF-Y1",
+      "feederId": "DB-GF-Y2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 17.09,
-      "y": 6.3,
+      "x": 0.9,
+      "y": 8.05,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -2165,7 +2165,7 @@
       "feederId": "DB-GF-Y2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 0.9,
+      "x": 2.5,
       "y": 8.05,
       "luminaire": {
         "id": "dl10",
@@ -2180,8 +2180,8 @@
       "feederId": "DB-GF-Y2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 2.5,
-      "y": 8.05,
+      "x": 0.9,
+      "y": 9.55,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -2195,7 +2195,7 @@
       "feederId": "DB-GF-Y2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 0.9,
+      "x": 2.5,
       "y": 9.55,
       "luminaire": {
         "id": "dl10",
@@ -2210,8 +2210,8 @@
       "feederId": "DB-GF-Y2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 2.5,
-      "y": 9.55,
+      "x": 0.63,
+      "y": 11.2,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -2225,7 +2225,7 @@
       "feederId": "DB-GF-Y2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 0.63,
+      "x": 1.7,
       "y": 11.2,
       "luminaire": {
         "id": "dl10",
@@ -2240,21 +2240,6 @@
       "feederId": "DB-GF-Y2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 1.7,
-      "y": 11.2,
-      "luminaire": {
-        "id": "dl10",
-        "label": "Downlight 10 W · 1000 lm",
-        "watts": 10,
-        "lumens": 1000
-      }
-    },
-    {
-      "id": "P40",
-      "type": "ltg",
-      "feederId": "DB-GF-Y2",
-      "buildingId": "villa",
-      "levelId": "G",
       "x": 2.77,
       "y": 11.2,
       "luminaire": {
@@ -2265,7 +2250,7 @@
       }
     },
     {
-      "id": "P41",
+      "id": "P40",
       "type": "ltg",
       "feederId": "DB-GF-B2",
       "buildingId": "villa",
@@ -2280,7 +2265,7 @@
       }
     },
     {
-      "id": "P42",
+      "id": "P41",
       "type": "ltg",
       "feederId": "DB-GF-B2",
       "buildingId": "villa",
@@ -2295,7 +2280,7 @@
       }
     },
     {
-      "id": "P43",
+      "id": "P42",
       "type": "ltg",
       "feederId": "DB-GF-B2",
       "buildingId": "villa",
@@ -2310,12 +2295,27 @@
       }
     },
     {
-      "id": "P44",
+      "id": "P43",
       "type": "ltg",
       "feederId": "DB-GF-R2",
       "buildingId": "villa",
       "levelId": "G",
       "x": 4.3,
+      "y": 8.07,
+      "luminaire": {
+        "id": "dl10",
+        "label": "Downlight 10 W · 1000 lm",
+        "watts": 10,
+        "lumens": 1000
+      }
+    },
+    {
+      "id": "P44",
+      "type": "ltg",
+      "feederId": "DB-GF-R2",
+      "buildingId": "villa",
+      "levelId": "G",
+      "x": 5.9,
       "y": 8.07,
       "luminaire": {
         "id": "dl10",
@@ -2330,8 +2330,8 @@
       "feederId": "DB-GF-R2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 5.9,
-      "y": 8.07,
+      "x": 4.3,
+      "y": 9.6,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -2345,7 +2345,7 @@
       "feederId": "DB-GF-R2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 4.3,
+      "x": 5.9,
       "y": 9.6,
       "luminaire": {
         "id": "dl10",
@@ -2360,8 +2360,8 @@
       "feederId": "DB-GF-R2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 5.9,
-      "y": 9.6,
+      "x": 4.3,
+      "y": 11.13,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -2375,7 +2375,7 @@
       "feederId": "DB-GF-R2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 4.3,
+      "x": 5.9,
       "y": 11.13,
       "luminaire": {
         "id": "dl10",
@@ -2390,21 +2390,6 @@
       "feederId": "DB-GF-R2",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 5.9,
-      "y": 11.13,
-      "luminaire": {
-        "id": "dl10",
-        "label": "Downlight 10 W · 1000 lm",
-        "watts": 10,
-        "lumens": 1000
-      }
-    },
-    {
-      "id": "P50",
-      "type": "ltg",
-      "feederId": "DB-GF-R2",
-      "buildingId": "villa",
-      "levelId": "G",
       "x": 4.03,
       "y": 13,
       "luminaire": {
@@ -2415,7 +2400,7 @@
       }
     },
     {
-      "id": "P51",
+      "id": "P50",
       "type": "ltg",
       "feederId": "DB-GF-R2",
       "buildingId": "villa",
@@ -2430,7 +2415,7 @@
       }
     },
     {
-      "id": "P52",
+      "id": "P51",
       "type": "ltg",
       "feederId": "DB-GF-R2",
       "buildingId": "villa",
@@ -2445,12 +2430,27 @@
       }
     },
     {
-      "id": "P53",
+      "id": "P52",
       "type": "ltg",
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
       "x": 7.6,
+      "y": 7.96,
+      "luminaire": {
+        "id": "dl18",
+        "label": "Downlight 18 W · 1800 lm",
+        "watts": 18,
+        "lumens": 1800
+      }
+    },
+    {
+      "id": "P53",
+      "type": "ltg",
+      "feederId": "DB-GF-B1",
+      "buildingId": "villa",
+      "levelId": "G",
+      "x": 9,
       "y": 7.96,
       "luminaire": {
         "id": "dl18",
@@ -2465,8 +2465,8 @@
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 9,
-      "y": 7.96,
+      "x": 7.6,
+      "y": 9.28,
       "luminaire": {
         "id": "dl18",
         "label": "Downlight 18 W · 1800 lm",
@@ -2480,7 +2480,7 @@
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 7.6,
+      "x": 9,
       "y": 9.28,
       "luminaire": {
         "id": "dl18",
@@ -2495,8 +2495,8 @@
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 9,
-      "y": 9.28,
+      "x": 7.6,
+      "y": 10.6,
       "luminaire": {
         "id": "dl18",
         "label": "Downlight 18 W · 1800 lm",
@@ -2510,7 +2510,7 @@
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 7.6,
+      "x": 9,
       "y": 10.6,
       "luminaire": {
         "id": "dl18",
@@ -2525,8 +2525,8 @@
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 9,
-      "y": 10.6,
+      "x": 7.6,
+      "y": 11.92,
       "luminaire": {
         "id": "dl18",
         "label": "Downlight 18 W · 1800 lm",
@@ -2540,7 +2540,7 @@
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 7.6,
+      "x": 9,
       "y": 11.92,
       "luminaire": {
         "id": "dl18",
@@ -2555,8 +2555,8 @@
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 9,
-      "y": 11.92,
+      "x": 7.6,
+      "y": 13.24,
       "luminaire": {
         "id": "dl18",
         "label": "Downlight 18 W · 1800 lm",
@@ -2570,7 +2570,7 @@
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 7.6,
+      "x": 9,
       "y": 13.24,
       "luminaire": {
         "id": "dl18",
@@ -2585,21 +2585,6 @@
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 9,
-      "y": 13.24,
-      "luminaire": {
-        "id": "dl18",
-        "label": "Downlight 18 W · 1800 lm",
-        "watts": 18,
-        "lumens": 1800
-      }
-    },
-    {
-      "id": "P63",
-      "type": "ltg",
-      "feederId": "DB-GF-B1",
-      "buildingId": "villa",
-      "levelId": "G",
       "x": 10.55,
       "y": 12.7,
       "luminaire": {
@@ -2610,7 +2595,7 @@
       }
     },
     {
-      "id": "P64",
+      "id": "P63",
       "type": "ltg",
       "feederId": "DB-GF-B1",
       "buildingId": "villa",
@@ -2625,12 +2610,27 @@
       }
     },
     {
-      "id": "P65",
+      "id": "P64",
       "type": "ltg",
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
       "x": 13.57,
+      "y": 8.4,
+      "luminaire": {
+        "id": "dl18",
+        "label": "Downlight 18 W · 1800 lm",
+        "watts": 18,
+        "lumens": 1800
+      }
+    },
+    {
+      "id": "P65",
+      "type": "ltg",
+      "feederId": "DB-GF-Y1",
+      "buildingId": "villa",
+      "levelId": "G",
+      "x": 15.3,
       "y": 8.4,
       "luminaire": {
         "id": "dl18",
@@ -2645,7 +2645,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 15.3,
+      "x": 17.03,
       "y": 8.4,
       "luminaire": {
         "id": "dl18",
@@ -2660,8 +2660,8 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 17.03,
-      "y": 8.4,
+      "x": 13.57,
+      "y": 10.6,
       "luminaire": {
         "id": "dl18",
         "label": "Downlight 18 W · 1800 lm",
@@ -2675,7 +2675,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 13.57,
+      "x": 15.3,
       "y": 10.6,
       "luminaire": {
         "id": "dl18",
@@ -2690,7 +2690,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 15.3,
+      "x": 17.03,
       "y": 10.6,
       "luminaire": {
         "id": "dl18",
@@ -2705,8 +2705,8 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 17.03,
-      "y": 10.6,
+      "x": 13.57,
+      "y": 12.8,
       "luminaire": {
         "id": "dl18",
         "label": "Downlight 18 W · 1800 lm",
@@ -2720,7 +2720,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 13.57,
+      "x": 15.3,
       "y": 12.8,
       "luminaire": {
         "id": "dl18",
@@ -2735,7 +2735,7 @@
       "feederId": "DB-GF-Y1",
       "buildingId": "villa",
       "levelId": "G",
-      "x": 15.3,
+      "x": 17.03,
       "y": 12.8,
       "luminaire": {
         "id": "dl18",
@@ -2747,11 +2747,11 @@
     {
       "id": "P73",
       "type": "ltg",
-      "feederId": "DB-GF-Y1",
+      "feederId": "DB-FF-B1",
       "buildingId": "villa",
-      "levelId": "G",
-      "x": 17.03,
-      "y": 12.8,
+      "levelId": "1",
+      "x": 13.07,
+      "y": 1.4,
       "luminaire": {
         "id": "dl18",
         "label": "Downlight 18 W · 1800 lm",
@@ -2765,7 +2765,7 @@
       "feederId": "DB-FF-B1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 13.07,
+      "x": 15,
       "y": 1.4,
       "luminaire": {
         "id": "dl18",
@@ -2780,7 +2780,7 @@
       "feederId": "DB-FF-B1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 15,
+      "x": 16.93,
       "y": 1.4,
       "luminaire": {
         "id": "dl18",
@@ -2795,21 +2795,6 @@
       "feederId": "DB-FF-B1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 16.93,
-      "y": 1.4,
-      "luminaire": {
-        "id": "dl18",
-        "label": "Downlight 18 W · 1800 lm",
-        "watts": 18,
-        "lumens": 1800
-      }
-    },
-    {
-      "id": "P77",
-      "type": "ltg",
-      "feederId": "DB-FF-B1",
-      "buildingId": "villa",
-      "levelId": "1",
       "x": 13.07,
       "y": 4,
       "luminaire": {
@@ -2820,7 +2805,7 @@
       }
     },
     {
-      "id": "P78",
+      "id": "P77",
       "type": "ltg",
       "feederId": "DB-FF-B1",
       "buildingId": "villa",
@@ -2835,7 +2820,7 @@
       }
     },
     {
-      "id": "P79",
+      "id": "P78",
       "type": "ltg",
       "feederId": "DB-FF-B1",
       "buildingId": "villa",
@@ -2850,7 +2835,7 @@
       }
     },
     {
-      "id": "P80",
+      "id": "P79",
       "type": "ltg",
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
@@ -2865,7 +2850,7 @@
       }
     },
     {
-      "id": "P81",
+      "id": "P80",
       "type": "ltg",
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
@@ -2880,7 +2865,7 @@
       }
     },
     {
-      "id": "P82",
+      "id": "P81",
       "type": "ltg",
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
@@ -2895,7 +2880,7 @@
       }
     },
     {
-      "id": "P83",
+      "id": "P82",
       "type": "ltg",
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
@@ -2910,7 +2895,7 @@
       }
     },
     {
-      "id": "P84",
+      "id": "P83",
       "type": "ltg",
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
@@ -2925,7 +2910,7 @@
       }
     },
     {
-      "id": "P85",
+      "id": "P84",
       "type": "ltg",
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
@@ -2940,7 +2925,7 @@
       }
     },
     {
-      "id": "P86",
+      "id": "P85",
       "type": "ltg",
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
@@ -2955,7 +2940,7 @@
       }
     },
     {
-      "id": "P87",
+      "id": "P86",
       "type": "ltg",
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
@@ -2970,12 +2955,27 @@
       }
     },
     {
-      "id": "P88",
+      "id": "P87",
       "type": "ltg",
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
       "levelId": "1",
       "x": 10.55,
+      "y": 8.3,
+      "luminaire": {
+        "id": "dl10",
+        "label": "Downlight 10 W · 1000 lm",
+        "watts": 10,
+        "lumens": 1000
+      }
+    },
+    {
+      "id": "P88",
+      "type": "ltg",
+      "feederId": "DB-FF-Y2",
+      "buildingId": "villa",
+      "levelId": "1",
+      "x": 11.85,
       "y": 8.3,
       "luminaire": {
         "id": "dl10",
@@ -2990,8 +2990,8 @@
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 11.85,
-      "y": 8.3,
+      "x": 10.55,
+      "y": 10.3,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3005,7 +3005,7 @@
       "feederId": "DB-FF-Y2",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 10.55,
+      "x": 11.85,
       "y": 10.3,
       "luminaire": {
         "id": "dl10",
@@ -3017,11 +3017,11 @@
     {
       "id": "P91",
       "type": "ltg",
-      "feederId": "DB-FF-Y2",
+      "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 11.85,
-      "y": 10.3,
+      "x": 13.57,
+      "y": 8.4,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3035,7 +3035,7 @@
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 13.57,
+      "x": 15.3,
       "y": 8.4,
       "luminaire": {
         "id": "dl10",
@@ -3050,7 +3050,7 @@
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 15.3,
+      "x": 17.03,
       "y": 8.4,
       "luminaire": {
         "id": "dl10",
@@ -3065,8 +3065,8 @@
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 17.03,
-      "y": 8.4,
+      "x": 13.57,
+      "y": 10.6,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3080,7 +3080,7 @@
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 13.57,
+      "x": 15.3,
       "y": 10.6,
       "luminaire": {
         "id": "dl10",
@@ -3095,7 +3095,7 @@
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 15.3,
+      "x": 17.03,
       "y": 10.6,
       "luminaire": {
         "id": "dl10",
@@ -3110,21 +3110,6 @@
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 17.03,
-      "y": 10.6,
-      "luminaire": {
-        "id": "dl10",
-        "label": "Downlight 10 W · 1000 lm",
-        "watts": 10,
-        "lumens": 1000
-      }
-    },
-    {
-      "id": "P98",
-      "type": "ltg",
-      "feederId": "DB-FF-R1",
-      "buildingId": "villa",
-      "levelId": "1",
       "x": 13.57,
       "y": 12.8,
       "luminaire": {
@@ -3135,7 +3120,7 @@
       }
     },
     {
-      "id": "P99",
+      "id": "P98",
       "type": "ltg",
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
@@ -3150,7 +3135,7 @@
       }
     },
     {
-      "id": "P100",
+      "id": "P99",
       "type": "ltg",
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
@@ -3165,12 +3150,27 @@
       }
     },
     {
-      "id": "P101",
+      "id": "P100",
       "type": "ltg",
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
       "x": 10.55,
+      "y": 12.1,
+      "luminaire": {
+        "id": "dl10",
+        "label": "Downlight 10 W · 1000 lm",
+        "watts": 10,
+        "lumens": 1000
+      }
+    },
+    {
+      "id": "P101",
+      "type": "ltg",
+      "feederId": "DB-FF-R1",
+      "buildingId": "villa",
+      "levelId": "1",
+      "x": 11.85,
       "y": 12.1,
       "luminaire": {
         "id": "dl10",
@@ -3185,8 +3185,8 @@
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 11.85,
-      "y": 12.1,
+      "x": 10.55,
+      "y": 13.3,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3200,7 +3200,7 @@
       "feederId": "DB-FF-R1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 10.55,
+      "x": 11.85,
       "y": 13.3,
       "luminaire": {
         "id": "dl10",
@@ -3212,11 +3212,11 @@
     {
       "id": "P104",
       "type": "ltg",
-      "feederId": "DB-FF-R1",
+      "feederId": "DB-FF-Y1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 11.85,
-      "y": 13.3,
+      "x": 6.1,
+      "y": 8.13,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3230,7 +3230,7 @@
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 5.7,
+      "x": 8.5,
       "y": 8.13,
       "luminaire": {
         "id": "dl10",
@@ -3245,8 +3245,8 @@
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 7.3,
-      "y": 8.13,
+      "x": 6.1,
+      "y": 9.78,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3260,8 +3260,8 @@
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 8.9,
-      "y": 8.13,
+      "x": 8.5,
+      "y": 9.78,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3275,8 +3275,8 @@
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 5.7,
-      "y": 9.78,
+      "x": 6.1,
+      "y": 11.43,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3290,8 +3290,8 @@
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 7.3,
-      "y": 9.78,
+      "x": 8.5,
+      "y": 11.43,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3305,8 +3305,8 @@
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 8.9,
-      "y": 9.78,
+      "x": 6.1,
+      "y": 13.08,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3320,8 +3320,8 @@
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
       "levelId": "1",
-      "x": 5.7,
-      "y": 11.43,
+      "x": 8.5,
+      "y": 13.08,
       "luminaire": {
         "id": "dl10",
         "label": "Downlight 10 W · 1000 lm",
@@ -3331,81 +3331,6 @@
     },
     {
       "id": "P112",
-      "type": "ltg",
-      "feederId": "DB-FF-Y1",
-      "buildingId": "villa",
-      "levelId": "1",
-      "x": 7.3,
-      "y": 11.43,
-      "luminaire": {
-        "id": "dl10",
-        "label": "Downlight 10 W · 1000 lm",
-        "watts": 10,
-        "lumens": 1000
-      }
-    },
-    {
-      "id": "P113",
-      "type": "ltg",
-      "feederId": "DB-FF-Y1",
-      "buildingId": "villa",
-      "levelId": "1",
-      "x": 8.9,
-      "y": 11.43,
-      "luminaire": {
-        "id": "dl10",
-        "label": "Downlight 10 W · 1000 lm",
-        "watts": 10,
-        "lumens": 1000
-      }
-    },
-    {
-      "id": "P114",
-      "type": "ltg",
-      "feederId": "DB-FF-Y1",
-      "buildingId": "villa",
-      "levelId": "1",
-      "x": 5.7,
-      "y": 13.08,
-      "luminaire": {
-        "id": "dl10",
-        "label": "Downlight 10 W · 1000 lm",
-        "watts": 10,
-        "lumens": 1000
-      }
-    },
-    {
-      "id": "P115",
-      "type": "ltg",
-      "feederId": "DB-FF-Y1",
-      "buildingId": "villa",
-      "levelId": "1",
-      "x": 7.3,
-      "y": 13.08,
-      "luminaire": {
-        "id": "dl10",
-        "label": "Downlight 10 W · 1000 lm",
-        "watts": 10,
-        "lumens": 1000
-      }
-    },
-    {
-      "id": "P116",
-      "type": "ltg",
-      "feederId": "DB-FF-Y1",
-      "buildingId": "villa",
-      "levelId": "1",
-      "x": 8.9,
-      "y": 13.08,
-      "luminaire": {
-        "id": "dl10",
-        "label": "Downlight 10 W · 1000 lm",
-        "watts": 10,
-        "lumens": 1000
-      }
-    },
-    {
-      "id": "P117",
       "type": "ltg",
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
@@ -3420,7 +3345,7 @@
       }
     },
     {
-      "id": "P118",
+      "id": "P113",
       "type": "ltg",
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
@@ -3435,7 +3360,7 @@
       }
     },
     {
-      "id": "P119",
+      "id": "P114",
       "type": "ltg",
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
@@ -3450,7 +3375,7 @@
       }
     },
     {
-      "id": "P120",
+      "id": "P115",
       "type": "ltg",
       "feederId": "DB-FF-Y1",
       "buildingId": "villa",
@@ -3850,7 +3775,7 @@
                 ],
                 [
                   "Connected load",
-                  "68.27 kW"
+                  "67.72 kW"
                 ],
                 [
                   "Roof board (air conditioning)",
@@ -3858,11 +3783,11 @@
                 ],
                 [
                   "Ground floor board",
-                  "29.19 kW"
+                  "29.13 kW"
                 ],
                 [
                   "First floor board",
-                  "14.58 kW"
+                  "14.09 kW"
                 ],
                 [
                   "Prospective fault current at the supply",
@@ -4409,7 +4334,7 @@
                 ],
                 [
                   "Downlight 10 W · 1000 lm",
-                  "80"
+                  "75"
                 ]
               ]
             }
@@ -4504,7 +4429,7 @@
           {
             "id": "C125",
             "kind": "clause",
-            "text": "There shall be 50 socket-outlets of 13 A and 2 of 15 A, at the positions agreed on the shop drawings and on the circuits in the load schedules."
+            "text": "There shall be 49 socket-outlets of 13 A and 2 of 15 A, at the positions agreed on the shop drawings and on the circuits in the load schedules."
           },
           {
             "id": "C126",
@@ -5038,8 +4963,8 @@
                 [
                   "Ground floor corridor",
                   "100",
-                  "114",
-                  "11 × Downlight 10 W · 1000 lm"
+                  "104",
+                  "10 × Downlight 10 W · 1000 lm"
                 ],
                 [
                   "Maid's room",
@@ -5122,8 +5047,8 @@
                 [
                   "Bedroom 2",
                   "100",
-                  "175",
-                  "12 × Downlight 10 W · 1000 lm"
+                  "117",
+                  "8 × Downlight 10 W · 1000 lm"
                 ],
                 [
                   "Bathroom 2",

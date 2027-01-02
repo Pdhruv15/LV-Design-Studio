@@ -1,0 +1,6 @@
+{
+  "title": "Light room keeps emergency lights and places fewer lights",
+  "text": "Replace in Light room no longer removes emergency lights and exit signs, and typing a UF such as 0.6 no longer freezes the app. Rooms get no more lights than an even layout needs, so some show fewer than before. Values that cannot be right give a message. On escape routes, rounded corners now get a direction sign and a fitting, and routes that share an exit get one sign. Check rooms where you used Replace: emergency lights may have been removed. Layouts already placed do not change until you run the tool again.",
+  "action": "cad",
+  "actionLabel": "Open Design CAD"
+}

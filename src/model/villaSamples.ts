@@ -60,7 +60,7 @@ const FIRST: Row[] = [
   ['B3', 'Bedroom 1 sockets', { s13: 6 }, 18, 'sockets'],
   ['R4', 'Corridor sockets', { s13: 4 }, 15, 'sockets'],
   ['B5', 'Bedroom 2 sockets', { s13: 6 }, 20, 'sockets'],
-  ['B4', 'Family lounge sockets', { s13: 6 }, 16, 'sockets']
+  ['B4', 'Family lounge sockets', { s13: 5 }, 16, 'sockets']
 ];
 const spares = (...slots: string[]): SpareWay[] => slots.map((s, i) => ({ id: `sp${i + 1}`, kind: 'spare', phase: s[0] as 'R', way: Number(s.slice(1)), ratingA: 20 }));
 /** The ducted split units on the roof (names short enough for the SLD): name, electrical kW, cable length (m). All three-phase. */

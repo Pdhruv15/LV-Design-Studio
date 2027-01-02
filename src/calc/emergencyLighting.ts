@@ -38,6 +38,7 @@ export interface ExitSign { at: Pt; kind: 'exit' | 'direction' }
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const real = (p: Pt) => Number.isFinite(p[0]) && Number.isFinite(p[1]);
 const round = (p: Pt): Pt => [r2(p[0]), r2(p[1])];
 
 /** Where a point lies along a polyline: the distance along it (chainage), the nearest point and how far off it is. */
@@ -64,12 +65,40 @@ export function pointAt(route: Pt[], s: number): Pt {
   return route[route.length - 1];
 }
 
-/** A change of direction: the route turns by more than this at a vertex (smaller bends are one straight run). */
+/** A change of direction: the route turns by more than this (smaller bends are one straight run). */
 const TURN_DEG = 30;
+/** Bends the same way this close together are one corner: a rounded or cut corner drawn with several points. */
+const CORNER_M = 2;
+/** Points closer together than this are one point clicked twice. */
+const SAME_POINT_M = 0.05;
+/** Turn at b in degrees, positive to the left, −180 to 180. */
 const turnDeg = (a: Pt, b: Pt, c: Pt) => {
   const u = Math.atan2(b[1] - a[1], b[0] - a[0]), v = Math.atan2(c[1] - b[1], c[0] - b[0]);
-  return Math.abs(((v - u + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * (180 / Math.PI);
+  return (((v - u + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * (180 / Math.PI);
 };
+
+/** Where a route changes direction: the point and its chainage. Each bend over `TURN_DEG`, and each group of smaller
+ * bends the same way that together turn by more than that within `CORNER_M` (at the bend nearest the group's middle). */
+function changesOfDirection(route: Pt[]): { at: Pt; s: number }[] {
+  const v: { at: Pt; s: number }[] = [{ at: route[0], s: 0 }];
+  let s = 0;
+  for (let i = 1; i < route.length; i++) {
+    s += dist(route[i - 1], route[i]);
+    if (dist(v[v.length - 1].at, route[i]) > SAME_POINT_M) v.push({ at: route[i], s });
+  }
+  const bends = v.slice(1, -1).map((q, i) => ({ ...q, deg: turnDeg(v[i].at, q.at, v[i + 2].at) }));
+  const out: { at: Pt; s: number }[] = [];
+  for (let i = 0; i < bends.length;) {
+    if (Math.abs(bends[i].deg) > TURN_DEG) { out.push(bends[i++]); continue; }
+    let j = i + 1;
+    while (j < bends.length && Math.abs(bends[j].deg) <= TURN_DEG && bends[j].deg * bends[i].deg > 0 && bends[j].s - bends[j - 1].s <= CORNER_M) j++;
+    const group = bends.slice(i, j);
+    const corner = group.some((x) => Math.abs(group.filter((y) => y.s >= x.s && y.s - x.s <= CORNER_M).reduce((t, y) => t + y.deg, 0)) > TURN_DEG);
+    if (corner) { const mid = (group[0].s + group[group.length - 1].s) / 2; out.push(group.reduce((a, b) => (Math.abs(b.s - mid) < Math.abs(a.s - mid) ? b : a))); }
+    i = j;
+  }
+  return out;
+}
 
 export interface EscapeRouteResult {
   invalid?: string;
@@ -87,8 +116,9 @@ export interface EscapeRouteResult {
  * from any point of the route to a sign is checked against the sign's viewing distance. */
 export function escapeRoute(route: Pt[], fitting: EmergencyFittingData, emphasis: { at: Pt; kind: EmphasisKind }[] = [], signViewM = 30): EscapeRouteResult {
   const lengthM = route.slice(1).reduce((t, q, i) => t + dist(route[i], q), 0);
-  if (route.length < 2 || lengthM <= 0) return { invalid: 'Draw the escape route: at least two points, from the far end to the exit.', lengthM: 0, fittings: [], signs: [], maxGapM: 0, warnings: [] };
-  if (!(fitting.routeSpacingM > 0) || !(fitting.routeEndM >= 0)) return { invalid: 'Give the fitting\'s route spacing from its spacing table.', lengthM, fittings: [], signs: [], maxGapM: 0, warnings: [] };
+  if (route.length < 2 || !route.every(real) || lengthM <= 0) return { invalid: 'Draw the escape route: at least two points, from the far end to the exit.', lengthM: 0, fittings: [], signs: [], maxGapM: 0, warnings: [] };
+  // A spacing that would need thousands of fittings is a value still being typed, or a mistake.
+  if (!(fitting.routeSpacingM > 0) || !(fitting.routeEndM >= 0) || !Number.isFinite(fitting.routeSpacingM + fitting.routeEndM) || lengthM / fitting.routeSpacingM > 5000) return { invalid: 'Give the fitting\'s route spacing from its spacing table.', lengthM, fittings: [], signs: [], maxGapM: 0, warnings: [] };
   // `serves`: the point the fitting is for, which must stay within 2 m of whichever fitting serves it.
   const stops: { s: number; why: FittingWhy; note?: string; serves?: Pt }[] = [];
   const door = route[route.length - 1], exitM = Math.min(fitting.routeEndM, EMPHASIS_REACH_M);
@@ -96,14 +126,11 @@ export function escapeRoute(route: Pt[], fitting: EmergencyFittingData, emphasis
   const one = lengthM <= fitting.routeEndM + exitM, exitS = one ? Math.max(lengthM / 2, lengthM - exitM) : lengthM - exitM;
   if (!one) stops.push({ s: fitting.routeEndM, why: 'end' });
   stops.push({ s: exitS, why: 'end', note: 'exit', serves: door });
-  let s0 = 0;
-  const turns: number[] = [];
-  for (let i = 1; i + 1 < route.length; i++) {
-    s0 += dist(route[i - 1], route[i]);
-    if (turnDeg(route[i - 1], route[i], route[i + 1]) > TURN_DEG) { stops.push({ s: s0, why: 'direction' }); turns.push(i); }
-  }
+  const turns = changesOfDirection(route);
+  for (const t of turns) stops.push({ s: t.s, why: 'direction' });
   const own: EmergencyFitting[] = [];
-  for (const e of emphasis) {
+  const placed = emphasis.filter((e) => real(e.at));
+  for (const e of placed) {
     const p = project(route, e.at);
     if (p.off <= EMPHASIS_REACH_M) stops.push({ s: p.s, why: 'emphasis', note: EMPHASIS_LABEL[e.kind], serves: e.at });
     else own.push({ at: round(e.at), why: 'emphasis', note: `${EMPHASIS_LABEL[e.kind]} — ${p.off.toFixed(1)} m from the route: own fitting` });
@@ -113,7 +140,7 @@ export function escapeRoute(route: Pt[], fitting: EmergencyFittingData, emphasis
   const merged: typeof stops = [];
   for (const x of stops) {
     const last = merged[merged.length - 1];
-    if (!last || x.s - last.s > 0.5 || (x.serves && dist(x.serves, pointAt(route, last.s)) > EMPHASIS_REACH_M + 1e-9)) merged.push(x);
+    if (!last || x.s - last.s > 0.5 || (x.serves && dist(x.serves, pointAt(route, last.s)) > EMPHASIS_REACH_M + 0.011)) merged.push(x);
   }
   const all = [...merged];
   for (let i = 0; i + 1 < merged.length; i++) {
@@ -123,12 +150,12 @@ export function escapeRoute(route: Pt[], fitting: EmergencyFittingData, emphasis
   all.sort((a, b) => a.s - b.s);
   const maxGapM = all.slice(1).reduce((m, x, i) => Math.max(m, x.s - all[i].s), 0);
   const fittings: EmergencyFitting[] = [...all.map((x) => ({ at: round(pointAt(route, x.s)), why: x.why, ...(x.note ? { note: x.note } : {}) })), ...own];
-  const signs: ExitSign[] = [{ at: round(door), kind: 'exit' }, ...turns.map((i) => ({ at: round(route[i]), kind: 'direction' as const }))];
+  const signs: ExitSign[] = [{ at: round(door), kind: 'exit' }, ...turns.map((t) => ({ at: round(t.at), kind: 'direction' as const }))];
   // From any point the nearest sign: the far end to the first sign, and half of each gap between signs.
-  const signS = signs.map((g) => project(route, g.at).s).sort((a, b) => a - b);
+  const signS = [...turns.map((t) => t.s), lengthM];
   const worst = Math.max(signS[0], ...signS.slice(1).map((s, i) => (s - signS[i]) / 2), lengthM - signS[signS.length - 1]);
   const warnings = [
-    ...(worst > signViewM + 1e-9 ? [`A point on the route is ${worst.toFixed(1)} m from the nearest exit sign, more than its ${signViewM} m viewing distance: add a direction sign or use a larger sign.`] : []),
+    ...(!(signViewM > 0) || !Number.isFinite(signViewM) ? ['Give the exit sign height: its viewing distance is not checked.'] : worst > signViewM + 1e-9 ? [`A point on the route is ${worst.toFixed(1)} m from the nearest exit sign, more than its ${signViewM} m viewing distance: add a direction sign or use a larger sign.`] : []),
     ...(own.length ? [`${own.length} point${own.length === 1 ? ' is' : 's are'} more than ${EMPHASIS_REACH_M} m from the route and get${own.length === 1 ? 's its' : ' their'} own fitting.`] : []),
     // A fitting further off the route does not light it, so only those on the route count.
     ...(all.length === 1 ? ['Only one fitting lights this route: if it fails the route is dark. Add a second fitting.'] : [])
@@ -220,9 +247,9 @@ function coverFloor(outline: Pt[], cell: number, grid: Pt[], tiles: Tile[]): Pt[
  * is not a rectangle the points outside it are left out, and fittings are added where the floor is then not covered. */
 export function openArea(outline: Pt[], fitting: EmergencyFittingData): { fittings: EmergencyFitting[]; spacingXM: number; spacingYM: number; areaM2: number; invalid?: string } {
   const areaM2 = Math.abs(polygonArea(outline));
-  if (outline.length < 3 || areaM2 <= 0) return { fittings: [], spacingXM: 0, spacingYM: 0, areaM2, invalid: 'The room has no outline on the plan: pick or trace it first.' };
+  if (outline.length < 3 || !outline.every(real) || areaM2 <= 0) return { fittings: [], spacingXM: 0, spacingYM: 0, areaM2, invalid: 'The room has no outline on the plan: pick or trace it first.' };
   const cell = Math.min(fitting.openSpacingM, 2 * fitting.openWallM);
-  if (!(cell > 0)) return { fittings: [], spacingXM: 0, spacingYM: 0, areaM2, invalid: 'Give the fitting\'s open-area spacing from its spacing table.' };
+  if (!(cell > 0) || !Number.isFinite(fitting.openSpacingM + fitting.openWallM)) return { fittings: [], spacingXM: 0, spacingYM: 0, areaM2, invalid: 'Give the fitting\'s open-area spacing from its spacing table.' };
   const xs = outline.map((q) => q[0]), ys = outline.map((q) => q[1]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const nx = Math.max(1, Math.ceil((x1 - x0) / cell - 1e-9)), ny = Math.max(1, Math.ceil((y1 - y0) / cell - 1e-9));
@@ -234,7 +261,9 @@ export function openArea(outline: Pt[], fitting: EmergencyFittingData): { fittin
   const step = Math.max(0.25, Math.sqrt(areaM2) / (outline.length > 24 ? 40 : 80)); // coarser for a curved outline
   // A spacing this small for the room is a value still being typed, or a mistake.
   if (step > cell / 4) return { fittings: [], spacingXM: 0, spacingYM: 0, areaM2, invalid: `The open-area spacing is too small for a room of ${Math.round(areaM2)} m²: check the spacing table values.` };
-  const fittings = coverFloor(outline, cell, grid, floorTiles(outline, step)).map((at) => ({ at: round(at), why: 'open-area' as const }));
+  // In a rectangle the grid covers the floor by itself: each cell is no larger than one fitting covers.
+  const rectangle = Math.abs((x1 - x0) * (y1 - y0) - areaM2) <= 1e-6 * areaM2;
+  const fittings = (rectangle ? grid : coverFloor(outline, cell, grid, floorTiles(outline, step))).map((at) => ({ at: round(at), why: 'open-area' as const }));
   return { fittings, spacingXM: (x1 - x0) / nx, spacingYM: (y1 - y0) / ny, areaM2 };
 }
 
@@ -253,14 +282,30 @@ export interface EmergencyLayout {
   warnings: string[];
 }
 
+/** Fittings or signs of two routes this close together are one. */
+const SHARED_M = 0.5;
+/** Whether a fitting already placed can stand in for the k-th fitting of a route: close to it, and the route's spacing,
+ * its two ends and its points of emphasis are still met from there. */
+function servesAs(g: EmergencyFitting, k: number, all: EmergencyFitting[], route: Pt[], emphasis: { at: Pt }[], fitting: EmergencyFittingData): boolean {
+  const f = all[k], slack = 0.011; // positions are rounded to 1 cm
+  if (dist(g.at, f.at) > SHARED_M) return false;
+  if (dist(g.at, f.at) <= slack) return true;
+  const within = (p: Pt, m: number) => dist(g.at, p) <= m + slack;
+  return (k > 0 ? within(all[k - 1].at, fitting.routeSpacingM) : within(route[0], fitting.routeEndM))
+    && (k + 1 < all.length ? within(all[k + 1].at, fitting.routeSpacingM) : within(route[route.length - 1], EMPHASIS_REACH_M))
+    && emphasis.every((e) => dist(f.at, e.at) > EMPHASIS_REACH_M + slack || within(e.at, EMPHASIS_REACH_M));
+}
+
 /** A level's emergency lighting: every escape route (each point of emphasis goes to the route nearest to it, or gets
- * its own fitting when no route is within 2 m), and the open areas. */
+ * its own fitting when no route is within 2 m), and the open areas. Where routes share a stretch or an exit, a fitting
+ * or sign already there is not placed again. */
 export function emergencyLayout(routes: Pt[][], emphasis: { at: Pt; kind: EmphasisKind }[], open: { name: string; outline: Pt[] }[], fitting: EmergencyFittingData, signViewM = 30): EmergencyLayout {
   const out: EmergencyLayout = { fittings: [], signs: [], lengthM: 0, maxGapM: 0, warnings: [] };
   const drawn = routes.filter((r) => r.length >= 2);
   const mine = drawn.map(() => [] as { at: Pt; kind: EmphasisKind }[]);
   let far = 0;
-  for (const e of emphasis) {
+  const lost = emphasis.filter((e) => !real(e.at)).length;
+  for (const e of emphasis.filter((x) => real(x.at))) {
     const near = drawn.map((r, i) => ({ i, off: project(r, e.at).off })).sort((a, b) => a.off - b.off)[0];
     if (near && near.off <= EMPHASIS_REACH_M) mine[near.i].push(e);
     else { out.fittings.push({ at: round(e.at), why: 'emphasis', note: `${EMPHASIS_LABEL[e.kind]} — no escape route within ${EMPHASIS_REACH_M} m: own fitting` }); far++; }
@@ -268,10 +313,13 @@ export function emergencyLayout(routes: Pt[][], emphasis: { at: Pt; kind: Emphas
   drawn.forEach((r, i) => {
     const x = escapeRoute(r, fitting, mine[i], signViewM);
     if (x.invalid) { out.warnings.push(`Route ${i + 1}: ${x.invalid}`); return; }
-    out.fittings.push(...x.fittings); out.signs.push(...x.signs);
+    const before = [...out.fittings];
+    x.fittings.forEach((f, k) => { if (!before.some((g) => servesAs(g, k, x.fittings, r, mine[i], fitting))) out.fittings.push(f); });
+    for (const g of x.signs) if (!out.signs.some((h) => h.kind === g.kind && dist(h.at, g.at) <= SHARED_M)) out.signs.push(g);
     out.lengthM += x.lengthM; out.maxGapM = Math.max(out.maxGapM, x.maxGapM);
     out.warnings.push(...x.warnings.map((w) => (drawn.length > 1 ? `Route ${i + 1}: ${w}` : w)));
   });
+  if (lost) out.warnings.push(`${lost} point${lost === 1 ? '' : 's'} of emphasis ${lost === 1 ? 'has' : 'have'} no position on the plan: mark ${lost === 1 ? 'it' : 'them'} again.`);
   if (far) out.warnings.push(`${far} point${far === 1 ? ' has' : 's have'} no escape route within ${EMPHASIS_REACH_M} m and get${far === 1 ? 's its' : ' their'} own fitting.`);
   for (const o of open) {
     const x = openArea(o.outline, fitting);

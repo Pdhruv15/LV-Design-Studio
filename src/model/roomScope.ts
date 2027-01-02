@@ -23,9 +23,13 @@ export function scopeCounts(p: Project, room: BuildingRoom): Record<RoomScope, n
 export interface RoomLightRow { room: BuildingRoom; points: [number, number][]; lux: number; feederId?: string; /** Why it is left out. */ why?: string }
 export interface RoomLightPlan { rows: RoomLightRow[]; lights: number; rooms: number; circuits: { feeder: Feeder; added: number; after: number }[] }
 
+/** Lights Replace takes off before a room's new ones are placed, each with the circuit it is on. */
+export type OldLights = (room: BuildingRoom) => readonly { id: string; feederId: string }[];
+
 /** The lights of each room on one circuit: the circuit chosen while it has room for the whole room, then the next
- * lighting circuits with room (as nextWithRoom orders them). A room that fits on none is left out, with the reason. */
-export function planRoomLights(circuits: Feeder[], startId: string, rooms: BuildingRoom[], lightsOf: (room: BuildingRoom) => { points: [number, number][]; lux: number } | undefined): RoomLightPlan {
+ * lighting circuits with room (as nextWithRoom orders them). A room that fits on none is left out, with the reason.
+ * `oldOf`: with Replace, the lights that leave the room first, so their places count as free; a room left out keeps its. */
+export function planRoomLights(circuits: Feeder[], startId: string, rooms: BuildingRoom[], lightsOf: (room: BuildingRoom) => { points: [number, number][]; lux: number } | undefined, oldOf?: OldLights): RoomLightPlan {
   const max = pointMax('ltg') as number;
   const start = circuits.find((f) => f.id === startId);
   const counts = new Map(circuits.map((f) => [f.id, f.points?.ltg ?? 0]));
@@ -37,6 +41,7 @@ export function planRoomLights(circuits: Feeder[], startId: string, rooms: Build
     candidates.push(start, ...same.filter((f) => circuits.indexOf(f) > at), ...same.filter((f) => circuits.indexOf(f) < at), ...open.filter((f) => f.boardId !== start.boardId));
   }
   const rows: RoomLightRow[] = [];
+  const gone = new Set<string>(); // rooms can overlap: a light leaves its circuit once
   const used: { feeder: Feeder; added: number; after: number }[] = [];
   for (const room of rooms) {
     const lit = lightsOf(room);
@@ -46,18 +51,22 @@ export function planRoomLights(circuits: Feeder[], startId: string, rooms: Build
     else if (!lit) row.why = 'its lights cannot be worked out';
     else if (lit.points.length > max) row.why = 'needs more than one circuit: light it on its own';
     else {
-      const f = candidates.find((c) => (counts.get(c.id) ?? 0) + lit.points.length <= max);
+      const old = (oldOf?.(room) ?? []).filter((d) => !gone.has(d.id));
+      const left = (id: string) => Math.max(0, (counts.get(id) ?? 0) - old.filter((d) => d.feederId === id).length);
+      const f = candidates.find((c) => left(c.id) + lit.points.length <= max);
       if (!f) row.why = 'no lighting circuit with room';
       else {
         row.feederId = f.id;
+        for (const id of new Set(old.map((d) => d.feederId))) counts.set(id, left(id));
+        for (const d of old) gone.add(d.id);
         counts.set(f.id, (counts.get(f.id) ?? 0) + lit.points.length);
         let u = used.find((x) => x.feeder.id === f.id);
         if (!u) used.push((u = { feeder: f, added: 0, after: 0 }));
         u.added += lit.points.length;
-        u.after = counts.get(f.id)!;
       }
     }
   }
+  for (const u of used) u.after = counts.get(u.feeder.id)!;
   const got = rows.filter((r) => r.feederId);
   return { rows, lights: got.reduce((s, r) => s + r.points.length, 0), rooms: got.length, circuits: used };
 }
@@ -70,7 +79,7 @@ export interface RoomSetPlan { rows: RoomSetRow[]; rooms: number; lights: number
 /** Room devices over several rooms: each room's lights on one lighting circuit (as planRoomLights), its sockets on the
  * power circuit; a room whose preview reached its own limit, that fits on no lighting circuit, or that would take the
  * run over ROOM_SET_MAX is left out, with the reason. */
-export function planRoomSets(circuits: Feeder[], lightingId: string, rooms: BuildingRoom[], of: (room: BuildingRoom) => { lights: [number, number][]; sockets: number; elv: number; limited: boolean } | undefined, lv: boolean): RoomSetPlan {
+export function planRoomSets(circuits: Feeder[], lightingId: string, rooms: BuildingRoom[], of: (room: BuildingRoom) => { lights: [number, number][]; sockets: number; elv: number; limited: boolean } | undefined, lv: boolean, oldOf?: OldLights): RoomSetPlan {
   const got = new Map(rooms.map((r) => [r.id, of(r)]));
   const rows: RoomSetRow[] = rooms.map((room) => {
     const o = got.get(room.id);
@@ -86,7 +95,7 @@ export function planRoomSets(circuits: Feeder[], lightingId: string, rooms: Buil
     if (!lv) return;
     const lit = rows.filter((r) => !r.why && r.lights > 0);
     for (const r of lit) delete r.feederId;
-    const plan = planRoomLights(circuits, lightingId, lit.map((r) => r.room), (room) => ({ points: got.get(room.id)!.lights, lux: 0 }));
+    const plan = planRoomLights(circuits, lightingId, lit.map((r) => r.room), (room) => ({ points: got.get(room.id)!.lights, lux: 0 }), oldOf);
     plan.rows.forEach((p, i) => { lit[i].feederId = p.feederId; lit[i].why = p.why; });
     used = plan.circuits;
   };

@@ -47,6 +47,9 @@ const UF_TABLE: Record<string, number[]> = {
 /** Room index K = L·W ÷ (Hm·(L + W)), Hm = mounting height above the working plane. */
 export const roomIndex = (lengthM: number, widthM: number, hmM: number) => (lengthM * widthM) / (hmM * (lengthM + widthM));
 
+/** The lowest room index of the UF table. Below it the estimate stays at the table's first value, which is too high. */
+export const UF_MIN_K = K_POINTS[0];
+
 /** Indicative UF by linear interpolation in K (clamped to the table ends). */
 export function estimateUf(k: number, reflectance: string): number {
   const row = UF_TABLE[reflectance] ?? UF_TABLE[533];
@@ -63,7 +66,7 @@ export function estimateUf(k: number, reflectance: string): number {
 /** Rows × columns of at least n, with spacing as even as the room allows —
  * a few extra luminaires are accepted to avoid a long single row. */
 export function gridLayout(n: number, lengthM: number, widthM: number): { rows: number; cols: number } {
-  if (n <= 0) return { rows: 0, cols: 0 };
+  if (!(n > 0) || !Number.isFinite(n)) return { rows: 0, cols: 0 };
   let best = { rows: 1, cols: n, score: Infinity };
   for (let rows = 1; rows <= n; rows++) {
     const cols = Math.ceil(n / rows);
@@ -91,16 +94,38 @@ export interface LuxResult {
   totalW: number; wPerM2: number; wPerM2Per100Lux: number;
 }
 
+/** More luminaires than this for one room is a value mistyped, or still being typed: no layout is tried. */
+export const MAX_LUMINAIRES = 20_000;
+
+/** Why the lumen method cannot be worked out with these values, or undefined when it can. */
+export function lumenProblem(x: Pick<LuxInput, 'ceilingM' | 'workPlaneM' | 'suspensionM' | 'targetLux' | 'lumens' | 'watts' | 'mf' | 'uf'>): string | undefined {
+  const positive = (v: number) => Number.isFinite(v) && v > 0, zeroUp = (v: number) => Number.isFinite(v) && v >= 0;
+  if (!positive(x.ceilingM) || !zeroUp(x.suspensionM) || !zeroUp(x.workPlaneM)) return 'Give the ceiling height, and a working plane and suspension of 0 or more.';
+  if (x.ceilingM - x.suspensionM - x.workPlaneM <= 0) return 'The luminaire must be above the working plane (ceiling − suspension − working plane > 0).';
+  if (!positive(x.lumens) || !positive(x.mf) || !positive(x.targetLux)) return 'Give the target lux, the luminaire lumens and the maintenance factor.';
+  if (x.mf > 1) return 'The maintenance factor must be above 0 and no more than 1.';
+  if (x.uf !== undefined && (!positive(x.uf) || x.uf > 1)) return 'The utilisation factor (UF) must be above 0 and no more than 1.';
+  if (!zeroUp(x.watts)) return 'Give the luminaire watts, 0 or more.';
+  return undefined;
+}
+
+/** The message for a room that would need more than MAX_LUMINAIRES. */
+export const tooManyLuminaires = (required: number): string | undefined =>
+  required > MAX_LUMINAIRES ? `More than ${MAX_LUMINAIRES.toLocaleString('en')} luminaires would be needed: check the target lux, lumens, UF and maintenance factor.` : undefined;
+
 /** N = E·A ÷ (Φ·UF·MF), rounded up and laid out as a regular grid. */
 export function lumenMethod(x: LuxInput): LuxResult {
   const areaM2 = x.lengthM * x.widthM;
   const hmM = x.ceilingM - x.suspensionM - x.workPlaneM;
   const empty = { areaM2, hmM, k: NaN, uf: NaN, ufEstimated: false, required: NaN, rows: 0, cols: 0, count: 0, achievedLux: NaN, spacingLM: NaN, spacingWM: NaN, shr: NaN, totalW: NaN, wPerM2: NaN, wPerM2Per100Lux: NaN };
-  if (hmM <= 0) return { ...empty, invalid: 'The luminaire must be above the working plane (ceiling − suspension − working plane > 0).' };
+  const problem = Number.isFinite(areaM2) && x.lengthM > 0 && x.widthM > 0 ? lumenProblem(x) : 'Give the room length and width.';
+  if (problem) return { ...empty, invalid: problem };
   const k = roomIndex(x.lengthM, x.widthM, hmM);
   const ufEstimated = x.uf === undefined;
   const uf = x.uf ?? estimateUf(k, x.reflectance);
   const required = (x.targetLux * areaM2) / (x.lumens * uf * x.mf);
+  const many = tooManyLuminaires(required);
+  if (many) return { ...empty, invalid: many };
   const n = Math.max(1, Math.ceil(required - 1e-9));
   const { rows, cols } = gridLayout(n, x.lengthM, x.widthM);
   const count = rows * cols;

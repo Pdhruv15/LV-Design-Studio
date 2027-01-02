@@ -91,7 +91,7 @@ describe('sample 1: G+1 villa', () => {
       expect(imbalancePct(boardPhaseKw(villa, id)), id).toBeLessThan(PHASE_UNBALANCE_CHECK_PCT);
       expect(elcbGroups(villa, board).map((g) => g.category), id).not.toContain('mixed');
     }
-    expect(boardTotals(villa, 'MDB-1').connectedKw).toBeCloseTo(68.27, 2);
+    expect(boardTotals(villa, 'MDB-1').connectedKw).toBeCloseTo(67.72, 2);
   });
 
   it('the SLD draws the breaker and cable of the load schedule on every feeder', () => {
@@ -157,7 +157,7 @@ describe('sample 1: the studies on the same villa', () => {
     expect(table('Distribution boards').map((r) => [r[0], r[3]])).toEqual(villa.boards.map((b) => [b.id, `${b.ratedCurrentA} A`]));
     expect(table('Feeders from the main board').map((r) => r[1])).toEqual(['63 A TP+N', '63 A TP+N', '40 A TP+N', '32 A TP+N']);
     expect(table('Luminaires counted on the floor plans').map((r) => Number(r[1]))).toEqual(luminaireSchedule(villa).map((l) => l.count));
-    expect(table('Design basis')[0][1]).toBe('68.27 kW');
+    expect(table('Design basis')[0][1]).toBe('67.72 kW');
     expect(table('Solar PV system')[1][1]).toBe('15.4 kWp: 28 modules of 550 W in 2 strings of 14');
     expect(table('RCCB groups').map((r) => r[3])).toEqual(Array(7).fill('30 mA'));
     expect(buildBom(villa).filter((i) => i.description.startsWith('RCCB')).map((i) => [/(\d+) mA/.exec(i.description)![1], i.qty])).toEqual([['30', 6], ['30', 1]]);
