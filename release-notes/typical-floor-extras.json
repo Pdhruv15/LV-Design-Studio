@@ -1,0 +1,4 @@
+{
+  "title": "Typical floors stay together when a few have an extra board",
+  "text": "A board that is only on some typical floors, such as a corridor board, no longer splits the DB riser or the floor earthing into more rows and sheets. It is drawn once with a dashed outline and its levels, for example \"On L3, L6, L9 only\". The riser diagram names the levels too."
+}

@@ -3,6 +3,7 @@ import { sharedGeneratorOf } from '../model/generatorSets';
 import type { Board, Feeder, Project } from '../types';
 import { boardsInSupplyOrder, boardSummary } from '../calc/summary';
 import { floorList, type Floor } from '../model/levels';
+import { typicalLevels } from '../model/typicalBoards';
 import { cableTypeOf } from '../model/cableTypes';
 import { addZ, faultWithUnits, feederStartZ, impedanceToBoard, runsOf, upstreamVoltageDropPct } from '../calc/electrical';
 import { buswayZMax } from '../calc/busway';
@@ -319,7 +320,9 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
     twinsOf.set(b.id, twins);
     twins.forEach((t) => placed.add(t.id));
     placed.add(b.id);
-    const node: RiserNode = { board: b, x, y, title: twins.length ? `${b.id} …` : b.id, sub: [fmtA(b), sm.demandKw ? `${fmtFixed(sm.demandKw, 0)} kW` : ''].filter(Boolean).join(' · '), count: twins.length ? twins.length + 1 : undefined, panel: boardSymbolOf(project, b) };
+    // Boards on some floors of the row only: the floors, under the board. Not those below a board of the same row, which are drawn for its first floor.
+    const up = boards.find((o) => o.id === b.upstreamId), on = row.floors.length > 1 && !(up && rowIdx(up) === rowIdx(b)) ? [b, ...twins] : [], levels = new Set(on.map((o) => o.level?.index)).size < row.floors.length ? typicalLevels(project, on.map((o) => o.id)).replace(/([A-Z])0+(?=\d)/g, '$1') : '';
+    const node: RiserNode = { board: b, x, y, ...(levels ? { sub2: `On ${levels} only` } : {}), title: twins.length ? `${b.id} …` : b.id, sub: [fmtA(b), sm.demandKw ? `${fmtFixed(sm.demandKw, 0)} kW` : ''].filter(Boolean).join(' · '), count: twins.length ? twins.length + 1 : undefined, panel: boardSymbolOf(project, b) };
     nodes.push(node);
     used.add(node.panel);
     return node;
@@ -366,8 +369,11 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
     for (const c of otherKids) {
       if (placed.has(c.id)) continue;
       const sameRow = rowIdx(c) === pRow;
-      const x = cursor + 0.8 * U;
-      cursor += COL_W;
+      // On the parent's own row the cable's text stands between the parent's text and this board.
+      const textEnd = parent.x + U + Math.max(`${parent.title}${parent.count ? ` ×${parent.count}` : ''}`.length * 7.2, parent.sub.length * 6, (parent.sub2 ?? '').length * 6);
+      const room = (s: string) => s.length * 6 + 0.8 * U;
+      const x = Math.max(cursor, sameRow && cableText(c) ? textEnd + room(cableText(c)) + 3 * U : 0) + 0.8 * U;
+      cursor = x - 0.8 * U + COL_W;
       const n = place(c, x);
       const f = feederTo(c);
       const fr = !!(f && cableTypeOf(project, f).fireRated);
@@ -376,7 +382,9 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
         ? [[parent.x + 0.8 * U, parent.y], [n.x - 0.8 * U, n.y]]
         : [[parent.x + 0.8 * U, parent.y], [n.x, parent.y], [n.x, n.y + (n.y < parent.y ? PANEL_HALF_H : -PANEL_HALF_H)]];
       const midY = (parent.y + n.y) / 2;
-      links.push({ points: pts, label: cableText(c), fireRated: fr, labelAt: sameRow ? [(parent.x + n.x) / 2, parent.y - 0.4 * U] : [n.x - 0.35 * U, midY], vertical: !sameRow });
+      // Upright text longer than its line stands clear of the board's symbol.
+      const long = !sameRow && cableText(c).length * 6 > Math.abs(parent.y - n.y) - 2 * PANEL_HALF_H;
+      links.push({ points: pts, label: cableText(c), fireRated: fr, labelAt: sameRow ? [(textEnd + n.x - 0.8 * U) / 2, parent.y - 0.4 * U] : [n.x - (long ? 0.95 : 0.35) * U, midY], vertical: !sameRow });
       walk(n);
     }
     if (hasStack) {
